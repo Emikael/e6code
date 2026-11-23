@@ -17,12 +17,7 @@ import {
   InstalledOpenBotPathRefused,
   isInstalledOpenBotPath,
 } from "./app-home-folder";
-import {
-  type AttachmentOperationError,
-  attachmentCall,
-  attachmentFailure,
-  attachmentSync,
-} from "./attachment-effects";
+import { type AttachmentOperationError, attachmentCall, attachmentFailure, attachmentSync } from "./attachment-effects";
 import { isRecord } from "./protocol";
 
 export interface ResolvedSharedFile {

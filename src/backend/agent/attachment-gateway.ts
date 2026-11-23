@@ -338,7 +338,10 @@ export class AttachmentGateway {
         ? [value, rebaseLegacyWorkspacePath(agent.workspacePath, agent.id, value)].filter((path) => path !== null)
         : isSharedPathReference(value)
           ? [sharedPathFromInput(this.#sharedRoot, value)]
-          : [workspacePathFromInput(agent.workspacePath, agent.id, value), sharedPathFromInput(this.#sharedRoot, value)],
+          : [
+              workspacePathFromInput(agent.workspacePath, agent.id, value),
+              sharedPathFromInput(this.#sharedRoot, value),
+            ],
     );
 
     const reasons: string[] = [];

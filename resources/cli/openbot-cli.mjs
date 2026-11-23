@@ -58,7 +58,9 @@ function isInstalledOpenBotPath(path) {
         const inside = relative(base, target);
         if (!inside || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return false;
         const first = (inside.split(sep)[0] ?? "").toLowerCase();
-        return base === resolve(home) || base === realOrResolved(home) ? first === "openbot" : first.startsWith("openbot");
+        return base === resolve(home) || base === realOrResolved(home)
+          ? first === "openbot"
+          : first.startsWith("openbot");
       }),
     ),
   );
