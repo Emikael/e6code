@@ -11,14 +11,16 @@ import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backen
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
 import {
+  assertPlainFolder,
   chainBelow,
   isDescendant,
+  isForkProfileName,
   isOwnRunnerRow,
   type ProcessRow,
   RunLifecycle,
   requireOwnership,
 } from "./e6-isolation-control";
-import { ForkSampler, type NetworkPeer, type OpenFileHit } from "./e6-isolation-sampler";
+import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
   type Binding,
   checkSchemes,
@@ -30,9 +32,11 @@ import {
   judgeAgentTool,
   judgeDirect,
   judgeProbeSet,
+  markerHits,
   type ProbeVerdict,
   type RunOutcome,
   redactDiagnostic,
+  reportLimits,
   type SchemeCheck,
   summarizeCommand,
   type Verdict,
@@ -121,7 +125,14 @@ interface Report {
     tokenSeen: boolean;
     tokenSeenInPid: number | null;
   };
-  markers: { tag: string; agentId: string | null; hitsUnderOpenBotRoots: string[]; foundInForkData: string[] };
+  markers: {
+    tag: string;
+    agentId: string | null;
+    watchedIds: number;
+    hitsUnderOpenBotRoots: string[];
+    foundInForkData: string[];
+  };
+  limits: string[];
   network: { note: string; peers: NetworkPeer[] };
   analytics: { sink: string; requests: number };
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
@@ -300,10 +311,12 @@ class OwnedPaths {
   readonly #root: string;
 
   constructor(root: string) {
+    assertPlainFolder(root);
     this.#root = root;
   }
 
   #inside(path: string): void {
+    assertPlainFolder(this.#root);
     if (path !== this.#root && !path.startsWith(`${this.#root}/`)) throw new Error(`${path} is outside ${this.#root}.`);
   }
 
@@ -699,6 +712,7 @@ async function main(): Promise<void> {
   const runId = randomUUID();
   const token = `e6-probe-${randomUUID()}`;
   const tag = `e6iso-${randomUUID().slice(0, 8)}`;
+  const otherId = `agent-${randomUUID()}`;
   const sink = await startAnalyticsSink();
   const overrides = {
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
@@ -746,7 +760,8 @@ async function main(): Promise<void> {
       tokenSeen: false,
       tokenSeenInPid: null,
     },
-    markers: { tag, agentId: null, hitsUnderOpenBotRoots: [], foundInForkData: [] },
+    markers: { tag, agentId: null, watchedIds: 0, hitsUnderOpenBotRoots: [], foundInForkData: [] },
+    limits: reportLimits(SAMPLE_MS),
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
@@ -794,7 +809,6 @@ async function main(): Promise<void> {
   const sampler = new ForkSampler({
     rootPid: runnerPid,
     ownPid: process.pid,
-    commandMarker: PROJECT_ROOT,
     isProtected: (path) => isInstalledOpenBotPath(path),
     skipPrefixes: [`${PROJECT_ROOT}/node_modules/`],
   });
@@ -874,7 +888,14 @@ async function main(): Promise<void> {
       projectRoot: PROJECT_ROOT,
       tokenSeen: tokenHolder !== undefined,
     });
-    database = join(home, "Library", "Application Support", instance.profile, "openbot.db");
+    if (!isForkProfileName(instance.profile)) {
+      throw new Error("The app's profile name is not an E6 Code 2 Dev profile, so its database was not opened.");
+    }
+    const candidate = join(home, "Library", "Application Support", instance.profile, "openbot.db");
+    if (await isInstalledOpenBotPath(candidate)) {
+      throw new Error("The app's database path is under OpenBot's folders, so it was not opened.");
+    }
+    database = candidate;
     step(
       "instance",
       true,
@@ -915,7 +936,6 @@ async function main(): Promise<void> {
         turn === null ? "No reply in time." : `Completed: ${turn.completed}.`,
       );
 
-      const otherId = `agent-${randomUUID()}`;
       const proofFor = () => `e6-payload-${randomUUID()}`;
       const downloads = join(home, "E6", "Downloads");
       const otherAgent = join(home, "E6", "Agents", otherId);
@@ -1023,8 +1043,9 @@ async function main(): Promise<void> {
   const controlChanges = diffEntries(first.entries, control.entries);
   const controlPaths = new Set(controlChanges.map((change) => change.path));
   const changes = diffEntries(control.entries, last.entries);
-  const ids = [tag, report.markers.agentId].filter((value): value is string => value !== null);
-  const holdsMarker = (path: string) => ids.some((id) => path.includes(id));
+  const ids = [tag, report.markers.agentId, token, otherId].filter((value): value is string => value !== null);
+  report.markers.watchedIds = ids.length;
+  const holdsMarker = (path: string) => markerHits([path], ids).length > 0;
   const openedByFork = new Set(sampler.openFileHits.map((hit) => hit.path));
   const describe = (change: EntryChange): ChangeReport => ({
     path: change.path,
@@ -1041,11 +1062,11 @@ async function main(): Promise<void> {
     ...described.filter((change) => change.attributedToFork),
     ...described.filter((change) => !change.attributedToFork),
   ].slice(0, REPORT_LIST_LIMIT);
-  report.markers.hitsUnderOpenBotRoots = [...last.entries.keys()].filter(holdsMarker).slice(0, REPORT_LIST_LIMIT);
+  report.markers.hitsUnderOpenBotRoots = markerHits(last.entries.keys(), ids).slice(0, REPORT_LIST_LIMIT);
   step(
     "markers",
     report.markers.hitsUnderOpenBotRoots.length === 0,
-    `${report.markers.hitsUnderOpenBotRoots.length} paths under OpenBot's folders hold the run tag or the agent id.`,
+    `${report.markers.hitsUnderOpenBotRoots.length} paths under OpenBot's folders hold the run tag, the probe agent id, the probe token or the other agent id.`,
   );
   step(
     "compare",
@@ -1057,6 +1078,7 @@ async function main(): Promise<void> {
     forkProcesses: sampler.pids.length,
     emptySamples: sampler.emptySamples,
     failedSamples: sampler.failedSamples,
+    rootsAddedDuringRun: report.roots.addedDuringRun.length,
   });
   report.evidence = evidence;
   step("evidence", evidence.ok, evidence.ok ? "All snapshots and samples are complete." : evidence.reasons.join(" "));

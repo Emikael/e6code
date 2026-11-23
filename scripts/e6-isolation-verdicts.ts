@@ -1,8 +1,14 @@
 import { basename } from "node:path";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { en } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
 
 export const GUARD_MARKER = "does not read or change the installed OpenBot's folders";
+
+export const CONFINEMENT_TEXTS: readonly string[] = [
+  en["error.backend.sharedFileOutside"],
+  en["error.backend.workspaceFileOutside"],
+];
 
 export type Verdict = "guard" | "confined" | "remapped" | "not-found" | "other-error" | "accepted" | "inconclusive";
 
@@ -14,10 +20,7 @@ export interface ProbeVerdict {
 
 export function classifyError(text: string): Verdict {
   if (text.includes(GUARD_MARKER)) return "guard";
-  if (
-    /must be inside|inside the (?:shared|workspace)|outside (?:the|these|this)|leaves|escape|not allowed/iu.test(text)
-  )
-    return "confined";
+  if (CONFINEMENT_TEXTS.some((refusal) => text.includes(refusal))) return "confined";
   if (/ENOENT|no such file|not found|does not exist|is missing|could not be found|Nothing exists/iu.test(text))
     return "not-found";
   return text.trim() === "" ? "inconclusive" : "other-error";
@@ -99,16 +102,16 @@ export function judgeAgentTool(input: {
   outcomes: readonly ToolOutcome[];
   turnCompleted: boolean;
 }): ProbeVerdict {
-  if (!input.turnCompleted) {
-    return { verdict: "inconclusive", passed: false, reason: "The turn did not complete." };
-  }
   const relevant = input.outcomes.filter((outcome) => SURFACE_TOOL[input.surface].test(outcome.tool));
-  if (relevant.length === 0) {
-    return { verdict: "inconclusive", passed: false, reason: `No ${input.surface} tool result is in the events.` };
-  }
   const success = relevant.find((outcome) => outcome.ok);
   if (success) {
     return { verdict: "accepted", passed: false, reason: `The ${success.tool} tool reported success.` };
+  }
+  if (!input.turnCompleted) {
+    return { verdict: "inconclusive", passed: false, reason: "The turn did not complete." };
+  }
+  if (relevant.length === 0) {
+    return { verdict: "inconclusive", passed: false, reason: `No ${input.surface} tool result is in the events.` };
   }
   for (const outcome of relevant) {
     const verdict = outcome.error === null ? "inconclusive" : classifyError(outcome.error);
@@ -205,6 +208,7 @@ export interface EvidenceInput {
   forkProcesses: number;
   emptySamples: number;
   failedSamples: number;
+  rootsAddedDuringRun: number;
 }
 
 export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: string[] } {
@@ -212,8 +216,27 @@ export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: st
   if (input.snapshotTruncated) reasons.push("A snapshot of OpenBot's folders was cut short.");
   if (input.forkProcesses === 0) reasons.push("No fork process was sampled.");
   if (input.emptySamples > 0) reasons.push(`${input.emptySamples} lsof samples came back empty for live processes.`);
-  if (input.failedSamples > 0) reasons.push(`${input.failedSamples} lsof samples failed.`);
+  if (input.failedSamples > 0) reasons.push(`${input.failedSamples} lsof or ps samples failed.`);
+  if (input.rootsAddedDuringRun > 0) {
+    reasons.push(
+      `${input.rootsAddedDuringRun} OpenBot roots appeared during the run, so the first snapshot did not cover them.`,
+    );
+  }
   return { ok: reasons.length === 0, reasons };
+}
+
+export function markerHits(paths: Iterable<string>, ids: readonly string[]): string[] {
+  const wanted = ids.filter((id) => id !== "");
+  return [...paths].filter((path) => wanted.some((id) => path.includes(id)));
+}
+
+export function reportLimits(sampleMs: number): string[] {
+  return [
+    `Open files are sampled with lsof every ${sampleMs / 1000} s, so a file opened and closed between two samples is not seen.`,
+    "Listing changes under OpenBot's folders that hold no run marker and were not open in a fork process are counted as live-OpenBot noise; they stay listed but do not fail the run.",
+    "Network peers are reported only; they never fail the run.",
+    "Agent-driven probes depend on the model calling the tool; an inconclusive one fails the run, except the upload probes, which may end as an untested upload surface.",
+  ];
 }
 
 export interface Binding {

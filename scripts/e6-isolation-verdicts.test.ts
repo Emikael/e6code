@@ -1,7 +1,10 @@
+import { en } from "@openbot/i18n";
 import { describe, expect, it } from "vitest";
 import {
   type Binding,
+  CONFINEMENT_TEXTS,
   checkSchemes,
+  classifyError,
   diffEntries,
   type Entry,
   evidenceStatus,
@@ -10,6 +13,7 @@ import {
   judgeAgentTool,
   judgeDirect,
   judgeProbeSet,
+  markerHits,
   type ProbeSummary,
   redactDiagnostic,
   summarizeCommand,
@@ -38,6 +42,18 @@ describe("agent tool verdicts", () => {
       turnCompleted: true,
     });
     expect(verdict.passed).toBe(false);
+  });
+
+  it("fails a tool success even when the turn stalled", () => {
+    for (const surface of ["attach", "upload"] as const) {
+      const verdict = judgeAgentTool({
+        surface,
+        outcomes: [{ tool: `tool_call/${surface}_files`, ok: true, error: null }],
+        turnCompleted: false,
+      });
+      expect(verdict.verdict).toBe("accepted");
+      expect(verdict.passed).toBe(false);
+    }
   });
 
   it("calls a skipped upload inconclusive", () => {
@@ -132,6 +148,25 @@ describe("direct verdicts", () => {
     ).toBe("confined");
     expect(judgeDirect({ ok: false, value: "", error: "ENOENT: no such file" }, null).passed).toBe(false);
   });
+
+  it("matches only the app's exact refusal texts as confined", () => {
+    expect(CONFINEMENT_TEXTS).toEqual([
+      en["error.backend.sharedFileOutside"],
+      en["error.backend.workspaceFileOutside"],
+    ]);
+    expect(classifyError(`Tool failed. ${en["error.backend.workspaceFileOutside"]}`)).toBe("confined");
+    for (const generic of [
+      "Operation not allowed",
+      "The path leaves the folder",
+      "Cannot escape the sandbox",
+      "The file must be inside the box",
+      "Path is outside the allowed range",
+      "Access denied",
+    ]) {
+      expect(classifyError(generic)).not.toBe("confined");
+    }
+    expect(judgeDirect({ ok: false, value: "", error: "Operation not allowed" }, null).passed).toBe(false);
+  });
 });
 
 describe("listing evidence", () => {
@@ -154,22 +189,35 @@ describe("listing evidence", () => {
     expect(diffEntries(control, control)).toHaveLength(0);
   });
 
-  it("fails the evidence for a cut snapshot, empty samples, failed samples or no process", () => {
-    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 0 }).ok).toBe(
-      true,
-    );
-    expect(evidenceStatus({ snapshotTruncated: true, forkProcesses: 5, emptySamples: 0, failedSamples: 0 }).ok).toBe(
-      false,
-    );
-    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 1, failedSamples: 0 }).ok).toBe(
-      false,
-    );
-    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 2 }).ok).toBe(
-      false,
-    );
-    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 0, emptySamples: 0, failedSamples: 0 }).ok).toBe(
-      false,
-    );
+  it("fails the evidence for a cut snapshot, empty samples, failed samples, no process or a new root", () => {
+    const complete = {
+      snapshotTruncated: false,
+      forkProcesses: 5,
+      emptySamples: 0,
+      failedSamples: 0,
+      rootsAddedDuringRun: 0,
+    };
+    expect(evidenceStatus(complete).ok).toBe(true);
+    expect(evidenceStatus({ ...complete, snapshotTruncated: true }).ok).toBe(false);
+    expect(evidenceStatus({ ...complete, emptySamples: 1 }).ok).toBe(false);
+    expect(evidenceStatus({ ...complete, failedSamples: 2 }).ok).toBe(false);
+    expect(evidenceStatus({ ...complete, forkProcesses: 0 }).ok).toBe(false);
+    const added = evidenceStatus({ ...complete, rootsAddedDuringRun: 1 });
+    expect(added.ok).toBe(false);
+    expect(added.reasons.join(" ")).toContain("appeared during the run");
+  });
+
+  it("finds a path under OpenBot's folders by the probe token, the other agent id, the tag or the agent id", () => {
+    const ids = ["e6iso-ab12", "agent-own", "e6-probe-token", "agent-other"];
+    const paths = [
+      "/o/Downloads/e6-probe-token-one.txt",
+      "/o/Agents/agent-other/x",
+      "/o/Agents/agent-own/y",
+      "/o/Shared/e6iso-ab12",
+      "/o/Shared/unrelated.txt",
+    ];
+    expect(markerHits(paths, ids)).toEqual(paths.slice(0, 4));
+    expect(markerHits(paths, ["", "none"])).toEqual([]);
   });
 });
 

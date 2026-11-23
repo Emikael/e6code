@@ -1,8 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  assertPlainFolder,
   chainBelow,
   type InterruptReport,
   isDescendant,
+  isForkProfileName,
   OwnershipError,
   ownershipGate,
   type ProcessRow,
@@ -158,5 +163,47 @@ describe("RunLifecycle", () => {
       (code) => calls.push(`exit ${code}`),
     );
     expect(calls).toEqual(["stop", "cleanup", "exit 1"]);
+  });
+});
+
+describe("profile name", () => {
+  it("accepts only a plain E6 Code 2 Dev profile folder name", () => {
+    expect(isForkProfileName("E6 Code 2 Dev wt-abc123")).toBe(true);
+    expect(isForkProfileName("E6 Code 2 Dev")).toBe(true);
+    expect(isForkProfileName("OpenBot")).toBe(false);
+    expect(isForkProfileName("E6 Code 2 Dev/../OpenBot")).toBe(false);
+    expect(isForkProfileName("E6 Code 2 Dev\\x")).toBe(false);
+    expect(isForkProfileName("../E6 Code 2 Dev")).toBe(false);
+    expect(isForkProfileName("")).toBe(false);
+  });
+});
+
+describe("assertPlainFolder", () => {
+  function temporary(): string {
+    return mkdtempSync(join(tmpdir(), "e6-control-"));
+  }
+
+  it("accepts a real folder and a missing path", () => {
+    const base = temporary();
+    try {
+      mkdirSync(join(base, "E6"));
+      expect(() => assertPlainFolder(join(base, "E6"))).not.toThrow();
+      expect(() => assertPlainFolder(join(base, "missing"))).not.toThrow();
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a link and a file", () => {
+    const base = temporary();
+    try {
+      mkdirSync(join(base, "target"));
+      symlinkSync(join(base, "target"), join(base, "E6-link"));
+      writeFileSync(join(base, "E6-file"), "x");
+      expect(() => assertPlainFolder(join(base, "E6-link"))).toThrow("is a link");
+      expect(() => assertPlainFolder(join(base, "E6-file"))).toThrow("not a folder");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

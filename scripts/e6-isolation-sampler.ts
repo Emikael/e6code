@@ -14,7 +14,7 @@ function isAlive(pid: number): boolean {
   }
 }
 
-const SAMPLE_MS = 1_500;
+export const SAMPLE_MS = 1_500;
 const PATHS_AT_ONCE = 16;
 const RECHECK_MS = 15_000;
 const LSOF_TIMEOUT_MS = 15_000;
@@ -45,7 +45,6 @@ interface ProcessRow {
 export interface SamplerOptions {
   rootPid: number;
   ownPid: number;
-  commandMarker: string;
   isProtected: (path: string) => Promise<boolean>;
   skipPrefixes: readonly string[];
 }
@@ -124,7 +123,7 @@ export class ForkSampler {
   }
 
   #forkPids(rows: readonly ProcessRow[]): Map<number, string> {
-    const { rootPid, ownPid, commandMarker } = this.#options;
+    const { rootPid, ownPid } = this.#options;
     const children = new Map<number, ProcessRow[]>();
     for (const row of rows) children.set(row.parent, [...(children.get(row.parent) ?? []), row]);
     const found = new Map<number, string>();
@@ -133,10 +132,6 @@ export class ForkSampler {
       if (found.has(row.pid) || row.pid === ownPid) continue;
       found.set(row.pid, row.command);
       queue.push(...(children.get(row.pid) ?? []));
-    }
-    for (const row of rows) {
-      if (row.pid === ownPid || row.parent === ownPid || found.has(row.pid)) continue;
-      if (row.command.includes(commandMarker)) found.set(row.pid, row.command);
     }
     return found;
   }
@@ -149,10 +144,13 @@ export class ForkSampler {
       });
       return stdout;
     } catch (error) {
-      if (error instanceof Error && "stdout" in error && typeof error.stdout === "string") return error.stdout;
+      const stdout =
+        error instanceof Error && "stdout" in error && typeof error.stdout === "string" ? error.stdout : "";
+      const exitedNormally = error instanceof Error && "code" in error && typeof error.code === "number";
+      if (exitedNormally) return stdout;
       this.failedSamples += 1;
       this.failures.push(error instanceof Error ? error.message : String(error));
-      return "";
+      return stdout;
     }
   }
 
@@ -169,6 +167,7 @@ export class ForkSampler {
       await this.#samplePaths(alive);
       await this.#sampleNetwork(alive);
     } catch (error) {
+      this.failedSamples += 1;
       this.failures.push(error instanceof Error ? error.message : String(error));
     } finally {
       this.#busy = false;

@@ -1,3 +1,23 @@
+import { lstatSync } from "node:fs";
+
+export const DEV_PROFILE_PREFIX = "E6 Code 2 Dev";
+
+export function isForkProfileName(name: string): boolean {
+  return name.startsWith(DEV_PROFILE_PREFIX) && !name.includes("/") && !name.includes("\\") && !name.includes("\0");
+}
+
+export function assertPlainFolder(path: string): void {
+  let info: ReturnType<typeof lstatSync>;
+  try {
+    info = lstatSync(path);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error(`${path} is a link, so the run will not write under it.`);
+  if (!info.isDirectory()) throw new Error(`${path} is not a folder, so the run will not write under it.`);
+}
+
 export interface ProcessRow {
   pid: number;
   parent: number;
