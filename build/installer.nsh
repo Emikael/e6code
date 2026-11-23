@@ -33,6 +33,14 @@
     SetErrorLevel 2
     Quit
   ${endIf}
+  Push $0
+  !insertmacro openBotHoldsUserData $INSTDIR $0
+  ${if} $0 == "1"
+    MessageBox MB_OK|MB_ICONSTOP "The installation folder holds data of OpenBot or E6 Code. Choose another folder."
+    SetErrorLevel 2
+    Quit
+  ${endIf}
+  Pop $0
   CreateDirectory "$INSTDIR"
   !insertmacro openBotRestrictInstallDirectory
 !macroend
@@ -50,6 +58,7 @@
 ; user data in %APPDATA%\E6 Code (`app.setName` in `src/main/index.ts`). The uninstaller deletes the
 ; installation folder, and an update moves each file in it to a temporary folder that it then
 ; deletes. An installation folder must not be one of these folders or a folder that holds one.
+; It must not be a folder of the installed OpenBot either, or a folder inside or above one.
 ; Sets OUT to "1" when the folder in the variable PATH is such a folder, otherwise to "0". A
 ; trailing backslash is removed from PATH. OUT must not be PATH, $R8 or $R9.
 !macro openBotHoldsUserData PATH OUT
@@ -63,6 +72,14 @@
   ${if} ${PATH} != ""
     !insertmacro openBotHolds ${PATH} "$PROFILE\E6" ${OUT}
     !insertmacro openBotHolds ${PATH} "$APPDATA\E6 Code" ${OUT}
+    !insertmacro openBotHolds ${PATH} "$PROFILE\OpenBot" ${OUT}
+    !insertmacro openBotHolds ${PATH} "$APPDATA\OpenBot" ${OUT}
+    !insertmacro openBotHolds ${PATH} "$LOCALAPPDATA\OpenBot" ${OUT}
+    !insertmacro openBotHolds ${PATH} "$LOCALAPPDATA\Programs\OpenBot" ${OUT}
+    !insertmacro openBotInside ${PATH} "$PROFILE\OpenBot" ${OUT}
+    !insertmacro openBotInside ${PATH} "$APPDATA\OpenBot" ${OUT}
+    !insertmacro openBotInside ${PATH} "$LOCALAPPDATA\OpenBot" ${OUT}
+    !insertmacro openBotInside ${PATH} "$LOCALAPPDATA\Programs\OpenBot" ${OUT}
   ${endIf}
   Pop $R9
   Pop $R8
@@ -73,6 +90,18 @@
   StrCpy $R8 "${FOLDER}" $R9
   ${if} $R8 == ${PATH}
     StrCpy $R8 "${FOLDER}" 1 $R9
+    ${if} $R8 == ""
+    ${orIf} $R8 == "\"
+      StrCpy ${OUT} "1"
+    ${endIf}
+  ${endIf}
+!macroend
+
+!macro openBotInside PATH FOLDER OUT
+  StrLen $R9 "${FOLDER}"
+  StrCpy $R8 ${PATH} $R9
+  ${if} $R8 == "${FOLDER}"
+    StrCpy $R8 ${PATH} 1 $R9
     ${if} $R8 == ""
     ${orIf} $R8 == "\"
       StrCpy ${OUT} "1"
