@@ -108,7 +108,10 @@ async function build(): Promise<void> {
     for (const [source, target] of [
       ["e6code-host", "/usr/local/bin/e6code-host"],
       ["e6code-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code-relaunch.sh`],
-      ["com.e6tools.e6code.next.host-manager.plist", "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist"],
+      [
+        "com.e6tools.e6code.next.host-manager.plist",
+        "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist",
+      ],
       ["com.e6tools.e6code.next.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist"],
     ] as const) {
       await mkdir(dirname(join(payload, target)), { recursive: true });
