@@ -4,6 +4,7 @@ import {
   type Binding,
   CONFINEMENT_TEXTS,
   checkSchemes,
+  classifyAddedRoot,
   classifyError,
   diffEntries,
   type Entry,
@@ -16,6 +17,7 @@ import {
   markerHits,
   type ProbeSummary,
   redactDiagnostic,
+  rootsMissedAtStart,
   summarizeCommand,
 } from "./e6-isolation-verdicts";
 
@@ -189,22 +191,60 @@ describe("listing evidence", () => {
     expect(diffEntries(control, control)).toHaveLength(0);
   });
 
-  it("fails the evidence for a cut snapshot, empty samples, failed samples, no process or a new root", () => {
+  it("fails the evidence for a cut snapshot, empty samples, failed samples, no process or a missed root", () => {
     const complete = {
       snapshotTruncated: false,
       forkProcesses: 5,
       emptySamples: 0,
       failedSamples: 0,
-      rootsAddedDuringRun: 0,
+      rootsMissedAtStart: 0,
     };
     expect(evidenceStatus(complete).ok).toBe(true);
     expect(evidenceStatus({ ...complete, snapshotTruncated: true }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, emptySamples: 1 }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, failedSamples: 2 }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, forkProcesses: 0 }).ok).toBe(false);
-    const added = evidenceStatus({ ...complete, rootsAddedDuringRun: 1 });
-    expect(added.ok).toBe(false);
-    expect(added.reasons.join(" ")).toContain("appeared during the run");
+    const missed = evidenceStatus({ ...complete, rootsMissedAtStart: 1 });
+    expect(missed.ok).toBe(false);
+    expect(missed.reasons.join(" ")).toContain("existed before the run but were missed by the first snapshot");
+  });
+
+  describe("roots added during the run", () => {
+    const start = 1_000_000_000_000;
+    const complete = { snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 0 };
+    const root = (path: string, birthtimeMs: number | null, isLink = false) =>
+      classifyAddedRoot({ path, birthtimeMs, isLink }, start);
+
+    it("keeps a root born during the run out of the evidence failure", () => {
+      const roots = [root("/c/app.openbot.desktop", start + 60_000), root("/h/app.openbot.desktop", start + 5)];
+      expect(roots.map((entry) => entry.classification)).toEqual(["born during the run", "born during the run"]);
+      expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(true);
+    });
+
+    it("allows 2 s of clock tolerance and no more", () => {
+      expect(root("/a", start - 2_000).classification).toBe("born during the run");
+      expect(root("/b", start - 2_001).classification).toBe("existed before the run");
+    });
+
+    it("fails the evidence for a root born before the start", () => {
+      const roots = [root("/c/old", start - 3_600_000)];
+      expect(roots[0]?.classification).toBe("existed before the run");
+      expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(false);
+    });
+
+    it("fails the evidence for an unknown, zero or invalid birthtime", () => {
+      for (const born of [null, 0, Number.NaN, -5]) {
+        const roots = [root("/c/x", born)];
+        expect(roots[0]?.classification).toBe("birthtime unknown");
+        expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(false);
+      }
+    });
+
+    it("counts only the roots not born during the run, and records links", () => {
+      const roots = [root("/new", start + 1), root("/old", start - 99_999), root("/link", start + 1, true)];
+      expect(rootsMissedAtStart(roots)).toBe(1);
+      expect(roots[2]?.isLink).toBe(true);
+    });
   });
 
   it("finds a path under OpenBot's folders by the probe token, the other agent id, the tag or the agent id", () => {

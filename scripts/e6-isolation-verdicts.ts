@@ -208,7 +208,37 @@ export interface EvidenceInput {
   forkProcesses: number;
   emptySamples: number;
   failedSamples: number;
-  rootsAddedDuringRun: number;
+  rootsMissedAtStart: number;
+}
+
+export type RootClassification = "born during the run" | "existed before the run" | "birthtime unknown";
+
+export interface AddedRoot {
+  path: string;
+  birthtimeMs: number | null;
+  isLink: boolean;
+  classification: RootClassification;
+}
+
+export const ROOT_CLOCK_TOLERANCE_MS = 2_000;
+
+export function classifyAddedRoot(
+  root: { path: string; birthtimeMs: number | null; isLink: boolean },
+  runStartMs: number,
+  toleranceMs = ROOT_CLOCK_TOLERANCE_MS,
+): AddedRoot {
+  const born = root.birthtimeMs;
+  const classification: RootClassification =
+    born === null || !Number.isFinite(born) || born <= 0
+      ? "birthtime unknown"
+      : born >= runStartMs - toleranceMs
+        ? "born during the run"
+        : "existed before the run";
+  return { ...root, classification };
+}
+
+export function rootsMissedAtStart(roots: readonly AddedRoot[]): number {
+  return roots.filter((root) => root.classification !== "born during the run").length;
 }
 
 export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: string[] } {
@@ -217,9 +247,9 @@ export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: st
   if (input.forkProcesses === 0) reasons.push("No fork process was sampled.");
   if (input.emptySamples > 0) reasons.push(`${input.emptySamples} lsof samples came back empty for live processes.`);
   if (input.failedSamples > 0) reasons.push(`${input.failedSamples} lsof or ps samples failed.`);
-  if (input.rootsAddedDuringRun > 0) {
+  if (input.rootsMissedAtStart > 0) {
     reasons.push(
-      `${input.rootsAddedDuringRun} OpenBot roots appeared during the run, so the first snapshot did not cover them.`,
+      `${input.rootsMissedAtStart} OpenBot roots existed before the run but were missed by the first snapshot.`,
     );
   }
   return { ok: reasons.length === 0, reasons };

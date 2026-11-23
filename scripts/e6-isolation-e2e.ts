@@ -22,8 +22,10 @@ import {
 } from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
+  type AddedRoot,
   type Binding,
   checkSchemes,
+  classifyAddedRoot,
   diffEntries,
   type Entry,
   type EntryChange,
@@ -37,6 +39,7 @@ import {
   type RunOutcome,
   redactDiagnostic,
   reportLimits,
+  rootsMissedAtStart,
   type SchemeCheck,
   summarizeCommand,
   type Verdict,
@@ -91,7 +94,7 @@ interface Report {
   worktree: string;
   homeFolder: string;
   liveOpenBotProcesses: number;
-  roots: { atStart: string[]; atEnd: string[]; addedDuringRun: string[] };
+  roots: { atStart: string[]; atEnd: string[]; addedDuringRun: AddedRoot[] };
   truncated: boolean;
   entries: { before: number; afterControl: number; after: number };
   steps: { name: string; ok: boolean; detail: string }[];
@@ -1036,7 +1039,19 @@ async function main(): Promise<void> {
 
   const rootsAtEnd = await listRoots();
   report.roots.atEnd = rootsAtEnd;
-  report.roots.addedDuringRun = rootsAtEnd.filter((root) => !rootsAtStart.includes(root));
+  const runStartMs = Date.parse(report.startedAt);
+  report.roots.addedDuringRun = await Promise.all(
+    rootsAtEnd
+      .filter((root) => !rootsAtStart.includes(root))
+      .map(async (path) => {
+        try {
+          const info = await lstat(path);
+          return classifyAddedRoot({ path, birthtimeMs: info.birthtimeMs, isLink: info.isSymbolicLink() }, runStartMs);
+        } catch {
+          return classifyAddedRoot({ path, birthtimeMs: null, isLink: false }, runStartMs);
+        }
+      }),
+  );
   const last = await snapshot([...new Set([...rootsAtStart, ...rootsAtEnd])]);
   report.entries.after = last.entries.size;
   report.truncated = first.truncated || control.truncated || last.truncated;
@@ -1078,7 +1093,7 @@ async function main(): Promise<void> {
     forkProcesses: sampler.pids.length,
     emptySamples: sampler.emptySamples,
     failedSamples: sampler.failedSamples,
-    rootsAddedDuringRun: report.roots.addedDuringRun.length,
+    rootsMissedAtStart: rootsMissedAtStart(report.roots.addedDuringRun),
   });
   report.evidence = evidence;
   step("evidence", evidence.ok, evidence.ok ? "All snapshots and samples are complete." : evidence.reasons.join(" "));
