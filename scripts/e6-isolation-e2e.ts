@@ -4,6 +4,7 @@ import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { lstat, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations } from "../src/backend/app-home-folder";
 import { connectToDevApp } from "./dev-automation/cdp-client";
@@ -166,10 +167,9 @@ function collectSupervisorPids(value: unknown, found: Set<number>): void {
     for (const item of value) collectSupervisorPids(item, found);
     return;
   }
-  if (value === null || typeof value !== "object") return;
-  const record = value as Record<string, unknown>;
-  if (typeof record.supervisorPid === "number") found.add(record.supervisorPid);
-  for (const child of Object.values(record)) collectSupervisorPids(child, found);
+  if (!isDynamicRecord(value)) return;
+  if (typeof value.supervisorPid === "number") found.add(value.supervisorPid);
+  for (const child of Object.values(value)) collectSupervisorPids(child, found);
 }
 
 function ownSupervisorPid(runnerPid: number): number | null {
@@ -186,7 +186,9 @@ function ownSupervisorPid(runnerPid: number): number | null {
   return null;
 }
 
-async function waitForInstance(runnerPid: number): Promise<{ remoteDebuggingPort: number; rendererPort: number; pid: number }> {
+async function waitForInstance(
+  runnerPid: number,
+): Promise<{ remoteDebuggingPort: number; rendererPort: number; pid: number }> {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const selection = selectDevInstance(readDevInstanceRecords(), { projectRoot: PROJECT_ROOT, service: "app" });
@@ -218,7 +220,10 @@ function judge(surface: string, input: string, verdict: Verdict, agentDriven: bo
 
 type Page = Awaited<ReturnType<typeof connectToDevApp>>["page"];
 
-async function bridge(page: Page, expression: string): Promise<{ ok: true; value: unknown } | { ok: false; text: string }> {
+async function bridge(
+  page: Page,
+  expression: string,
+): Promise<{ ok: true; value: unknown } | { ok: false; text: string }> {
   try {
     const value = await page.evaluate(`(async () => (${expression}))()`);
     return { ok: true, value };
@@ -227,7 +232,11 @@ async function bridge(page: Page, expression: string): Promise<{ ok: true; value
   }
 }
 
-async function probeBridge(page: Page, agentId: string, probes: { label: string; path: string }[]): Promise<ProbeResult[]> {
+async function probeBridge(
+  page: Page,
+  agentId: string,
+  probes: { label: string; path: string }[],
+): Promise<ProbeResult[]> {
   const results: ProbeResult[] = [];
   for (const { label, path } of probes) {
     const surfaces: [string, string][] = [
@@ -472,7 +481,11 @@ async function main(): Promise<void> {
       report.probes.push(...(await probeBridge(page, agentId, probes)));
       report.probes.push(...(await probeAgentDriven(page, agentId, probes)));
       const failed = report.probes.filter((probe) => !probe.passed && !probe.agentDriven);
-      step("probes", failed.length === 0, `${report.probes.length} probes, ${failed.length} direct probes not refused.`);
+      step(
+        "probes",
+        failed.length === 0,
+        `${report.probes.length} probes, ${failed.length} direct probes not refused.`,
+      );
     } finally {
       await session.close();
     }
@@ -492,7 +505,9 @@ async function main(): Promise<void> {
   report.truncated = first.truncated || control.truncated || last.truncated;
   report.changesDuringRun = withoutNoise(diffListings(control.entries, last.entries), report.noiseDuringControl);
   const touched =
-    report.changesDuringRun.added.length + report.changesDuringRun.removed.length + report.changesDuringRun.changed.length;
+    report.changesDuringRun.added.length +
+    report.changesDuringRun.removed.length +
+    report.changesDuringRun.changed.length;
   step(
     "compare",
     touched === 0,
