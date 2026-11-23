@@ -43,8 +43,8 @@ function absoluteOr(value: string | undefined, fallback: string): string {
   return trimmed && isAbsolute(trimmed) ? trimmed : fallback;
 }
 
-function location(base: string, pattern: RegExp): InstalledOpenBotLocation {
-  return { base, matches: (name) => pattern.test(name) };
+function location(base: string, ...patterns: RegExp[]): InstalledOpenBotLocation {
+  return { base, matches: (name) => patterns.some((pattern) => pattern.test(name)) };
 }
 
 export function installedOpenBotLocations(environment: InstalledOpenBotEnvironment): InstalledOpenBotLocation[] {
@@ -75,7 +75,7 @@ export function installedOpenBotLocations(environment: InstalledOpenBotEnvironme
     location("/opt", HOME_FOLDER),
   ];
   for (const base of configHomes) {
-    locations.push(location(base, LINUX_ENTRY), location(join(base, "autostart"), LINUX_ENTRY));
+    locations.push(location(base, PROFILE_FOLDER, LINUX_ENTRY), location(join(base, "autostart"), LINUX_ENTRY));
   }
   for (const base of cacheHomes) locations.push(location(base, LINUX_ENTRY));
   for (const base of dataHomes)
