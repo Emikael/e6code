@@ -1,5 +1,5 @@
-import { realpathSync } from "node:fs";
-import { realpath } from "node:fs/promises";
+import { readlinkSync, realpathSync } from "node:fs";
+import { readlink, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME } from "@openbot/contracts/app-folders";
@@ -101,7 +101,9 @@ function targetIsInside(
   );
 }
 
-async function realPathOrNearestParent(path: string): Promise<string> {
+const MAX_LINK_DEPTH = 40;
+
+async function realPathOrNearestParent(path: string, depth = 0): Promise<string> {
   const start = resolve(path);
   const tail: string[] = [];
   for (let current = start; ; current = dirname(current)) {
@@ -109,13 +111,20 @@ async function realPathOrNearestParent(path: string): Promise<string> {
       return join(await realpath(current), ...[...tail].reverse());
     } catch (error) {
       if (!(error instanceof Error && "code" in error)) throw error;
+      if (error.code === "ENOENT" && depth < MAX_LINK_DEPTH) {
+        const target = await readlink(current).catch(() => null);
+        if (target !== null) {
+          const followed = await realPathOrNearestParent(resolve(dirname(current), target), depth + 1);
+          return join(followed, ...[...tail].reverse());
+        }
+      }
       if (dirname(current) === current) return start;
       tail.push(basename(current));
     }
   }
 }
 
-function realPathOrNearestParentSync(path: string): string {
+function realPathOrNearestParentSync(path: string, depth = 0): string {
   const start = resolve(path);
   const tail: string[] = [];
   for (let current = start; ; current = dirname(current)) {
@@ -123,6 +132,18 @@ function realPathOrNearestParentSync(path: string): string {
       return join(realpathSync(current), ...[...tail].reverse());
     } catch (error) {
       if (!(error instanceof Error && "code" in error)) throw error;
+      if (error.code === "ENOENT" && depth < MAX_LINK_DEPTH) {
+        let target: string | null = null;
+        try {
+          target = readlinkSync(current);
+        } catch {
+          target = null;
+        }
+        if (target !== null) {
+          const followed = realPathOrNearestParentSync(resolve(dirname(current), target), depth + 1);
+          return join(followed, ...[...tail].reverse());
+        }
+      }
       if (dirname(current) === current) return start;
       tail.push(basename(current));
     }
