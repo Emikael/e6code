@@ -1,4 +1,4 @@
-import { type BrowserWindow, type OpenDialogOptions } from "electron";
+import type { BrowserWindow, OpenDialogOptions } from "electron";
 import { showOpenDialogGuarded } from "./guarded-dialog";
 
 let picking = false;
@@ -9,10 +9,8 @@ export async function pickFolder(
 ): Promise<string | undefined> {
   if (picking) return undefined;
   picking = true;
-  const result = await showOpenDialogGuarded(parent, options).finally(
-    () => {
-      picking = false;
-    },
-  );
+  const result = await showOpenDialogGuarded(parent, options).finally(() => {
+    picking = false;
+  });
   return result.canceled ? undefined : result.filePaths[0];
 }

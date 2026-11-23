@@ -1,5 +1,5 @@
 import type { AppTranslate } from "@openbot/i18n";
-import { type BrowserWindow, type OpenDialogOptions } from "electron";
+import type { BrowserWindow, OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { showOpenDialogGuarded } from "../guarded-dialog";
 import { localSkillTools } from "../local-skill-tools";

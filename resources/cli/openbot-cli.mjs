@@ -89,7 +89,9 @@ function isInstalledOpenBotPath(path) {
       targets.some((target) => {
         const inside = relative(folded(root), folded(target));
         const below = inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
-        return (!below && pattern.test(inside.split(sep)[0] ?? "")) || realRoots.some((real) => insideOrEqual(real, target));
+        return (
+          (!below && pattern.test(inside.split(sep)[0] ?? "")) || realRoots.some((real) => insideOrEqual(real, target))
+        );
       }),
     );
   });

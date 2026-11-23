@@ -168,7 +168,11 @@ const refuseInstalledOpenBot = (path: string) =>
   attachmentCall(() => isInstalledOpenBotPath(path)).pipe(
     Effect.flatMap((installed) =>
       installed
-        ? refuse("outside", new InstalledOpenBotPathRefused(path).message, sourceText("error.backend.workspaceFileOutside"))
+        ? refuse(
+            "outside",
+            new InstalledOpenBotPathRefused(path).message,
+            sourceText("error.backend.workspaceFileOutside"),
+          )
         : Effect.void,
     ),
   );

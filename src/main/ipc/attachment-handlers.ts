@@ -461,8 +461,7 @@ async function chooseSavePath(
     filters: [{ name: translate("dialog.filter.attachment"), extensions: extension ? [extension] : ["*"] }],
     showsTagField: false,
   };
-  const result =
-    await showSaveDialogGuarded(mainWindow && !mainWindow.isDestroyed() ? mainWindow : null, options);
+  const result = await showSaveDialogGuarded(mainWindow && !mainWindow.isDestroyed() ? mainWindow : null, options);
   return result.canceled ? undefined : result.filePath || undefined;
 }
 

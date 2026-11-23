@@ -5,7 +5,7 @@ import { HOSTED_SITES_CAPABILITY, HOSTED_SITES_ROUTES } from "@openbot/contracts
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
-import { type BrowserWindow, type OpenDialogOptions } from "electron";
+import type { BrowserWindow, OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { showOpenDialogGuarded } from "../guarded-dialog";
 import type { HostedSiteDesktopService } from "../hosted-site-service";

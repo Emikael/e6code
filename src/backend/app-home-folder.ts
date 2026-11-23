@@ -78,7 +78,8 @@ export function installedOpenBotLocations(environment: InstalledOpenBotEnvironme
     locations.push(location(base, LINUX_ENTRY), location(join(base, "autostart"), LINUX_ENTRY));
   }
   for (const base of cacheHomes) locations.push(location(base, LINUX_ENTRY));
-  for (const base of dataHomes) locations.push(location(base, LINUX_ENTRY), location(join(base, "applications"), LINUX_ENTRY));
+  for (const base of dataHomes)
+    locations.push(location(base, LINUX_ENTRY), location(join(base, "applications"), LINUX_ENTRY));
   for (const key of ["APPDATA", "LOCALAPPDATA"] as const) {
     const root = env[key]?.trim();
     if (!root) continue;
@@ -101,7 +102,9 @@ function firstNameBelow(base: string, target: string, platform: NodeJS.Platform)
 
 function insideOrEqual(root: string, target: string, platform: NodeJS.Platform): boolean {
   const relativePath = relative(folded(resolve(root), platform), folded(resolve(target), platform));
-  return relativePath === "" || (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath));
+  return (
+    relativePath === "" || (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
+  );
 }
 
 const MAX_LINK_DEPTH = 40;
@@ -173,13 +176,19 @@ function installedRoots(environment: InstalledOpenBotEnvironment, listing: strin
   return roots;
 }
 
+async function namesIn(base: string): Promise<string[]> {
+  try {
+    return await readdir(base);
+  } catch {
+    return [];
+  }
+}
+
 async function realRoots(environment: InstalledOpenBotEnvironment): Promise<string[]> {
   const key = listingKey(environment);
   const cached = rootListings.get(key);
   if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.roots;
-  const listing = await Promise.all(
-    installedOpenBotLocations(environment).map((entry) => readdir(entry.base).catch(() => [] as string[])),
-  );
+  const listing = await Promise.all(installedOpenBotLocations(environment).map((entry) => namesIn(entry.base)));
   const roots = await Promise.all(installedRoots(environment, listing).map((root) => realPath(root)));
   rootListings.set(key, { at: Date.now(), roots });
   return roots;
