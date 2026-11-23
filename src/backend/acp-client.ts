@@ -385,7 +385,7 @@ export const OPENBOT_ACP_CLIENT_CAPABILITIES = {
   session: { configOptions: { boolean: {} } },
 } as const;
 
-export const OPENBOT_ACP_CLIENT_INFO = { name: "openbot", title: "OpenBot", version: "0.1.0" } as const;
+export const OPENBOT_ACP_CLIENT_INFO = { name: "e6code", title: "E6 Code", version: "0.1.0" } as const;
 
 const START_MODELS_PARAM = "openbotStartModels";
 

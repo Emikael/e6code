@@ -968,7 +968,7 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly register = Effect.fn("HostService.register")(function* (this: HostService) {
     if (this.#boundAccountId !== this.#signedInAccountId()) return;
     if (!this.#options.store.configured) {
-      yield* this.configure({ serverName: "OpenBot" }, true);
+      yield* this.configure({ serverName: "E6 Code" }, true);
       return;
     }
     const register = this.#options.registerRemoteHost;

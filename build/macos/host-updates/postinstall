@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
-ROOT='/Library/Application Support/OpenBot/HostManager'
-"$ROOT/openbot-host" --verify-installation
+ROOT='/Library/Application Support/E6 Code/HostManager'
+"$ROOT/e6code-host" --verify-installation
 if [ -f "$ROOT/config.json" ] && [ ! -L "$ROOT/config.json" ]; then
-  launchctl bootstrap system /Library/LaunchDaemons/app.openbot.host-manager.plist
+  launchctl bootstrap system /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist
 fi
-echo 'OpenBot Host installed. Run sudo openbot-host setup, then sudo openbot-host verify.'
+echo 'E6 Code Host installed. Run sudo e6code-host setup, then sudo e6code-host verify.'

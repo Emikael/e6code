@@ -52,7 +52,7 @@ export const startMuseDeviceLogin = Effect.fn("MuseLogin.start")(function* (opti
     Effect.tryPromise({
       try: () =>
         handshake.initialize({
-          clientInfo: { name: "openbot", version: "1" },
+          clientInfo: { name: "e6code", version: "1" },
           capabilities: { experimentalApi: true },
         }),
       catch: (cause) => new CliCodeLoginFailed({ cause }),
@@ -131,7 +131,7 @@ export const readMuseAccount = Effect.fn("MuseLogin.readAccount")(
     );
     const host = yield* providerCall(() =>
       handshake.initialize({
-        clientInfo: { name: "openbot", version: "1" },
+        clientInfo: { name: "e6code", version: "1" },
         capabilities: { experimentalApi: true },
       }),
     );

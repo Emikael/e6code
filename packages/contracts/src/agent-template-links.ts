@@ -47,7 +47,7 @@ export function agentTemplateIdFromWebAppSearch(search: string): string | null {
 
 export function createOpenBotAgentTemplateUrl(id: string): string {
   assertAgentTemplateId(id);
-  return `openbot://${OPENBOT_AGENT_TEMPLATE_HOST}/${id}`;
+  return `e6code://${OPENBOT_AGENT_TEMPLATE_HOST}/${id}`;
 }
 
 export function parseAgentTemplateUrl(value: string): string {
@@ -62,7 +62,7 @@ export function parseAgentTemplateUrl(value: string): string {
     url.protocol === "https:" &&
     url.origin === OPENBOT_AGENT_TEMPLATE_ORIGIN &&
     url.pathname.startsWith(OPENBOT_AGENT_TEMPLATE_PATH_PREFIX);
-  const customScheme = url.protocol === "openbot:" && url.hostname === OPENBOT_AGENT_TEMPLATE_HOST;
+  const customScheme = url.protocol === "e6code:" && url.hostname === OPENBOT_AGENT_TEMPLATE_HOST;
   if (
     (!canonical && !customScheme) ||
     url.username !== "" ||

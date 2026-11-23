@@ -81,7 +81,7 @@ async function verifyInstallation(): Promise<void> {
     (await hostCommand("/usr/bin/plutil", ["-extract", "ProgramArguments.0", "raw", HOST_DAEMON_PLIST])) !==
       join(ROOT, "host-manager") ||
     (await hostCommand("/usr/bin/plutil", ["-extract", "ProgramArguments.0", "raw", HOST_AGENT_PLIST])) !==
-      join(ROOT, "openbot-relaunch.sh") ||
+      join(ROOT, "e6code-relaunch.sh") ||
     (await hostCommand("/usr/bin/plutil", ["-extract", "LimitLoadToSessionType", "raw", HOST_AGENT_PLIST])) !== "Aqua"
   ) {
     throw new Error("Unexpected launchd definition.");
@@ -263,7 +263,7 @@ export function macHostAdminOperations(): HostAdminOperations {
           continue;
         } // Logged-out users load the global Aqua agent at next GUI login.
         try {
-          await hostCommand("/bin/launchctl", ["print", `gui/${tenant.uid}/app.openbot.desktop.relaunch`]);
+          await hostCommand("/bin/launchctl", ["print", `gui/${tenant.uid}/com.e6tools.e6code.next.relaunch`]);
         } catch {
           await hostCommand("/bin/launchctl", ["bootstrap", `gui/${tenant.uid}`, HOST_AGENT_PLIST]);
         }
@@ -318,7 +318,7 @@ export function macHostAdminOperations(): HostAdminOperations {
       await verifyNoWriteAcl(join(ROOT, "state.json"));
     },
     verifyDaemon: async () => {
-      const output = await hostCommand("/bin/launchctl", ["print", "system/app.openbot.host-manager"]);
+      const output = await hostCommand("/bin/launchctl", ["print", "system/com.e6tools.e6code.next.host-manager"]);
       if (!/^\s*state = running\s*$/m.test(output) || !/^\s*pid = \d+\s*$/m.test(output))
         throw new Error("Host daemon is not running.");
     },

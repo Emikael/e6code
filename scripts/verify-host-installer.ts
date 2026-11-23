@@ -90,10 +90,10 @@ export async function verifyHostPayload(expanded: string, version: string): Prom
       throw new Error("Installer script does not match release source.");
   }
   for (const [source, destination] of [
-    ["openbot-host", "/usr/local/bin/openbot-host"],
-    ["openbot-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/openbot-relaunch.sh`],
-    ["app.openbot.host-manager.plist", "/Library/LaunchDaemons/app.openbot.host-manager.plist"],
-    ["app.openbot.desktop.relaunch.plist", "/Library/LaunchAgents/app.openbot.desktop.relaunch.plist"],
+    ["e6code-host", "/usr/local/bin/e6code-host"],
+    ["e6code-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code-relaunch.sh`],
+    ["com.e6tools.e6code.next.host-manager.plist", "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist"],
+    ["com.e6tools.e6code.next.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist"],
   ] as const) {
     if (
       (await readFile(join(root, destination), "utf8")) !==

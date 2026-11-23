@@ -519,7 +519,7 @@ async function main(): Promise<void> {
   const temporaryRoot = configuredRoot ?? (await mkdtemp(join(tmpdir(), "openbot-browser-smoke-")));
   const userDataPath = join(temporaryRoot, "user-data");
   await mkdir(userDataPath, { recursive: true });
-  app.setName("OpenBot");
+  app.setName("E6 Code");
   app.setPath("userData", userDataPath);
   app.setPath("sessionData", userDataPath);
   const hardTimeout = setTimeout(() => {

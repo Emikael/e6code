@@ -32,10 +32,10 @@ async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === "--help" || command === "help") {
     process.stdout.write(
-      "Usage: sudo openbot-host setup [--dry-run] --create-user <name> | --tenant <name> ...\n" +
-        "       sudo openbot-host verify\n" +
-        "       sudo openbot-host status [--json]\n" +
-        "       sudo openbot-host watch [--interval <seconds>]\n",
+      "Usage: sudo e6code-host setup [--dry-run] --create-user <name> | --tenant <name> ...\n" +
+        "       sudo e6code-host verify\n" +
+        "       sudo e6code-host status [--json]\n" +
+        "       sudo e6code-host watch [--interval <seconds>]\n",
     );
     return;
   }

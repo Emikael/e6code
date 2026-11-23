@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>app.openbot.desktop.relaunch</string>
-  <key>ProgramArguments</key><array><string>/Library/Application Support/OpenBot/HostManager/openbot-relaunch.sh</string></array>
+  <key>Label</key><string>com.e6tools.e6code.next.relaunch</string>
+  <key>ProgramArguments</key><array><string>/Library/Application Support/E6 Code/HostManager/e6code-relaunch.sh</string></array>
   <key>LimitLoadToSessionType</key><string>Aqua</string>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>15</integer>

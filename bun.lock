@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "openbot",
+      "name": "e6code",
       "dependencies": {
         "@1password/sdk": "0.5.0",
         "@agentclientprotocol/sdk": "1.9.0",

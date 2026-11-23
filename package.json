@@ -1,12 +1,11 @@
 {
-  "name": "openbot",
-  "productName": "OpenBot",
-  "desktopName": "openbot.desktop",
+  "name": "e6code",
+  "productName": "E6 Code",
+  "desktopName": "e6code.desktop",
   "version": "0.76.1",
-  "description": "A local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
+  "description": "E6 Code: a local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
   "author": {
-    "name": "Norbert Bodziony",
-    "url": "https://x.com/norbertbodziony"
+    "name": "Emikael Silveira"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
@@ -16,7 +15,7 @@
   "bugs": {
     "url": "https://github.com/nightly-labs/openbot/issues"
   },
-  "homepage": "https://github.com/nightly-labs/openbot#readme",
+  "homepage": "https://e6code.com",
   "keywords": [
     "ai-agents",
     "bun",

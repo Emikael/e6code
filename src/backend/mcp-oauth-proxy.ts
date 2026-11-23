@@ -326,10 +326,10 @@ function clientInfo(client: McpOAuthProxyClient, agentKey: string | null): Clien
         .trim()
     : null;
   return {
-    name: "openbot",
-    title: name ? `${name} (OpenBot)` : "OpenBot",
+    name: "e6code",
+    title: name ? `${name} (E6 Code)` : "E6 Code",
     version: client.version,
-    websiteUrl: "https://openbot.run",
+    websiteUrl: "https://e6code.com",
   };
 }
 

@@ -326,13 +326,13 @@ const userDataFolder = app.getPath("userData");
 refuseInstalledOpenBotFolder(userDataFolder);
 app.setAppLogsPath(join(userDataFolder, "logs"));
 for (const folder of ["sessionData", "logs", "crashDumps"] as const) refuseInstalledOpenBotFolder(app.getPath(folder));
-app.setName("OpenBot");
+app.setName("E6 Code");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
     : localTimezone;
 app.enableSandbox();
-if (process.platform === "win32") app.setAppUserModelId("app.openbot.desktop");
+if (process.platform === "win32") app.setAppUserModelId("com.e6tools.e6code.next");
 if (
   app.isPackaged &&
   !(serverMode || hostedServer || localServerChildEnvironment) &&
@@ -1218,8 +1218,8 @@ async function presentApplication(): Promise<void> {
     process.platform === "linux" ||
     ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged)
   ) {
-    if (!app.setAsDefaultProtocolClient("openbot")) {
-      logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
+    if (!app.setAsDefaultProtocolClient("e6code")) {
+      logger.warn("Unable to register the e6code:// scheme. Invitation links will not open E6 Code.");
     }
   }
 }
