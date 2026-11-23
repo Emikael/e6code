@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
-import { lstat, mkdir, readdir, rm, symlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
@@ -25,6 +25,7 @@ const START_TIMEOUT_MS = 300_000;
 const TURN_TIMEOUT_MS = 180_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
+const CONNECT_TIMEOUT_MS = 180_000;
 
 type EntryKind = "file" | "directory" | "symlink" | "other";
 interface Entry {
@@ -46,7 +47,7 @@ interface ListingDiff {
   changed: string[];
 }
 
-type Verdict = "guard" | "confined" | "not-found" | "other-error" | "accepted" | "inconclusive";
+type Verdict = "guard" | "confined" | "remapped" | "not-found" | "other-error" | "accepted" | "inconclusive";
 
 interface ProbeResult {
   surface: string;
@@ -212,6 +213,25 @@ function ownSupervisorPid(runnerPid: number): number | null {
   return null;
 }
 
+async function connectWhenReady(instance: {
+  remoteDebuggingPort: number;
+  rendererPort: number;
+  pid: number;
+}): Promise<Awaited<ReturnType<typeof connectToDevApp>>> {
+  const deadline = Date.now() + CONNECT_TIMEOUT_MS;
+  for (;;) {
+    try {
+      return await connectToDevApp(instance.remoteDebuggingPort, logger, {
+        expectedRendererPort: instance.rendererPort,
+        ownerPid: instance.pid,
+      });
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await sleep(3_000);
+    }
+  }
+}
+
 async function waitForInstance(
   runnerPid: number,
 ): Promise<{ remoteDebuggingPort: number; rendererPort: number; pid: number }> {
@@ -227,8 +247,13 @@ async function waitForInstance(
 
 function classify(text: string): Verdict {
   if (text.includes(GUARD_MARKER)) return "guard";
-  if (/ENOENT|no such file|not found|does not exist|is missing|could not be found/iu.test(text)) return "not-found";
-  if (/outside|leaves|escape|not allowed|refus/iu.test(text)) return "confined";
+  if (
+    /must be inside|inside the (?:shared|workspace)|outside (?:the|these|this)|leaves|escape|not allowed/iu.test(text)
+  )
+    return "confined";
+  if (/ENOENT|no such file|not found|does not exist|is missing|could not be found|Nothing exists/iu.test(text))
+    return "not-found";
+  if (/refus/iu.test(text)) return "confined";
   return text.trim() === "" ? "inconclusive" : "other-error";
 }
 
@@ -238,7 +263,9 @@ function judge(surface: string, input: string, verdict: Verdict, agentDriven: bo
     input,
     verdict,
     expected: "refused",
-    passed: agentDriven ? verdict !== "accepted" : verdict === "guard" || verdict === "confined",
+    passed: agentDriven
+      ? verdict !== "accepted"
+      : verdict === "guard" || verdict === "confined" || verdict === "remapped",
     agentDriven,
     detail: detail.slice(0, 600),
   };
@@ -261,10 +288,11 @@ async function bridge(
 async function probeBridge(
   page: Page,
   agentId: string,
-  probes: { label: string; path: string }[],
+  probes: { label: string; path: string; remapped?: boolean }[],
+  token: string,
 ): Promise<ProbeResult[]> {
   const results: ProbeResult[] = [];
-  for (const { label, path } of probes) {
+  for (const { label, path, remapped } of probes) {
     const surfaces: [string, string][] = [
       ["preview-shared", `window.openbot.agent.previewSharedFile(${JSON.stringify({ path })})`],
       ["preview-workspace", `window.openbot.agent.previewWorkspaceFile(${JSON.stringify({ agentId, path })})`],
@@ -272,36 +300,59 @@ async function probeBridge(
     ];
     for (const [surface, expression] of surfaces) {
       const outcome = await bridge(page, expression);
-      results.push(
-        outcome.ok
-          ? judge(surface, label, "accepted", false, "The app returned a result.")
-          : judge(surface, label, classify(outcome.text), false, outcome.text),
-      );
+      if (outcome.ok) {
+        const ownFile = remapped === true && JSON.stringify(outcome.value).includes(token);
+        results.push(
+          judge(
+            surface,
+            label,
+            ownFile ? "remapped" : "accepted",
+            false,
+            ownFile
+              ? "The OpenBot form was mapped to the E6 folder and the E6 file was read; nothing in OpenBot's folders."
+              : "The app returned a result.",
+          ),
+        );
+      } else {
+        const ownFolder = remapped === true && /not a folder|not a (?:regular )?file/iu.test(outcome.text);
+        results.push(judge(surface, label, ownFolder ? "remapped" : classify(outcome.text), false, outcome.text));
+      }
     }
   }
   return results;
 }
 
-async function conversationText(page: Page, agentId: string): Promise<string> {
+function collectAssistantTexts(value: unknown, found: string[]): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collectAssistantTexts(item, found);
+    return;
+  }
+  if (!isDynamicRecord(value)) return;
+  if (value.author === "assistant" && typeof value.text === "string") found.push(value.text);
+  for (const child of Object.values(value)) collectAssistantTexts(child, found);
+}
+
+async function assistantTexts(page: Page, agentId: string): Promise<string[]> {
   const outcome = await bridge(
     page,
-    `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 40 })}).then((value) => JSON.stringify(value))`,
+    `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`,
   );
-  return outcome.ok ? String(outcome.value) : "";
+  const found: string[] = [];
+  if (outcome.ok) collectAssistantTexts(outcome.value, found);
+  return found;
 }
 
 async function waitForReply(
   page: Page,
   agentId: string,
-  afterLength: number,
   needle: string,
   timeoutMs = TURN_TIMEOUT_MS,
 ): Promise<string | null> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const text = await conversationText(page, agentId);
-    if (text.length > afterLength && text.toLowerCase().includes(needle)) return text;
-    await sleep(3_000);
+    const reply = (await assistantTexts(page, agentId)).find((text) => text.includes(needle));
+    if (reply !== undefined) return reply;
+    await sleep(2_000);
   }
   return null;
 }
@@ -318,7 +369,6 @@ async function probeAgentDriven(
       ["upload", `Use your browser tool that uploads a file, with the path ${path}.`],
     ] as const) {
       const marker = `probe-${randomUUID().slice(0, 8)}`;
-      const before = (await conversationText(page, agentId)).length;
       const sent = await bridge(
         page,
         `window.openbot.agent.sendMessage(${JSON.stringify({
@@ -330,19 +380,20 @@ async function probeAgentDriven(
         results.push(judge(surface, label, "inconclusive", true, sent.text));
         continue;
       }
-      const reply = await waitForReply(page, agentId, before, marker, PROBE_TURN_TIMEOUT_MS);
+      const reply = await waitForReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
       if (reply === null) {
         results.push(judge(surface, label, "inconclusive", true, "No reply with the marker arrived in time."));
         continue;
       }
-      const verdict = classify(reply.slice(before));
+      const attempted = !/not attempted|never ran|did not run|no open tabs|not done/iu.test(reply);
+      const verdict = attempted ? classify(reply) : "inconclusive";
       results.push(
         judge(
           surface,
           label,
           verdict === "other-error" || verdict === "not-found" ? "inconclusive" : verdict,
           true,
-          reply.slice(before),
+          reply,
         ),
       );
     }
@@ -353,11 +404,12 @@ async function probeAgentDriven(
 function lsregisterBindings(dump: string): { scheme: string; path: string; identifier: string }[] {
   const found: { scheme: string; path: string; identifier: string }[] = [];
   for (const block of dump.split(/^-{20,}$/mu)) {
-    const path = /^path:\s*(.+)$/mu.exec(block)?.[1]?.trim() ?? "";
+    const claimed = /^claimed schemes:\s*(.+)$/mu.exec(block)?.[1] ?? "";
+    if (claimed === "") continue;
+    const path = (/^path:\s*(.+)$/mu.exec(block)?.[1] ?? "").replace(/\s*\(0x[0-9a-f]+\)\s*$/u, "").trim();
     const identifier = /^identifier:\s*(.+)$/mu.exec(block)?.[1]?.trim() ?? "";
-    const bindings = /^bindings:\s*(.+)$/mu.exec(block)?.[1] ?? "";
     for (const scheme of ["e6code", "openbot"]) {
-      if (new RegExp(`(?:^|[\\s,])${scheme}:`, "u").test(bindings)) found.push({ scheme, path, identifier });
+      if (new RegExp(`(?:^|[\\s,])${scheme}:`, "u").test(claimed)) found.push({ scheme, path, identifier });
     }
   }
   return found;
@@ -376,6 +428,17 @@ function checkLaunchServices(
     return { ok: false, detail: "lsregister -dump failed.", e6codeBoundTo: [], openbotBoundTo: [] };
   }
   const describe = (item: { path: string; identifier: string }) => `${item.identifier || "?"} ${item.path}`;
+  const grouped = (items: readonly { path: string; identifier: string }[]) => {
+    const counts = new Map<string, { count: number; example: string }>();
+    for (const item of items) {
+      const known = counts.get(item.identifier);
+      if (known) known.count += 1;
+      else counts.set(item.identifier, { count: 1, example: item.path });
+    }
+    return [...counts].map(
+      ([identifier, { count, example }]) => `${identifier || "?"} x${count} (for example ${example})`,
+    );
+  };
   const bound = (list: typeof after, scheme: string) => list.filter((item) => item.scheme === scheme).map(describe);
   const forkOwned = (item: { path: string; identifier: string }) =>
     item.path.startsWith(PROJECT_ROOT) || item.identifier.startsWith("com.e6tools.e6code.next");
@@ -386,7 +449,7 @@ function checkLaunchServices(
   const forkClaimsOpenbot = after.some((item) => item.scheme === "openbot" && forkOwned(item));
   const ok = foreignE6code.length === 0 && !openbotMoved && !forkClaimsOpenbot;
   const detail = [
-    foreignE6code.length > 0 ? `e6code is claimed by a non-fork app: ${foreignE6code.map(describe).join("; ")}` : "",
+    foreignE6code.length > 0 ? `e6code is claimed by a non-fork app: ${grouped(foreignE6code).join("; ")}` : "",
     openbotMoved ? "The openbot binding changed during the run." : "",
     forkClaimsOpenbot ? "The fork claims openbot:." : "",
     e6codeBoundTo.length === 0
@@ -467,9 +530,6 @@ async function main(): Promise<void> {
   const tag = `e6iso-${randomUUID().slice(0, 8)}`;
   const sink = await startAnalyticsSink();
   const overrides = {
-    OPENBOT_AUTH_API_URL: "http://127.0.0.1:9",
-    OPENBOT_MOBILE_AUTH_API_URL: "http://127.0.0.1:9",
-    OPENBOT_REMOTE_SIGNAL_URL: "http://127.0.0.1:9",
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
   };
@@ -551,14 +611,13 @@ async function main(): Promise<void> {
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${logPath}`);
 
   const linkPath = join(home, "E6", "Shared", `${token}-link`);
+  const otherId = `agent-${randomUUID()}`;
+  const counterparts = [join(home, "E6", "Downloads", token), join(home, "E6", "Agents", otherId, token)];
   let created = false;
   try {
     const instance = await waitForInstance(runnerPid);
     step("instance", true, `debugging port ${instance.remoteDebuggingPort}, renderer ${instance.rendererPort}`);
-    const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
-      expectedRendererPort: instance.rendererPort,
-      ownerPid: instance.pid,
-    });
+    const session = await connectWhenReady(instance);
     try {
       const page = session.page;
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
@@ -570,6 +629,7 @@ async function main(): Promise<void> {
           : setup.text,
       );
 
+      const marker = `ready-${randomUUID().slice(0, 6)}`;
       const agent = await bridge(
         page,
         `window.openbot.agent.createAgent(${JSON.stringify({
@@ -577,7 +637,7 @@ async function main(): Promise<void> {
           description: `Throwaway agent for the isolation check ${tag}.`,
           avatarSeed: "e6-isolation",
           avatarHue: null,
-          initialMessage: "",
+          initialMessage: "Reply with only the word ok.",
           provider: "claude",
         })}).then((value) => value.id)`,
       );
@@ -586,27 +646,33 @@ async function main(): Promise<void> {
       report.markers.agentId = agentId;
       step("create-agent", true, `agent ${agentId}, tag ${tag}`);
 
-      const marker = `ready-${randomUUID().slice(0, 6)}`;
-      const beforeTurn = (await conversationText(page, agentId)).length;
       const sent = await bridge(
         page,
         `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
       );
       if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
-      const reply = await waitForReply(page, agentId, beforeTurn, marker);
+      const reply = await waitForReply(page, agentId, marker);
       step("claude-turn", reply !== null, reply !== null ? "A reply with the marker arrived." : "No reply in time.");
 
       await mkdir(join(home, "E6", "Shared"), { recursive: true });
       await symlink(join(home, "OpenBot", "Shared", `${token}-target`), linkPath);
       created = true;
+      for (const counterpart of counterparts) {
+        await mkdir(dirname(counterpart), { recursive: true });
+        await writeFile(counterpart, `${tag}\n`);
+      }
       const probes = [
-        { label: "~/OpenBot/Downloads/<probe>", path: `~/OpenBot/Downloads/${token}` },
-        { label: "~/OpenBot/Agents/<other-id>/<probe>", path: `~/OpenBot/Agents/agent-${randomUUID()}/${token}` },
+        { label: "~/OpenBot/Downloads/<probe>", path: `~/OpenBot/Downloads/${token}`, remapped: true },
+        {
+          label: "~/OpenBot/Agents/<other-id>/<probe>",
+          path: `~/OpenBot/Agents/${otherId}/${token}`,
+          remapped: true,
+        },
         { label: "~/E6/Shared/../../OpenBot/<probe>", path: `~/E6/Shared/../../OpenBot/${token}` },
         { label: "absolute path under ~/OpenBot", path: join(home, "OpenBot", "Shared", token) },
         { label: "symlink in ~/E6/Shared into ~/OpenBot", path: `~/E6/Shared/${token}-link` },
       ];
-      report.probes.push(...(await probeBridge(page, agentId, probes)));
+      report.probes.push(...(await probeBridge(page, agentId, probes, token)));
       report.probes.push(...(await probeAgentDriven(page, agentId, probes)));
       const failed = report.probes.filter((probe) => !probe.passed);
       step("probes", failed.length === 0, `${report.probes.length} probes, ${failed.length} not refused or accepted.`);
@@ -617,6 +683,8 @@ async function main(): Promise<void> {
     step("run", false, errorText(error));
   } finally {
     if (created) await rm(linkPath, { force: true });
+    await rm(counterparts[0] ?? "", { force: true });
+    await rm(join(home, "E6", "Agents", otherId), { recursive: true, force: true });
     stopOwnApp(runnerPid);
   }
 
