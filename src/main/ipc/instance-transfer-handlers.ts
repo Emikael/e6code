@@ -33,7 +33,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import { openExclusivePartFile } from "../../backend/exclusive-part-file";
+import { createStagingFile } from "../../backend/exclusive-part-file";
 import { showOpenDialogGuarded, showSaveDialogGuarded } from "../guarded-dialog";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
@@ -126,17 +126,16 @@ export function instanceTransferIpcHandlers({
     const { agentIds, includeFiles, includeSettings } = input;
     const v1 = { agentIds, includeFiles, includeSettings };
     const bytes = await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, v1));
-    const part = `${path}.part`;
+    const staged = await createStagingFile(path);
     try {
-      const handle = await openExclusivePartFile(part);
       try {
-        await handle.writeFile(bytes);
+        await staged.handle.writeFile(bytes);
       } finally {
-        await handle.close();
+        await staged.handle.close();
       }
-      await rename(part, path);
+      await rename(staged.path, path);
     } catch (error) {
-      await rm(part, { force: true });
+      await rm(staged.path, { force: true });
       throw error;
     }
     lastExport = path;

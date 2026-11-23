@@ -438,6 +438,7 @@ const collectFiles = Effect.fn("HostedSite.collectFiles")(function* (
   let total = 0;
   function visit(directory: string): Effect.Effect<void, HostedSiteFailure> {
     return Effect.gen(function* () {
+      yield* siteIO(() => assertNotInstalledOpenBotPath(directory));
       const canonicalDirectory = yield* siteIO(() => realpath(directory));
       if (!isInside(root, canonicalDirectory))
         return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.directoryOutsideRoot")) });
@@ -445,6 +446,7 @@ const collectFiles = Effect.fn("HostedSite.collectFiles")(function* (
       entries.sort((left, right) => left.name.localeCompare(right.name));
       for (const entry of entries) {
         const absolute = join(directory, entry.name);
+        yield* siteIO(() => assertNotInstalledOpenBotPath(absolute));
         const stats = yield* siteIO(() => lstat(absolute));
         if (stats.isSymbolicLink())
           return yield* new HostedSiteFailure({

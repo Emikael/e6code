@@ -81,7 +81,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@openbot/team-client/instance-transfer-copy";
 import { Cause, Deferred, Effect, Exit, Result } from "effect";
 import { Zip, ZipPassThrough, zipSync } from "fflate";
-import { openExclusivePartFile } from "../backend/exclusive-part-file";
+import { createStagingFile } from "../backend/exclusive-part-file";
 import { isMissingFileError } from "../backend/file-errors";
 import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
@@ -2063,10 +2063,12 @@ const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   path: string,
   entries: ReadonlyArray<ZipEntry>,
 ): Effect.fn.Return<number, ArchiveOperationError> {
-  const part = `${path}.part`;
+  const staging: { path: string | null } = { path: null };
   return yield* archiveCall(async () => {
     let gone = 0;
-    const handle = await openExclusivePartFile(part);
+    const created = await createStagingFile(path);
+    staging.path = created.path;
+    const handle = created.handle;
     try {
       let pending = Promise.resolve();
       let error: unknown = null;
@@ -2099,9 +2101,14 @@ const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
     } finally {
       await handle.close();
     }
-    await rename(part, path);
+    await rename(created.path, path);
     return gone;
-  }).pipe(Effect.tapError(() => archiveCall(() => rm(part, { force: true })).pipe(Effect.ignore)));
+  }).pipe(
+    Effect.tapError(() => {
+      const owned = staging.path;
+      return owned === null ? Effect.void : archiveCall(() => rm(owned, { force: true })).pipe(Effect.ignore);
+    }),
+  );
 });
 
 function afterImport(effect: Effect.Effect<unknown, unknown>, skipped: () => void): Effect.Effect<void> {

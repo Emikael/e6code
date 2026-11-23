@@ -1,9 +1,18 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { authorizedRealPath, isInstalledOpenBotPath, isInstalledOpenBotPathSync } from "./app-home-folder";
-import { openExclusivePartFile } from "./exclusive-part-file";
+import { createStagingFile } from "./exclusive-part-file";
 import { isSharedPathReference, sharedPathFromInput, workspacePathFromInput } from "./workspace-paths";
 
 describe("installed OpenBot guard", () => {
@@ -106,47 +115,54 @@ describe("workspace path aliases", () => {
   });
 });
 
-describe("exclusive part files", () => {
+describe("staging files", () => {
   let folder = "";
+  let previousHome: string | undefined;
 
   beforeEach(() => {
     folder = realpathSync(mkdtempSync(join(tmpdir(), "e6-part-")));
+    previousHome = process.env.HOME;
   });
 
   afterEach(() => {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
     rmSync(folder, { recursive: true, force: true });
   });
 
-  it("creates a new part file and replaces a stale plain file", async () => {
-    const part = join(folder, "export.zip.part");
-    const first = await openExclusivePartFile(part);
-    await first.writeFile("one");
-    await first.close();
-    const second = await openExclusivePartFile(part);
-    await second.writeFile("two");
-    await second.close();
-    expect(readFileSync(part, "utf8")).toBe("two");
+  it("creates its own unique staging file next to the destination", async () => {
+    const destination = join(folder, "export.zip");
+    const first = await createStagingFile(destination);
+    const second = await createStagingFile(destination);
+    await first.handle.close();
+    await second.handle.close();
+    expect(first.path).not.toBe(second.path);
+    expect(first.path).toMatch(/export\.zip\.[0-9a-f]{8}\.part$/u);
+    expect(readdirSync(folder).sort()).toEqual([basename(first.path), basename(second.path)].sort());
   });
 
-  it("fails on a link instead of writing through it", async () => {
+  it("leaves an existing part file or link alone", async () => {
+    const destination = join(folder, "export.zip");
     const target = join(folder, "target.txt");
     writeFileSync(target, "keep");
-    const part = join(folder, "export.zip.part");
-    symlinkSync(target, part);
-    await expect(openExclusivePartFile(part)).rejects.toThrow(/not a plain file/u);
+    writeFileSync(`${destination}.part`, "old export");
+    symlinkSync(target, join(folder, "export.zip.link.part"));
+    const staged = await createStagingFile(destination);
+    await staged.handle.writeFile("new");
+    await staged.handle.close();
+    expect(readFileSync(`${destination}.part`, "utf8")).toBe("old export");
     expect(readFileSync(target, "utf8")).toBe("keep");
+    expect(readFileSync(staged.path, "utf8")).toBe("new");
   });
 
-  it("refuses a part file inside OpenBot's folders before it opens anything", async () => {
+  it("refuses a destination inside OpenBot's folders and creates nothing", async () => {
     const home = join(folder, "home");
+    mkdirSync(join(home, "OpenBot"), { recursive: true });
     process.env.HOME = home;
-    try {
-      await expect(openExclusivePartFile(join(home, "OpenBot", "export.zip.part"))).rejects.toThrow(
-        /installed OpenBot's folders/u,
-      );
-    } finally {
-      delete process.env.HOME;
-    }
+    await expect(createStagingFile(join(home, "OpenBot", "export.zip"))).rejects.toThrow(
+      /installed OpenBot's folders/u,
+    );
+    expect(readdirSync(join(home, "OpenBot"))).toEqual([]);
   });
 });
 

@@ -193,6 +193,21 @@ async function namesIn(base: string): Promise<string[]> {
   }
 }
 
+const baseListings = new Map<string, { at: number; bases: Map<string, string> }>();
+
+async function realBases(environment: InstalledOpenBotEnvironment): Promise<Map<string, string>> {
+  const key = listingKey(environment);
+  const cached = baseListings.get(key);
+  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.bases;
+  const bases = new Map(
+    await Promise.all(
+      installedOpenBotLocations(environment).map(async (entry) => [entry.base, await realPath(entry.base)] as const),
+    ),
+  );
+  baseListings.set(key, { at: Date.now(), bases });
+  return bases;
+}
+
 async function realRoots(environment: InstalledOpenBotEnvironment): Promise<string[]> {
   const key = listingKey(environment);
   const cached = rootListings.get(key);
@@ -239,11 +254,7 @@ export async function isInstalledOpenBotPath(
   environment: InstalledOpenBotEnvironment = currentEnvironment(),
 ): Promise<boolean> {
   const targets = [resolve(path), await realPath(path)];
-  const bases = new Map(
-    await Promise.all(
-      installedOpenBotLocations(environment).map(async (entry) => [entry.base, await realPath(entry.base)] as const),
-    ),
-  );
+  const bases = await realBases(environment);
   if (namedUnderProtectedBase(environment, targets, (base) => [base, bases.get(base) ?? base])) return true;
   const roots = await realRoots(environment);
   return roots.some((root) => targets.some((target) => insideOrEqual(root, target, environment.platform)));

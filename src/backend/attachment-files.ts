@@ -25,6 +25,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
+import { authorizedRealPath } from "./app-home-folder";
 import { isHeldTargetError } from "./atomic-json-file";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure, attachmentSync } from "./attachment-effects";
 import { sha256File } from "./file-hash";
@@ -644,7 +645,7 @@ function manifestAttachment(attachment: StoredAttachment): TransferManifest["att
 const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
   sourcePath: string,
 ): Effect.fn.Return<{ path: string; size: number }, AttachmentOperationError> {
-  const path = yield* attachmentCall(() => realpath(sourcePath));
+  const path = yield* attachmentCall(() => authorizedRealPath(sourcePath));
   const metadata = yield* attachmentCall(() => stat(path));
   if (!metadata.isFile())
     return yield* attachmentFailure(
