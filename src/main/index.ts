@@ -317,13 +317,15 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
-for (const folder of ["userData", "sessionData", "logs", "crashDumps"] as const) {
-  const chosen = app.getPath(folder);
-  if (isInstalledOpenBotPathSync(chosen)) {
-    logger.error(new InstalledOpenBotPathRefused(chosen).message);
-    process.exit(1);
-  }
-}
+const refuseInstalledOpenBotFolder = (chosen: string) => {
+  if (!isInstalledOpenBotPathSync(chosen)) return;
+  logger.error(new InstalledOpenBotPathRefused(chosen).message);
+  process.exit(1);
+};
+const userDataFolder = app.getPath("userData");
+refuseInstalledOpenBotFolder(userDataFolder);
+app.setAppLogsPath(join(userDataFolder, "logs"));
+for (const folder of ["sessionData", "logs", "crashDumps"] as const) refuseInstalledOpenBotFolder(app.getPath(folder));
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild

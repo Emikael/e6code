@@ -43,7 +43,7 @@ import { Effect, Schema } from "effect";
 import { app, type BrowserWindow, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
-import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
+import { assertNotInstalledOpenBotPath, authorizedRealPath } from "../../backend/app-home-folder";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
@@ -466,8 +466,7 @@ async function chooseSavePath(
 }
 
 async function readUserFile(path: string): Promise<Buffer> {
-  await assertNotInstalledOpenBotPath(path);
-  return readFile(path);
+  return readFile(await authorizedRealPath(path));
 }
 
 const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function* (

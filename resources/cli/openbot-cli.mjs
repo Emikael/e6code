@@ -118,7 +118,10 @@ async function connection() {
     }
   }
   try {
-    const [url, token] = await Promise.all([readFile(join(dir, "url"), "utf8"), readFile(join(dir, "token"), "utf8")]);
+    const [url, token] = await Promise.all([
+      readFile(realOrResolved(join(dir, "url")), "utf8"),
+      readFile(realOrResolved(join(dir, "token")), "utf8"),
+    ]);
     return { url: url.trim(), token: token.trim() };
   } catch {
     throw new CliError(

@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { isInstalledOpenBotPath, isInstalledOpenBotPathSync } from "./app-home-folder";
+import { authorizedRealPath, isInstalledOpenBotPath, isInstalledOpenBotPathSync } from "./app-home-folder";
+import { openExclusivePartFile } from "./exclusive-part-file";
 import { isSharedPathReference, sharedPathFromInput, workspacePathFromInput } from "./workspace-paths";
 
 describe("installed OpenBot guard", () => {
@@ -102,5 +103,64 @@ describe("workspace path aliases", () => {
   it("keeps a raw absolute path as written for the guard to judge", () => {
     const written = join(root, "OpenBot", "Shared", "x");
     expect(workspacePathFromInput(workspace(), "agent-a", written)).toBe(written);
+  });
+});
+
+describe("exclusive part files", () => {
+  let folder = "";
+
+  beforeEach(() => {
+    folder = realpathSync(mkdtempSync(join(tmpdir(), "e6-part-")));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("creates a new part file and replaces a stale plain file", async () => {
+    const part = join(folder, "export.zip.part");
+    const first = await openExclusivePartFile(part);
+    await first.writeFile("one");
+    await first.close();
+    const second = await openExclusivePartFile(part);
+    await second.writeFile("two");
+    await second.close();
+    expect(readFileSync(part, "utf8")).toBe("two");
+  });
+
+  it("fails on a link instead of writing through it", async () => {
+    const target = join(folder, "target.txt");
+    writeFileSync(target, "keep");
+    const part = join(folder, "export.zip.part");
+    symlinkSync(target, part);
+    await expect(openExclusivePartFile(part)).rejects.toThrow(/not a plain file/u);
+    expect(readFileSync(target, "utf8")).toBe("keep");
+  });
+
+  it("refuses a part file inside OpenBot's folders before it opens anything", async () => {
+    const home = join(folder, "home");
+    process.env.HOME = home;
+    try {
+      await expect(openExclusivePartFile(join(home, "OpenBot", "export.zip.part"))).rejects.toThrow(
+        /installed OpenBot's folders/u,
+      );
+    } finally {
+      delete process.env.HOME;
+    }
+  });
+});
+
+describe("authorized real path", () => {
+  it("returns the real path that the guard checked", async () => {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), "e6-real-")));
+    try {
+      const file = join(folder, "photo.jpg");
+      writeFileSync(file, "x");
+      const link = join(folder, "link.jpg");
+      symlinkSync(file, link);
+      expect(await authorizedRealPath(link)).toBe(file);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

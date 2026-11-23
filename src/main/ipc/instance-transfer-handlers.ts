@@ -32,8 +32,8 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
-import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { openExclusivePartFile } from "../../backend/exclusive-part-file";
 import { showOpenDialogGuarded, showSaveDialogGuarded } from "../guarded-dialog";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
@@ -127,9 +127,13 @@ export function instanceTransferIpcHandlers({
     const v1 = { agentIds, includeFiles, includeSettings };
     const bytes = await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, v1));
     const part = `${path}.part`;
-    await assertNotInstalledOpenBotPath(part);
     try {
-      await writeFile(part, bytes);
+      const handle = await openExclusivePartFile(part);
+      try {
+        await handle.writeFile(bytes);
+      } finally {
+        await handle.close();
+      }
       await rename(part, path);
     } catch (error) {
       await rm(part, { force: true });

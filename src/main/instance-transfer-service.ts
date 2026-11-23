@@ -81,6 +81,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { copyManifestBytes, copyTail, ZIP_TAIL_BYTES, zipDirectory } from "@openbot/team-client/instance-transfer-copy";
 import { Cause, Deferred, Effect, Exit, Result } from "effect";
 import { Zip, ZipPassThrough, zipSync } from "fflate";
+import { openExclusivePartFile } from "../backend/exclusive-part-file";
 import { isMissingFileError } from "../backend/file-errors";
 import { isPathInside } from "../backend/path-containment";
 import type { ImportedRoutineRun } from "../backend/routine-store";
@@ -2065,7 +2066,7 @@ const writeZipEffect = Effect.fn("InstanceTransfer.writeZip")(function* (
   const part = `${path}.part`;
   return yield* archiveCall(async () => {
     let gone = 0;
-    const handle = await open(part, "w");
+    const handle = await openExclusivePartFile(part);
     try {
       let pending = Promise.resolve();
       let error: unknown = null;

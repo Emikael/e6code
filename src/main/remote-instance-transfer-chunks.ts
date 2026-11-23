@@ -16,6 +16,7 @@ import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol
 import { sourceText } from "@openbot/i18n/source";
 import { decodeInstanceTransferExportState, fullCopyExportBody } from "@openbot/team-client/team-api-requests";
 import { Effect, Schedule } from "effect";
+import { openExclusivePartFile } from "../backend/exclusive-part-file";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
 import { readFully, sha256Hex, writeFully } from "./instance-transfer-chunks";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
@@ -193,7 +194,7 @@ export const downloadTransferInParts = Effect.fn("RemoteInstanceTransfer.downloa
   });
   const part = `${destination}.part`;
   yield* Effect.gen(function* () {
-    const handle = yield* archiveCall(() => open(part, "w"));
+    const handle = yield* archiveCall(() => openExclusivePartFile(part));
     yield* Effect.gen(function* () {
       const whole = createHash("sha256");
       for (const [index, expected] of file.chunks.entries()) {

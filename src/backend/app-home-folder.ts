@@ -162,7 +162,16 @@ interface RootListing {
 const rootListings = new Map<string, RootListing>();
 
 function listingKey(environment: InstalledOpenBotEnvironment): string {
-  return JSON.stringify([environment.home, environment.platform, environment.env.XDG_CONFIG_HOME]);
+  const { env } = environment;
+  return JSON.stringify([
+    environment.home,
+    environment.platform,
+    env.XDG_CONFIG_HOME,
+    env.XDG_CACHE_HOME,
+    env.XDG_DATA_HOME,
+    env.APPDATA,
+    env.LOCALAPPDATA,
+  ]);
 }
 
 function installedRoots(environment: InstalledOpenBotEnvironment, listing: string[][]): string[] {
@@ -249,6 +258,11 @@ export function isInstalledOpenBotPathSync(
   return realRootsSync(environment).some((root) =>
     targets.some((target) => insideOrEqual(root, target, environment.platform)),
   );
+}
+
+export async function authorizedRealPath(path: string): Promise<string> {
+  await assertNotInstalledOpenBotPath(path);
+  return realPath(path);
 }
 
 export async function assertNotInstalledOpenBotPath(path: string): Promise<void> {
