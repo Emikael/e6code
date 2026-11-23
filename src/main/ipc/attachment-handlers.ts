@@ -40,14 +40,16 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
+import { app, type BrowserWindow, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
 import { filePreviewPages } from "../file-preview-pages";
+import { showOpenDialogGuarded, showSaveDialogGuarded } from "../guarded-dialog";
 import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
@@ -193,9 +195,7 @@ export function attachmentIpcHandlers({
             },
           ];
         }
-        const result = mainWindow
-          ? await dialog.showOpenDialog(mainWindow, options)
-          : await dialog.showOpenDialog(options);
+        const result = await showOpenDialogGuarded(mainWindow, options);
         if (result.canceled) return [];
         return routeToServer(serverId, {
           local: () => runCauseEffect(service.prepareAttachments(result.filePaths)),
@@ -437,6 +437,7 @@ async function saveInDownloads(name: string, write: (path: string) => Promise<vo
   const extension = extname(safeName);
   const stem = safeName.slice(0, safeName.length - extension.length);
   const folder = app.getPath("downloads");
+  await assertNotInstalledOpenBotPath(folder);
   for (let attempt = 1; ; attempt++) {
     const path = join(folder, attempt === 1 ? safeName : `${stem} (${attempt})${extension}`);
     try {
@@ -461,10 +462,13 @@ async function chooseSavePath(
     showsTagField: false,
   };
   const result =
-    mainWindow && !mainWindow.isDestroyed()
-      ? await dialog.showSaveDialog(mainWindow, options)
-      : await dialog.showSaveDialog(options);
+    await showSaveDialogGuarded(mainWindow && !mainWindow.isDestroyed() ? mainWindow : null, options);
   return result.canceled ? undefined : result.filePath || undefined;
+}
+
+async function readUserFile(path: string): Promise<Buffer> {
+  await assertNotInstalledOpenBotPath(path);
+  return readFile(path);
 }
 
 const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function* (
@@ -485,7 +489,7 @@ const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function*
   const files = yield* Effect.forEach(
     paths,
     (path) =>
-      remoteCall(() => readFile(path)).pipe(
+      remoteCall(() => readUserFile(path)).pipe(
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),
@@ -514,7 +518,7 @@ const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(funct
   const pathFiles = yield* Effect.forEach(
     input.paths,
     (path) =>
-      remoteCall(() => readFile(path)).pipe(
+      remoteCall(() => readUserFile(path)).pipe(
         Effect.map((bytes) => ({
           name: basename(path),
           mimeType: mimeTypeForName(path),

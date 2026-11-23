@@ -91,10 +91,11 @@ import {
   workflowMediaProvidersOf,
 } from "@openbot/team-client/workflow-decoding";
 import type { Effect } from "effect";
-import { app, type BrowserWindow, dialog, type SaveDialogOptions } from "electron";
+import { app, type BrowserWindow, type SaveDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { WorkflowsHandle } from "../../backend/workflows/workflows";
 import type { WorkflowGitHubDirectory } from "../github-rest";
+import { showSaveDialogGuarded } from "../guarded-dialog";
 import type { HostEventsService } from "../host-events-service";
 import { acceptEmpty, decodeWorkflowFoldersSnapshotFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
@@ -195,7 +196,7 @@ export function workflowIpcHandlers({
       filters: [{ name: translate("dialog.filter.workflow"), extensions: ["json"] }],
       showsTagField: false,
     };
-    const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+    const result = await showSaveDialogGuarded(mainWindow, options);
     return result.canceled || !result.filePath ? null : result.filePath;
   }
   async function saveExport(

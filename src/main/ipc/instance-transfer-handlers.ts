@@ -31,9 +31,10 @@ import {
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
+import { app, type BrowserWindow, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
 import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { showOpenDialogGuarded, showSaveDialogGuarded } from "../guarded-dialog";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
 import { downloadTransferInParts, uploadTransferInParts } from "../remote-instance-transfer-chunks";
@@ -79,7 +80,7 @@ export function instanceTransferIpcHandlers({
       filters,
       showsTagField: false,
     };
-    const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options);
+    const result = await showSaveDialogGuarded(mainWindow, options);
     return result.canceled || !result.filePath ? null : result.filePath;
   };
 
@@ -90,11 +91,8 @@ export function instanceTransferIpcHandlers({
       properties: ["openFile"],
       filters,
     };
-    const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    const picked = result.canceled ? undefined : result.filePaths[0];
-    if (!picked) return null;
-    await assertNotInstalledOpenBotPath(picked);
-    return picked;
+    const result = await showOpenDialogGuarded(mainWindow, options);
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   };
 
   const requireRemote = (serverId: string) => {
@@ -129,6 +127,7 @@ export function instanceTransferIpcHandlers({
     const v1 = { agentIds, includeFiles, includeSettings };
     const bytes = await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, v1));
     const part = `${path}.part`;
+    await assertNotInstalledOpenBotPath(part);
     try {
       await writeFile(part, bytes);
       await rename(part, path);

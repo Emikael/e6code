@@ -1,5 +1,5 @@
-import { readlinkSync, realpathSync } from "node:fs";
-import { readlink, realpath } from "node:fs/promises";
+import { readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { readdir, readlink, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME } from "@openbot/contracts/app-folders";
@@ -25,10 +25,14 @@ export interface InstalledOpenBotEnvironment {
   env: NodeJS.ProcessEnv;
 }
 
-const startingWith = (prefix: string) => (name: string) => name.toLowerCase().startsWith(prefix);
-const containing = (part: string) => (name: string) => name.toLowerCase().includes(part);
-const OPENBOT_NAME = startingWith("openbot");
-const OPENBOT_APP_ID = startingWith("app.openbot");
+const HOME_FOLDER = /^openbot$/iu;
+const PROFILE_FOLDER = /^openbot(?: dev(?: test client| host)?(?: (?:\d{4,5}|wt-[0-9a-f]{64}))?)?$/iu;
+const APP_ID_ENTRY = /^app\.openbot\.(?:desktop|host)(?:[.-].+)?$/iu;
+const CACHE_FOLDER = /^(?:openbot|openbot-updater|app\.openbot\.desktop(?:\..+)?)$/iu;
+const LINUX_ENTRY = /^openbot(?:-(?:container|hosted|updater|dev|preview))?(?:\.(?:desktop|png))?$/iu;
+const APP_BUNDLE = /^openbot(?: dev| preview)?\.app$/iu;
+const HOST_COMMAND = /^openbot-host$/iu;
+const ROOT_LISTING_MS = 2_000;
 
 function currentEnvironment(): InstalledOpenBotEnvironment {
   return { home: homedir(), platform: process.platform, env: process.env };
@@ -39,71 +43,70 @@ function absoluteOr(value: string | undefined, fallback: string): string {
   return trimmed && isAbsolute(trimmed) ? trimmed : fallback;
 }
 
+function location(base: string, pattern: RegExp): InstalledOpenBotLocation {
+  return { base, matches: (name) => pattern.test(name) };
+}
+
 export function installedOpenBotLocations(environment: InstalledOpenBotEnvironment): InstalledOpenBotLocation[] {
   const { home, env } = environment;
   const library = join(home, "Library");
-  const configHome = absoluteOr(env.XDG_CONFIG_HOME, join(home, ".config"));
-  const cacheHome = absoluteOr(env.XDG_CACHE_HOME, join(home, ".cache"));
-  const dataHome = absoluteOr(env.XDG_DATA_HOME, join(home, ".local", "share"));
+  const configHomes = new Set([join(home, ".config"), absoluteOr(env.XDG_CONFIG_HOME, join(home, ".config"))]);
+  const cacheHomes = new Set([join(home, ".cache"), absoluteOr(env.XDG_CACHE_HOME, join(home, ".cache"))]);
+  const dataHomes = new Set([
+    join(home, ".local", "share"),
+    absoluteOr(env.XDG_DATA_HOME, join(home, ".local", "share")),
+  ]);
   const locations: InstalledOpenBotLocation[] = [
-    { base: home, matches: (name) => name.toLowerCase() === INSTALLED_OPENBOT_HOME_FOLDER_NAME.toLowerCase() },
-    { base: join(library, "Application Support"), matches: OPENBOT_NAME },
-    { base: join(library, "Caches"), matches: containing("openbot") },
-    { base: join(library, "Logs"), matches: OPENBOT_NAME },
-    { base: join(library, "Preferences"), matches: OPENBOT_APP_ID },
-    { base: join(library, "Saved Application State"), matches: OPENBOT_APP_ID },
-    { base: join(library, "HTTPStorages"), matches: OPENBOT_APP_ID },
-    { base: join(library, "WebKit"), matches: OPENBOT_APP_ID },
-    { base: join(library, "LaunchAgents"), matches: OPENBOT_APP_ID },
-    { base: "/Library/Application Support", matches: OPENBOT_NAME },
-    { base: "/Library/LaunchAgents", matches: OPENBOT_APP_ID },
-    { base: "/Library/LaunchDaemons", matches: OPENBOT_APP_ID },
-    { base: "/Applications", matches: OPENBOT_NAME },
-    { base: join(home, "Applications"), matches: OPENBOT_NAME },
-    { base: "/usr/local/bin", matches: startingWith("openbot-host") },
-    { base: configHome, matches: OPENBOT_NAME },
-    { base: join(configHome, "autostart"), matches: OPENBOT_NAME },
-    { base: cacheHome, matches: OPENBOT_NAME },
-    { base: dataHome, matches: OPENBOT_NAME },
-    { base: join(dataHome, "applications"), matches: OPENBOT_NAME },
-    { base: "/opt", matches: OPENBOT_NAME },
+    location(home, HOME_FOLDER),
+    location(join(library, "Application Support"), PROFILE_FOLDER),
+    location(join(library, "Caches"), CACHE_FOLDER),
+    location(join(library, "Logs"), PROFILE_FOLDER),
+    location(join(library, "Preferences"), APP_ID_ENTRY),
+    location(join(library, "Saved Application State"), APP_ID_ENTRY),
+    location(join(library, "HTTPStorages"), APP_ID_ENTRY),
+    location(join(library, "WebKit"), APP_ID_ENTRY),
+    location(join(library, "LaunchAgents"), APP_ID_ENTRY),
+    location("/Library/Application Support", PROFILE_FOLDER),
+    location("/Library/LaunchAgents", APP_ID_ENTRY),
+    location("/Library/LaunchDaemons", APP_ID_ENTRY),
+    location("/Applications", APP_BUNDLE),
+    location(join(home, "Applications"), APP_BUNDLE),
+    location("/usr/local/bin", HOST_COMMAND),
+    location("/opt", HOME_FOLDER),
   ];
+  for (const base of configHomes) {
+    locations.push(location(base, LINUX_ENTRY), location(join(base, "autostart"), LINUX_ENTRY));
+  }
+  for (const base of cacheHomes) locations.push(location(base, LINUX_ENTRY));
+  for (const base of dataHomes) locations.push(location(base, LINUX_ENTRY), location(join(base, "applications"), LINUX_ENTRY));
   for (const key of ["APPDATA", "LOCALAPPDATA"] as const) {
     const root = env[key]?.trim();
     if (!root) continue;
-    locations.push({ base: root, matches: OPENBOT_NAME });
-    if (key === "LOCALAPPDATA") locations.push({ base: join(root, "Programs"), matches: OPENBOT_NAME });
+    locations.push(location(root, PROFILE_FOLDER));
+    if (key === "LOCALAPPDATA") locations.push(location(join(root, "Programs"), PROFILE_FOLDER));
   }
   return locations;
 }
 
+function folded(path: string, platform: NodeJS.Platform): string {
+  return platform === "darwin" || platform === "win32" ? path.toLowerCase() : path;
+}
+
 function firstNameBelow(base: string, target: string, platform: NodeJS.Platform): string | null {
-  const folded = (path: string) => (platform === "darwin" || platform === "win32" ? path.toLowerCase() : path);
-  const relativePath = relative(folded(resolve(base)), folded(resolve(target)));
+  const relativePath = relative(folded(resolve(base), platform), folded(resolve(target), platform));
   if (relativePath === "" || relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath))
     return null;
   return relativePath.split(sep)[0] ?? null;
 }
 
-function targetIsInside(
-  locations: readonly InstalledOpenBotLocation[],
-  baseVariants: (base: string) => readonly string[],
-  targets: readonly string[],
-  platform: NodeJS.Platform,
-): boolean {
-  return locations.some((location) =>
-    baseVariants(location.base).some((base) =>
-      targets.some((target) => {
-        const name = firstNameBelow(base, target, platform);
-        return name !== null && location.matches(name);
-      }),
-    ),
-  );
+function insideOrEqual(root: string, target: string, platform: NodeJS.Platform): boolean {
+  const relativePath = relative(folded(resolve(root), platform), folded(resolve(target), platform));
+  return relativePath === "" || (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath));
 }
 
 const MAX_LINK_DEPTH = 40;
 
-async function realPathOrNearestParent(path: string, depth = 0): Promise<string> {
+async function realPath(path: string, depth = 0): Promise<string> {
   const start = resolve(path);
   const tail: string[] = [];
   for (let current = start; ; current = dirname(current)) {
@@ -114,8 +117,7 @@ async function realPathOrNearestParent(path: string, depth = 0): Promise<string>
       if (error.code === "ENOENT" && depth < MAX_LINK_DEPTH) {
         const target = await readlink(current).catch(() => null);
         if (target !== null) {
-          const followed = await realPathOrNearestParent(resolve(dirname(current), target), depth + 1);
-          return join(followed, ...[...tail].reverse());
+          return join(await realPath(resolve(dirname(current), target), depth + 1), ...[...tail].reverse());
         }
       }
       if (dirname(current) === current) return start;
@@ -124,7 +126,7 @@ async function realPathOrNearestParent(path: string, depth = 0): Promise<string>
   }
 }
 
-function realPathOrNearestParentSync(path: string, depth = 0): string {
+function realPathSync(path: string, depth = 0): string {
   const start = resolve(path);
   const tail: string[] = [];
   for (let current = start; ; current = dirname(current)) {
@@ -140,8 +142,7 @@ function realPathOrNearestParentSync(path: string, depth = 0): string {
           target = null;
         }
         if (target !== null) {
-          const followed = realPathOrNearestParentSync(resolve(dirname(current), target), depth + 1);
-          return join(followed, ...[...tail].reverse());
+          return join(realPathSync(resolve(dirname(current), target), depth + 1), ...[...tail].reverse());
         }
       }
       if (dirname(current) === current) return start;
@@ -150,27 +151,95 @@ function realPathOrNearestParentSync(path: string, depth = 0): string {
   }
 }
 
+interface RootListing {
+  at: number;
+  roots: string[];
+}
+
+const rootListings = new Map<string, RootListing>();
+
+function listingKey(environment: InstalledOpenBotEnvironment): string {
+  return JSON.stringify([environment.home, environment.platform, environment.env.XDG_CONFIG_HOME]);
+}
+
+function installedRoots(environment: InstalledOpenBotEnvironment, listing: string[][]): string[] {
+  const locations = installedOpenBotLocations(environment);
+  const roots: string[] = [];
+  for (const [index, names] of listing.entries()) {
+    const found = locations[index];
+    if (!found) continue;
+    for (const name of names) if (found.matches(name)) roots.push(join(found.base, name));
+  }
+  return roots;
+}
+
+async function realRoots(environment: InstalledOpenBotEnvironment): Promise<string[]> {
+  const key = listingKey(environment);
+  const cached = rootListings.get(key);
+  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.roots;
+  const listing = await Promise.all(
+    installedOpenBotLocations(environment).map((entry) => readdir(entry.base).catch(() => [] as string[])),
+  );
+  const roots = await Promise.all(installedRoots(environment, listing).map((root) => realPath(root)));
+  rootListings.set(key, { at: Date.now(), roots });
+  return roots;
+}
+
+function realRootsSync(environment: InstalledOpenBotEnvironment): string[] {
+  const key = listingKey(environment);
+  const cached = rootListings.get(key);
+  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.roots;
+  const listing = installedOpenBotLocations(environment).map((entry) => {
+    try {
+      return readdirSync(entry.base);
+    } catch {
+      return [];
+    }
+  });
+  const roots = installedRoots(environment, listing).map((root) => realPathSync(root));
+  rootListings.set(key, { at: Date.now(), roots });
+  return roots;
+}
+
+function namedUnderProtectedBase(
+  environment: InstalledOpenBotEnvironment,
+  targets: readonly string[],
+  baseVariants: (base: string) => readonly string[],
+): boolean {
+  return installedOpenBotLocations(environment).some((entry) =>
+    baseVariants(entry.base).some((base) =>
+      targets.some((target) => {
+        const name = firstNameBelow(base, target, environment.platform);
+        return name !== null && entry.matches(name);
+      }),
+    ),
+  );
+}
+
 export async function isInstalledOpenBotPath(
   path: string,
   environment: InstalledOpenBotEnvironment = currentEnvironment(),
 ): Promise<boolean> {
-  const locations = installedOpenBotLocations(environment);
-  const realBases = new Map(
+  const targets = [resolve(path), await realPath(path)];
+  const bases = new Map(
     await Promise.all(
-      locations.map(async (location) => [location.base, await realPathOrNearestParent(location.base)] as const),
+      installedOpenBotLocations(environment).map(async (entry) => [entry.base, await realPath(entry.base)] as const),
     ),
   );
-  const targets = [resolve(path), await realPathOrNearestParent(path)];
-  return targetIsInside(locations, (base) => [base, realBases.get(base) ?? base], targets, environment.platform);
+  if (namedUnderProtectedBase(environment, targets, (base) => [base, bases.get(base) ?? base])) return true;
+  const roots = await realRoots(environment);
+  return roots.some((root) => targets.some((target) => insideOrEqual(root, target, environment.platform)));
 }
 
 export function isInstalledOpenBotPathSync(
   path: string,
   environment: InstalledOpenBotEnvironment = currentEnvironment(),
 ): boolean {
-  const locations = installedOpenBotLocations(environment);
-  const targets = [resolve(path), realPathOrNearestParentSync(path)];
-  return targetIsInside(locations, (base) => [base, realPathOrNearestParentSync(base)], targets, environment.platform);
+  const targets = [resolve(path), realPathSync(path)];
+  if (namedUnderProtectedBase(environment, targets, (base) => [base, realPathSync(base)])) return true;
+  return realRootsSync(environment).some((root) =>
+    targets.some((target) => insideOrEqual(root, target, environment.platform)),
+  );
 }
 
 export async function assertNotInstalledOpenBotPath(path: string): Promise<void> {

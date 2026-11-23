@@ -285,6 +285,10 @@
       "plugins": ["./tools/biome/anti-slop/rules/no-raw-sqlite-transaction.grit"]
     },
     {
+      "includes": ["src/backend/**", "src/main/**", "!src/main/guarded-dialog.ts"],
+      "plugins": ["./tools/biome/anti-slop/rules/no-direct-dialog.grit"]
+    },
+    {
       "includes": ["**/*.stories.ts", "**/*.stories.tsx"],
       "plugins": ["./tools/ui-foundation/no-story-play.grit"]
     },

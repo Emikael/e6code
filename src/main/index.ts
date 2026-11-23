@@ -304,12 +304,7 @@ if (developmentRemoteDebuggingPort) {
 if (configureLinuxPasswordStore())
   logger.info(`No Chromium keyring for "${process.env.XDG_CURRENT_DESKTOP ?? ""}"; using gnome-libsecret.`);
 if (commandLineUserDataDirectory) {
-  const requestedUserData = resolve(commandLineUserDataDirectory);
-  if (isInstalledOpenBotPathSync(requestedUserData)) {
-    logger.error(new InstalledOpenBotPathRefused(requestedUserData).message);
-    process.exit(1);
-  }
-  app.setPath("userData", requestedUserData);
+  app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (!app.isPackaged) {
   app.setPath(
     "userData",
@@ -321,6 +316,13 @@ if (commandLineUserDataDirectory) {
       ),
     ),
   );
+}
+for (const folder of ["userData", "sessionData", "logs", "crashDumps"] as const) {
+  const chosen = app.getPath(folder);
+  if (isInstalledOpenBotPathSync(chosen)) {
+    logger.error(new InstalledOpenBotPathRefused(chosen).message);
+    process.exit(1);
+  }
 }
 app.setName("OpenBot");
 const systemTimezone =

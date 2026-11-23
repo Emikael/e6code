@@ -24,10 +24,10 @@ import {
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions } from "electron";
-import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
+import { app, type BrowserWindow, type OpenDialogOptions, type SaveDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentImportService } from "../agent-import-service";
+import { showOpenDialogGuarded, showSaveDialogGuarded } from "../guarded-dialog";
 import { hermesRoot, profileRoot } from "../hermes-import-reader";
 import type { HermesImportService } from "../hermes-import-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
@@ -63,11 +63,8 @@ export function agentImportIpcHandlers({
       properties: ["openFile"],
       filters: [{ name: translate("dialog.filter.agentExports"), extensions: ["zip"] }],
     };
-    const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    const picked = result.canceled ? undefined : result.filePaths[0];
-    if (!picked) return null;
-    await assertNotInstalledOpenBotPath(picked);
-    return picked;
+    const result = await showOpenDialogGuarded(mainWindow, options);
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   };
 
   const chooseHermesFolder = async (): Promise<string | null> => {
@@ -77,11 +74,8 @@ export function agentImportIpcHandlers({
       defaultPath: hermesRoot(),
       properties: ["openDirectory", "showHiddenFiles"],
     };
-    const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    const picked = result.canceled ? undefined : result.filePaths[0];
-    if (!picked) return null;
-    await assertNotInstalledOpenBotPath(picked);
-    return picked;
+    const result = await showOpenDialogGuarded(mainWindow, options);
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   };
 
   const requireRemoteImport = (serverId: string) => {
@@ -156,9 +150,7 @@ export function agentImportIpcHandlers({
           defaultPath: join(app.getPath("downloads"), "SKILL.md"),
           filters: [{ name: "Markdown", extensions: ["md"] }],
         };
-        const result = mainWindow
-          ? await dialog.showSaveDialog(mainWindow, options)
-          : await dialog.showSaveDialog(options);
+        const result = await showSaveDialogGuarded(mainWindow, options);
         if (result.canceled || !result.filePath) return { saved: false };
         await copyFile(join(exportSkillDirectory, source, "SKILL.md"), result.filePath);
         return { saved: true };

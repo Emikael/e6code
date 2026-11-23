@@ -249,6 +249,7 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
   const targetProfile = resolve(appDataRoot, developmentUserDataName("app", options.instanceId ?? null));
   if (dirname(targetProfile) !== appDataRoot) throw new Error(`Unsafe OpenBot dev profile path: ${targetProfile}`);
 
+  await refuseUnsafeProfile(appDataRoot, targetProfile);
   const profileActive = await isDevelopmentProfileActive(targetProfile);
   const agentModel = options.agentModel ?? (await seededAgentModel(appDataRoot));
   const scale = options.scale ?? NO_SCALE;
@@ -291,10 +292,16 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
   return summary;
 }
 
+async function refuseUnsafeProfile(appDataRoot: string, profilePath: string): Promise<void> {
+  await refuseSymbolicLinkOnPath(appDataRoot, profilePath);
+  await assertNotInstalledOpenBotPath(profilePath);
+}
+
 export async function isDevelopmentProfileActive(
   profilePath: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<boolean> {
+  await refuseUnsafeProfile(dirname(profilePath), profilePath);
   if (platform === "win32") {
     try {
       await lstat(join(profilePath, "lockfile"));

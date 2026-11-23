@@ -1,6 +1,7 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { appHomeAlias } from "@openbot/contracts/app-folders";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentSummary,
@@ -36,12 +37,8 @@ function withoutSlashBeforeDrive(path: string): string {
   return process.platform === "win32" && /^[/\\][A-Za-z]:[/\\]/u.test(path) ? path.slice(1) : path;
 }
 
-const OPENBOT_HOME_ALIAS = /^(?:(?:~|\$HOME|\$\{HOME\})\/)?openbot(?=\/|$)/iu;
 const SHARED_ALIASES = [`~/${APP_HOME_FOLDER_NAME}/Shared/`, `${APP_HOME_FOLDER_NAME}/Shared/`, "Shared/"];
-
-function appHomeAlias(normalized: string): string {
-  return normalized.replace(OPENBOT_HOME_ALIAS, `~/${APP_HOME_FOLDER_NAME}`);
-}
+const HOME_ROOT_PREFIXES = [`~/${APP_HOME_FOLDER_NAME}/`, `${APP_HOME_FOLDER_NAME}/`];
 
 function confinedUnder(root: string, suffix: string): string {
   const base = resolve(root);
@@ -52,23 +49,36 @@ function confinedUnder(root: string, suffix: string): string {
   return target;
 }
 
+function appHomeRoot(): string {
+  return join(homedir(), APP_HOME_FOLDER_NAME);
+}
+
+function underAppHome(normalized: string): string | null {
+  for (const prefix of HOME_ROOT_PREFIXES) {
+    if (normalized.startsWith(prefix)) return confinedUnder(appHomeRoot(), normalized.slice(prefix.length));
+  }
+  return null;
+}
+
 export function isSharedPathReference(written: string): boolean {
-  const normalized = appHomeAlias(withoutSlashBeforeDrive(written).replaceAll("\\", "/"));
+  const normalized = appHomeAlias(withoutSlashBeforeDrive(written));
   return SHARED_ALIASES.some((prefix) => normalized.startsWith(prefix));
 }
 
 export function sharedPathFromInput(sharedRoot: string, written: string): string {
   const inputPath = withoutSlashBeforeDrive(written);
-  const normalized = appHomeAlias(inputPath.replaceAll("\\", "/"));
+  const normalized = appHomeAlias(inputPath);
   for (const prefix of SHARED_ALIASES) {
     if (normalized.startsWith(prefix)) return confinedUnder(sharedRoot, normalized.slice(prefix.length));
   }
+  const underHome = underAppHome(normalized);
+  if (underHome !== null) return underHome;
   return isAbsolute(inputPath) ? inputPath : join(sharedRoot, normalized);
 }
 
 export function workspacePathFromInput(workspaceRoot: string, agentId: string, inputPath: string): string {
   const decoded = withoutSlashBeforeDrive(decodePath(inputPath.trim()));
-  const normalized = appHomeAlias(decoded.replaceAll("\\", "/"));
+  const normalized = appHomeAlias(decoded);
   const legacyId = legacyAgentId(agentId);
   for (const prefix of [
     `~/${APP_HOME_FOLDER_NAME}/Agents/${agentId}/`,
@@ -78,6 +88,8 @@ export function workspacePathFromInput(workspaceRoot: string, agentId: string, i
   ]) {
     if (normalized.startsWith(prefix)) return confinedUnder(workspaceRoot, normalized.slice(prefix.length));
   }
+  const underHome = underAppHome(normalized);
+  if (underHome !== null) return underHome;
   if (normalized.startsWith("~/")) return join(homedir(), normalized.slice(2));
   return isAbsolute(decoded) ? decoded : join(workspaceRoot, normalized);
 }
@@ -155,7 +167,9 @@ function refuse(reason: WorkspacePathRefused["reason"], message: string, memberM
 const refuseInstalledOpenBot = (path: string) =>
   attachmentCall(() => isInstalledOpenBotPath(path)).pipe(
     Effect.flatMap((installed) =>
-      installed ? refuse("outside", new InstalledOpenBotPathRefused(path).message) : Effect.void,
+      installed
+        ? refuse("outside", new InstalledOpenBotPathRefused(path).message, sourceText("error.backend.workspaceFileOutside"))
+        : Effect.void,
     ),
   );
 
@@ -179,7 +193,9 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
   const candidatePath = yield* attachmentSync(() => workspacePathFromInput(agent.workspacePath, agent.id, inputPath));
   yield* refuseInstalledOpenBot(candidatePath);
-  const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
+  const memberMessage = sourceText("error.backend.workspacePathMissingForMember", {
+    path: basename(decodePath(inputPath.trim())),
+  });
   const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
   const resolvedPath = yield* realpathWithLegacyRoot(agent, candidatePath).pipe(
     Effect.catch((error) => {
@@ -337,6 +353,10 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     if (!dirent.isSymbolicLink()) continue;
     const target = yield* attachmentCall(() => realpath(entryPath)).pipe(Effect.orElseSucceed(() => null));
     if (target === null || !mayAccess(target)) continue;
+    const protectedTarget = yield* attachmentCall(() => isInstalledOpenBotPath(target)).pipe(
+      Effect.orElseSucceed(() => true),
+    );
+    if (protectedTarget) continue;
     const linked = yield* attachmentCall(() => stat(target)).pipe(Effect.orElseSucceed(() => null));
     if (linked?.isDirectory() || linked?.isFile())
       candidates.push({ name: dirent.name, target, kind: linked.isDirectory() ? "directory" : "file" });

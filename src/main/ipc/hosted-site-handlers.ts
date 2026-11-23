@@ -5,9 +5,9 @@ import { HOSTED_SITES_CAPABILITY, HOSTED_SITES_ROUTES } from "@openbot/contracts
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
-import { type BrowserWindow, dialog, type OpenDialogOptions } from "electron";
-import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
+import { type BrowserWindow, type OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { showOpenDialogGuarded } from "../guarded-dialog";
 import type { HostedSiteDesktopService } from "../hosted-site-service";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
@@ -70,12 +70,8 @@ export function hostedSiteIpcHandlers({
           title: translate("dialog.chooseSiteDirectory"),
           properties: ["openDirectory"],
         };
-        const result = mainWindow
-          ? await dialog.showOpenDialog(mainWindow, options)
-          : await dialog.showOpenDialog(options);
-        const picked = result.canceled ? null : (result.filePaths[0] ?? null);
-        if (picked) await assertNotInstalledOpenBotPath(picked);
-        return picked;
+        const result = await showOpenDialogGuarded(mainWindow, options);
+        return result.canceled ? null : (result.filePaths[0] ?? null);
       }),
       publish: payloadHandler(parsePublishHostedSite, (site) => runCauseEffect(hostedSites.publish(site))),
       replace: payloadHandler(parseReplaceHostedSite, (site) => runCauseEffect(hostedSites.replace(site))),

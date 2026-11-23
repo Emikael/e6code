@@ -37,6 +37,7 @@ const scopedGlobalRules: readonly string[] = [
   "no-collections-in-stores",
   "no-cleanup-in-effect-callbacks",
   "no-raw-sqlite-transaction",
+  "no-direct-dialog",
 ];
 const globalRules = ruleNamesIn([
   ...(biomeConfig.plugins ?? []),

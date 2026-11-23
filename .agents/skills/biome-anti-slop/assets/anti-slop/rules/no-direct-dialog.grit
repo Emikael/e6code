@@ -1,0 +1,13 @@
+language js(typescript)
+
+// scope: global
+
+`$receiver.$method($args)` as $call where {
+  $receiver <: or { `dialog`, `electron.dialog` },
+  $method <: or { `showOpenDialog`, `showSaveDialog`, `showOpenDialogSync`, `showSaveDialogSync` },
+  register_diagnostic(
+    span=$call,
+    message="Do not call Electron's open or save dialog directly. Use showOpenDialogGuarded or showSaveDialogGuarded from src/main/guarded-dialog.ts: they refuse a path inside the installed OpenBot's folders before the app reads or writes it.",
+    severity="error"
+  )
+}

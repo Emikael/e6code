@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -36,6 +36,9 @@ class CliError extends Error {
   }
 }
 
+const OPENBOT_FOLDER = /^openbot(?: dev(?: test client| host)?(?: (?:\d{4,5}|wt-[0-9a-f]{64}))?)?$/iu;
+const OPENBOT_HOME_FOLDER = /^openbot$/iu;
+
 /** @param {string} path */
 function realOrResolved(path) {
   try {
@@ -46,37 +49,55 @@ function realOrResolved(path) {
 }
 
 /** @param {string} path */
-function isInstalledOpenBotPath(path) {
-  const home = homedir();
-  const roots = [home, join(home, "Library", "Application Support"), join(home, ".config")];
-  for (const root of [process.env.XDG_CONFIG_HOME, process.env.APPDATA, process.env.LOCALAPPDATA]) {
-    if (root) roots.push(root);
+function folded(path) {
+  return process.platform === "darwin" || process.platform === "win32" ? path.toLowerCase() : path;
+}
+
+/** @param {string} root @param {string} target */
+function insideOrEqual(root, target) {
+  const inside = relative(folded(root), folded(target));
+  return inside === "" || (inside !== ".." && !inside.startsWith(`..${sep}`) && !isAbsolute(inside));
+}
+
+/** @param {string} base */
+function folderNames(base) {
+  try {
+    return readdirSync(base);
+  } catch {
+    return [];
   }
-  return [resolve(path), realOrResolved(path)].some((target) =>
-    roots.some((root) =>
-      [resolve(root), realOrResolved(root)].some((base) => {
-        const inside = relative(base, target);
-        if (!inside || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return false;
-        const first = (inside.split(sep)[0] ?? "").toLowerCase();
-        return base === resolve(home) || base === realOrResolved(home)
-          ? first === "openbot"
-          : first.startsWith("openbot");
+}
+
+function protectedBases() {
+  const home = homedir();
+  const bases = [home, join(home, "Library", "Application Support"), join(home, ".config")];
+  for (const root of [process.env.XDG_CONFIG_HOME, process.env.APPDATA, process.env.LOCALAPPDATA]) {
+    if (root) bases.push(root);
+  }
+  return bases;
+}
+
+/** @param {string} path */
+function isInstalledOpenBotPath(path) {
+  const targets = [resolve(path), realOrResolved(path)];
+  return protectedBases().some((base) => {
+    const pattern = base === homedir() ? OPENBOT_HOME_FOLDER : OPENBOT_FOLDER;
+    const realRoots = folderNames(base)
+      .filter((name) => pattern.test(name))
+      .map((name) => realOrResolved(join(base, name)));
+    return [resolve(base), realOrResolved(base)].some((root) =>
+      targets.some((target) => {
+        const inside = relative(folded(root), folded(target));
+        const below = inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+        return (!below && pattern.test(inside.split(sep)[0] ?? "")) || realRoots.some((real) => insideOrEqual(real, target));
       }),
-    ),
-  );
+    );
+  });
 }
 
 function automationDir() {
   const override = process.env.OPENBOT_AUTOMATION_DIR;
-  if (override) {
-    if (isInstalledOpenBotPath(override)) {
-      throw new CliError(
-        `OPENBOT_AUTOMATION_DIR points into the installed OpenBot's folders, so E6 Code refuses ${override}.`,
-        EXIT.usage,
-      );
-    }
-    return override;
-  }
+  if (override) return override;
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "E6 Code", "automation");
   if (process.platform === "win32")
     return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "E6 Code", "automation");
@@ -86,6 +107,14 @@ function automationDir() {
 /** @returns {Promise<{ url: string, token: string }>} */
 async function connection() {
   const dir = automationDir();
+  for (const guarded of [dir, join(dir, "url"), join(dir, "token")]) {
+    if (isInstalledOpenBotPath(guarded)) {
+      throw new CliError(
+        `The automation folder points into the installed OpenBot's folders, so E6 Code refuses ${guarded}.`,
+        EXIT.usage,
+      );
+    }
+  }
   try {
     const [url, token] = await Promise.all([readFile(join(dir, "url"), "utf8"), readFile(join(dir, "token"), "utf8")]);
     return { url: url.trim(), token: token.trim() };
