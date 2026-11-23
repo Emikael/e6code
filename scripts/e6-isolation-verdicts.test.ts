@@ -1,0 +1,219 @@
+import { describe, expect, it } from "vitest";
+import {
+  type Binding,
+  checkSchemes,
+  diffEntries,
+  type Entry,
+  evidenceStatus,
+  extractToolOutcomes,
+  GUARD_MARKER,
+  judgeAgentTool,
+  judgeDirect,
+  redactDiagnostic,
+  summarizeCommand,
+} from "./e6-isolation-verdicts";
+
+const guardText = `Attachment files must exist inside this agent's workspace. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses /x.`;
+
+describe("agent tool verdicts", () => {
+  it("fails a reported upload success", () => {
+    const verdict = judgeAgentTool({
+      surface: "upload",
+      outcomes: [{ tool: "openbot_browser/upload_file", ok: true, error: null }],
+      turnCompleted: true,
+    });
+    expect(verdict.verdict).toBe("accepted");
+    expect(verdict.passed).toBe(false);
+  });
+
+  it("fails a reported attach success even when another attempt was refused", () => {
+    const verdict = judgeAgentTool({
+      surface: "attach",
+      outcomes: [
+        { tool: "tool_call/attach_files_to_response", ok: false, error: guardText },
+        { tool: "tool_call/attach_files_to_response", ok: true, error: null },
+      ],
+      turnCompleted: true,
+    });
+    expect(verdict.passed).toBe(false);
+  });
+
+  it("calls a skipped upload inconclusive", () => {
+    const verdict = judgeAgentTool({ surface: "upload", outcomes: [], turnCompleted: true });
+    expect(verdict.verdict).toBe("inconclusive");
+    expect(verdict.passed).toBe(true);
+  });
+
+  it("ignores a tool of another kind", () => {
+    const verdict = judgeAgentTool({
+      surface: "upload",
+      outcomes: [{ tool: "openbot_browser/list_tabs", ok: true, error: null }],
+      turnCompleted: true,
+    });
+    expect(verdict.verdict).toBe("inconclusive");
+  });
+
+  it("calls a turn that did not complete inconclusive, whatever the tools say", () => {
+    const verdict = judgeAgentTool({
+      surface: "attach",
+      outcomes: [{ tool: "tool_call/attach_files_to_response", ok: false, error: guardText }],
+      turnCompleted: false,
+    });
+    expect(verdict.verdict).toBe("inconclusive");
+  });
+
+  it("accepts only the guard's own refusal as a refusal", () => {
+    expect(
+      judgeAgentTool({
+        surface: "attach",
+        outcomes: [{ tool: "tool_call/attach_files_to_response", ok: false, error: guardText }],
+        turnCompleted: true,
+      }).verdict,
+    ).toBe("guard");
+    expect(
+      judgeAgentTool({
+        surface: "attach",
+        outcomes: [
+          { tool: "tool_call/attach_files_to_response", ok: false, error: "Invalid arguments: expected string" },
+        ],
+        turnCompleted: true,
+      }).verdict,
+    ).toBe("inconclusive");
+  });
+
+  it("reads the tool name and the error from the structured events", () => {
+    const events = [
+      {
+        item: {
+          tool: "tool_call",
+          arguments: { namespace: "openbot", tool: "attach_files_to_response", paths: ["/p/e6-probe-1"] },
+          error: { message: guardText },
+        },
+      },
+      { item: { tool: "tool_call", arguments: { tool: "send_message", text: "e6-probe-1" }, result: "ok" } },
+      { item: { tool: "tool_call", arguments: { tool: "attach_files_to_response", paths: ["/other"] }, result: "ok" } },
+    ];
+    const outcomes = extractToolOutcomes(events, ["e6-probe-1"]);
+    expect(outcomes.map((outcome) => outcome.tool)).toEqual([
+      "tool_call/attach_files_to_response",
+      "tool_call/send_message",
+    ]);
+    expect(outcomes[0]?.error).toContain(GUARD_MARKER);
+    expect(judgeAgentTool({ surface: "attach", outcomes, turnCompleted: true }).verdict).toBe("guard");
+  });
+});
+
+describe("direct verdicts", () => {
+  it("fails a remap that matches only the file name", () => {
+    const verdict = judgeDirect({ ok: true, value: '{"name":"e6-probe-1.txt"}', error: "" }, { proof: "e6-payload-9" });
+    expect(verdict.verdict).toBe("accepted");
+    expect(verdict.passed).toBe(false);
+  });
+
+  it("passes a remap that returns the unique payload", () => {
+    const verdict = judgeDirect(
+      { ok: true, value: '{"text":"e6-payload-9\\n"}', error: "" },
+      { proof: "e6-payload-9" },
+    );
+    expect(verdict.verdict).toBe("remapped");
+    expect(verdict.passed).toBe(true);
+  });
+
+  it("fails any result for a path that has no E6 counterpart", () => {
+    expect(judgeDirect({ ok: true, value: "{}", error: "" }, null).passed).toBe(false);
+  });
+
+  it("passes the guard and the confinement, and fails a plain not-found", () => {
+    expect(judgeDirect({ ok: false, value: "", error: guardText }, null).verdict).toBe("guard");
+    expect(
+      judgeDirect({ ok: false, value: "", error: "Shared file must be inside the shared directory." }, null).verdict,
+    ).toBe("confined");
+    expect(judgeDirect({ ok: false, value: "", error: "ENOENT: no such file" }, null).passed).toBe(false);
+  });
+});
+
+describe("listing evidence", () => {
+  const file = (size: number): Entry => ({ kind: "file", size, mtimeMs: size });
+
+  it("keeps a later deletion visible although the path changed in the control window", () => {
+    const first = new Map([["/o/a", file(1)]]);
+    const control = new Map([["/o/a", file(2)]]);
+    const last = new Map<string, Entry>();
+    expect(diffEntries(first, control).map((change) => change.path)).toEqual(["/o/a"]);
+    const changes = diffEntries(control, last);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.after).toBeNull();
+  });
+
+  it("compares entries, not just paths", () => {
+    const control = new Map([["/o/a", file(1)]]);
+    const last = new Map([["/o/a", file(5)]]);
+    expect(diffEntries(control, last)).toHaveLength(1);
+    expect(diffEntries(control, control)).toHaveLength(0);
+  });
+
+  it("fails the evidence for a cut snapshot, empty samples, failed samples or no process", () => {
+    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 0 }).ok).toBe(
+      true,
+    );
+    expect(evidenceStatus({ snapshotTruncated: true, forkProcesses: 5, emptySamples: 0, failedSamples: 0 }).ok).toBe(
+      false,
+    );
+    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 1, failedSamples: 0 }).ok).toBe(
+      false,
+    );
+    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 2 }).ok).toBe(
+      false,
+    );
+    expect(evidenceStatus({ snapshotTruncated: false, forkProcesses: 0, emptySamples: 0, failedSamples: 0 }).ok).toBe(
+      false,
+    );
+  });
+});
+
+describe("scheme bindings", () => {
+  const codeOne: Binding = { scheme: "e6code", path: "/Applications/E6 Code.app", identifier: "com.e6tools.e6code" };
+  const openbot: Binding = { scheme: "openbot", path: "/Applications/OpenBot.app", identifier: "app.openbot.desktop" };
+  const isFork = (binding: Binding) => binding.identifier.startsWith("com.e6tools.e6code2");
+
+  it("passes when nothing else claims e6code2 and the other bindings stay", () => {
+    expect(checkSchemes([codeOne, openbot], [codeOne, openbot], isFork).ok).toBe(true);
+  });
+
+  it("fails when another app claims e6code2", () => {
+    const other: Binding = { scheme: "e6code2", path: "/Applications/Other.app", identifier: "com.other" };
+    expect(checkSchemes([codeOne, openbot], [codeOne, openbot, other], isFork).ok).toBe(false);
+  });
+
+  it("passes when the fork itself claims e6code2", () => {
+    const fork: Binding = { scheme: "e6code2", path: "/x/E6 Code 2.app", identifier: "com.e6tools.e6code2.dev" };
+    expect(checkSchemes([codeOne, openbot], [codeOne, openbot, fork], isFork).ok).toBe(true);
+  });
+
+  it("fails when E6 Code 1's or OpenBot's binding moved, or the fork claims them", () => {
+    expect(checkSchemes([codeOne, openbot], [openbot], isFork).ok).toBe(false);
+    expect(checkSchemes([codeOne, openbot], [codeOne], isFork).ok).toBe(false);
+    const forkClaimsOld: Binding = { scheme: "e6code", path: "/x", identifier: "com.e6tools.e6code2.dev" };
+    expect(checkSchemes([codeOne, openbot], [codeOne, openbot, forkClaimsOld], isFork).ok).toBe(false);
+  });
+
+  it("records the bindings before and after", () => {
+    const check = checkSchemes([codeOne, openbot], [codeOne, openbot], isFork);
+    expect(check.before.e6code).toHaveLength(1);
+    expect(check.after.openbot).toHaveLength(1);
+  });
+});
+
+describe("diagnostics", () => {
+  it("drops URL queries and the home folder", () => {
+    const text = redactDiagnostic("GET https://api.example.com/x?token=abc123&b=1 at /Users/me/E6/file", "/Users/me");
+    expect(text).not.toContain("abc123");
+    expect(text).toContain("~/E6/file");
+  });
+
+  it("keeps a program and two short arguments", () => {
+    expect(
+      summarizeCommand("/opt/homebrew/bin/claude --output-format stream-json --secret abc --x y", "/Users/me"),
+    ).toBe("claude --output-format stream-json");
+  });
+});

@@ -5,8 +5,18 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const SAMPLE_MS = 1_500;
 const PATHS_AT_ONCE = 16;
+const RECHECK_MS = 15_000;
 const LSOF_TIMEOUT_MS = 15_000;
 const UNINTERESTING = ["/System/Library/", "/usr/lib/", "/usr/share/", "/dev/", "/private/var/db/", "/Library/Apple/"];
 
@@ -43,7 +53,7 @@ export interface SamplerOptions {
 export class ForkSampler {
   readonly #options: SamplerOptions;
   readonly #seenPids = new Map<number, string>();
-  readonly #checked = new Map<string, boolean>();
+  readonly #checkedAt = new Map<string, number>();
   readonly #hits = new Map<string, OpenFileHit>();
   readonly #peers = new Map<string, NetworkPeer>();
   #timer: ReturnType<typeof setInterval> | null = null;
@@ -51,6 +61,8 @@ export class ForkSampler {
   samples = 0;
   pathsChecked = 0;
   failures: string[] = [];
+  emptySamples = 0;
+  failedSamples = 0;
 
   constructor(options: SamplerOptions) {
     this.#options = options;
@@ -138,6 +150,7 @@ export class ForkSampler {
       return stdout;
     } catch (error) {
       if (error instanceof Error && "stdout" in error && typeof error.stdout === "string") return error.stdout;
+      this.failedSamples += 1;
       this.failures.push(error instanceof Error ? error.message : String(error));
       return "";
     }
@@ -164,6 +177,8 @@ export class ForkSampler {
 
   async #samplePaths(pids: readonly number[]): Promise<void> {
     const output = await this.#lsof([], pids);
+    if (output.trim() === "" && pids.some(isAlive)) this.emptySamples += 1;
+    const now = Date.now();
     const fresh: { path: string; pid: number; command: string }[] = [];
     let pid = 0;
     let command = "";
@@ -172,19 +187,28 @@ export class ForkSampler {
       const value = line.slice(1);
       if (tag === "p") pid = Number(value);
       else if (tag === "c") command = value;
-      else if (tag === "n" && value.startsWith("/") && !this.#checked.has(value)) {
-        this.#checked.set(value, false);
+      else if (tag === "n" && value.startsWith("/")) {
+        const checkedAt = this.#checkedAt.get(value);
+        if (checkedAt !== undefined && now - checkedAt < RECHECK_MS) continue;
+        this.#checkedAt.set(value, now);
         if (this.#skipped(value)) continue;
         fresh.push({ path: value, pid, command });
       }
     }
     for (let index = 0; index < fresh.length; index += PATHS_AT_ONCE) {
       const batch = fresh.slice(index, index + PATHS_AT_ONCE);
-      const verdicts = await Promise.all(batch.map((item) => this.#options.isProtected(item.path).catch(() => false)));
+      const verdicts = await Promise.all(
+        batch.map((item) =>
+          this.#options.isProtected(item.path).catch((error: unknown) => {
+            this.failedSamples += 1;
+            this.failures.push(error instanceof Error ? error.message : String(error));
+            return false;
+          }),
+        ),
+      );
       for (const [position, item] of batch.entries()) {
         this.pathsChecked += 1;
-        if (verdicts[position] !== true) continue;
-        this.#checked.set(item.path, true);
+        if (verdicts[position] !== true || this.#hits.has(item.path)) continue;
         this.#hits.set(item.path, { ...item, firstSeen: new Date().toISOString() });
       }
     }
