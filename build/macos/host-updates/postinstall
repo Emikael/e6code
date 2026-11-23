@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
-ROOT='/Library/Application Support/E6 Code/HostManager'
-"$ROOT/e6code-host" --verify-installation
+ROOT='/Library/Application Support/E6 Code 2/HostManager'
+"$ROOT/e6code2-host" --verify-installation
 if [ -f "$ROOT/config.json" ] && [ ! -L "$ROOT/config.json" ]; then
-  launchctl bootstrap system /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist
+  launchctl bootstrap system /Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist
 fi
-echo 'E6 Code Host installed. Run sudo e6code-host setup, then sudo e6code-host verify.'
+echo 'E6 Code 2 Host installed. Run sudo e6code2-host setup, then sudo e6code2-host verify.'

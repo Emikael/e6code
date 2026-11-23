@@ -90,10 +90,10 @@ export async function verifyHostPayload(expanded: string, version: string): Prom
       throw new Error("Installer script does not match release source.");
   }
   for (const [source, destination] of [
-    ["e6code-host", "/usr/local/bin/e6code-host"],
-    ["e6code-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code-relaunch.sh`],
-    ["com.e6tools.e6code.next.host-manager.plist", "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist"],
-    ["com.e6tools.e6code.next.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist"],
+    ["e6code2-host", "/usr/local/bin/e6code2-host"],
+    ["e6code2-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code2-relaunch.sh`],
+    ["com.e6tools.e6code2.dev.host-manager.plist", "/Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist"],
+    ["com.e6tools.e6code2.dev.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist"],
   ] as const) {
     if (
       (await readFile(join(root, destination), "utf8")) !==

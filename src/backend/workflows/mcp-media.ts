@@ -87,7 +87,7 @@ function connect(url: string, token: string) {
   return Effect.acquireRelease(
     Effect.tryPromise({
       try: async (signal) => {
-        const client = new Client({ name: "e6code", version: "1" }, { capabilities: {} });
+        const client = new Client({ name: "e6code2", version: "1" }, { capabilities: {} });
         const transport = new StreamableHTTPClientTransport(new URL(url), {
           fetch: secureOAuthFetch({ resource: url, mcpTraffic: true }),
           requestInit: { headers: { Authorization: `Bearer ${token}` } },

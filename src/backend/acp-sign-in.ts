@@ -232,7 +232,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             terminal: false,
             ...(options.onSignInUrl ? { _meta: { [options.methodId]: true } } : {}),
           },
-          clientInfo: { name: "e6code", title: "E6 Code", version: "0.1.0" },
+          clientInfo: { name: "e6code2", title: "E6 Code 2", version: "0.1.0" },
         },
       });
       return Effect.sync(() => {

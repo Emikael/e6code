@@ -611,7 +611,7 @@ async function main(): Promise<void> {
     ];
     const loopback = "http://127.0.0.1:28417/mcp-auth";
     const localhost = "http://localhost:28417/mcp-auth";
-    const deepLink = "e6code://mcp-auth";
+    const deepLink = "e6code2://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));
     const relayed = await runCase("relay-with-deep-link", ["none"], 3, { relayDeepLink: deepLink });

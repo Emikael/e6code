@@ -48,17 +48,17 @@ async function build(): Promise<void> {
     await command("/usr/libexec/PlistBuddy", [
       "-c",
       "Print CFBundleShortVersionString",
-      "dist/mac-arm64/E6 Code.app/Contents/Info.plist",
+      "dist/mac-arm64/E6 Code 2.app/Contents/Info.plist",
     ])
   ).trim();
-  if (appVersion !== version) throw new Error("E6 Code.app and Host package versions differ.");
+  if (appVersion !== version) throw new Error("E6 Code 2.app and Host package versions differ.");
   const temp = await mkdtemp(join(tmpdir(), "openbot-host-build-"));
   const payload = join(temp, "payload");
   const installerScripts = join(temp, "scripts");
   const destination = resolve(`dist/E6-Code-Host-${version}-arm64.pkg`);
   try {
     await mkdir(join(payload, HOST_MANAGER_DIRECTORY), { recursive: true });
-    for (const name of ["host-manager", "e6code-host"]) {
+    for (const name of ["host-manager", "e6code2-host"]) {
       await command("bun", [
         "build",
         `scripts/${name}.ts`,
@@ -92,7 +92,7 @@ async function build(): Promise<void> {
         "--options",
         "runtime",
         "--identifier",
-        `com.e6tools.e6code.next.host.${name}`,
+        `com.e6tools.e6code2.dev.host.${name}`,
         ...(name === "create-tenants" ? [] : ["--entitlements", "build/macos/host-updates/entitlements.plist"]),
         binary,
       ]);
@@ -106,13 +106,13 @@ async function build(): Promise<void> {
       ]);
     }
     for (const [source, target] of [
-      ["e6code-host", "/usr/local/bin/e6code-host"],
-      ["e6code-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code-relaunch.sh`],
+      ["e6code2-host", "/usr/local/bin/e6code2-host"],
+      ["e6code2-relaunch.sh", `${HOST_MANAGER_DIRECTORY}/e6code2-relaunch.sh`],
       [
-        "com.e6tools.e6code.next.host-manager.plist",
-        "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist",
+        "com.e6tools.e6code2.dev.host-manager.plist",
+        "/Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist",
       ],
-      ["com.e6tools.e6code.next.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist"],
+      ["com.e6tools.e6code2.dev.relaunch.plist", "/Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist"],
     ] as const) {
       await mkdir(dirname(join(payload, target)), { recursive: true });
       await copyFile(`build/macos/host-updates/${source}`, join(payload, target));

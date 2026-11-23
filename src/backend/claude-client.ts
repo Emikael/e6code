@@ -322,7 +322,7 @@ function withClaudeClientLabels(environment: NodeJS.ProcessEnv): NodeJS.ProcessE
   };
 }
 const CLAUDE_MCP_USER_AGENT = "claude-code-mcp-client";
-const CLAUDE_SESSION_TITLE = "E6 Code";
+const CLAUDE_SESSION_TITLE = "E6 Code 2";
 
 interface ClientEvents {
   notification: [notification: AppServerNotification];

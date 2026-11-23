@@ -9,7 +9,7 @@ export { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME };
 export class InstalledOpenBotPathRefused extends Error {
   constructor(readonly path: string) {
     super(
-      `E6 Code does not read or change the installed OpenBot's folders, so it refuses ${path}. Choose a path outside OpenBot's folders.`,
+      `E6 Code 2 does not read or change the installed OpenBot's folders, so it refuses ${path}. Choose a path outside OpenBot's folders.`,
     );
   }
 }

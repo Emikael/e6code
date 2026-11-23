@@ -9,9 +9,9 @@ import { causeHelpers } from "../backend/effect-boundary";
 
 const logger = createOpenBotLogger("linux-desktop-entry");
 
-const DESKTOP_FILE_NAME = "e6code.desktop";
-const ICON_FILE_NAME = "e6code.png";
-const WM_CLASS = "e6code";
+const DESKTOP_FILE_NAME = "e6code2.desktop";
+const ICON_FILE_NAME = "e6code2.png";
+const WM_CLASS = "e6code2";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
 const execFileAsync = promisify(execFile);
@@ -20,13 +20,13 @@ function linuxDesktopEntry(appImagePath: string, iconPath: string, ownsWindow: b
   return `${[
     "[Desktop Entry]",
     "Type=Application",
-    "Name=E6 Code",
+    "Name=E6 Code 2",
     "Comment=A local-first multi-agent desktop workspace.",
     `Exec=${quoteExecutable(appImagePath)} %U`,
     `Icon=${iconPath}`,
     "Terminal=false",
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
-    "MimeType=x-scheme-handler/e6code;",
+    "MimeType=x-scheme-handler/e6code2;",
   ].join("\n")}\n`;
 }
 
@@ -143,7 +143,7 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   );
   if (result._tag === "Success") return result.success;
   logger.warn(
-    "Unable to install the desktop entry, so e6code:// links stay unregistered.",
+    "Unable to install the desktop entry, so e6code2:// links stay unregistered.",
     toLogValue(result.failure.cause),
   );
   return null;

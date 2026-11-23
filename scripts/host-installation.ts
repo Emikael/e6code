@@ -2,17 +2,17 @@ import { z } from "zod";
 import { HOST_MANAGER_DIRECTORY } from "../src/main/host-update-files";
 
 export const HOST_TEAM_ID = "ZTRDTUL87R";
-export const HOST_PACKAGE_ID = "com.e6tools.e6code.next.host";
-export const HOST_DAEMON_PLIST = "/Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist";
-export const HOST_AGENT_PLIST = "/Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist";
-export const HOST_EXECUTABLES = ["host-manager", "e6code-host", "create-tenants"] as const;
+export const HOST_PACKAGE_ID = "com.e6tools.e6code2.dev.host";
+export const HOST_DAEMON_PLIST = "/Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist";
+export const HOST_AGENT_PLIST = "/Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist";
+export const HOST_EXECUTABLES = ["host-manager", "e6code2-host", "create-tenants"] as const;
 export const HOST_FILES = [
   ...HOST_EXECUTABLES.map((name) => `${HOST_MANAGER_DIRECTORY}/${name}`),
-  `${HOST_MANAGER_DIRECTORY}/e6code-relaunch.sh`,
+  `${HOST_MANAGER_DIRECTORY}/e6code2-relaunch.sh`,
   `${HOST_MANAGER_DIRECTORY}/host-release.json`,
   HOST_DAEMON_PLIST,
   HOST_AGENT_PLIST,
-  "/usr/local/bin/e6code-host",
+  "/usr/local/bin/e6code2-host",
 ] as const;
 export const hostReleaseSchema = z
   .object({
@@ -24,7 +24,7 @@ export const hostReleaseSchema = z
 
 export function hostExecutableRequirement(name: string): string {
   if (!HOST_EXECUTABLES.some((entry) => entry === name)) throw new Error("Unknown host executable.");
-  return `=anchor apple generic and identifier "com.e6tools.e6code.next.host.${name}" and certificate leaf[subject.OU] = "${HOST_TEAM_ID}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`;
+  return `=anchor apple generic and identifier "com.e6tools.e6code2.dev.host.${name}" and certificate leaf[subject.OU] = "${HOST_TEAM_ID}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`;
 }
 
 export function hostFileMode(path: string) {

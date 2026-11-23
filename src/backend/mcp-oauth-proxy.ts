@@ -326,8 +326,8 @@ function clientInfo(client: McpOAuthProxyClient, agentKey: string | null): Clien
         .trim()
     : null;
   return {
-    name: "e6code",
-    title: name ? `${name} (E6 Code)` : "E6 Code",
+    name: "e6code2",
+    title: name ? `${name} (E6 Code 2)` : "E6 Code 2",
     version: client.version,
     websiteUrl: "https://e6code.com",
   };

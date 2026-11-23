@@ -146,7 +146,7 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
     Effect.acquireUseRelease(
       Effect.try({
         try: () => ({
-          client: new Client({ name: "e6code", version: "1" }, { capabilities: {} }),
+          client: new Client({ name: "e6code2", version: "1" }, { capabilities: {} }),
           transport: createTransport(server, null, () => undefined),
         }),
         catch: (cause) => new McpProbeFailure({ cause }),

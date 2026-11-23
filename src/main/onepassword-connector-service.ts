@@ -199,7 +199,7 @@ const runOnePasswordCli: OnePasswordCliRunner = async (executable, args, signal)
 
 async function createSdkClient(token: string, appVersion: string): Promise<OnePasswordClient> {
   const sdk = await import("@1password/sdk");
-  const client = await sdk.createClient({ auth: token, integrationName: "E6 Code", integrationVersion: appVersion });
+  const client = await sdk.createClient({ auth: token, integrationName: "E6 Code 2", integrationVersion: appVersion });
   return {
     vaults: { list: () => client.vaults.list() },
     items: {

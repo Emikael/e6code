@@ -261,7 +261,7 @@ State which surfaces a change touches. Check all affected consumers and reverse 
   personal or production account. Load it the same way as `INCEPTION_API_KEY`, and never print it.
   Its X account uses the same email and password. A Google sign-in from a new browser gets a phone
   check that only the developer can do. To skip it, load the saved session into a new browser
-  context (Playwright `storageState`) from `~/.config/e6code/test-google-account.storage.json` on
+  context (Playwright `storageState`) from `~/.config/e6code2/test-google-account.storage.json` on
   the developer's Mac. For the OpenBot browser, open a tab over CDP and set the same cookies with
   `Network.setCookies` on that tab: agents share that session. If that session has expired, ask the
   developer to do the phone check, then save the session again.
@@ -289,7 +289,7 @@ owner, through a server claim; never sign the server in to an operator account.
   when it cannot confirm a PID's identity; resolve the process, then `bun run dev:forget`. Dead
   records do not reserve ports.
 - Reuse a running dev instance. `bun run dev` opens a profile tied to this worktree; `--shared`
-  opens the shared `E6 Code Dev` profile. Use the ports the stack reports rather than a fixed port.
+  opens the shared `E6 Code 2 Dev` profile. Use the ports the stack reports rather than a fixed port.
 
 See [README.md — Commands](README.md#commands) for the flags these commands take, and
 [docs/architecture/change-rules.md](docs/architecture/change-rules.md#change-rules) for why the registry works this way, when a dev command

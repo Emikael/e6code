@@ -11,7 +11,7 @@ import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-custom-endpoint-cache-retention-e2e");
 const PI =
-  process.env.OPENBOT_REAL_PI_PATH ?? join(homedir(), ".config/E6 Code/provider-runtimes/pi/linux-x64/1.6.0/bin/pi");
+  process.env.OPENBOT_REAL_PI_PATH ?? join(homedir(), ".config/E6 Code 2/provider-runtimes/pi/linux-x64/1.6.0/bin/pi");
 const MODEL = "lab-model";
 
 interface CaseReport {

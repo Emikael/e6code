@@ -326,13 +326,13 @@ const userDataFolder = app.getPath("userData");
 refuseInstalledOpenBotFolder(userDataFolder);
 app.setAppLogsPath(join(userDataFolder, "logs"));
 for (const folder of ["sessionData", "logs", "crashDumps"] as const) refuseInstalledOpenBotFolder(app.getPath(folder));
-app.setName("E6 Code");
+app.setName("E6 Code 2");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
     : localTimezone;
 app.enableSandbox();
-if (process.platform === "win32") app.setAppUserModelId("com.e6tools.e6code.next");
+if (process.platform === "win32") app.setAppUserModelId("com.e6tools.e6code2.dev");
 if (
   app.isPackaged &&
   !(serverMode || hostedServer || localServerChildEnvironment) &&
@@ -1218,8 +1218,8 @@ async function presentApplication(): Promise<void> {
     process.platform === "linux" ||
     ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged)
   ) {
-    if (!app.setAsDefaultProtocolClient("e6code")) {
-      logger.warn("Unable to register the e6code:// scheme. Invitation links will not open E6 Code.");
+    if (!app.setAsDefaultProtocolClient("e6code2")) {
+      logger.warn("Unable to register the e6code2:// scheme. Invitation links will not open E6 Code 2.");
     }
   }
 }

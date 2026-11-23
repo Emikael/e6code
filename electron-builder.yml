@@ -1,11 +1,11 @@
-# Development app ID. The release app ID waits for decision OPEN-2 (ENG-328).
-appId: com.e6tools.e6code.next
-productName: E6 Code
+# Development app ID. The release app ID is com.e6tools.e6code2 (decided).
+appId: com.e6tools.e6code2.dev
+productName: E6 Code 2
 copyright: Copyright © 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością
 protocols:
-  - name: E6 Code links
+  - name: E6 Code 2 links
     schemes:
-      - e6code
+      - e6code2
 asar: true
 artifactName: ${productName}-${version}-${arch}.${ext}
 electronUpdaterCompatibility: ">=2.16"
@@ -115,14 +115,14 @@ mac:
   extendInfo:
     CFBundleIconName: Icon
     ElectronTeamID: ZTRDTUL87R
-    NSMicrophoneUsageDescription: E6 Code uses the microphone to transcribe voice prompts locally on this Mac.
-    NSScreenCaptureUsageDescription: E6 Code captures the screen so an agent can see the app windows you ask it to control.
-    NSAppleEventsUsageDescription: E6 Code sends Automation events so an agent can control the apps you ask it to control.
-    NSCalendarsFullAccessUsageDescription: E6 Code lets the commands that an agent runs read and change your calendar events.
-    NSCalendarsWriteOnlyAccessUsageDescription: E6 Code lets the commands that an agent runs add events to your calendars.
-    NSCalendarsUsageDescription: E6 Code lets the commands that an agent runs use your calendars.
-    NSRemindersFullAccessUsageDescription: E6 Code lets the commands that an agent runs read and change your reminders.
-    NSRemindersUsageDescription: E6 Code lets the commands that an agent runs use your reminders.
+    NSMicrophoneUsageDescription: E6 Code 2 uses the microphone to transcribe voice prompts locally on this Mac.
+    NSScreenCaptureUsageDescription: E6 Code 2 captures the screen so an agent can see the app windows you ask it to control.
+    NSAppleEventsUsageDescription: E6 Code 2 sends Automation events so an agent can control the apps you ask it to control.
+    NSCalendarsFullAccessUsageDescription: E6 Code 2 lets the commands that an agent runs read and change your calendar events.
+    NSCalendarsWriteOnlyAccessUsageDescription: E6 Code 2 lets the commands that an agent runs add events to your calendars.
+    NSCalendarsUsageDescription: E6 Code 2 lets the commands that an agent runs use your calendars.
+    NSRemindersFullAccessUsageDescription: E6 Code 2 lets the commands that an agent runs read and change your reminders.
+    NSRemindersUsageDescription: E6 Code 2 lets the commands that an agent runs use your reminders.
     NSUserActivityTypes:
       - NSUserActivityTypeBrowsingWeb
   target:

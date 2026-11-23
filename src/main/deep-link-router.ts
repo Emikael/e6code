@@ -12,7 +12,7 @@ export type DeepLink =
   | { kind: "slack-workspace"; nonce: string; grant: string }
   | { kind: "discord-guild"; nonce: string; grant: string };
 
-export const MCP_OAUTH_REDIRECT_URL = "e6code://mcp-auth";
+export const MCP_OAUTH_REDIRECT_URL = "e6code2://mcp-auth";
 
 const MCP_OAUTH_HOST = "mcp-auth";
 const SLACK_WORKSPACE_HOST = "slack-workspace";
@@ -46,7 +46,7 @@ function parseSlackUrl(value: string): DeepLink | null {
   } catch {
     return null;
   }
-  if (url.protocol !== "e6code:") return null;
+  if (url.protocol !== "e6code2:") return null;
   if (url.hostname === SLACK_WORKSPACE_HOST) {
     const nonce = url.searchParams.get("nonce");
     const grant = url.searchParams.get("grant");
@@ -67,7 +67,7 @@ function parseMcpAuthUrl(value: string): DeepLink | null {
   } catch {
     return null;
   }
-  if (url.protocol !== "e6code:" || url.hostname !== MCP_OAUTH_HOST) return null;
+  if (url.protocol !== "e6code2:" || url.hostname !== MCP_OAUTH_HOST) return null;
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (!code || !state) return null;

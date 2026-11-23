@@ -65,7 +65,7 @@ function isHostMismatch(error: CentralAuthOperationError | RemoteWorkflowError):
 const publishMobileConnectHost = Effect.fn("MobileConnectHost.publish")(function* (
   host: MobileConnectHostDependencies<never>["host"],
 ) {
-  if (!host.getStatus().configured) yield* host.configure({ serverName: "E6 Code" });
+  if (!host.getStatus().configured) yield* host.configure({ serverName: "E6 Code 2" });
   const status = yield* host.start();
   if (!isPublishedHost(status)) {
     return yield* new RemoteWorkflowError({

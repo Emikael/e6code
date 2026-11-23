@@ -95,7 +95,7 @@ const teamInvite = {
   useCount: 0,
 } satisfies TeamInviteSummary;
 
-const invite = { ...teamInvite, inviteUrl: "e6code://join/invite-1" } satisfies InviteSummary;
+const invite = { ...teamInvite, inviteUrl: "e6code2://join/invite-1" } satisfies InviteSummary;
 
 const session = {
   id: "session-1",
@@ -274,8 +274,8 @@ describe("team decoders", () => {
     ["custom server that waits for payment", decodeServer, { ...remoteServer, paymentRequired: true }],
     ["custom server with its plan", decodeServer, { ...remoteServer, paymentRequired: true, customPlan }],
     ["invite preview", decodeInvitePreview, invitePreview],
-    ["invite link", decodeInviteUrl, "e6code://join/invite-1"],
-    ["pending invite", decodePendingInvite, "e6code://join/invite-1"],
+    ["invite link", decodeInviteUrl, "e6code2://join/invite-1"],
+    ["pending invite", decodePendingInvite, "e6code2://join/invite-1"],
     ["missing pending invite", decodePendingInvite, null],
     [
       "server presence",

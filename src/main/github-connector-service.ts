@@ -945,7 +945,7 @@ function githubApiHeaders(accessToken: string): Record<string, string> {
   return {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${accessToken}`,
-    "User-Agent": "E6 Code",
+    "User-Agent": "E6 Code 2",
     "X-GitHub-Api-Version": "2022-11-28",
   };
 }

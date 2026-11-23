@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 exec /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-  '/Library/Application Support/E6 Code/HostManager/e6code-host' "$@"
+  '/Library/Application Support/E6 Code 2/HostManager/e6code2-host' "$@"

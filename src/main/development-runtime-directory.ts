@@ -19,12 +19,12 @@ export function devRuntimeDirectory(
   }
   if (platform === "win32") {
     const localAppData = environment.LOCALAPPDATA?.trim() || win32.join(homeDirectory, "AppData", "Local");
-    return win32.join(localAppData, "E6 Code", "e6code-dev-instances");
+    return win32.join(localAppData, "E6 Code 2", "e6code2-dev-instances");
   }
-  if (platform === "darwin") return posix.join(homeDirectory, "Library", "Caches", "E6 Code", "dev");
+  if (platform === "darwin") return posix.join(homeDirectory, "Library", "Caches", "E6 Code 2", "dev");
   const runtimeDirectory = environment.XDG_RUNTIME_DIR?.trim();
-  if (runtimeDirectory && posix.isAbsolute(runtimeDirectory)) return posix.join(runtimeDirectory, "e6code-dev");
-  return posix.join(homeDirectory, ".cache", "e6code", "dev");
+  if (runtimeDirectory && posix.isAbsolute(runtimeDirectory)) return posix.join(runtimeDirectory, "e6code2-dev");
+  return posix.join(homeDirectory, ".cache", "e6code2", "dev");
 }
 
 export function developmentRemoteConnectionPath(

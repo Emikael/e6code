@@ -32,10 +32,10 @@ async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === "--help" || command === "help") {
     process.stdout.write(
-      "Usage: sudo e6code-host setup [--dry-run] --create-user <name> | --tenant <name> ...\n" +
-        "       sudo e6code-host verify\n" +
-        "       sudo e6code-host status [--json]\n" +
-        "       sudo e6code-host watch [--interval <seconds>]\n",
+      "Usage: sudo e6code2-host setup [--dry-run] --create-user <name> | --tenant <name> ...\n" +
+        "       sudo e6code2-host verify\n" +
+        "       sudo e6code2-host status [--json]\n" +
+        "       sudo e6code2-host watch [--interval <seconds>]\n",
     );
     return;
   }

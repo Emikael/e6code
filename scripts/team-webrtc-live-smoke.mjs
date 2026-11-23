@@ -1,6 +1,6 @@
 import { app, BrowserWindow } from "electron";
 
-app.setName("E6 Code");
+app.setName("E6 Code 2");
 app.exit(await main());
 
 async function main() {

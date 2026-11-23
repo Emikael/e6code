@@ -50,7 +50,7 @@ import { withTimeout } from "./with-timeout";
 
 const MCP_CLIENT_METADATA_URL = "https://openbot.run/oauth/mcp-client.json";
 
-const MCP_CLIENT_NAME = "E6 Code";
+const MCP_CLIENT_NAME = "E6 Code 2";
 
 export const MCP_OAUTH_RELAY_URL = "https://openbot.run/oauth/mcp-callback";
 

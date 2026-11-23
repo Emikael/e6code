@@ -330,7 +330,7 @@ lists from the main checkout when they are missing, installs dependencies, migra
 and seeds the isolated profile. Set it as the worktree setup command of your agent harness.
 
 On macOS, a worktree's `node_modules` uses almost no new disk space. Bun clones packages from its
-cache, and the root `postinstall` clones Electron from `~/Library/Caches/E6 Code/electron-dist`.
+cache, and the root `postinstall` clones Electron from `~/Library/Caches/E6 Code 2/electron-dist`.
 `du` still shows the full size of each clone.
 The first install of an Electron version extracts it once and saves it there. Delete the directory
 to clear the cache; an entry that nobody used for 30 days is removed by the next save.
@@ -340,11 +340,11 @@ To reset only the local development state, quit the dev app and test client, the
 The command deletes the app and test-client development profiles,
 including `openbot.db` and its WAL files. It prints each profile before it deletes it, and it
 deletes nothing while a dev app has one of them open. It does not change the production profile,
-the worktree profiles that `bun run dev` opens (`E6 Code Dev wt-<hash>`), agent workspaces,
+the worktree profiles that `bun run dev` opens (`E6 Code 2 Dev wt-<hash>`), agent workspaces,
 `~/.codex`, or `~/.claude`.
 
 `bun run dev` seeds a development profile it creates, so a first start already shows this data.
-`bun run dev:seed` replaces the shared `E6 Code Dev` profile. To use it, quit the dev app, then run:
+`bun run dev:seed` replaces the shared `E6 Code 2 Dev` profile. To use it, quit the dev app, then run:
 
 ```bash
 bun run dev:seed
@@ -433,7 +433,7 @@ See [web client delivery](docs/web-client.md) for the release gate and focused c
 | `bun run dev:test-client` | Start the Auth API, Signal service, local instance, and an isolated second client for team testing. |
 | `bun run dev:seed` | Replace only the app development profile with durable showcase data. `--if-missing` keeps an existing profile, which is how `bun run dev` seeds a first start. `--scale=agents:N,messages:M,channels:C,channelMessages:K,attachments:A` adds generated agents, chat history, channel history and large images to the showcase data, for memory and CPU measurements. |
 | `bun run dev:reset` | Delete the local app and test-client development state. It refuses while a dev app has one of these profiles open. |
-| `bun run dev:status` | Print, as JSON, every dev stack and dev app instance live on this machine: services, ports, pids, which of them belong to this worktree, and which are orphaned - a supervisor that is gone with its children still holding the ports. Each recorded process carries the state a stop command acts on: `live`, `gone` with `groupLive` for a survivor of a dead leader, and `unverified` for a pid this machine cannot date. `registryDirectory` is the directory it read: `~/Library/Caches/E6 Code/dev` on macOS, `$XDG_RUNTIME_DIR/e6code-dev` (else `~/.cache/e6code/dev`) on Linux, `%LOCALAPPDATA%\E6 Code\e6code-dev-instances` on Windows, or `OPENBOT_DEV_REGISTRY_DIR` when set. A value that points into the installed OpenBot's folders is refused. It does not depend on `TMPDIR`. |
+| `bun run dev:status` | Print, as JSON, every dev stack and dev app instance live on this machine: services, ports, pids, which of them belong to this worktree, and which are orphaned - a supervisor that is gone with its children still holding the ports. Each recorded process carries the state a stop command acts on: `live`, `gone` with `groupLive` for a survivor of a dead leader, and `unverified` for a pid this machine cannot date. `registryDirectory` is the directory it read: `~/Library/Caches/E6 Code 2/dev` on macOS, `$XDG_RUNTIME_DIR/e6code2-dev` (else `~/.cache/e6code2/dev`) on Linux, `%LOCALAPPDATA%\E6 Code 2\e6code2-dev-instances` on Windows, or `OPENBOT_DEV_REGISTRY_DIR` when set. A value that points into the installed OpenBot's folders is refused. It does not depend on `TMPDIR`. |
 | `bun run dev:verify` | Print a stable JSON verification plan for this worktree: `ready`/`reasons` for safe checks, setup state, changed files and affected surfaces, nearby tests, runtime state, `qa.required`/`qa.ready`/`qa.reasons`, the renderer QA loop, safe `runnableCommands`, and all suggested `commands`. Add `--run` to execute only the safe non-mutating checks in the plan. Renderer QA follows `snapshot → action with --wait-for → snapshot → screenshot` when appearance matters. |
 | `bun run dev:restart-client` | Restart only the test client of this worktree's `dev:test-client` stack. The host and the other services stay live. The supervisor stops its own test-client child by PID and starts it again. Not on Windows. |
 | `bun run dev:stop` | Stop this worktree's dev stack, children included, using the pids in the registry rather than a process-name pattern. It signals only a pid whose start time still matches the record, so a recycled pid is never sent SIGTERM; anything it cannot confirm is reported, left running and kept in the registry, and the command exits non-zero. `--pid=<supervisor pid>` stops one other stack, `--all` stops every stack on the machine. |
@@ -526,7 +526,7 @@ only the credential in secure storage for revocation retries at startup, on retu
 and on the next connection attempt. Remote revocation completes when the account API is reachable.
 
 For manual team testing, `bun run dev:test-client` starts a complete two-client harness. The second
-client uses the `E6 Code Dev Test Client wt-<hash>` profile of this worktree (`E6 Code Dev Test Client`
+client uses the `E6 Code 2 Dev Test Client wt-<hash>` profile of this worktree (`E6 Code 2 Dev Test Client`
 with `--shared`) and renderer port 5174. `dev:reset` removes the shared one. It does not remove the downloaded
 provider CLIs, which the whole computer shares. Press `Ctrl+C` in the runner terminal
 to stop only the processes started by that runner, or run `bun run dev:stop` from the worktree once
@@ -647,7 +647,7 @@ list of documents, text, data, and source files.
   conversations, provider session bindings, queues, reactions, and attachment indexes.
 - Electron `userData/legacy-backup-v1` — unchanged copies of imported `bots.json` and
   `mailbox.json` files, when these files existed before the SQLite migration.
-- `~/Library/Application Support/E6 Code/provider-runtimes` — the provider CLIs E6 Code downloads
+- `~/Library/Application Support/E6 Code 2/provider-runtimes` — the provider CLIs E6 Code 2 downloads
   and pins. One store for the whole computer, outside any one profile, so every development profile
   and the packaged app read the same download. `--user-data-dir` keeps the store in that directory
   instead, so an explicitly named profile stays self-contained.

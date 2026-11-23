@@ -20,7 +20,7 @@ import {
 
 async function main(): Promise<void> {
   if (process.argv[2] === "--help") {
-    process.stdout.write("E6 Code Host Manager: run through launchd; administrator setup uses e6code-host.\n");
+    process.stdout.write("E6 Code 2 Host Manager: run through launchd; administrator setup uses e6code2-host.\n");
     return;
   }
   if (process.argv[2] === "--runtime-check") {
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     const config = hostConfigSchema.parse({ managed: true, tenants });
     await verifySharedAppParent();
     await macHostOperations().installedVersion();
-    await ensureHostDirectory("/Library/Application Support/E6 Code", 0o755);
+    await ensureHostDirectory("/Library/Application Support/E6 Code 2", 0o755);
     await ensureHostDirectory(directory, 0o755);
     if (await runCauseEffect(readHostConfig()))
       throw new Error(

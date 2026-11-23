@@ -100,10 +100,11 @@ function isInstalledOpenBotPath(path) {
 function automationDir() {
   const override = process.env.OPENBOT_AUTOMATION_DIR;
   if (override) return override;
-  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "E6 Code", "automation");
+  if (process.platform === "darwin")
+    return join(homedir(), "Library", "Application Support", "E6 Code 2", "automation");
   if (process.platform === "win32")
-    return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "E6 Code", "automation");
-  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "E6 Code", "automation");
+    return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "E6 Code 2", "automation");
+  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "E6 Code 2", "automation");
 }
 
 /** @returns {Promise<{ url: string, token: string }>} */
@@ -112,7 +113,7 @@ async function connection() {
   for (const guarded of [dir, join(dir, "url"), join(dir, "token")]) {
     if (isInstalledOpenBotPath(guarded)) {
       throw new CliError(
-        `The automation folder points into the installed OpenBot's folders, so E6 Code refuses ${guarded}.`,
+        `The automation folder points into the installed OpenBot's folders, so E6 Code 2 refuses ${guarded}.`,
         EXIT.usage,
       );
     }

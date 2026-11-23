@@ -87,7 +87,7 @@ export function electronUpdaterCacheDirectory(): string {
       : process.platform === "darwin"
         ? join(homedir(), "Library", "Caches")
         : process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
-  return join(root, "e6code-updater");
+  return join(root, "e6code2-updater");
 }
 
 type UpdateOperation = "check" | "download" | "install";

@@ -10,7 +10,7 @@ shift
 HELPER=$1
 shift
 ASSETS=$(cd "$(dirname "$0")/../build/macos/host-updates" && pwd)
-ROOT='/Library/Application Support/E6 Code/HostManager'
+ROOT='/Library/Application Support/E6 Code 2/HostManager'
 
 check_dir() {
   [ ! -L "$1" ] && [ -d "$1" ] && [ "$(stat -f %u "$1")" = 0 ] || exit 1
@@ -22,7 +22,7 @@ check_dir() {
   fi
 }
 for path in / /Library '/Library/Application Support' /Library/LaunchAgents /Library/LaunchDaemons; do check_dir "$path"; done
-for path in '/Library/Application Support/E6 Code' "$ROOT"; do
+for path in '/Library/Application Support/E6 Code 2' "$ROOT"; do
   if [ ! -e "$path" ] && [ ! -L "$path" ]; then mkdir -m 755 "$path"; fi
   check_dir "$path"
 done
@@ -53,20 +53,20 @@ for tenant in "$@"; do
   UIDS="$UIDS $tenant_uid"
 done
 [ -f "$HELPER" ] && [ ! -L "$HELPER" ] || exit 1
-for destination in "$ROOT/host-manager" "$ROOT/e6code-relaunch.sh" /Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist; do
+for destination in "$ROOT/host-manager" "$ROOT/e6code2-relaunch.sh" /Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist /Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist; do
   [ ! -e "$destination" ] && [ ! -L "$destination" ] || { echo "Existing installation asset: $destination" >&2; exit 1; }
 done
 install -o root -g wheel -m 755 "$HELPER" "$ROOT/host-manager"
-install -o root -g wheel -m 755 "$ASSETS/e6code-relaunch.sh" "$ROOT/e6code-relaunch.sh"
+install -o root -g wheel -m 755 "$ASSETS/e6code2-relaunch.sh" "$ROOT/e6code2-relaunch.sh"
 # shellcheck disable=SC2086
 "$ROOT/host-manager" --setup $UIDS
-install -o root -g wheel -m 644 "$ASSETS/com.e6tools.e6code.next.relaunch.plist" /Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist
-install -o root -g wheel -m 644 "$ASSETS/com.e6tools.e6code.next.host-manager.plist" /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist
-launchctl bootstrap system /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist
+install -o root -g wheel -m 644 "$ASSETS/com.e6tools.e6code2.dev.relaunch.plist" /Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist
+install -o root -g wheel -m 644 "$ASSETS/com.e6tools.e6code2.dev.host-manager.plist" /Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist
+launchctl bootstrap system /Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist
 for tenant in "$@"; do
   tenant_uid=$(id -u "$tenant")
-  if ! launchctl bootstrap "gui/$tenant_uid" /Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist; then
+  if ! launchctl bootstrap "gui/$tenant_uid" /Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist; then
     echo "LaunchAgent for $tenant will load at the next GUI login."
   fi
 done
-ls -ld "/Applications/E6 Code.app" "$ROOT"
+ls -ld "/Applications/E6 Code 2.app" "$ROOT"

@@ -2,7 +2,7 @@
 set -eu
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 [ "${3:-/}" = / ] || { echo 'Install the Host package on the running startup volume.' >&2; exit 1; }
-ROOT='/Library/Application Support/E6 Code/HostManager'
+ROOT='/Library/Application Support/E6 Code 2/HostManager'
 check_existing() {
   [ ! -L "$1" ] || exit 1
   if [ -e "$1" ]; then
@@ -12,15 +12,15 @@ check_existing() {
     if ls -lde "$1" | grep -Eq '[0-9]+:.*allow.*(write|append|add_file|add_subdirectory|delete|chown)'; then exit 1; fi
   fi
 }
-for path in / /Library '/Library/Application Support' '/Library/Application Support/E6 Code' "$ROOT" \
+for path in / /Library '/Library/Application Support' '/Library/Application Support/E6 Code 2' "$ROOT" \
   /Library/LaunchAgents /Library/LaunchDaemons /usr /usr/local /usr/local/bin; do
   check_existing "$path"
   [ ! -e "$path" ] || [ -d "$path" ] || exit 1
 done
-for path in "$ROOT/host-manager" "$ROOT/e6code-host" "$ROOT/create-tenants" "$ROOT/e6code-relaunch.sh" \
+for path in "$ROOT/host-manager" "$ROOT/e6code2-host" "$ROOT/create-tenants" "$ROOT/e6code2-relaunch.sh" \
   "$ROOT/host-release.json" "$ROOT/config.json" "$ROOT/state.json" \
-  /Library/LaunchAgents/com.e6tools.e6code.next.relaunch.plist \
-  /Library/LaunchDaemons/com.e6tools.e6code.next.host-manager.plist /usr/local/bin/e6code-host; do
+  /Library/LaunchAgents/com.e6tools.e6code2.dev.relaunch.plist \
+  /Library/LaunchDaemons/com.e6tools.e6code2.dev.host-manager.plist /usr/local/bin/e6code2-host; do
   check_existing "$path"
   [ ! -e "$path" ] || { [ -f "$path" ] && [ "$(stat -f %l "$path")" = 1 ]; } || exit 1
 done
@@ -29,6 +29,6 @@ if [ -e "$ROOT/config.json" ]; then
   phase=$(plutil -extract phase raw "$ROOT/state.json")
   case "$phase" in idle|aborted) ;; *) echo 'Wait for host maintenance to finish before upgrading the package.' >&2; exit 1;; esac
 fi
-if launchctl print system/com.e6tools.e6code.next.host-manager >/dev/null 2>&1; then
-  launchctl bootout system/com.e6tools.e6code.next.host-manager
+if launchctl print system/com.e6tools.e6code2.dev.host-manager >/dev/null 2>&1; then
+  launchctl bootout system/com.e6tools.e6code2.dev.host-manager
 fi

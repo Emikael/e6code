@@ -55,7 +55,7 @@ function hslToHex(hue: number, saturation: number, lightness: number): string {
 }
 
 export function developmentUserDataName(profile: DevelopmentProfile, instanceId: string | null = null): string {
-  const base = profile === "test-client" ? "E6 Code Dev Test Client" : "E6 Code Dev";
+  const base = profile === "test-client" ? "E6 Code 2 Dev Test Client" : "E6 Code 2 Dev";
   return instanceId ? `${base} ${instanceId}` : base;
 }
 

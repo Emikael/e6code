@@ -21,18 +21,18 @@ const earlierInstaller = resolve(earlierInstallerArgument);
 const newInstaller = resolve(newInstallerArgument);
 for (const installer of [earlierInstaller, newInstaller]) {
   if (/^openbot/iu.test(basename(installer))) {
-    throw new Error(`${basename(installer)} looks like an OpenBot installer. Use an E6 Code test installer.`);
+    throw new Error(`${basename(installer)} looks like an OpenBot installer. Use an E6 Code 2 test installer.`);
   }
 }
 const localAppData = process.env.LOCALAPPDATA;
 if (!localAppData) throw new Error("LOCALAPPDATA is not set.");
 
 const homeFolder = join(homedir(), "E6");
-const defaultFolder = join(localAppData, "Programs", "E6 Code");
-const nestedFolder = join(defaultFolder, "E6 Code");
+const defaultFolder = join(localAppData, "Programs", "E6 Code 2");
+const nestedFolder = join(defaultFolder, "E6 Code 2");
 const uninstallKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 const runKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const loginItemName = "com.e6tools.e6code.next";
+const loginItemName = "com.e6tools.e6code2.dev";
 const reportPath = resolve(".openbot-build/windows-home-install-update-e2e.json");
 const installerLimitMs = 5 * 60_000;
 const longPathLength = 250;
@@ -43,7 +43,7 @@ const workspaceFiles = [
   join("Shared", "report.txt"),
   join("Downloads", "picture.txt"),
 ];
-const appFiles = ["E6 Code.exe", "Uninstall E6 Code.exe", "resources", "locales", "ffmpeg.dll", "resources.pak"];
+const appFiles = ["E6 Code 2.exe", "Uninstall E6 Code 2.exe", "resources", "locales", "ffmpeg.dll", "resources.pak"];
 
 interface Registration {
   displayName: string | null;
@@ -116,7 +116,7 @@ function registration(): Registration {
     $entry = $null
     if (Test-Path ${uninstallKey}) {
       $entry = Get-ChildItem ${uninstallKey} | Get-ItemProperty |
-        Where-Object { $_.DisplayName -like 'E6 Code*' } | Select-Object -First 1
+        Where-Object { $_.DisplayName -like 'E6 Code 2*' } | Select-Object -First 1
     }
     $location = $null
     if ($entry) { $location = (Get-ItemProperty -LiteralPath "HKCU:\\Software\\$($entry.PSChildName)" -ErrorAction SilentlyContinue).InstallLocation }
@@ -156,7 +156,7 @@ function removeRegistration(): void {
   const keys = powershell(`
     if (Test-Path ${uninstallKey}) {
       Get-ChildItem ${uninstallKey} | Get-ItemProperty |
-        Where-Object { $_.DisplayName -like 'E6 Code*' } | ForEach-Object { $_.PSChildName }
+        Where-Object { $_.DisplayName -like 'E6 Code 2*' } | ForEach-Object { $_.PSChildName }
     }`);
   for (const key of keys.split(/\r?\n/u).filter(Boolean)) {
     powershell(`Remove-Item -LiteralPath "${uninstallKey}\\${key}" -Recurse -Force -ErrorAction SilentlyContinue
@@ -197,9 +197,9 @@ function presentAppFiles(folder: string): string[] {
 }
 
 async function runEarlierUninstallerAsUpdate(): Promise<number> {
-  const copyFolder = await mkdtemp(join(tmpdir(), "e6code-old-uninstaller-"));
+  const copyFolder = await mkdtemp(join(tmpdir(), "e6code2-old-uninstaller-"));
   const copy = join(copyFolder, "old-uninstaller.exe");
-  await copyFile(join(homeFolder, "Uninstall E6 Code.exe"), copy);
+  await copyFile(join(homeFolder, "Uninstall E6 Code 2.exe"), copy);
   try {
     return await runInstaller(copy, `/S /KEEP_APP_DATA /currentuser --updated _?=${homeFolder}`);
   } finally {
@@ -210,13 +210,13 @@ async function runEarlierUninstallerAsUpdate(): Promise<number> {
 async function installEarlierInHomeFolder(): Promise<void> {
   await removeEverything();
   check((await runInstaller(earlierInstaller, `/S /D=${homeFolder}`)) === 0, "The earlier installer failed.");
-  check(existsSync(join(homeFolder, "E6 Code.exe")), "The earlier installer did not install in the home folder.");
+  check(existsSync(join(homeFolder, "E6 Code 2.exe")), "The earlier installer did not install in the home folder.");
 }
 
 async function normalUpdate(): Promise<void> {
   await removeEverything();
   check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
-  check(existsSync(join(defaultFolder, "E6 Code.exe")), "The earlier installer did not use the default folder.");
+  check(existsSync(join(defaultFolder, "E6 Code 2.exe")), "The earlier installer did not use the default folder.");
   await makeWorkspaces({ longPath: false });
   const exitCode = await runInstaller(newInstaller, "--updated /S");
   const result = {
@@ -228,7 +228,7 @@ async function normalUpdate(): Promise<void> {
   cases.normalUpdate = result;
   check(exitCode === 0, `The normal update exited with ${exitCode}.`);
   check(result.registration.installLocation === defaultFolder, "The normal update moved the installation.");
-  check(result.appFilesInDefaultFolder.includes("E6 Code.exe"), "The normal update did not install E6 Code.exe.");
+  check(result.appFilesInDefaultFolder.includes("E6 Code 2.exe"), "The normal update did not install E6 Code 2.exe.");
   check(result.missingWorkspaceFiles.length === 0, "The normal update changed the workspaces.");
 }
 
@@ -261,7 +261,7 @@ async function earlierUninstallerDeletesWorkspaces(): Promise<void> {
 async function newInstallerMovesTheInstallation(visible = false): Promise<void> {
   await installEarlierInHomeFolder();
   const longPathFile = await makeWorkspaces({ longPath: true });
-  setLoginItem(join(homeFolder, "E6 Code.exe"));
+  setLoginItem(join(homeFolder, "E6 Code 2.exe"));
   const exitCode = await runInstaller(newInstaller, visible ? "--updated" : "--updated /S");
   const result = {
     exitCode,
@@ -274,14 +274,14 @@ async function newInstallerMovesTheInstallation(visible = false): Promise<void> 
   cases[visible ? "visibleUpdateMovesTheInstallation" : "newInstallerMovesTheInstallation"] = result;
   check(exitCode === 0, `The new installer exited with ${exitCode}.`);
   check(result.missingWorkspaceFiles.length === 0, `Workspace files are missing: ${result.missingWorkspaceFiles}`);
-  check(result.appFilesInDefaultFolder.includes("E6 Code.exe"), "The new installer did not use the default folder.");
+  check(result.appFilesInDefaultFolder.includes("E6 Code 2.exe"), "The new installer did not use the default folder.");
   check(result.appFilesInHomeFolder.length === 0, `App files stay in the home folder: ${result.appFilesInHomeFolder}`);
   check(result.registration.installLocation === defaultFolder, "The registry does not name the default folder.");
   check(
     result.registration.uninstallString?.includes(defaultFolder) === true,
     "The uninstall entry does not name the default folder.",
   );
-  check(result.loginItem === `"${join(defaultFolder, "E6 Code.exe")}"`, "The login item does not name the new copy.");
+  check(result.loginItem === `"${join(defaultFolder, "E6 Code 2.exe")}"`, "The login item does not name the new copy.");
 }
 
 async function newInstallerRemovesTheCopyAbove(): Promise<void> {
@@ -289,12 +289,12 @@ async function newInstallerRemovesTheCopyAbove(): Promise<void> {
   check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
   removeRegistration();
   check((await runInstaller(earlierInstaller, `/S /D=${nestedFolder}`)) === 0, "The earlier installer failed again.");
-  check(existsSync(join(defaultFolder, "E6 Code.exe")), "The earlier copy is not in the folder above.");
-  check(existsSync(join(nestedFolder, "E6 Code.exe")), "The earlier installer did not use the subfolder.");
+  check(existsSync(join(defaultFolder, "E6 Code 2.exe")), "The earlier copy is not in the folder above.");
+  check(existsSync(join(nestedFolder, "E6 Code 2.exe")), "The earlier installer did not use the subfolder.");
   await rm(join(defaultFolder, "ffmpeg.dll"));
   const otherFile = join(defaultFolder, "notes.txt");
   await writeFile(otherFile, "not an app file\n");
-  setLoginItem(join(defaultFolder, "E6 Code.exe"));
+  setLoginItem(join(defaultFolder, "E6 Code 2.exe"));
   const exitCode = await runInstaller(newInstaller, "--updated /S");
   const result = {
     exitCode,
@@ -308,10 +308,10 @@ async function newInstallerRemovesTheCopyAbove(): Promise<void> {
   cases.newInstallerRemovesTheCopyAbove = result;
   check(exitCode === 0, `The new installer exited with ${exitCode}.`);
   check(result.registration.installLocation === nestedFolder, "The registry does not name the subfolder.");
-  check(result.appFilesInNestedFolder.includes("E6 Code.exe"), "The new installer did not update the subfolder.");
+  check(result.appFilesInNestedFolder.includes("E6 Code 2.exe"), "The new installer did not update the subfolder.");
   check(result.appFilesInDefaultFolder.length === 0, `App files stay above: ${result.appFilesInDefaultFolder}`);
   check(result.otherFileKept, "The new installer deleted a file that is not an app file.");
-  check(result.loginItem === `"${join(nestedFolder, "E6 Code.exe")}"`, "The login item does not name the new copy.");
+  check(result.loginItem === `"${join(nestedFolder, "E6 Code 2.exe")}"`, "The login item does not name the new copy.");
 }
 
 async function visibleUpdate(): Promise<void> {
@@ -328,7 +328,7 @@ async function visibleUpdate(): Promise<void> {
   cases.visibleUpdate = result;
   check(exitCode === 0, `The visible update exited with ${exitCode}.`);
   check(result.registration.installLocation === defaultFolder, "The visible update moved the installation.");
-  check(result.appFilesInDefaultFolder.includes("E6 Code.exe"), "The visible update did not install E6 Code.exe.");
+  check(result.appFilesInDefaultFolder.includes("E6 Code 2.exe"), "The visible update did not install E6 Code 2.exe.");
   check(result.missingWorkspaceFiles.length === 0, "The visible update changed the workspaces.");
 }
 
