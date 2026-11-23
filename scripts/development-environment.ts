@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { devNull } from "node:os";
 import { join } from "node:path";
 import { config } from "@dotenvx/dotenvx";
@@ -24,9 +24,10 @@ export async function loadSharedDevelopmentEnvironment(
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<Record<string, string>> {
   const privateKey = environment.DOTENV_PRIVATE_KEY_DEV;
-  if (!privateKey?.trim()) return {};
+  const sharedFile = join(projectRoot, "apps/auth-api/.env.dev");
+  if (!privateKey?.trim() || !existsSync(sharedFile)) return {};
   const values = await decryptEnvironment(
-    join(projectRoot, "apps/auth-api/.env.dev"),
+    sharedFile,
     { DOTENV_PRIVATE_KEY_DEV: privateKey },
     "Cannot decrypt shared development settings. Check the development key.",
   );
