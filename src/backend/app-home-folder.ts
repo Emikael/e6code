@@ -1,5 +1,5 @@
-import { readdirSync, readlinkSync, realpathSync } from "node:fs";
-import { readdir, readlink, realpath } from "node:fs/promises";
+import { readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { readdir, readlink, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME } from "@openbot/contracts/app-folders";
@@ -157,6 +157,7 @@ function realPathSync(path: string, depth = 0): string {
 interface RootListing {
   at: number;
   roots: string[];
+  ids: Set<string>;
 }
 
 const rootListings = new Map<string, RootListing>();
@@ -208,20 +209,23 @@ async function realBases(environment: InstalledOpenBotEnvironment): Promise<Map<
   return bases;
 }
 
-async function realRoots(environment: InstalledOpenBotEnvironment): Promise<string[]> {
+async function realRoots(environment: InstalledOpenBotEnvironment): Promise<RootListing> {
   const key = listingKey(environment);
   const cached = rootListings.get(key);
-  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.roots;
+  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached;
   const listing = await Promise.all(installedOpenBotLocations(environment).map((entry) => namesIn(entry.base)));
-  const roots = await Promise.all(installedRoots(environment, listing).map((root) => realPath(root)));
-  rootListings.set(key, { at: Date.now(), roots });
-  return roots;
+  const lexical = installedRoots(environment, listing);
+  const roots = await Promise.all(lexical.map((root) => realPath(root)));
+  const identities = await Promise.all([...lexical, ...roots].map((root) => identityOf(root)));
+  const entry: RootListing = { at: Date.now(), roots, ids: new Set(identities.filter((id) => id !== null)) };
+  rootListings.set(key, entry);
+  return entry;
 }
 
-function realRootsSync(environment: InstalledOpenBotEnvironment): string[] {
+function realRootsSync(environment: InstalledOpenBotEnvironment): RootListing {
   const key = listingKey(environment);
   const cached = rootListings.get(key);
-  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached.roots;
+  if (cached && Date.now() - cached.at < ROOT_LISTING_MS) return cached;
   const listing = installedOpenBotLocations(environment).map((entry) => {
     try {
       return readdirSync(entry.base);
@@ -229,9 +233,14 @@ function realRootsSync(environment: InstalledOpenBotEnvironment): string[] {
       return [];
     }
   });
-  const roots = installedRoots(environment, listing).map((root) => realPathSync(root));
-  rootListings.set(key, { at: Date.now(), roots });
-  return roots;
+  const lexical = installedRoots(environment, listing);
+  const roots = lexical.map((root) => realPathSync(root));
+  const ids = new Set(
+    [...lexical, ...roots].map((root) => identityOfSync(root)).filter((id): id is string => id !== null),
+  );
+  const entry: RootListing = { at: Date.now(), roots, ids };
+  rootListings.set(key, entry);
+  return entry;
 }
 
 function namedUnderProtectedBase(
@@ -249,26 +258,93 @@ function namedUnderProtectedBase(
   );
 }
 
+function identityKey(info: { dev: bigint; ino: bigint }): string | null {
+  return info.ino === 0n ? null : `${info.dev}:${info.ino}`;
+}
+
+async function identityOf(path: string): Promise<string | null> {
+  try {
+    return identityKey(await stat(path, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+function identityOfSync(path: string): string | null {
+  try {
+    return identityKey(statSync(path, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+function ancestorsOf(path: string): string[] {
+  const chain: string[] = [];
+  for (let current = resolve(path); ; current = dirname(current)) {
+    chain.push(current);
+    if (dirname(current) === current) return chain;
+  }
+}
+
+export async function isUnderIdentity(
+  path: string,
+  identities: ReadonlySet<string>,
+  identify: (path: string) => Promise<string | null> = identityOf,
+): Promise<boolean> {
+  for (const ancestor of ancestorsOf(path)) {
+    const id = await identify(ancestor);
+    if (id !== null && identities.has(id)) return true;
+  }
+  return false;
+}
+
+function isUnderIdentitySync(path: string, identities: ReadonlySet<string>): boolean {
+  return ancestorsOf(path).some((ancestor) => {
+    const id = identityOfSync(ancestor);
+    return id !== null && identities.has(id);
+  });
+}
+
+const DATA_VOLUME = "/System/Volumes/Data";
+
+function withoutDataVolume(path: string, platform: NodeJS.Platform): string[] {
+  const resolved = resolve(path);
+  return platform === "darwin" && resolved.startsWith(`${DATA_VOLUME}/`) ? [resolved.slice(DATA_VOLUME.length)] : [];
+}
+
 export async function isInstalledOpenBotPath(
   path: string,
   environment: InstalledOpenBotEnvironment = currentEnvironment(),
 ): Promise<boolean> {
-  const targets = [resolve(path), await realPath(path)];
+  const real = await realPath(path);
+  const targets = [
+    resolve(path),
+    real,
+    ...withoutDataVolume(path, environment.platform),
+    ...withoutDataVolume(real, environment.platform),
+  ];
   const bases = await realBases(environment);
   if (namedUnderProtectedBase(environment, targets, (base) => [base, bases.get(base) ?? base])) return true;
-  const roots = await realRoots(environment);
-  return roots.some((root) => targets.some((target) => insideOrEqual(root, target, environment.platform)));
+  const { roots, ids } = await realRoots(environment);
+  if (roots.some((root) => targets.some((target) => insideOrEqual(root, target, environment.platform)))) return true;
+  return (await isUnderIdentity(path, ids)) || (await isUnderIdentity(real, ids));
 }
 
 export function isInstalledOpenBotPathSync(
   path: string,
   environment: InstalledOpenBotEnvironment = currentEnvironment(),
 ): boolean {
-  const targets = [resolve(path), realPathSync(path)];
+  const real = realPathSync(path);
+  const targets = [
+    resolve(path),
+    real,
+    ...withoutDataVolume(path, environment.platform),
+    ...withoutDataVolume(real, environment.platform),
+  ];
   if (namedUnderProtectedBase(environment, targets, (base) => [base, realPathSync(base)])) return true;
-  return realRootsSync(environment).some((root) =>
-    targets.some((target) => insideOrEqual(root, target, environment.platform)),
-  );
+  const { roots, ids } = realRootsSync(environment);
+  if (roots.some((root) => targets.some((target) => insideOrEqual(root, target, environment.platform)))) return true;
+  return isUnderIdentitySync(path, ids) || isUnderIdentitySync(real, ids);
 }
 
 export async function authorizedRealPath(path: string): Promise<string> {

@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   assertNotInstalledOpenBotPath,
@@ -8,6 +8,23 @@ import {
   isInstalledOpenBotPath,
 } from "./app-home-folder";
 
+const CHECKS_AT_ONCE = 16;
+
+async function mapLimit<Item, Result>(
+  items: readonly Item[],
+  limit: number,
+  work: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const queue = items.entries();
+  const results: Result[] = [];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      for (const [index, item] of queue) results[index] = await work(item);
+    }),
+  );
+  return results;
+}
+
 export interface GuardedWalkOptions {
   skipProtected?: boolean;
 }
@@ -15,8 +32,8 @@ export interface GuardedWalkOptions {
 export async function guardedReaddir(directory: string, options: GuardedWalkOptions = {}): Promise<Dirent[]> {
   await assertNotInstalledOpenBotPath(directory);
   const entries = await readdir(directory, { withFileTypes: true });
-  const protectedEntries = await Promise.all(
-    entries.map((entry) => isInstalledOpenBotPath(join(directory, entry.name))),
+  const protectedEntries = await mapLimit(entries, CHECKS_AT_ONCE, (entry) =>
+    isInstalledOpenBotPath(join(directory, entry.name)),
   );
   const kept: Dirent[] = [];
   for (const [index, entry] of entries.entries()) {
@@ -27,6 +44,10 @@ export async function guardedReaddir(directory: string, options: GuardedWalkOpti
     }
   }
   return kept;
+}
+
+export async function statGuarded(path: string) {
+  return stat(await authorizedRealPath(path));
 }
 
 export async function readGuardedFile(path: string): Promise<Buffer>;

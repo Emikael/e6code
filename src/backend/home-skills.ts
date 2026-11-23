@@ -1,9 +1,8 @@
-import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { HOME_SKILL_ID_PREFIX } from "@openbot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
-import { guardedReaddir, readGuardedFile } from "./guarded-walk";
+import { guardedReaddir, readGuardedFile, statGuarded } from "./guarded-walk";
 import { readSkillFrontmatter } from "./skill-frontmatter";
 
 export const HOME_SKILL_FOLDER = ".agents/skills";
@@ -51,7 +50,7 @@ export const skillFolderNames = Effect.fn("HomeSkills.folderNames")(function* (d
     .map((entry) => entry.name)
     .filter((entry) => !entry.startsWith("."))
     .sort()) {
-    const file = yield* optionalRead(() => stat(join(directory, name, "SKILL.md")));
+    const file = yield* optionalRead(() => statGuarded(join(directory, name, "SKILL.md")));
     if (Option.isSome(file) && file.value.isFile()) names.add(name);
   }
   return names;
@@ -61,7 +60,7 @@ export const userSkillFolderNames = Effect.fn("HomeSkills.userFolderNames")(func
   const names: string[] = [];
   for (const name of yield* skillFolderNames(directory)) {
     if (name.includes(".openbot-")) continue;
-    const marker = yield* optionalRead(() => stat(join(directory, name, SKILL_OWNERSHIP_MARKER)));
+    const marker = yield* optionalRead(() => statGuarded(join(directory, name, SKILL_OWNERSHIP_MARKER)));
     if (Option.isNone(marker)) names.push(name);
   }
   return names;
@@ -73,7 +72,7 @@ export const listHomeSkills = Effect.fn("HomeSkills.list")(function* () {
   for (const slug of [...(yield* skillFolderNames(root))].slice(0, MAX_HOME_SKILLS)) {
     const directory = join(root, slug);
     const file = join(directory, "SKILL.md");
-    const size = yield* optionalRead(() => stat(file));
+    const size = yield* optionalRead(() => statGuarded(file));
     if (Option.isNone(size) || size.value.size > MAX_SKILL_FILE_BYTES) continue;
     const text = yield* optionalRead(() => readGuardedFile(file, "utf8"));
     if (Option.isNone(text)) continue;

@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { guardedReaddir, readGuardedFile, walkGuarded } from "./guarded-walk";
+import { skillFolderNames } from "./home-skills";
 
 describe("guarded walk", () => {
   let home = "";
@@ -63,5 +65,42 @@ describe("guarded walk", () => {
     await expect(readGuardedFile(join(home, "E6", "Shared", "link.txt"))).rejects.toThrow(
       /installed OpenBot's folders/u,
     );
+  });
+
+  it("checks the entries of a large folder without more than 16 checks at once", async () => {
+    const folder = join(home, "E6", "many");
+    mkdirSync(folder, { recursive: true });
+    for (let index = 0; index < 120; index += 1) writeFileSync(join(folder, `file-${index}.txt`), "x");
+    const entries = await guardedReaddir(folder);
+    expect(entries).toHaveLength(120);
+  });
+});
+
+describe("home skill folders", () => {
+  let home = "";
+  let previousHome: string | undefined;
+
+  beforeEach(() => {
+    home = realpathSync(mkdtempSync(join(tmpdir(), "e6-home-skills-")));
+    previousHome = process.env.HOME;
+    process.env.HOME = home;
+  });
+
+  afterEach(() => {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("lists only the skill that does not link into OpenBot's folders", async () => {
+    const skills = join(home, "skills");
+    mkdirSync(join(skills, "good"), { recursive: true });
+    mkdirSync(join(skills, "leaf"), { recursive: true });
+    mkdirSync(join(home, "OpenBot", "skills", "theirs"), { recursive: true });
+    writeFileSync(join(skills, "good", "SKILL.md"), "---\nname: good\ndescription: ok\n---\n");
+    writeFileSync(join(home, "OpenBot", "skills", "theirs", "SKILL.md"), "---\nname: theirs\ndescription: no\n---\n");
+    symlinkSync(join(home, "OpenBot", "skills", "theirs", "SKILL.md"), join(skills, "leaf", "SKILL.md"));
+    symlinkSync(join(home, "OpenBot", "skills", "theirs"), join(skills, "linked"));
+    expect([...(await Effect.runPromise(skillFolderNames(skills)))]).toEqual(["good"]);
   });
 });

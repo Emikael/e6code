@@ -1,4 +1,5 @@
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -13,7 +14,12 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { authorizedRealPath, isInstalledOpenBotPath, isInstalledOpenBotPathSync } from "./app-home-folder";
+import {
+  authorizedRealPath,
+  isInstalledOpenBotPath,
+  isInstalledOpenBotPathSync,
+  isUnderIdentity,
+} from "./app-home-folder";
 import { createStagingFile } from "./exclusive-part-file";
 import { isSharedPathReference, sharedPathFromInput, workspacePathFromInput } from "./workspace-paths";
 
@@ -114,6 +120,65 @@ describe("workspace path aliases", () => {
   it("keeps a raw absolute path as written for the guard to judge", () => {
     const written = join(root, "OpenBot", "Shared", "x");
     expect(workspacePathFromInput(workspace(), "agent-a", written)).toBe(written);
+  });
+});
+
+describe("file-system identity", () => {
+  it("runs under Node, which keeps the name it was given", () => {
+    expect(process.versions.bun).toBeUndefined();
+    expect(process.versions.node).toBeDefined();
+  });
+
+  it("finds a protected folder through any name that has its device and inode", async () => {
+    const names = new Map([
+      ["/real/OpenBot", "7:42"],
+      ["/alias/home/OpenBot", "7:42"],
+      ["/alias/home", "7:9"],
+    ]);
+    const identify = async (path: string) => names.get(path) ?? null;
+    const protectedIds = new Set(["7:42"]);
+    expect(await isUnderIdentity("/alias/home/OpenBot/Shared/new.txt", protectedIds, identify)).toBe(true);
+    expect(await isUnderIdentity("/alias/home/E6/Shared/new.txt", protectedIds, identify)).toBe(false);
+  });
+
+  it.runIf(process.platform === "darwin" && existsSync("/System/Volumes/Data"))(
+    "refuses a protected folder by its /System/Volumes/Data name as well as its normal name",
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "e6-data-")));
+      try {
+        const home = join(root, "home");
+        mkdirSync(join(home, "OpenBot", "Shared"), { recursive: true });
+        writeFileSync(join(home, "OpenBot", "Shared", "secret.txt"), "private");
+        const environment = { home, platform: process.platform, env: {} };
+        const alternate = `/System/Volumes/Data${home}`;
+        expect(realpathSync(alternate)).toBe(alternate);
+        const aliasedHome = { home: alternate, platform: process.platform, env: {} };
+        expect(await isInstalledOpenBotPath(join(home, "OpenBot", "Shared", "new.txt"), aliasedHome)).toBe(true);
+        expect(isInstalledOpenBotPathSync(join(home, "OpenBot", "Shared", "new.txt"), aliasedHome)).toBe(true);
+        for (const base of [home, alternate]) {
+          expect(await isInstalledOpenBotPath(join(base, "OpenBot", "Shared", "secret.txt"), environment)).toBe(true);
+          expect(await isInstalledOpenBotPath(join(base, "OpenBot", "Shared", "new.txt"), environment)).toBe(true);
+          expect(isInstalledOpenBotPathSync(join(base, "OpenBot", "Shared", "secret.txt"), environment)).toBe(true);
+          expect(await isInstalledOpenBotPath(join(base, "E6", "note.txt"), environment)).toBe(false);
+        }
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("refuses a folder reached by a hard-to-spot alias when the home folder itself has another name", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "e6-alias-home-")));
+    try {
+      const real = join(root, "real-home");
+      mkdirSync(join(real, "OpenBot"), { recursive: true });
+      const alias = join(root, "alias-home");
+      symlinkSync(real, alias);
+      const environment = { home: real, platform: process.platform, env: {} };
+      expect(await isInstalledOpenBotPath(join(alias, "OpenBot", "new.txt"), environment)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
