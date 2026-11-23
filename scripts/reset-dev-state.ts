@@ -14,12 +14,11 @@ export { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 const logger = createOpenBotLogger("reset-dev-state");
 
 const developmentProfiles = ["app", "test-client"] as const satisfies readonly DevelopmentProfile[];
-const legacyDevelopmentStateNames = ["OpenBot Dev Host"] as const;
 
 const USAGE = [
   "Usage: bun run dev:reset",
   "",
-  "Deletes the app, test-client, and legacy host development profiles. It refuses while a",
+  "Deletes the app and test-client development profiles. It refuses while a",
   "dev app has one of them open. It takes no options.",
 ].join("\n");
 
@@ -29,11 +28,8 @@ export function developmentStatePaths(appDataRoot: string): string[] {
     throw new Error("The application data root cannot be a filesystem root.");
   }
 
-  return [
-    ...developmentProfiles.map((profile) => developmentUserDataName(profile)),
-    ...legacyDevelopmentStateNames,
-  ].map((name) => {
-    const target = resolve(safeRoot, name);
+  return developmentProfiles.map((profile) => {
+    const target = resolve(safeRoot, developmentUserDataName(profile));
     if (dirname(target) !== safeRoot) {
       throw new Error(`Unsafe OpenBot dev state path: ${target}`);
     }

@@ -62,7 +62,7 @@ async function convert(code: string): Promise<Conversion> {
 }
 
 async function saveSecrets(conversion: Conversion): Promise<string> {
-  const directory = join(homedir(), ".config", "openbot");
+  const directory = join(homedir(), ".config", "e6code");
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const secrets = {
     id: conversion.id,
