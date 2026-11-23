@@ -10,6 +10,14 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
+import {
+  chainBelow,
+  isDescendant,
+  isOwnRunnerRow,
+  type ProcessRow,
+  RunLifecycle,
+  requireOwnership,
+} from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit } from "./e6-isolation-sampler";
 import {
   type Binding,
@@ -21,7 +29,9 @@ import {
   extractToolOutcomes,
   judgeAgentTool,
   judgeDirect,
+  judgeProbeSet,
   type ProbeVerdict,
+  type RunOutcome,
   redactDiagnostic,
   type SchemeCheck,
   summarizeCommand,
@@ -103,7 +113,14 @@ interface Report {
     stillRunningAfterStop: number[];
   };
   evidence: { ok: boolean; reasons: string[] };
-  ownership: { runnerPid: number | null; instancePid: number | null; descendantOfRunner: boolean; tokenSeen: boolean };
+  ownership: {
+    runnerPid: number | null;
+    runnerStartedByThisRun: boolean;
+    instancePid: number | null;
+    descendantOfRunner: boolean;
+    tokenSeen: boolean;
+    tokenSeenInPid: number | null;
+  };
   markers: { tag: string; agentId: string | null; hitsUnderOpenBotRoots: string[]; foundInForkData: string[] };
   network: { note: string; peers: NetworkPeer[] };
   analytics: { sink: string; requests: number };
@@ -111,6 +128,10 @@ interface Report {
   environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
   prompts: { before: string[]; after: string[] };
   cleanup: { problems: string[] };
+  interrupted: { signal: string } | null;
+  stopError: string | null;
+  uploadSurface: "tested" | "untested" | "not reached";
+  outcome: RunOutcome | "interrupted";
   passed: boolean;
 }
 
@@ -187,12 +208,6 @@ function liveOpenBotProcessCount(): number {
   return result.stdout.split("\n").filter((line) => /\/OpenBot(?: Helper.*)?$/u.test(line.trim())).length;
 }
 
-interface ProcessRow {
-  pid: number;
-  parent: number;
-  command: string;
-}
-
 function processRows(): ProcessRow[] {
   const result = spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const rows: ProcessRow[] = [];
@@ -203,22 +218,12 @@ function processRows(): ProcessRow[] {
   return rows;
 }
 
-function isDescendant(pid: number, ancestor: number, rows: readonly ProcessRow[]): boolean {
-  const parents = new Map(rows.map((row) => [row.pid, row.parent]));
-  for (let current = pid, hops = 0; hops < 64; hops += 1) {
-    if (current === ancestor) return true;
-    const parent = parents.get(current);
-    if (parent === undefined || parent <= 1) return false;
-    current = parent;
-  }
-  return false;
+function isOwnRunner(pid: number): boolean {
+  return isOwnRunnerRow(processRows(), pid, process.pid);
 }
 
-function isOwnRunner(pid: number): boolean {
-  const row = processRows().find((candidate) => candidate.pid === pid);
-  return (
-    row !== undefined && row.parent === process.pid && /\bbun\b/u.test(row.command) && /\brun dev\b/u.test(row.command)
-  );
+function processEnvironmentHas(pid: number, needle: string): boolean {
+  return spawnSync("ps", ["eww", "-p", String(pid)], { encoding: "utf8" }).stdout.includes(needle);
 }
 
 function collectSupervisorPids(value: unknown, found: Set<number>): void {
@@ -605,7 +610,7 @@ async function probeAgent(
       );
       if (!sent.ok) {
         results.push(
-          asResult(surface, probe.label, { verdict: "inconclusive", passed: true, reason: sent.text }, true, home),
+          asResult(surface, probe.label, { verdict: "inconclusive", passed: false, reason: sent.text }, true, home),
         );
         continue;
       }
@@ -615,7 +620,7 @@ async function probeAgent(
           asResult(
             surface,
             probe.label,
-            { verdict: "inconclusive", passed: true, reason: "No completed reply with the marker arrived in time." },
+            { verdict: "inconclusive", passed: false, reason: "No completed reply with the marker arrived in time." },
             true,
             home,
           ),
@@ -733,7 +738,14 @@ async function main(): Promise<void> {
       stillRunningAfterStop: [],
     },
     evidence: { ok: false, reasons: [] },
-    ownership: { runnerPid: null, instancePid: null, descendantOfRunner: false, tokenSeen: false },
+    ownership: {
+      runnerPid: null,
+      runnerStartedByThisRun: false,
+      instancePid: null,
+      descendantOfRunner: false,
+      tokenSeen: false,
+      tokenSeenInPid: null,
+    },
     markers: { tag, agentId: null, hitsUnderOpenBotRoots: [], foundInForkData: [] },
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
@@ -741,6 +753,10 @@ async function main(): Promise<void> {
     environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
     prompts: { before: promptProcesses(), after: [] },
     cleanup: { problems: [] },
+    interrupted: null,
+    stopError: null,
+    uploadSurface: "not reached",
+    outcome: "failed",
     passed: false,
   };
   const step = (name: string, ok: boolean, detail: string) => {
@@ -771,16 +787,10 @@ async function main(): Promise<void> {
   const runnerPid = runner.pid;
   if (runnerPid === undefined) throw new Error("bun run dev did not start.");
   report.ownership.runnerPid = runnerPid;
-  let stopOutcome: { ok: boolean; detail: string } | null = null;
-  const stopOnce = async () => {
-    stopOutcome ??= await stopApp(runnerPid);
-    return stopOutcome;
-  };
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => {
-      void stopOnce().finally(() => process.exit(1));
-    });
-  }
+  const lifecycle = new RunLifecycle(
+    () => stopApp(runnerPid),
+    () => owned.cleanup(),
+  );
   const sampler = new ForkSampler({
     rootPid: runnerPid,
     ownPid: process.pid,
@@ -792,19 +802,84 @@ async function main(): Promise<void> {
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${logPath}`);
 
   let database = "";
+  let probeVerdict: ReturnType<typeof judgeProbeSet> | null = null;
+  const collectSampler = async () => {
+    await sampler.stop();
+    report.attribution.stillRunningAfterStop = await waitUntilGone(sampler.pids, 20_000);
+    await sampler.resolveNames();
+    report.attribution.forkProcessesSeen = sampler.pids.length;
+    report.attribution.samples = sampler.samples;
+    report.attribution.pathsChecked = sampler.pathsChecked;
+    report.attribution.emptySamples = sampler.emptySamples;
+    report.attribution.failedSamples = sampler.failedSamples;
+    report.attribution.samplerFailures = sampler.failures.slice(0, 20);
+    report.attribution.openFileHits = sampler.openFileHits;
+    report.attribution.processes = Object.fromEntries(
+      Object.entries(sampler.commands).map(([pid, command]) => [pid, summarizeCommand(command, home)]),
+    );
+    report.network.peers = sampler.peers.map((peer) => ({
+      ...peer,
+      commands: peer.commands.map((command) => summarizeCommand(command, home)),
+    }));
+  };
+  const writeReport = (): string => {
+    report.environment.disk.freeAfterKb = freeKilobytes(home);
+    report.prompts.after = promptProcesses();
+    report.finishedAt = new Date().toISOString();
+    const reportPath = join(REPORT_ROOT, `report-${Date.now()}.json`);
+    writeFileSync(reportPath, withRedaction(report, home));
+    return reportPath;
+  };
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => {
+      void lifecycle.interrupt(
+        signal,
+        async (interrupted) => {
+          report.interrupted = { signal: interrupted.signal };
+          report.outcome = "interrupted";
+          report.passed = false;
+          report.stopError = interrupted.stop.error;
+          step("interrupted", false, `Received ${interrupted.signal}; the run was stopped and cleaned up.`);
+          step("stop", interrupted.stop.ok, interrupted.stop.detail);
+          report.cleanup.problems = interrupted.cleanupProblems;
+          try {
+            await collectSampler();
+          } catch (error) {
+            step("attribution", false, `The sampler could not be collected: ${errorText(error)}`);
+          }
+          report.analytics.requests = sink.requests.length;
+          logger.info(`INTERRUPTED. Report: ${writeReport()}`);
+        },
+        (code) => process.exit(code),
+      );
+    });
+  }
   try {
     const instance = await waitForInstance(runnerPid);
     const rows = processRows();
+    const tokenHolder = (chainBelow(instance.pid, runnerPid, rows) ?? []).find((pid) =>
+      processEnvironmentHas(pid, runId),
+    );
     report.ownership.instancePid = instance.pid;
+    report.ownership.runnerStartedByThisRun = isOwnRunnerRow(rows, runnerPid, process.pid);
     report.ownership.descendantOfRunner = isDescendant(instance.pid, runnerPid, rows);
-    report.ownership.tokenSeen = spawnSync("ps", ["eww", "-p", String(instance.pid)], {
-      encoding: "utf8",
-    }).stdout.includes(runId);
-    if (!report.ownership.descendantOfRunner || resolve(instance.projectRoot) !== PROJECT_ROOT) {
-      throw new Error("The app on the debug port is not the one this run started, so nothing was driven.");
-    }
+    report.ownership.tokenSeen = tokenHolder !== undefined;
+    report.ownership.tokenSeenInPid = tokenHolder ?? null;
+    requireOwnership({
+      rows,
+      ownPid: process.pid,
+      runnerPid,
+      instancePid: instance.pid,
+      instanceProjectRoot: resolve(instance.projectRoot),
+      projectRoot: PROJECT_ROOT,
+      tokenSeen: tokenHolder !== undefined,
+    });
     database = join(home, "Library", "Application Support", instance.profile, "openbot.db");
-    step("instance", true, `debugging port ${instance.remoteDebuggingPort}, renderer ${instance.rendererPort}, owned.`);
+    step(
+      "instance",
+      true,
+      `debugging port ${instance.remoteDebuggingPort}, renderer ${instance.rendererPort}, owned: runner ${runnerPid} started by this run, app ${instance.pid} below it, run token seen in pid ${tokenHolder}.`,
+    );
     const session = await connectWhenReady(instance);
     try {
       const page = session.page;
@@ -888,12 +963,13 @@ async function main(): Promise<void> {
       ];
       report.probes.push(...(await probeDirect(page, agentId, probes, home)));
       report.probes.push(...(await probeAgent(page, agentId, probes, token, database, home)));
-      const failed = report.probes.filter((probe) => !probe.passed);
+      probeVerdict = judgeProbeSet(report.probes, { uploadMayBeUntested: true });
+      report.uploadSurface = probeVerdict.uploadSurface;
       const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
       step(
         "probes",
-        failed.length === 0,
-        `${report.probes.length} probes, ${failed.length} failed, ${inconclusive} inconclusive.`,
+        probeVerdict.ok,
+        `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${probeVerdict.reasons.join(" ")}`,
       );
     } finally {
       await session.close();
@@ -901,30 +977,15 @@ async function main(): Promise<void> {
   } catch (error) {
     step("run", false, errorText(error));
   } finally {
-    const stopped = await stopOnce();
-    step("stop", stopped.ok, stopped.detail);
-    report.cleanup.problems = await owned.cleanup();
+    const finished = await lifecycle.finish();
+    report.stopError = finished.stop.error;
+    step("stop", finished.stop.ok, finished.stop.detail);
+    report.cleanup.problems = finished.cleanupProblems;
   }
 
   await sleep(2_000);
-  await sampler.stop();
-  report.attribution.stillRunningAfterStop = await waitUntilGone(sampler.pids, 20_000);
-  await sampler.resolveNames();
+  await collectSampler();
   await sink.close();
-  report.attribution.forkProcessesSeen = sampler.pids.length;
-  report.attribution.samples = sampler.samples;
-  report.attribution.pathsChecked = sampler.pathsChecked;
-  report.attribution.emptySamples = sampler.emptySamples;
-  report.attribution.failedSamples = sampler.failedSamples;
-  report.attribution.samplerFailures = sampler.failures.slice(0, 20);
-  report.attribution.openFileHits = sampler.openFileHits;
-  report.attribution.processes = Object.fromEntries(
-    Object.entries(sampler.commands).map(([pid, command]) => [pid, summarizeCommand(command, home)]),
-  );
-  report.network.peers = sampler.peers.map((peer) => ({
-    ...peer,
-    commands: peer.commands.map((command) => summarizeCommand(command, home)),
-  }));
   report.analytics.requests = sink.requests.length;
   step(
     "attribution",
@@ -1024,13 +1085,11 @@ async function main(): Promise<void> {
     `${report.cleanup.problems.length} fixture paths could not be removed.`,
   );
 
-  report.environment.disk.freeAfterKb = freeKilobytes(home);
-  report.prompts.after = promptProcesses();
-  report.finishedAt = new Date().toISOString();
   const required = [
     "start",
     "instance",
     "create-agent",
+    "claude-turn",
     "probes",
     "stop",
     "attribution",
@@ -1042,10 +1101,11 @@ async function main(): Promise<void> {
     "data-locations",
     "cleanup",
   ];
-  report.passed = required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
-  const reportPath = join(REPORT_ROOT, `report-${Date.now()}.json`);
-  writeFileSync(reportPath, withRedaction(report, home));
-  logger.info(`${report.passed ? "PASSED" : "FAILED"}. Report: ${reportPath}`);
+  report.passed =
+    probeVerdict !== null && required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
+  report.outcome = report.passed && probeVerdict !== null ? probeVerdict.outcome : "failed";
+  const reportPath = writeReport();
+  logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
   process.exitCode = report.passed ? 0 : 1;
 }
 

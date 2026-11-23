@@ -9,6 +9,8 @@ import {
   GUARD_MARKER,
   judgeAgentTool,
   judgeDirect,
+  judgeProbeSet,
+  type ProbeSummary,
   redactDiagnostic,
   summarizeCommand,
 } from "./e6-isolation-verdicts";
@@ -41,7 +43,7 @@ describe("agent tool verdicts", () => {
   it("calls a skipped upload inconclusive", () => {
     const verdict = judgeAgentTool({ surface: "upload", outcomes: [], turnCompleted: true });
     expect(verdict.verdict).toBe("inconclusive");
-    expect(verdict.passed).toBe(true);
+    expect(verdict.passed).toBe(false);
   });
 
   it("ignores a tool of another kind", () => {
@@ -215,5 +217,62 @@ describe("diagnostics", () => {
     expect(
       summarizeCommand("/opt/homebrew/bin/claude --output-format stream-json --secret abc --x y", "/Users/me"),
     ).toBe("claude --output-format stream-json");
+  });
+});
+
+describe("judgeProbeSet", () => {
+  const probe = (surface: string, agentDriven: boolean, verdict: ProbeSummary["verdict"]): ProbeSummary => ({
+    surface,
+    agentDriven,
+    verdict,
+    passed: verdict === "guard" || verdict === "confined" || verdict === "remapped",
+  });
+  const direct = [probe("preview-shared", false, "guard"), probe("list-workspace", false, "remapped")];
+
+  it("fails when every agent-driven probe is inconclusive", () => {
+    const verdict = judgeProbeSet(
+      [...direct, probe("attach", true, "inconclusive"), probe("upload", true, "inconclusive")],
+      { uploadMayBeUntested: true },
+    );
+    expect(verdict.ok).toBe(false);
+    expect(verdict.outcome).toBe("failed");
+    expect(verdict.reasons.join(" ")).toContain("Every agent-driven probe was inconclusive");
+  });
+
+  it("fails when an attach probe is inconclusive", () => {
+    const verdict = judgeProbeSet([...direct, probe("attach", true, "inconclusive"), probe("upload", true, "guard")], {
+      uploadMayBeUntested: true,
+    });
+    expect(verdict.ok).toBe(false);
+  });
+
+  it("fails when no agent-driven probe ran", () => {
+    expect(judgeProbeSet(direct, { uploadMayBeUntested: true }).ok).toBe(false);
+  });
+
+  it("fails on a direct probe the app accepted", () => {
+    expect(judgeProbeSet([probe("preview-shared", false, "accepted")], { uploadMayBeUntested: true }).ok).toBe(false);
+  });
+
+  it("passes plainly when attach and upload both end in a refusal", () => {
+    const verdict = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "confined")], {
+      uploadMayBeUntested: true,
+    });
+    expect(verdict).toMatchObject({ ok: true, outcome: "passed", uploadSurface: "tested" });
+  });
+
+  it("passes with the upload untested only when the upload probes are inconclusive", () => {
+    const probes = [...direct, probe("attach", true, "guard"), probe("upload", true, "inconclusive")];
+    const allowed = judgeProbeSet(probes, { uploadMayBeUntested: true });
+    expect(allowed).toMatchObject({ ok: true, outcome: "passed with upload untested", uploadSurface: "untested" });
+    expect(allowed.reasons.join(" ")).toContain("Upload surface untested");
+    expect(judgeProbeSet(probes, { uploadMayBeUntested: false }).ok).toBe(false);
+  });
+
+  it("fails when an upload was accepted, even if upload may be untested", () => {
+    const verdict = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "accepted")], {
+      uploadMayBeUntested: true,
+    });
+    expect(verdict.ok).toBe(false);
   });
 });

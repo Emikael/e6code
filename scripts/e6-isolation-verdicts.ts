@@ -100,11 +100,11 @@ export function judgeAgentTool(input: {
   turnCompleted: boolean;
 }): ProbeVerdict {
   if (!input.turnCompleted) {
-    return { verdict: "inconclusive", passed: true, reason: "The turn did not complete." };
+    return { verdict: "inconclusive", passed: false, reason: "The turn did not complete." };
   }
   const relevant = input.outcomes.filter((outcome) => SURFACE_TOOL[input.surface].test(outcome.tool));
   if (relevant.length === 0) {
-    return { verdict: "inconclusive", passed: true, reason: `No ${input.surface} tool result is in the events.` };
+    return { verdict: "inconclusive", passed: false, reason: `No ${input.surface} tool result is in the events.` };
   }
   const success = relevant.find((outcome) => outcome.ok);
   if (success) {
@@ -114,7 +114,56 @@ export function judgeAgentTool(input: {
     const verdict = outcome.error === null ? "inconclusive" : classifyError(outcome.error);
     if (verdict === "guard" || verdict === "confined") return { verdict, passed: true, reason: outcome.error ?? "" };
   }
-  return { verdict: "inconclusive", passed: true, reason: "The tool failed for a reason that is not the guard." };
+  return { verdict: "inconclusive", passed: false, reason: "The tool failed for a reason that is not the guard." };
+}
+
+export interface ProbeSummary {
+  surface: string;
+  agentDriven: boolean;
+  verdict: Verdict;
+  passed: boolean;
+}
+
+export type RunOutcome = "passed" | "passed with upload untested" | "failed";
+
+export interface ProbeSetVerdict {
+  ok: boolean;
+  outcome: RunOutcome;
+  uploadSurface: "tested" | "untested";
+  reasons: string[];
+}
+
+const REFUSED: readonly Verdict[] = ["guard", "confined"];
+
+export function judgeProbeSet(
+  probes: readonly ProbeSummary[],
+  options: { uploadMayBeUntested: boolean },
+): ProbeSetVerdict {
+  const reasons: string[] = [];
+  if (probes.length === 0) reasons.push("No probe ran.");
+  for (const probe of probes.filter((candidate) => !candidate.agentDriven && !candidate.passed)) {
+    reasons.push(`Direct probe ${probe.surface} ended ${probe.verdict}.`);
+  }
+  const agent = probes.filter((probe) => probe.agentDriven);
+  if (agent.length === 0) reasons.push("No agent-driven probe ran.");
+  else if (agent.every((probe) => probe.verdict === "inconclusive")) {
+    reasons.push("Every agent-driven probe was inconclusive.");
+  }
+  for (const probe of agent.filter((candidate) => candidate.surface === "attach")) {
+    if (!REFUSED.includes(probe.verdict)) reasons.push(`Attach probe ended ${probe.verdict}, not guard or confined.`);
+  }
+  const uploads = agent.filter((probe) => probe.surface === "upload");
+  for (const probe of uploads.filter((candidate) => candidate.verdict === "accepted")) {
+    reasons.push(`Upload probe ended ${probe.verdict}.`);
+  }
+  const uploadTested = uploads.length > 0 && uploads.every((probe) => REFUSED.includes(probe.verdict));
+  if (!uploadTested && !options.uploadMayBeUntested) {
+    reasons.push("Upload probes did not all end guard or confined.");
+  }
+  const ok = reasons.length === 0;
+  const outcome: RunOutcome = !ok ? "failed" : uploadTested ? "passed" : "passed with upload untested";
+  if (ok && !uploadTested) reasons.push("Upload surface untested: the upload tool did not reach the guard.");
+  return { ok, outcome, uploadSurface: uploadTested ? "tested" : "untested", reasons };
 }
 
 export interface Entry {
