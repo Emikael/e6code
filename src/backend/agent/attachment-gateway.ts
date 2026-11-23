@@ -13,7 +13,13 @@ import {
   attachmentSync,
 } from "../attachment-effects";
 import type { GeneratedAttachmentSource, MailboxStore } from "../mailbox-store";
-import { isWithin, rebaseLegacyWorkspacePath, sharedPathFromInput, workspacePathFromInput } from "../workspace-paths";
+import {
+  isWithin,
+  rebaseLegacyWorkspacePath,
+  SHARED_PREFIXES,
+  sharedPathFromInput,
+  workspacePathFromInput,
+} from "../workspace-paths";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AgentLibraryFolders, placeInLibraryFolder } from "./library-folder-tools";
 import { type OpenBotToolResponse, openBotToolResult } from "./routine-tools";
@@ -327,9 +333,7 @@ export class AttachmentGateway {
       ),
     );
     const normalized = value.replaceAll("\\", "/");
-    const sharedReference = ["~/OpenBot/Shared/", "OpenBot/Shared/", "Shared/"].some((prefix) =>
-      normalized.startsWith(prefix),
-    );
+    const sharedReference = SHARED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
     const candidates = isAbsolute(value)
       ? [value, rebaseLegacyWorkspacePath(agent.workspacePath, agent.id, value)].filter((path) => path !== null)
       : sharedReference

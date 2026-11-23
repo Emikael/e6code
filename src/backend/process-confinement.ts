@@ -122,7 +122,7 @@ export function cursorDataHome(env: NodeJS.ProcessEnv = process.env, home = home
   return env.CURSOR_DATA_DIR?.trim() || join(home, ".cursor");
 }
 
-const CURSOR_CONFINED_CACHE = join(tmpdir(), "openbot-confined-cursor-cache");
+const CURSOR_CONFINED_CACHE = join(tmpdir(), "e6code-confined-cursor-cache");
 
 let keychainLockFile: string | undefined;
 
@@ -139,7 +139,7 @@ function keychainLockFiles(): string[] {
 }
 
 function cursorConfinedConfig(home: string): string {
-  return join(home, ".cursor", "openbot-confined");
+  return join(home, ".cursor", "e6code-confined");
 }
 
 export function cursorConfinedEnv(home = homedir()): Readonly<Record<string, string>> {

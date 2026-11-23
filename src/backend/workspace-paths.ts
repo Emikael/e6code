@@ -11,6 +11,7 @@ import {
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
+import { APP_HOME_FOLDER_NAME } from "./app-home-folder";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure } from "./attachment-effects";
 import { isRecord } from "./protocol";
 
@@ -30,10 +31,19 @@ function withoutSlashBeforeDrive(path: string): string {
   return process.platform === "win32" && /^[/\\][A-Za-z]:[/\\]/u.test(path) ? path.slice(1) : path;
 }
 
+// The OpenBot forms stay as aliases: they map into this app's own shared folder, never into ~/OpenBot.
+export const SHARED_PREFIXES: readonly string[] = [
+  `~/${APP_HOME_FOLDER_NAME}/Shared/`,
+  `${APP_HOME_FOLDER_NAME}/Shared/`,
+  "~/OpenBot/Shared/",
+  "OpenBot/Shared/",
+  "Shared/",
+];
+
 export function sharedPathFromInput(sharedRoot: string, written: string): string {
   const inputPath = withoutSlashBeforeDrive(written);
   const normalized = inputPath.replaceAll("\\", "/");
-  for (const prefix of ["~/OpenBot/Shared/", "OpenBot/Shared/", "Shared/"]) {
+  for (const prefix of SHARED_PREFIXES) {
     if (normalized.startsWith(prefix)) return join(sharedRoot, normalized.slice(prefix.length));
   }
   return isAbsolute(inputPath) ? inputPath : join(sharedRoot, normalized);
@@ -44,6 +54,10 @@ export function workspacePathFromInput(workspaceRoot: string, agentId: string, i
   const normalized = decoded.replaceAll("\\", "/");
   const legacyId = legacyAgentId(agentId);
   for (const prefix of [
+    `~/${APP_HOME_FOLDER_NAME}/Agents/${agentId}/`,
+    `${APP_HOME_FOLDER_NAME}/Agents/${agentId}/`,
+    `~/${APP_HOME_FOLDER_NAME}/Bots/${legacyId}/`,
+    `${APP_HOME_FOLDER_NAME}/Bots/${legacyId}/`,
     `~/OpenBot/Agents/${agentId}/`,
     `OpenBot/Agents/${agentId}/`,
     `~/OpenBot/Bots/${legacyId}/`,

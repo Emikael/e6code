@@ -1143,7 +1143,10 @@ function sharedFileTarget(value: string): string | null {
   const path = value.trim();
   if (!path || /[\0\r\n]/u.test(path)) return null;
   const normalized = path.replaceAll("\\", "/");
-  return normalized.startsWith("~/OpenBot/Shared/") ||
+  return normalized.startsWith("~/E6/Shared/") ||
+    normalized.startsWith("E6/Shared/") ||
+    normalized.includes("/E6/Shared/") ||
+    normalized.startsWith("~/OpenBot/Shared/") ||
     normalized.startsWith("OpenBot/Shared/") ||
     normalized.includes("/OpenBot/Shared/")
     ? path
