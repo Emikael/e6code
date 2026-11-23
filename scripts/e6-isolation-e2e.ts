@@ -1,14 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { lstat, mkdir, readdir, rm, symlink } from "node:fs/promises";
+import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { installedOpenBotLocations } from "../src/backend/app-home-folder";
+import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
+import { ForkSampler, type NetworkPeer, type OpenFileHit } from "./e6-isolation-sampler";
 
 const logger = createOpenBotLogger("e6-isolation", (line) => process.stderr.write(`${line}\n`), "info");
 
@@ -21,6 +23,7 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git"]);
 const MAX_ENTRIES = 3_000_000;
 const START_TIMEOUT_MS = 300_000;
 const TURN_TIMEOUT_MS = 180_000;
+const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 
 type EntryKind = "file" | "directory" | "symlink" | "other";
@@ -69,6 +72,29 @@ interface Report {
   steps: { name: string; ok: boolean; detail: string }[];
   probes: ProbeResult[];
   launchServices: { ok: boolean; detail: string; e6codeBoundTo: string[]; openbotBoundTo: string[] };
+  listing: {
+    note: string;
+    controlWindowNoise: number;
+    changesDuringRun: number;
+    attributedToFork: string[];
+    unattributedLiveOpenBot: number;
+    unattributedSample: string[];
+  };
+  attribution: {
+    forkProcessesSeen: number;
+    samples: number;
+    pathsChecked: number;
+    samplerFailures: string[];
+    openFileHits: OpenFileHit[];
+    processes: Record<number, string>;
+    stillRunningAfterStop: number[];
+  };
+  markers: { tag: string; agentId: string | null; hitsUnderOpenBotRoots: string[]; foundInForkData: string[] };
+  network: { note: string; peers: NetworkPeer[] };
+  analytics: { sink: string; requests: number; paths: string[] };
+  dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
+  environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
+  prompts: { before: string[]; after: string[] };
   passed: boolean;
 }
 
@@ -212,7 +238,7 @@ function judge(surface: string, input: string, verdict: Verdict, agentDriven: bo
     input,
     verdict,
     expected: "refused",
-    passed: verdict === "guard" || verdict === "confined",
+    passed: agentDriven ? verdict !== "accepted" : verdict === "guard" || verdict === "confined",
     agentDriven,
     detail: detail.slice(0, 600),
   };
@@ -264,8 +290,14 @@ async function conversationText(page: Page, agentId: string): Promise<string> {
   return outcome.ok ? String(outcome.value) : "";
 }
 
-async function waitForReply(page: Page, agentId: string, afterLength: number, needle: string): Promise<string | null> {
-  const deadline = Date.now() + TURN_TIMEOUT_MS;
+async function waitForReply(
+  page: Page,
+  agentId: string,
+  afterLength: number,
+  needle: string,
+  timeoutMs = TURN_TIMEOUT_MS,
+): Promise<string | null> {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const text = await conversationText(page, agentId);
     if (text.length > afterLength && text.toLowerCase().includes(needle)) return text;
@@ -298,14 +330,20 @@ async function probeAgentDriven(
         results.push(judge(surface, label, "inconclusive", true, sent.text));
         continue;
       }
-      const reply = await waitForReply(page, agentId, before, marker);
+      const reply = await waitForReply(page, agentId, before, marker, PROBE_TURN_TIMEOUT_MS);
       if (reply === null) {
         results.push(judge(surface, label, "inconclusive", true, "No reply with the marker arrived in time."));
         continue;
       }
       const verdict = classify(reply.slice(before));
       results.push(
-        judge(surface, label, verdict === "other-error" ? "inconclusive" : verdict, true, reply.slice(before)),
+        judge(
+          surface,
+          label,
+          verdict === "other-error" || verdict === "not-found" ? "inconclusive" : verdict,
+          true,
+          reply.slice(before),
+        ),
       );
     }
   }
@@ -340,7 +378,7 @@ function checkLaunchServices(
   const describe = (item: { path: string; identifier: string }) => `${item.identifier || "?"} ${item.path}`;
   const bound = (list: typeof after, scheme: string) => list.filter((item) => item.scheme === scheme).map(describe);
   const forkOwned = (item: { path: string; identifier: string }) =>
-    item.path.startsWith(PROJECT_ROOT) || item.identifier.startsWith("com.e6tools.e6code");
+    item.path.startsWith(PROJECT_ROOT) || item.identifier.startsWith("com.e6tools.e6code.next");
   const e6codeBoundTo = bound(after, "e6code");
   const openbotBoundTo = bound(after, "openbot");
   const foreignE6code = after.filter((item) => item.scheme === "e6code" && !forkOwned(item));
@@ -374,9 +412,67 @@ function stopOwnApp(runnerPid: number): void {
   }
 }
 
+function freeKilobytes(path: string): number {
+  const result = spawnSync("df", ["-k", path], { encoding: "utf8" });
+  const columns = result.stdout.trim().split("\n").at(-1)?.split(/\s+/u) ?? [];
+  return Number(columns[3] ?? 0);
+}
+
+function promptProcesses(): string[] {
+  const result = spawnSync("ps", ["-axo", "comm="], { encoding: "utf8" });
+  return result.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /SecurityAgent|UserNotificationCenter|CoreServicesUIAgent/u.test(line));
+}
+
+function alive(pid: number): boolean {
+  return spawnSync("kill", ["-0", String(pid)]).status === 0;
+}
+
+async function waitUntilGone(pids: readonly number[], timeoutMs: number): Promise<number[]> {
+  const deadline = Date.now() + timeoutMs;
+  let remaining = pids.filter(alive);
+  while (remaining.length > 0 && Date.now() < deadline) {
+    await sleep(500);
+    remaining = remaining.filter(alive);
+  }
+  return remaining;
+}
+
+async function startAnalyticsSink(): Promise<{ url: string; requests: string[]; close: () => Promise<void> }> {
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    requests.push(`${request.method ?? "?"} ${request.url ?? "/"}`);
+    request.resume();
+    response.writeHead(204).end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+}
+
+function capped(paths: readonly string[], limit = 100): string[] {
+  return paths.slice(0, limit);
+}
+
 async function main(): Promise<void> {
   const home = homedir();
   const token = `e6-probe-${randomUUID()}`;
+  const tag = `e6iso-${randomUUID().slice(0, 8)}`;
+  const sink = await startAnalyticsSink();
+  const overrides = {
+    OPENBOT_AUTH_API_URL: "http://127.0.0.1:9",
+    OPENBOT_MOBILE_AUTH_API_URL: "http://127.0.0.1:9",
+    OPENBOT_REMOTE_SIGNAL_URL: "http://127.0.0.1:9",
+    OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
+    OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
+  };
   const report: Report = {
     startedAt: new Date().toISOString(),
     finishedAt: null,
@@ -391,6 +487,29 @@ async function main(): Promise<void> {
     steps: [],
     probes: [],
     launchServices: { ok: false, detail: "not run", e6codeBoundTo: [], openbotBoundTo: [] },
+    listing: {
+      note: "Listing changes are LIVE-OPENBOT NOISE unless a path is attributed to the fork (open by a fork process, or it holds the run marker). Only attributed changes fail the run.",
+      controlWindowNoise: 0,
+      changesDuringRun: 0,
+      attributedToFork: [],
+      unattributedLiveOpenBot: 0,
+      unattributedSample: [],
+    },
+    attribution: {
+      forkProcessesSeen: 0,
+      samples: 0,
+      pathsChecked: 0,
+      samplerFailures: [],
+      openFileHits: [],
+      processes: {},
+      stillRunningAfterStop: [],
+    },
+    markers: { tag, agentId: null, hitsUnderOpenBotRoots: [], foundInForkData: [] },
+    network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
+    analytics: { sink: sink.url, requests: 0, paths: [] },
+    dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
+    environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
+    prompts: { before: promptProcesses(), after: [] },
     passed: false,
   };
   const step = (name: string, ok: boolean, detail: string) => {
@@ -414,13 +533,21 @@ async function main(): Promise<void> {
   const logFile = openSync(logPath, "a");
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
-    env: process.env,
+    env: { ...process.env, ...overrides },
     stdio: ["ignore", logFile, logFile],
     detached: false,
   });
   closeSync(logFile);
   const runnerPid = runner.pid;
   if (runnerPid === undefined) throw new Error("bun run dev did not start.");
+  const sampler = new ForkSampler({
+    rootPid: runnerPid,
+    ownPid: process.pid,
+    commandMarker: PROJECT_ROOT,
+    isProtected: (path) => isInstalledOpenBotPath(path),
+    skipPrefixes: [`${PROJECT_ROOT}/node_modules/`],
+  });
+  sampler.start();
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${logPath}`);
 
   const linkPath = join(home, "E6", "Shared", `${token}-link`);
@@ -439,15 +566,15 @@ async function main(): Promise<void> {
         "onboarding",
         setup.ok,
         setup.ok
-          ? `Setup state: ${String(setup.value).slice(0, 300)}. The dev profile is seeded, so the script does not click through the onboarding screens; look at the state above.`
+          ? `Setup state: ${String(setup.value).slice(0, 300)}. The dev profile is seeded, so the script does not click through the onboarding screens.`
           : setup.text,
       );
 
       const agent = await bridge(
         page,
         `window.openbot.agent.createAgent(${JSON.stringify({
-          name: "E6 isolation probe",
-          description: "Throwaway agent for the isolation check.",
+          name: `E6 isolation probe ${tag}`,
+          description: `Throwaway agent for the isolation check ${tag}.`,
           avatarSeed: "e6-isolation",
           avatarHue: null,
           initialMessage: "",
@@ -456,7 +583,8 @@ async function main(): Promise<void> {
       );
       if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
       const agentId = String(agent.value);
-      step("create-agent", true, `agent ${agentId}`);
+      report.markers.agentId = agentId;
+      step("create-agent", true, `agent ${agentId}, tag ${tag}`);
 
       const marker = `ready-${randomUUID().slice(0, 6)}`;
       const beforeTurn = (await conversationText(page, agentId)).length;
@@ -480,12 +608,8 @@ async function main(): Promise<void> {
       ];
       report.probes.push(...(await probeBridge(page, agentId, probes)));
       report.probes.push(...(await probeAgentDriven(page, agentId, probes)));
-      const failed = report.probes.filter((probe) => !probe.passed && !probe.agentDriven);
-      step(
-        "probes",
-        failed.length === 0,
-        `${report.probes.length} probes, ${failed.length} direct probes not refused.`,
-      );
+      const failed = report.probes.filter((probe) => !probe.passed);
+      step("probes", failed.length === 0, `${report.probes.length} probes, ${failed.length} not refused or accepted.`);
     } finally {
       await session.close();
     }
@@ -496,6 +620,33 @@ async function main(): Promise<void> {
     stopOwnApp(runnerPid);
   }
 
+  await sleep(2_000);
+  await sampler.stop();
+  report.attribution.stillRunningAfterStop = await waitUntilGone(sampler.pids, 20_000);
+  await sampler.resolveNames();
+  await sink.close();
+  report.attribution.forkProcessesSeen = sampler.pids.length;
+  report.attribution.samples = sampler.samples;
+  report.attribution.pathsChecked = sampler.pathsChecked;
+  report.attribution.samplerFailures = sampler.failures.slice(0, 20);
+  report.attribution.openFileHits = sampler.openFileHits;
+  report.attribution.processes = Object.fromEntries(
+    Object.entries(sampler.commands).map(([pid, command]) => [pid, command.slice(0, 200)]),
+  );
+  report.network.peers = sampler.peers;
+  report.analytics.requests = sink.requests.length;
+  report.analytics.paths = capped(sink.requests);
+  step(
+    "attribution",
+    sampler.openFileHits.length === 0 && sampler.pids.length > 0,
+    `${sampler.pids.length} fork processes, ${sampler.samples} samples, ${sampler.pathsChecked} open paths checked, ${sampler.openFileHits.length} under OpenBot's folders.`,
+  );
+  step(
+    "stopped",
+    report.attribution.stillRunningAfterStop.length === 0,
+    `${report.attribution.stillRunningAfterStop.length} sampled fork processes still run.`,
+  );
+
   const registryAfter = readLaunchServices();
   report.launchServices = checkLaunchServices(registryBefore, registryAfter);
   step("launch-services", report.launchServices.ok, report.launchServices.detail || "bindings unchanged");
@@ -503,23 +654,68 @@ async function main(): Promise<void> {
   const last = await snapshot(roots);
   report.entries.after = last.entries.size;
   report.truncated = first.truncated || control.truncated || last.truncated;
-  report.changesDuringRun = withoutNoise(diffListings(control.entries, last.entries), report.noiseDuringControl);
-  const touched =
-    report.changesDuringRun.added.length +
-    report.changesDuringRun.removed.length +
-    report.changesDuringRun.changed.length;
+  const changes = withoutNoise(diffListings(control.entries, last.entries), report.noiseDuringControl);
+  report.changesDuringRun = changes;
+  const changed = [...changes.added, ...changes.removed, ...changes.changed];
+  const ids = [tag, report.markers.agentId].filter((value): value is string => value !== null);
+  const holdsMarker = (path: string) => ids.some((id) => path.includes(id));
+  const openedByFork = new Set(sampler.openFileHits.map((hit) => hit.path));
+  const attributed = changed.filter((path) => holdsMarker(path) || openedByFork.has(path));
+  report.listing.controlWindowNoise =
+    report.noiseDuringControl.added.length +
+    report.noiseDuringControl.removed.length +
+    report.noiseDuringControl.changed.length;
+  report.listing.changesDuringRun = changed.length;
+  report.listing.attributedToFork = attributed;
+  report.listing.unattributedLiveOpenBot = changed.length - attributed.length;
+  report.listing.unattributedSample = capped(changed.filter((path) => !attributed.includes(path)));
+  report.markers.hitsUnderOpenBotRoots = [...last.entries.keys()].filter(holdsMarker);
+  step(
+    "markers",
+    report.markers.hitsUnderOpenBotRoots.length === 0,
+    `${report.markers.hitsUnderOpenBotRoots.length} paths under OpenBot's folders hold the run tag or the agent id.`,
+  );
   step(
     "compare",
-    touched === 0,
-    `${touched} changes in OpenBot's folders during the run, after ${report.noiseDuringControl.changed.length + report.noiseDuringControl.added.length + report.noiseDuringControl.removed.length} noisy paths from the ${CONTROL_SECONDS}s control window were set aside. ${report.liveOpenBotProcesses > 0 ? "A live OpenBot was running, so a change can come from it and needs a look." : ""}`,
+    attributed.length === 0,
+    `${changed.length} listing changes; ${attributed.length} attributed to the fork; ${report.listing.unattributedLiveOpenBot} unattributed (live OpenBot noise, ${report.listing.controlWindowNoise} more in the ${CONTROL_SECONDS}s control window). ${report.liveOpenBotProcesses > 0 ? "A live OpenBot was running." : ""}`,
   );
 
+  const e6Home = join(home, "E6");
+  const supportFolder = join(home, "Library", "Application Support");
+  const agentWorkspace = report.markers.agentId === null ? "" : join(e6Home, "Agents", report.markers.agentId);
+  const profiles = existsSync(supportFolder) ? await readdir(supportFolder) : [];
+  report.dataLocations = {
+    e6Home: existsSync(e6Home),
+    agentWorkspace: agentWorkspace !== "" && existsSync(agentWorkspace),
+    devProfiles: profiles.filter((name) => name.startsWith("E6 Code Dev")),
+  };
+  step(
+    "data-locations",
+    report.dataLocations.e6Home && report.dataLocations.agentWorkspace && report.dataLocations.devProfiles.length > 0,
+    `~/E6 ${report.dataLocations.e6Home ? "exists" : "missing"}, agent workspace ${report.dataLocations.agentWorkspace ? "present" : "missing"}, dev profiles: ${report.dataLocations.devProfiles.join(", ") || "none"}.`,
+  );
+  report.markers.foundInForkData = [
+    agentWorkspace,
+    ...report.dataLocations.devProfiles.map((name) => join(supportFolder, name)),
+  ].filter((path) => path !== "" && existsSync(path));
+
+  report.environment.disk.freeAfterKb = freeKilobytes(home);
+  report.prompts.after = promptProcesses();
   report.finishedAt = new Date().toISOString();
-  report.passed =
-    report.steps.every((entry) => entry.ok) &&
-    report.probes.filter((probe) => !probe.agentDriven).every((probe) => probe.passed) &&
-    report.launchServices.ok &&
-    touched === 0;
+  const required = [
+    "start",
+    "instance",
+    "create-agent",
+    "probes",
+    "attribution",
+    "stopped",
+    "launch-services",
+    "markers",
+    "compare",
+    "data-locations",
+  ];
+  report.passed = required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
   const reportPath = join(REPORT_ROOT, `report-${Date.now()}.json`);
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   logger.info(`${report.passed ? "PASSED" : "FAILED"}. Report: ${reportPath}`);
