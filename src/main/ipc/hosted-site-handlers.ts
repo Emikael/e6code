@@ -6,6 +6,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { type BrowserWindow, dialog, type OpenDialogOptions } from "electron";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { HostedSiteDesktopService } from "../hosted-site-service";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
@@ -72,7 +73,9 @@ export function hostedSiteIpcHandlers({
         const result = mainWindow
           ? await dialog.showOpenDialog(mainWindow, options)
           : await dialog.showOpenDialog(options);
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        const picked = result.canceled ? null : (result.filePaths[0] ?? null);
+        if (picked) await assertNotInstalledOpenBotPath(picked);
+        return picked;
       }),
       publish: payloadHandler(parsePublishHostedSite, (site) => runCauseEffect(hostedSites.publish(site))),
       replace: payloadHandler(parseReplaceHostedSite, (site) => runCauseEffect(hostedSites.replace(site))),

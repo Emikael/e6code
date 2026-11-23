@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { effectiveAgentFolders } from "../backend/agent/workspace-sandbox";
 import type { AgentService } from "../backend/agent-service";
+import { isInstalledOpenBotPath } from "../backend/app-home-folder";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { oneAtATimePerKey } from "./ipc/one-at-a-time";
 
@@ -92,6 +93,7 @@ export async function isProtectedFolder(
 ): Promise<boolean> {
   const [openbot, userData] = await Promise.all([realFolder(dirname(sharedRoot)), realFolder(userDataPath)]);
   return (
+    (await isInstalledOpenBotPath(path)) ||
     parse(path).root === path ||
     folderInside(userData, path) ||
     folderInside(openbot, path) ||
@@ -224,6 +226,7 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
       }),
     async browse(path: string | null): Promise<AgentFolderBrowse | null> {
       const folder = await realFolder(path ?? homedir());
+      if (await isInstalledOpenBotPath(folder)) return null;
       const names = await subfolders(folder);
       if (!names) return null;
       const parent = dirname(folder);

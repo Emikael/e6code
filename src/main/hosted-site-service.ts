@@ -26,6 +26,7 @@ import type {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Result, Schema } from "effect";
+import { assertNotInstalledOpenBotPath } from "../backend/app-home-folder";
 import { causeHelpers } from "../backend/effect-boundary";
 import { isMissingFileError } from "../backend/file-errors";
 import type { CentralAuthOperationError } from "./central-auth-effects";
@@ -352,7 +353,9 @@ const prepareSite = Effect.fn("HostedSite.prepare")(function* (
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.rootSymlink")) });
   if (!selectedRootStats.isDirectory())
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.notDirectory")) });
+  yield* siteIO(() => assertNotInstalledOpenBotPath(selectedRoot));
   const root = yield* siteIO(() => realpath(selectedRoot));
+  yield* siteIO(() => assertNotInstalledOpenBotPath(root));
   if (allowedRoots?.length) {
     const roots = yield* Effect.forEach(allowedRoots, (candidate) => siteIO(() => realpath(resolve(candidate))), {
       concurrency: "unbounded",

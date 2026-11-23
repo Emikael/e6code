@@ -25,6 +25,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue, registerSecretValues } from "@openbot/logging";
 import type { Effect } from "effect";
 import { type BrowserWindow, clipboard, dialog, type OpenDialogOptions } from "electron";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
@@ -94,7 +95,10 @@ export function vaultIpcHandlers({
       filters: [{ name: translate("dialog.filter.csv"), extensions: ["csv"] }],
     };
     const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+    const picked = result.canceled ? undefined : result.filePaths[0];
+    if (!picked) return null;
+    await assertNotInstalledOpenBotPath(picked);
+    return picked;
   };
 
   const readCsv = async (limit: number): Promise<string | null> => {

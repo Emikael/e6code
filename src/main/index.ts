@@ -35,6 +35,7 @@ import {
   systemPreferences,
 } from "electron";
 import { localTimezone } from "../backend/agent/routine-tools";
+import { InstalledOpenBotPathRefused, isInstalledOpenBotPathSync } from "../backend/app-home-folder";
 import { replaceInvalidLinuxSystemLanguages } from "../backend/browser-policy";
 import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
@@ -303,7 +304,12 @@ if (developmentRemoteDebuggingPort) {
 if (configureLinuxPasswordStore())
   logger.info(`No Chromium keyring for "${process.env.XDG_CURRENT_DESKTOP ?? ""}"; using gnome-libsecret.`);
 if (commandLineUserDataDirectory) {
-  app.setPath("userData", resolve(commandLineUserDataDirectory));
+  const requestedUserData = resolve(commandLineUserDataDirectory);
+  if (isInstalledOpenBotPathSync(requestedUserData)) {
+    logger.error(new InstalledOpenBotPathRefused(requestedUserData).message);
+    process.exit(1);
+  }
+  app.setPath("userData", requestedUserData);
 } else if (!app.isPackaged) {
   app.setPath(
     "userData",

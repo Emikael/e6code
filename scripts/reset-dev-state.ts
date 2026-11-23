@@ -3,11 +3,13 @@ import { homedir } from "node:os";
 import { dirname, parse, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { assertNotInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { isMissingFileError } from "../src/backend/file-errors";
 import { type DevelopmentProfile, developmentUserDataName } from "../src/main/development-profile";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { readScriptArguments } from "./script-arguments";
 import { cleanupSeedOwnedTransfers, isDevelopmentProfileActive } from "./seed-dev-state";
+import { refuseSymbolicLinkOnPath } from "./symbolic-link-guard";
 
 export { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 
@@ -46,6 +48,8 @@ export async function resetDevelopmentState(
   for (const statePath of developmentStatePaths(appDataRoot)) {
     try {
       await lstat(statePath);
+      await refuseSymbolicLinkOnPath(dirname(statePath), statePath);
+      await assertNotInstalledOpenBotPath(statePath);
     } catch (error) {
       if (isMissingFileError(error)) {
         continue;

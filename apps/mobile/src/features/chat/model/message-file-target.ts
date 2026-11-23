@@ -1,4 +1,5 @@
 import { fileReferenceName, isFileReference } from "@openbot/brand/file-reference";
+import { isSharedFileLocation } from "@openbot/contracts/app-folders";
 import { parseFinishedChatMarkdown, walkChatMarkdown } from "./chat-markdown-parser";
 
 export type MessageFileTarget = { kind: "shared"; path: string } | { kind: "workspace"; agentId: string; path: string };
@@ -18,15 +19,7 @@ export function webLink(href: string): string | null {
 }
 
 function isSharedPath(path: string): boolean {
-  const normalized = path.replaceAll("\\", "/");
-  return (
-    normalized.startsWith("~/E6/Shared/") ||
-    normalized.startsWith("E6/Shared/") ||
-    normalized.includes("/E6/Shared/") ||
-    normalized.startsWith("~/OpenBot/Shared/") ||
-    normalized.startsWith("OpenBot/Shared/") ||
-    normalized.includes("/OpenBot/Shared/")
-  );
+  return isSharedFileLocation(path);
 }
 
 export function messageFileDirectory(body: string): MessageFileDirectory | null {

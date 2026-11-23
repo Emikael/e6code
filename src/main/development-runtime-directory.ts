@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
+import { InstalledOpenBotPathRefused, isInstalledOpenBotPathSync } from "../backend/app-home-folder";
 
 export function devRuntimeDirectory(
   platform: NodeJS.Platform = process.platform,
@@ -10,7 +11,11 @@ export function devRuntimeDirectory(
   if (override) {
     const path = platform === "win32" ? win32 : posix;
     if (!path.isAbsolute(override)) throw new Error("OPENBOT_DEV_REGISTRY_DIR must be an absolute path.");
-    return path.normalize(override);
+    const normalized = path.normalize(override);
+    if (isInstalledOpenBotPathSync(normalized, { home: homeDirectory, platform, env: environment })) {
+      throw new InstalledOpenBotPathRefused(normalized);
+    }
+    return normalized;
   }
   if (platform === "win32") {
     const localAppData = environment.LOCALAPPDATA?.trim() || win32.join(homeDirectory, "AppData", "Local");

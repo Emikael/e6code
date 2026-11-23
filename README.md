@@ -433,7 +433,7 @@ See [web client delivery](docs/web-client.md) for the release gate and focused c
 | `bun run dev:test-client` | Start the Auth API, Signal service, local instance, and an isolated second client for team testing. |
 | `bun run dev:seed` | Replace only the app development profile with durable showcase data. `--if-missing` keeps an existing profile, which is how `bun run dev` seeds a first start. `--scale=agents:N,messages:M,channels:C,channelMessages:K,attachments:A` adds generated agents, chat history, channel history and large images to the showcase data, for memory and CPU measurements. |
 | `bun run dev:reset` | Delete the local app and test-client development state. It refuses while a dev app has one of these profiles open. |
-| `bun run dev:status` | Print, as JSON, every dev stack and dev app instance live on this machine: services, ports, pids, which of them belong to this worktree, and which are orphaned - a supervisor that is gone with its children still holding the ports. Each recorded process carries the state a stop command acts on: `live`, `gone` with `groupLive` for a survivor of a dead leader, and `unverified` for a pid this machine cannot date. `registryDirectory` is the directory it read: `~/Library/Caches/OpenBot/dev` on macOS, `$XDG_RUNTIME_DIR/openbot-dev` (else `~/.cache/openbot/dev`) on Linux, `%LOCALAPPDATA%\OpenBot\openbot-dev-instances` on Windows, or `OPENBOT_DEV_REGISTRY_DIR` when set. It does not depend on `TMPDIR`. |
+| `bun run dev:status` | Print, as JSON, every dev stack and dev app instance live on this machine: services, ports, pids, which of them belong to this worktree, and which are orphaned - a supervisor that is gone with its children still holding the ports. Each recorded process carries the state a stop command acts on: `live`, `gone` with `groupLive` for a survivor of a dead leader, and `unverified` for a pid this machine cannot date. `registryDirectory` is the directory it read: `~/Library/Caches/E6 Code/dev` on macOS, `$XDG_RUNTIME_DIR/e6code-dev` (else `~/.cache/e6code/dev`) on Linux, `%LOCALAPPDATA%\E6 Code\e6code-dev-instances` on Windows, or `OPENBOT_DEV_REGISTRY_DIR` when set. A value that points into the installed OpenBot's folders is refused. It does not depend on `TMPDIR`. |
 | `bun run dev:verify` | Print a stable JSON verification plan for this worktree: `ready`/`reasons` for safe checks, setup state, changed files and affected surfaces, nearby tests, runtime state, `qa.required`/`qa.ready`/`qa.reasons`, the renderer QA loop, safe `runnableCommands`, and all suggested `commands`. Add `--run` to execute only the safe non-mutating checks in the plan. Renderer QA follows `snapshot → action with --wait-for → snapshot → screenshot` when appearance matters. |
 | `bun run dev:restart-client` | Restart only the test client of this worktree's `dev:test-client` stack. The host and the other services stay live. The supervisor stops its own test-client child by PID and starts it again. Not on Windows. |
 | `bun run dev:stop` | Stop this worktree's dev stack, children included, using the pids in the registry rather than a process-name pattern. It signals only a pid whose start time still matches the record, so a recycled pid is never sent SIGTERM; anything it cannot confirm is reported, left running and kept in the registry, and the command exits non-zero. `--pid=<supervisor pid>` stops one other stack, `--all` stops every stack on the machine. |
@@ -546,7 +546,7 @@ The normal `check` command is offline and uses a fake App Server. Manual smoke s
 signed-in subscription and must not run in CI.
 
 Local agents run with the providers' unrestricted execution modes. Each agent starts in its own
-persistent `~/OpenBot/Agents/<agent-id>` workspace and also receives `~/OpenBot/Shared`; routine command
+persistent `~/E6/Agents/<agent-id>` workspace and also receives `~/E6/Shared`; routine command
 and filesystem work in both locations runs without OpenBot adding another permission boundary.
 Because these modes are intentionally unrestricted, they also permit host access outside those
 directories when the provider and operating system allow it.
@@ -636,18 +636,18 @@ list of documents, text, data, and source files.
 
 ## Local data and network boundaries
 
-- `~/OpenBot/Agents/<agent-id>` — one working directory per agent. A profile written before the
-  bot-to-agent rename holds them under `~/OpenBot/Bots`; the app moves them on first launch, and a
+- `~/E6/Agents/<agent-id>` — one working directory per agent. A profile written before the
+  bot-to-agent rename holds them under `~/E6/Bots`; the app moves them on first launch, and a
   workspace whose move could not run stays readable where it is.
-- `~/OpenBot/Shared` — files intentionally shared between agents.
-- `~/OpenBot/Shared/Transfers` — managed message snapshots and generated files. Each transfer has
+- `~/E6/Shared` — files intentionally shared between agents.
+- `~/E6/Shared/Transfers` — managed message snapshots and generated files. Each transfer has
   an `.openbot-transfer.json` manifest with ownership, recipients, size, and SHA-256 metadata.
-- `~/OpenBot/Downloads` — embedded-browser downloads.
+- `~/E6/Downloads` — embedded-browser downloads.
 - Electron `userData/openbot.db` — the canonical OpenBot event log and projections for agents,
   conversations, provider session bindings, queues, reactions, and attachment indexes.
 - Electron `userData/legacy-backup-v1` — unchanged copies of imported `bots.json` and
   `mailbox.json` files, when these files existed before the SQLite migration.
-- `~/Library/Application Support/OpenBot/provider-runtimes` — the provider CLIs OpenBot downloads
+- `~/Library/Application Support/E6 Code/provider-runtimes` — the provider CLIs E6 Code downloads
   and pins. One store for the whole computer, outside any one profile, so every development profile
   and the packaged app read the same download. `--user-data-dir` keeps the store in that directory
   instead, so an explicitly named profile stays self-contained.

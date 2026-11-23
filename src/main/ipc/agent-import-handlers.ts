@@ -25,6 +25,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions } from "electron";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentImportService } from "../agent-import-service";
 import { hermesRoot, profileRoot } from "../hermes-import-reader";
@@ -63,7 +64,10 @@ export function agentImportIpcHandlers({
       filters: [{ name: translate("dialog.filter.agentExports"), extensions: ["zip"] }],
     };
     const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+    const picked = result.canceled ? undefined : result.filePaths[0];
+    if (!picked) return null;
+    await assertNotInstalledOpenBotPath(picked);
+    return picked;
   };
 
   const chooseHermesFolder = async (): Promise<string | null> => {
@@ -74,7 +78,10 @@ export function agentImportIpcHandlers({
       properties: ["openDirectory", "showHiddenFiles"],
     };
     const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+    const picked = result.canceled ? undefined : result.filePaths[0];
+    if (!picked) return null;
+    await assertNotInstalledOpenBotPath(picked);
+    return picked;
   };
 
   const requireRemoteImport = (serverId: string) => {

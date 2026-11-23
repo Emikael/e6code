@@ -5,6 +5,7 @@ import { sortConversationMessages } from "@openbot/contracts/conversation-order"
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent, AttachmentSummary, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result } from "effect";
+import { assertNotInstalledOpenBotPath } from "../app-home-folder";
 import {
   type AttachmentOperationError,
   attachmentCall,
@@ -14,9 +15,9 @@ import {
 } from "../attachment-effects";
 import type { GeneratedAttachmentSource, MailboxStore } from "../mailbox-store";
 import {
+  isSharedPathReference,
   isWithin,
   rebaseLegacyWorkspacePath,
-  SHARED_PREFIXES,
   sharedPathFromInput,
   workspacePathFromInput,
 } from "../workspace-paths";
@@ -332,17 +333,18 @@ export class AttachmentGateway {
         result.status === "fulfilled" ? [result.value] : [],
       ),
     );
-    const normalized = value.replaceAll("\\", "/");
-    const sharedReference = SHARED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
-    const candidates = isAbsolute(value)
-      ? [value, rebaseLegacyWorkspacePath(agent.workspacePath, agent.id, value)].filter((path) => path !== null)
-      : sharedReference
-        ? [sharedPathFromInput(this.#sharedRoot, value)]
-        : [workspacePathFromInput(agent.workspacePath, agent.id, value), sharedPathFromInput(this.#sharedRoot, value)];
+    const candidates = yield* attachmentSync(() =>
+      isAbsolute(value)
+        ? [value, rebaseLegacyWorkspacePath(agent.workspacePath, agent.id, value)].filter((path) => path !== null)
+        : isSharedPathReference(value)
+          ? [sharedPathFromInput(this.#sharedRoot, value)]
+          : [workspacePathFromInput(agent.workspacePath, agent.id, value), sharedPathFromInput(this.#sharedRoot, value)],
+    );
 
     const reasons: string[] = [];
     for (const candidate of candidates) {
       try {
+        attachmentResult(yield* Effect.result(attachmentCall(() => assertNotInstalledOpenBotPath(candidate))));
         if (
           !scope.allowAnyReadablePath &&
           attachmentResult(yield* Effect.result(attachmentCall(() => lstat(candidate)))).isSymbolicLink()
@@ -351,6 +353,7 @@ export class AttachmentGateway {
           continue;
         }
         const resolved = attachmentResult(yield* Effect.result(attachmentCall(() => realpath(candidate))));
+        attachmentResult(yield* Effect.result(attachmentCall(() => assertNotInstalledOpenBotPath(resolved))));
         if (
           !scope.allowAnyReadablePath &&
           ![workspaceRoot, sharedRoot, ...folderRoots].some((root) => isWithin(root, resolved))

@@ -1,5 +1,6 @@
 import type { AppTranslate } from "@openbot/i18n";
 import { type BrowserWindow, dialog, type OpenDialogOptions } from "electron";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { localSkillTools } from "../local-skill-tools";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
@@ -58,7 +59,10 @@ export function skillIpcHandlers({
         const result = mainWindow
           ? await dialog.showOpenDialog(mainWindow, options)
           : await dialog.showOpenDialog(options);
-        return result.canceled || !result.filePaths[0] ? null : runCauseEffect(skills.stage(result.filePaths[0]));
+        const picked = result.canceled ? undefined : result.filePaths[0];
+        if (!picked) return null;
+        await assertNotInstalledOpenBotPath(picked);
+        return runCauseEffect(skills.stage(picked));
       }),
       submit: payloadHandler(parseSubmitSkill, (submission) => runCauseEffect(skills.submit(submission))),
       listInstalled: payloadHandler(stringPayload("agentId"), (agentId) =>

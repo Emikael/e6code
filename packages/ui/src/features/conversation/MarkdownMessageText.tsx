@@ -1,4 +1,5 @@
 import { fileReferenceName, isFileReference } from "@openbot/brand/file-reference";
+import { isSharedFileLocation } from "@openbot/contracts/app-folders";
 import { attachmentReferenceAt } from "@openbot/contracts/attachment-references";
 import {
   blockChatMath,
@@ -1142,15 +1143,7 @@ function LocalFileLink(props: {
 function sharedFileTarget(value: string): string | null {
   const path = value.trim();
   if (!path || /[\0\r\n]/u.test(path)) return null;
-  const normalized = path.replaceAll("\\", "/");
-  return normalized.startsWith("~/E6/Shared/") ||
-    normalized.startsWith("E6/Shared/") ||
-    normalized.includes("/E6/Shared/") ||
-    normalized.startsWith("~/OpenBot/Shared/") ||
-    normalized.startsWith("OpenBot/Shared/") ||
-    normalized.includes("/OpenBot/Shared/")
-    ? path
-    : null;
+  return isSharedFileLocation(path) ? path : null;
 }
 
 function repairEscapedLocalFileLinkTokens(tokens: Token[]): Token[] {

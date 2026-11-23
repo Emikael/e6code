@@ -38,6 +38,7 @@ import { QueueEditRejectedError } from "@openbot/contracts/team-protocol/queue-e
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
+import { assertNotInstalledOpenBotPath } from "./app-home-folder";
 import {
   AttachmentFiles,
   type ExportedAttachmentFile,
@@ -369,6 +370,10 @@ export class MailboxStore {
       if (this.#state.drafts.length + paths.length + data.length > INPUT_LIMITS.draftAttachments) {
         throw new Error(sourceText("error.backend.draftAttachmentLimit", { limit: INPUT_LIMITS.draftAttachments }));
       }
+      yield* Effect.tryPromise({
+        try: () => Promise.all(paths.map((path) => assertNotInstalledOpenBotPath(path))),
+        catch: (cause) => new StoredStateFailure({ cause }),
+      });
       const prepared = yield* this.#files
         .prepareDrafts(paths, data, options)
         .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));

@@ -1,4 +1,5 @@
 import { type BrowserWindow, dialog, type OpenDialogOptions } from "electron";
+import { assertNotInstalledOpenBotPath } from "../backend/app-home-folder";
 
 let picking = false;
 
@@ -13,5 +14,7 @@ export async function pickFolder(
       picking = false;
     },
   );
-  return result.canceled ? undefined : result.filePaths[0];
+  const picked = result.canceled ? undefined : result.filePaths[0];
+  if (picked) await assertNotInstalledOpenBotPath(picked);
+  return picked;
 }

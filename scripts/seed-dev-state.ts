@@ -27,7 +27,7 @@ import { agentNamesById, displayMessageReferences } from "../src/backend/agent/d
 import { AgentMemoryStore } from "../src/backend/agent-memory-store";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import { AgentStore, DEFAULT_AGENT_PROVIDER } from "../src/backend/agent-store";
-import { APP_HOME_FOLDER_NAME } from "../src/backend/app-home-folder";
+import { APP_HOME_FOLDER_NAME, assertNotInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { ChannelMemoryStore } from "../src/backend/channel-memory-store";
 import { ChannelRoutineStore } from "../src/backend/channel-routine-store";
 import { ChannelStore } from "../src/backend/channel-store";
@@ -44,6 +44,7 @@ import { TeamStore } from "../src/main/team-store";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { readScriptArguments } from "./script-arguments";
 import { NO_SCALE, parseSeedScale, type SeedScale, seedScale } from "./seed-dev-scale";
+import { refuseSymbolicLinkOnPath } from "./symbolic-link-guard";
 
 export const DEVELOPMENT_SEED_MANIFEST_FILE = "openbot-dev-seed-v1.json";
 
@@ -1588,6 +1589,9 @@ async function writeSeedManifest(profilePath: string, clock: SeedClock, transfer
 }
 
 async function readSeedTransferDirectories(profilePath: string): Promise<string[]> {
+  await refuseSymbolicLinkOnPath(dirname(profilePath), profilePath);
+  await refuseSymbolicLinkOnPath(profilePath, join(profilePath, DEVELOPMENT_SEED_MANIFEST_FILE));
+  await assertNotInstalledOpenBotPath(profilePath);
   try {
     const parsed = developmentSeedManifestSchema.safeParse(
       JSON.parse(await readFile(join(profilePath, DEVELOPMENT_SEED_MANIFEST_FILE), "utf8")),
@@ -1608,6 +1612,8 @@ async function removeTransferDirectories(homeDirectory: string, directories: str
     if (!GENERATED_DIRECTORY_PATTERN.test(relativePath)) continue;
     const target = resolve(root, ...relativePath.split("/"));
     if (dirname(target) !== generatedRoot) continue;
+    await refuseSymbolicLinkOnPath(resolve(homeDirectory), target);
+    await assertNotInstalledOpenBotPath(target);
     if (!(await pathExists(target))) continue;
     await rm(target, { recursive: true, force: true });
     removed.push(target);

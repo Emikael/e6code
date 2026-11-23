@@ -32,6 +32,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
+import { assertNotInstalledOpenBotPath } from "../../backend/app-home-folder";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
@@ -90,7 +91,10 @@ export function instanceTransferIpcHandlers({
       filters,
     };
     const result = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
-    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
+    const picked = result.canceled ? undefined : result.filePaths[0];
+    if (!picked) return null;
+    await assertNotInstalledOpenBotPath(picked);
+    return picked;
   };
 
   const requireRemote = (serverId: string) => {

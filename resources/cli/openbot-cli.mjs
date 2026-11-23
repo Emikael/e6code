@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // @ts-check
 import { randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const USAGE = `Usage:
   openbot-cli list [--json]
@@ -35,9 +36,45 @@ class CliError extends Error {
   }
 }
 
+/** @param {string} path */
+function realOrResolved(path) {
+  try {
+    return realpathSync(resolve(path));
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** @param {string} path */
+function isInstalledOpenBotPath(path) {
+  const home = homedir();
+  const roots = [home, join(home, "Library", "Application Support"), join(home, ".config")];
+  for (const root of [process.env.XDG_CONFIG_HOME, process.env.APPDATA, process.env.LOCALAPPDATA]) {
+    if (root) roots.push(root);
+  }
+  return [resolve(path), realOrResolved(path)].some((target) =>
+    roots.some((root) =>
+      [resolve(root), realOrResolved(root)].some((base) => {
+        const inside = relative(base, target);
+        if (!inside || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return false;
+        const first = (inside.split(sep)[0] ?? "").toLowerCase();
+        return base === resolve(home) || base === realOrResolved(home) ? first === "openbot" : first.startsWith("openbot");
+      }),
+    ),
+  );
+}
+
 function automationDir() {
   const override = process.env.OPENBOT_AUTOMATION_DIR;
-  if (override) return override;
+  if (override) {
+    if (isInstalledOpenBotPath(override)) {
+      throw new CliError(
+        `OPENBOT_AUTOMATION_DIR points into the installed OpenBot's folders, so E6 Code refuses ${override}.`,
+        EXIT.usage,
+      );
+    }
+    return override;
+  }
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "E6 Code", "automation");
   if (process.platform === "win32")
     return join(process.env.APPDATA ?? join(homedir(), "AppData", "Roaming"), "E6 Code", "automation");
