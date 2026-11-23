@@ -9,7 +9,8 @@ if (repositoryRoot === undefined) {
   process.exit(0);
 }
 
-const result = spawnSync("git", ["config", "core.hooksPath", ".githooks"], {
+const perWorktree = runGit(["config", "--get", "extensions.worktreeConfig"], false) === "true";
+const result = spawnSync("git", ["config", ...(perWorktree ? ["--worktree"] : []), "core.hooksPath", ".githooks"], {
   cwd: repositoryRoot,
   stdio: "inherit",
 });
