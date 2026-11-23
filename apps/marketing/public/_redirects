@@ -1,3 +1,0 @@
-# Stable channel host. app.e6code.com has no Worker yet.
-/app https://latest.app.e6code.com 301
-/app/ https://latest.app.e6code.com 301

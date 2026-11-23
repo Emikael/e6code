@@ -1,8 +1,0 @@
-<!-- Written by apps/mobile/scripts/generate-uniwind-themes.mts from the stock palette. -->
-<resources>
-  <!-- <generated android-colors> -->
-  <color name="e6_widget_background">#ffffff</color>
-  <color name="e6_widget_foreground">#14161b</color>
-  <color name="e6_widget_secondary">#5a606d</color>
-  <!-- </generated android-colors> -->
-</resources>

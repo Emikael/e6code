@@ -1,79 +1,39 @@
 {
   "cli": {
-    "version": ">= 18.4.0",
-    "appVersionSource": "remote",
-    "promptToConfigurePushNotifications": false
+    "version": ">= 23.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
-      "corepack": true,
-      "env": {
-        "APP_VARIANT": "development",
-        "NODE_OPTIONS": "--max-old-space-size=4096"
-      },
-      "channel": "development",
-      "developmentClient": true,
-      "distribution": "internal"
-    },
-    "preview": {
-      "corepack": true,
-      "env": {
-        "APP_VARIANT": "preview",
-        "NODE_OPTIONS": "--max-old-space-size=4096"
-      },
-      "channel": "preview",
-      "environment": "preview",
-      "distribution": "internal"
-    },
-    "preview:dev": {
-      "corepack": true,
-      "env": {
-        "APP_VARIANT": "preview",
-        "MOBILE_VERSION_POLICY": "fingerprint",
-        "NODE_OPTIONS": "--max-old-space-size=4096"
-      },
-      "channel": "preview",
-      "environment": "preview",
+      "bun": "1.4.2",
       "developmentClient": true,
       "distribution": "internal",
-      "android": {
-        "buildType": "apk"
+      "channel": "development",
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development"
       }
     },
-    "v2-preview": {
-      "extends": "production",
-      "distribution": "store",
-      "channel": "v2-preview",
+    "preview": {
+      "bun": "1.4.2",
+      "distribution": "internal",
+      "channel": "preview",
+      "environment": "preview",
       "env": {
-        "E6CODE_MOBILE_UPDATES_ENABLED": "0"
+        "EXPO_PUBLIC_APP_ENV": "preview"
       }
     },
     "production": {
-      "corepack": true,
-      "env": {
-        "APP_VARIANT": "production",
-        "NODE_OPTIONS": "--max-old-space-size=4096"
-      },
+      "bun": "1.4.2",
+      "autoIncrement": true,
       "channel": "production",
       "environment": "production",
-      "autoIncrement": true
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production"
+      }
     }
   },
   "submit": {
-    "v2-preview": {
-      "extends": "production",
-      "android": {
-        "track": "alpha",
-        "releaseStatus": "completed"
-      }
-    },
-    "production": {
-      "ios": {
-        "ascAppId": "6787819824"
-      },
-      "android": {
-        "track": "internal"
-      }
-    }
+    "production": {}
   }
 }

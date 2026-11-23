@@ -1,170 +1,383 @@
-# E6 Code
+# Repository guidance
 
-E6 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity) and serves web, desktop, and mobile clients.
+## Communication
 
-You can think of E6 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
+Use ASD-STE100 Simplified Technical English for all text you write: questions, updates,
+explanations, final answers, commit messages, PR descriptions, and review comments. Be as concise as
+possible. Keep quotations, code, commands, paths, identifiers, and required technical terms unchanged.
 
-## What makes E6 Code special?
+When a step doesn't need the developer's input, keep going. Put status notes in the same message as
+your next action. Stop and ask only when you can't continue without the developer, or before
+anything destructive: deleting data, force-pushing, or changing anything outside this repository.
 
-E6 Code is a new project. Keep these priorities as it grows.
+For work with more than a few steps, keep a checklist in `TASKS.md` at the worktree root (git
+ignores it). Tick each item when it is done, and add new items that you find. The file stays
+available after the context is summarized.
 
-### 1. Open at the core
+For an audit or migration that divides into independent areas, give each area to its own subagent.
+Check the evidence in each subagent's report before you accept it. Finish with one table.
 
-E6 Code is open source. Keep implementation decisions visible so people can understand the code and build their own forks.
+Mark each claim that you could not confirm, and say where you looked.
 
-### 2. Performance without compromise
+**Non-negotiable** rules protect user data, released contracts, and security. Change them only on
+an explicit developer decision. All other rules are defaults: follow the developer's preference
+and state which default you set aside. Do not argue by citing this file.
 
-Keep startup and interactions fast. Watch WebSocket payload sizes, unnecessary CSS animations, and list rendering. Measure hot paths before adding work to them.
+## Non-negotiable
 
-### 3. Remote ready
+- **Migrations are irreversible.** No backup of `openbot.db` is made before an upgrade. Preserve all
+  user data and support every shipped source schema. Never assume a backup exists.
+- **Team API support window.** Hosts and clients support the releases of the last 2 months (60 days);
+  mobile has at least 2 months. Do not change the meaning of a wire protocol that a release in the
+  window speaks. A peer outside the window gets "update required", and its adapter, capabilities and
+  fixtures can be deleted. The minimum app version does not move by itself: the PR that needs it raises
+  it, and CI refuses a minimum that is less than 60 days old. Decided by the developer on 2026-11-17
+  (plan 011).
+- **Keep the renderer-to-main trust boundary:** Electron sandboxing, context isolation, navigation
+  policy, IPC sender validation, and their tests. Coding agents already have `danger-full-access`.
+- **Redact secrets** on every log, export, and send path, including diagnostics and analytics.
+  Exception: an agent's chat-app post (`redactPostText`) masks known key formats and a saved secret
+  only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
+  that are not saved. Decided by the developer on 2026-11-22.
+- **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
-The server's WebSocket layer supports remote clients. Account for local-network, Tailscale, and tunnel connections when changing behavior that crosses the connection boundary.
+Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
+boundary or a security test, and [architecture change rules](docs/architecture/change-rules.md#change-rules) when
+adding a module or moving ownership between workspaces.
 
-### 4. Multi-surface
+## Product constraints
 
-E6 Code has 3 key app surfaces: **web**, **desktop**, and **mobile**.
+- Workspaces, conversations, attachments, browser data, and team data stay on the computer that
+  runs OpenBot. Providers, visited pages, and plugins can use the network. Exception: a signed-in
+  phone keeps an encrypted, read-only copy of the agents, sections, recent chats, channels and drawer
+  values of its servers (`apps/mobile/src/features/workspace/model/workspace-cache.ts`). The copy stays
+  on that phone, the host stays the source of truth, and sign-out, session expiry and server removal delete it.
+  The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
+  (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
+  removal delete it too.
+  A desktop or browser client also keeps a copy of the agent and channel pictures that it loaded from a
+  joined server (`src/main/remote-picture-cache.ts`,
+  `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
+  pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+- Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
+  sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
+  of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
+  Exception: a workflow step with an OpenBot credits model sends its prompt and input pictures through
+  the account service (`/v1/media/*`) to the media generation processor, and the result file comes
+  back the same way. The account service passes them through in transit only: it does not store or
+  log them, and keeps only the credit hold record. Keep the processor's name, address, key and model
+  mapping in secrets and D1, never in the repository.
+- The user's SQLite database is the source of truth, not a remote cache.
+- Agents keep their workspace, thread, and identity across provider switches and restarts.
+  Do not reset an agent to simplify state.
 
-**Web** can be served locally by the server or hosted separately. Support both paths where reasonable.
+## Joined servers
 
-**Desktop** is an Electron app that bundles the server runner. It can host connections from remote web and mobile clients.
+Many users run OpenBot only on a joined server: a VPS, a hosted server, or another member's computer.
+A feature for agents, chats, channels, routines or server settings must work there as it does on
+this computer. Make it local only when it needs this computer itself: its files and folders, its
+windows, its OS dialogs or its native notifications.
 
-**Mobile** is a React Native app for iOS and Android. It connects to an E6 Code server to control work remotely.
+- Ship the remote path in the same change as the local one: the host route in `src/main/team-api/`,
+  a new optional capability in `packages/contracts/src/team-protocol/` (see
+  [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md)), the `remote` branch of the IPC
+  handler, and each client: the desktop with a joined server, the web client
+  (`src/renderer/src/features/web-client/`), and mobile (`apps/mobile`) when the action fits a phone.
+- Do not add a `remote` branch that always throws or returns empty data, or a `kind === "local"`
+  gate, for a feature that can work on a server. When a part must stay local, write the reason in
+  the PR.
+- Gate the client on the host capability. Hide the action while the host does not have it; do not
+  show an action that then fails. A host in the support window keeps working without the feature.
+- Test the host route through the Team API (as `scripts/team-api-routes-e2e.ts` does), not only the
+  local IPC path.
+- A server installs a staged release at its next boot, or when an owner, an admin or a permitted
+  member installs it in Server Settings > Updates. A hosted server, and a server with the automatic
+  update switch on, also installs it when idle. When a feature needs the new host, the release
+  notes say that the server must also be on the new version.
 
-## Maintainer direction
+## Effect
 
-Emikael Silveira maintains E6 Code. Favor small, clear solutions that preserve performance, remote access, and consistency across clients. Understand the constraint before adding machinery.
+- Use Effect 4.0.0 for migrated server and desktop domain services, schemas, typed errors,
+  asynchronous workflows, and external I/O. Keep the Bun catalog and lockfile aligned.
+- Read the installed Effect source and documentation. Do not use v3 compatibility aliases.
+- Prefer named `Effect.fn`, `Effect.gen`, `Context.Service`, explicit layers, and `Schema.TaggedError`.
+- Derive validated domain types from schemas. Decode untrusted values at their boundary;
+  preserve released decoder behavior. Do not validate trusted internal values again.
+- Wrap expected I/O failures with `Effect.tryPromise` or `Effect.try` at the adapter.
+  Keep causes private and safe. Preserve public error codes and localized messages.
+- Run Effects at framework boundaries. Keep routing, request schemas, rendering, and callbacks native.
+  Expose one Effect-returning operation per async service method. Do not add paired Promise methods
+  or run an Effect only to wrap its Promise in another Effect. Adapt browser and mobile native
+  callbacks at their call sites; preserve released wire and event contracts.
+- Reuse process-owned managed runtimes and await disposal in existing shutdown paths. Preserve
+  desktop teardown ordinals. Worker bindings and background I/O belong to their invocation;
+  retain `waitUntil` and streaming lifetimes rather than adding a process shutdown hook.
+- Tie owned resources to finalizers. Preserve existing deadlines and retries, and forward cancellation
+  where the API supports it. Do not add generic retry, fallback, or service-wrapper policies.
+- Keep business authorization and validation in domain operations, and centralize public error mapping.
+- The database host may import `effect` in addition to `node:*`. It remains a separate killable process
+  and must not import Electron or the application database. Effect cannot interrupt blocked SQLite.
+- Test through injected boundaries and include affected tests in CI selections. Mobile and browser
+  application workflow migration is outside this change; shared package consumers still need checks.
 
-Honor the developer's intent and avoid scope creep. These instructions are defaults; the developer can override them for a task.
+## Shared UI
 
-E6 Code may be used to modify itself, including through remote clients. Protect running instances and their data while working.
+`packages/ui` (`@openbot/ui`) owns shared SolidJS controls and feature components used by
+desktop, public web, and Storybook. Reuse these components before adding UI. Import primitives
+from `@openbot/ui` and feature components from explicit subpaths such as
+`@openbot/ui/features/sidebar/Sidebar`. Do not copy them back into an app.
 
-## A small glossary
+Keep shared components independent of application contexts, desktop storage, host connections,
+and `window.openbot`. Pass data and actions through typed props. Platform adapters and the main
+conversation controller stay in the renderer. Component extraction must preserve the existing
+UI, styles, and behavior unless the user requests a design change. Native mobile shares brand
+tokens and contracts; it does not render SolidJS DOM components.
 
-We need to be on the same page with terminology. When communicating, use this language:
+Read [packages/ui/AGENTS.md](packages/ui/AGENTS.md) before changing shared UI.
 
-- **you** means the agent reading this file and changing E6 Code.
-- **we** and **us** mean the E6 Code project.
-- **maintainer** means Emikael Silveira.
-- **user** means the person using E6 Code to direct coding agents.
-- **agent** means the coding agent a user runs inside E6 Code. Depending on context, that may also include you.
-- **provider** means the agent runtime or harness E6 Code talks to, such as Codex, Claude, Cursor, or OpenCode.
-- **client** means the web, desktop, or mobile UI.
-- **environment** means one running E6 server and the machine, filesystem, provider credentials, and state it owns.
-- **project** means an environment-local workspace record rooted at a directory.
-- **thread** means the durable conversation and work history for a project.
-- **turn** means one user-to-agent cycle, including follow-up work such as checkpointing.
-- **E6 home** means the base data directory. Runtime state normally lives below its userdata directory.
+## Phone screens
 
-## The three ways to hurt yourself
+Phones use the native app (`apps/mobile`). The desktop renderer, the web client and `packages/ui`
+are designed for a computer screen only.
 
-1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID found by matching a name, path, or worktree string. Stop only a PID captured when you started the process. If that PID is unavailable, find the listener on your port with `lsof -nP -iTCP:<port> -sTCP:LISTEN` on macOS or `ss -H -ltnp` on Linux. Confirm its working directory is your worktree with `lsof -a -p <pid> -d cwd` on macOS or `/proc/<pid>/cwd` on Linux before stopping it.
-2. **Writing to the live install.** The active E6 home, normally `~/.e6`, contains the developer's live database under `userdata`. Reading it and making a consistent snapshot are fine (see Test data). Never start a test server against it, open it read-write, or clean it up.
-3. **Baking in origins.** Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies `/api`, `/ws`, `/oauth`, and `/.well-known`. Setting them bakes localhost into the bundle and silently breaks every remote browser.
+- Do not design, style, write stories or take screenshots for these surfaces at a phone width, and
+  do not list phone gaps in reports. A narrow desktop window and the compact sidebar stay in scope.
+  The narrowest window is the `minWidth` in `src/main/main-window.ts`: 960 px for the main window
+  and 380 px for a separate chat window. Design the web client for 960 px and wider too.
+  On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the compositor sets the size and
+  the windows have no minimum. Below 721 px the main window zooms out, so its layout stays at
+  least 721 CSS px wide and keeps the desktop layout.
+- On a phone (narrow screen and touch pointer), the web client opens on `WebPhoneAppScreen`, which
+  links to the App Store and Google Play. "Continue in browser" keeps the old phone layout
+  (`WebMobileNavigation` and the `max-width: 720px` rules in `web-client.css`). Keep it working;
+  do not add to it.
+- Put a phone feature in `apps/mobile`. [Joined servers](#joined-servers) says when one is needed.
+- The public site (`apps/auth-api` pages other than `/app`) stays responsive: phone visitors read it.
 
-## Hit every surface
+## Comments
 
-Cross-surface gaps are easy to miss. Before calling frontend work done, walk this list and say which entries applied:
+Never add comments to code or configuration files. This includes line, block, doc (JSDoc and
+TSDoc), JSX, HTML, CSS, SQL, YAML and shell comments. Do not keep a comment in a line that you
+change. Show intent with names, types and small functions. Put the reason for a change in the
+commit message, the PR description or `docs/`.
 
-- **Entry points.** A behavior reachable from the chat view is usually also reachable from Settings, the command palette, and a keybinding. Fixing one is not fixing the feature.
-- **Clients.** Web, desktop (wraps web, adds Electron shell/IPC), and mobile (React Native, separate navigation). Shared logic lives in `packages/client-runtime`
-- **Providers.** Codex, Claude, Cursor, Grok, OpenCode, and Antigravity each have an adapter. Provider-shaped features need a decision per adapter, even if the decision is "not supported here".
-- **Contracts.** Anything crossing the wire is typed in `packages/contracts`. Change the schema and the server, web, mobile, and desktop all follow.
-- **Reverse states.** If you added a way in, add the way out and the way to see it. Snooze needs unsnooze. Close needs reopen. A one-way door is a bug.
-- **Connection modes.** Local, remote/relay, and tunnel behave differently. Multi-device and multi-environment cases are real.
-- **Docs.** Check whether the change makes existing guidance inaccurate. Apply the [documentation rules](#documentation) before adding anything.
+Only these remain, because a tool reads them: license headers, shebangs, `/// <reference>`,
+`@vitest-environment`, `@ts-expect-error`, `biome-ignore`, `#__PURE__`, `# shellcheck`,
+`# syntax=`, JSDoc types in plain `.js` files, file headers that a generator writes, the
+`// scope:` line of each GritQL rule, the `// flag` markers of lint fixtures, the help text of
+`scripts/install-server.sh`, and the `# openbot-boat-pre-stop:` marker. Comments that are data
+in a string stay too, such as a sample file or a task for a model.
 
-## Dev servers
+These files keep their comments: vendored code, fixtures, released schemas, released migrations
+(`check:migrations` compares them byte for byte), and the native build inputs of `apps/mobile`
+(a change makes a new runtime version, see `apps/mobile/AGENTS.md`).
 
-- `vp i` installs. Worktrees get this from the e6.json setup script; if module resolution looks broken, it probably did not run.
-- `vp run dev` starts server and web. In a worktree, state defaults to that worktree's gitignored `.e6`, which deliberately outranks an ambient `E6CODE_HOME` so you cannot land on shared state by accident. An explicit `--home-dir` still wins.
-- Ports derive from the worktree path and are stable across restarts, but read the real ones from the `[dev-runner]` line since occupied ports shift.
-- Sharing over the tailnet is three steps: run `vp run dev --share` in the background, wait for the `pairingUrl:` line in its output, then give that full URL to an unpaired browser. Do not wire up `tailscale serve` by hand, open the URL yourself, or consume the user's pairing link. A browser with the reusable dev cookie can use the bare origin. If a normal one-time token was consumed, mint a fresh one with `node apps/server/src/bin.ts pair`. It carries standard scopes, while the startup URL carries admin scopes needed for Connections settings.
-- To reuse web dev auth across worktrees, configure one fixed `E6CODE_DEV_AUTH_TOKEN` in the main checkout's gitignored `.env`. The `e6.json` setup links that file into worktrees. Never commit or publish the token or a startup URL. See [Reusable dev credential](docs/operations/development.md#reusable-dev-credential).
-- Stop what you started, by the PID you tracked. See rule 1.
+## Interface text
 
-## Test data
+Text that a user reads comes from `@openbot/i18n` catalog keys, on desktop, web and mobile. Do not
+write a literal. Errors that the main process, backend or team client send use `sourceText(key)`.
+Read [docs/i18n.md](docs/i18n.md) before adding a key or a language.
 
-When a test needs realistic data, seed the worktree's `.e6/userdata` from a snapshot instead of pointing at live state. Preserve any data already present in the worktree.
+## Checks
 
-- Identify the active E6 home from the server's launch arguments or `E6CODE_HOME`. By default, source data is in `~/.e6/userdata`; use `~/.e6/dev` only if that is the dataset you intend to test. Worktree state lives at `<worktree>/.e6/userdata`.
-- For the default home, snapshot the database with `VACUUM INTO`. It yields one consistent file while the server has the source open. The target must not already exist:
+Do not run broad checks locally. They overload the user's computer. This explicit user preference
+replaces the previous full lint and typecheck defaults. Leave repository-wide lint, aggregate
+`bun run typecheck`, full UI checks, builds, and full test suites to CI. Do not request these checks
+as a routine completion or PR step.
 
-  ```bash
-  mkdir -p .e6/userdata
-  bun -e "new (require('bun:sqlite').Database)(process.env.HOME + '/.e6/userdata/state.sqlite', { readonly: true }).run(\"VACUUM INTO '.e6/userdata/state.sqlite'\")"
-  ```
+1. In a fresh worktree, run `bun install --frozen-lockfile` first.
+2. Run only the narrowest relevant test file and lint the changed files. Run checks one at a time, with one test worker where supported.
+   Use `bun run test:changed` by default: it runs, on one worker, only the desktop and mobile test
+   files that import a file you changed since `origin/main`. Use `bun run test:related -- <source>`
+   for the tests of named source files, and `bun run test:desktop -- <path>` for one test file.
+3. To check types, run one project for the code you changed, one at a time:
+   `bun run typecheck:node` (`src/main`, `src/backend`, `src/preload`, `scripts`),
+   `bun run typecheck:renderer` (`src/renderer`, `packages/ui`), or the `typecheck` script of the
+   one package or app you changed. Each takes under 10 seconds. Do not run `bun run typecheck`, the
+   mobile typecheck, or parallel checks. Leave broad type validation to CI and state what remains
+   unverified.
+4. Do not run `bun run format`: it rewrites the whole repository. Use
+   `biome check --write --max-diagnostics=none <paths>` for changed files.
+5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged`, `check:ui`, and
+   `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only
+   the `typecheck:*` projects that can see a staged file; a root `package.json`, `tsconfig*.json` or
+   `bun.lock` selects all of them. `--dry-run [<path>...]` shows the selection. This is the only
+   exception to rule 3. Do not run these checks by hand, and do not bypass the hook with
+   `--no-verify`. The hook also runs the schema parity test when a database schema file in
+   `src/backend` is staged. It stops the commit if Biome fixes a file that also has unstaged
+   changes; stage the fixes you want and commit again.
 
-  A plain `cp` is only safe when no server has the source open, and must bring the `-wal` and `-shm` siblings along. A live file copy is a corrupt copy.
+[Check design notes](docs/development-checks.md#check-coverage) explain CI coverage, command aliases,
+and the separate Node and Bun type environments. Read them when changing checks or dependencies.
 
-- Bring `secrets` and `settings.json` only if the flow under test needs them.
-- Copy in, never symlink. Data flows one way: into your sandbox, never back out.
+## Surfaces to check
 
-## Verifying
+State which surfaces a change touches. Check all affected consumers and reverse actions.
 
-- Smallest proof that the change works. `vp test run <files>` for the tests you touched, targeted lint and typecheck for the scope you changed.
-- Test meaningful logic or observable behavior. Do not render components to static markup to assert props or attributes, or add tests that merely assert callback wiring or mirror the implementation.
-- **Do not run repo-wide checks.** No `vp check`, no `vp run -r test`, no `vp run -r typecheck` unless I ask. The CI workflow is intended to run the full suite once committed.
-- Backend behavior changes ship with focused tests for that behavior.
-- The server is event-sourced and its async flows emit typed receipts. Wait on receipts and worker drains, never on sleeps or polling. A test that needs a timeout to pass is wrong.
-- Upon request, user-visible frontend changes should get one integrated pass in a real client: `test-e6-app` for web, `test-e6-mobile` for mobile. The primary agent does this once after integrating. Subagents do not launch their own dev servers. Ask permission before doing computer use or spinning up browsers.
+- Desktop renderer (`src/renderer`), mobile (`apps/mobile`), public web (`apps/auth-api`; no separate
+  landing app), hosted-site routing (`apps/site-router`), the mobile update server
+  (`apps/mobile-updates`), and Signal (`remote/api`).
+- Joined servers: the desktop with a joined server, the web client (`openbot.run/app`), and mobile.
+  See [Joined servers](#joined-servers).
+- IPC contracts (`packages/contracts`) and their preview implementation
+  (`src/renderer/src/preview/mock-openbot.ts`).
+- Reverse actions: snooze/unsnooze, pause/resume, revoke/reconnect, mute/unmute.
+- Migrations, which also build each new database.
+- Documentation: `README.md` commands, `docs/architecture/`, and `PRIVACY.md` when outbound data
+  changes.
 
-For authorized mobile verification, a missing or outdated native client is a build step, not a blocker. Run `node scripts/mobile-native-client.ts ensure <ios|android> <device-id>` on the simulator host before starting Metro. It checks the local Expo fingerprint and builds/installs when needed. See `test-e6-mobile` for the full workflow.
+## Development data and processes
+
+### Account service environment settings
+
+- Maintain only `apps/auth-api/.env.dev` and `apps/auth-api/.env.production` for shared account
+  service settings. Add new settings to these files; do not add another environment file.
+- Keep both files encrypted. Development uses `DOTENV_PRIVATE_KEY_DEV`; production uses
+  `DOTENV_PRIVATE_KEY_PRODUCTION`. Never use production credentials as local development defaults.
+- Use the development loader. It reads the development key from the shell; without the key,
+  local development must work with generated defaults. Commands that need external secrets must
+  stop before remote changes when those secrets are missing. An invalid key must fail safely.
+- Keep generated identity and saved local overrides in ignored `.openbot/dev-state.json`.
+  New manual overrides use shell variables. Do not add `.env.local` or `.env.generated`.
+- `.env.keys` stores decryption keys, not service settings. Keep it ignored. Preserve existing
+  production key handling and CI/GitHub secrets unless the developer requests a change.
+- The root `.env.keys` holds the only two keys: `DOTENV_PRIVATE_KEY_PRODUCTION` and
+  `DOTENV_PRIVATE_KEY_DEV`. Every encrypted env file, `remote/.env.production` included, uses one of
+  them. Never make a new key pair. Pass `-fk` with the root `.env.keys` so Dotenvx does not make one.
+- For direct Cloudflare changes, `apps/auth-api/.env.production` holds `CLOUDFLARE_API_TOKEN`
+  (write access to all resources in the OpenBot account) and `CLOUDFLARE_ACCOUNT_ID`. Load them
+  with `bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- <command>`. A worktree
+  has no `.env.keys`; use the one in the main checkout. Never print the token: do not use
+  `dotenvx get` or `echo`. Ask before a change that deletes data or affects production users.
+  Deploy scripts remove the token, so Wrangler deploys keep the developer's `wrangler login`.
+- For provider harness tests and smoke checks, `apps/auth-api/.env.dev` holds `INCEPTION_API_KEY`
+  (Inception Labs, OpenAI-compatible, `https://api.inceptionlabs.ai/v1`, models such as `mercury-3`).
+  Load it with `bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.dev -fk <root>/.env.keys --
+  <command>`; `bun run dev` does not pass it on. Never print it. Ask before a benchmark or a run of many
+  turns: the token budget is small.
+- For development and manual tests, the team has one test Google account. `apps/auth-api/.env.dev`
+  holds `DEV_TEST_GMAIL_ADDRESS` and `DEV_TEST_GMAIL_PASSWORD`. Use it to sign in to Gmail and to
+  third-party services ("Sign in with Google") for development and smoke checks, never for a
+  personal or production account. Load it the same way as `INCEPTION_API_KEY`, and never print it.
+  Its X account uses the same email and password. A Google sign-in from a new browser gets a phone
+  check that only the developer can do. To skip it, load the saved session into a new browser
+  context (Playwright `storageState`) from `~/.config/openbot/test-google-account.storage.json` on
+  the developer's Mac. For the OpenBot browser, open a tab over CDP and set the same cookies with
+  `Network.setCookies` on that tab: agents share that session. If that session has expired, ask the
+  developer to do the phone check, then save the session again.
+
+See [account service setup](apps/auth-api/README.md) for loading and deployment details.
+
+### Leaseweb servers
+
+Take only a Leaseweb VPS that has no reference, and set its reference before any other work on it.
+Never take a VPS that has a reference, also `pool`. The reference scheme is in
+[Leaseweb references](docs/hosted-servers.md#leaseweb-references). To set up a VPS as the server of one
+customer, use the [custom-server](.agents/skills/custom-server/SKILL.md) skill. The customer is the
+owner, through a server claim; never sign the server in to an operator account.
+
+### Local processes
+
+- `bun run dev:seed --dry-run` is read-only.
+- Never kill by process pattern, such as `pkill -f electron` or `pkill -f bun`. `bun run dev:stop`
+  stops only this worktree's stack; name another one with `--pid=<supervisor pid>` or `--all`.
+  For a process outside the registry, target a PID you started or ask.
+- Never drive another worktree's app. Use `bun run dev:automation` for smoke checks instead of
+  starting Electron directly; `snapshot` and `screenshot` are read-only, and `click` and `type`
+  need `--allow-mutations` and a named instance.
+- Do not delete a dead stack record you did not resolve. Stop keeps the record and exits non-zero
+  when it cannot confirm a PID's identity; resolve the process, then `bun run dev:forget`. Dead
+  records do not reserve ports.
+- Reuse a running dev instance. `bun run dev` opens a profile tied to this worktree; `--shared`
+  opens the shared `OpenBot Dev` profile. Use the ports the stack reports rather than a fixed port.
+
+See [README.md — Commands](README.md#commands) for the flags these commands take, and
+[docs/architecture/change-rules.md](docs/architecture/change-rules.md#change-rules) for why the registry works this way, when a dev command
+does not behave as expected.
+
+## Terms
+
+- **bot** is not for new product code. Released names stay: Team API v1-v3 `bot`/`botId`,
+  `bots.json`, `legacy-import:bots:v1`, and `~/OpenBot/Bots` path prefixes.
+- **teammate** and **group** are prompt and UI words, never types.
+
+Use [docs/glossary.md](docs/glossary.md) when naming a new type, table, IPC channel or product
+string, or when a term in the code disagrees with the UI.
+
+## Task-specific instructions
+
+Read the instruction file for each directory you change. Use the
+[workspace map](docs/architecture/structure.md#workspace-map) to find its owner.
+
+| File | Scope |
+| --- | --- |
+| [src/renderer/AGENTS.md](src/renderer/AGENTS.md) | SolidJS, stores, components, palette |
+| [src/main/AGENTS.md](src/main/AGENTS.md) | Renderer-to-main boundary and main-process ownership |
+| [src/main/ipc/AGENTS.md](src/main/ipc/AGENTS.md) | Handler binding and endpoint registration |
+| [src/backend/AGENTS.md](src/backend/AGENTS.md) | SQLite migrations and database creation |
+| [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md) | Frozen Team API protocols and IPC mirrors |
+| [apps/auth-api/AGENTS.md](apps/auth-api/AGENTS.md) | Account Worker and D1 deployment races |
+| [src/preload/AGENTS.md](src/preload/AGENTS.md) | Preload bridge and payload decoding |
+| [packages/ui/AGENTS.md](packages/ui/AGENTS.md) | Shared SolidJS controls and feature components |
+| [packages/team-client/AGENTS.md](packages/team-client/AGENTS.md) | Team WebRTC client and framing |
+| [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md) | Expo and build/simulator permissions |
+| [remote/api/AGENTS.md](remote/api/AGENTS.md) | Signal and TURN credentials |
+
+Write release notes in a new `changelog.d/<branch>.md` file, not in `CHANGELOG.md`, as
+[docs/RELEASING.md](docs/RELEASING.md#release-notes) says. Notes for the iPhone app go in
+`apps/mobile/changelog.d/<branch>.md`. CI fails a PR with no notes unless it
+has the `no-changelog` label. A version bump with no notes fails.
+
+Before a version bump or tag, use
+[release-upgrade-safety](.agents/skills/release-upgrade-safety/SKILL.md) to audit upgrade and data-loss
+risks since the last release.
+
+## Tests
+
+- Use E2E tests only. Do not add unit tests. An E2E test is a script under `scripts/` (such as
+  `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
+  end, it writes a verifiable and repeatable artifact, such as a JSON report or a screenshot under
+  `.openbot-build/`.
+- Vitest files are permitted only for these protected areas:
+  - Database migrations: data-preservation fixtures for every affected released schema, plus the
+    failure and rollback cases that [src/backend/AGENTS.md](src/backend/AGENTS.md) lists. A
+    migration always needs them.
+  - The renderer-to-main trust boundary: sender validation, navigation and permission policy, CSP,
+    sandboxing, and preload payload decoding.
+  - Secret redaction on log, export, and send paths.
+  - Lint and UI check rule fixtures (see [Check rules](#check-rules)).
+- Do not assert what TypeScript, Biome, or `check:ui` already enforce.
+- Wait for state, an event, or a promise, not elapsed time.
+- Assert behavior and data. Do not assert markup, classes, layout, animation timing, or snapshots.
+- Use Storybook for visual details only. Do not add story `play` functions: CI does not run them.
+  Do not add `data-testid` hooks; `check:ui` allows none.
+- `*.test.ts` uses Node; `*.test.tsx` uses JSX and jsdom; `*.dom.test.ts` uses DOM without a
+  component.
+
+### Check rules
+
+- Fix errors. Assess warnings; do not make correct code worse to silence one. Do not add
+  `biome-ignore`. Explain retained warnings in the PR.
+- GritQL rules must match syntax, not infer domain decisions, and must not duplicate a built-in
+  Biome rule. Consider traversal cost before adding a rule.
+- Each rule in `tools/biome/anti-slop/rules` needs positive and negative fixtures in `../fixtures`.
+  Mark rejected lines with `// flag`; verify with `scripts/anti-slop-rules.test.ts`.
+- Each UI check needs both `renderer` and `renderer-clean` fixtures in `tools/ui-foundation/fixtures`.
+  Verify with `scripts/ui-foundation-check.test.ts`.
+
+Read [check design notes](docs/development-checks.md#lint-and-ui-rules) when changing these checks.
+They describe the enforced syntax, fixture behavior, and reasons for removed rules.
 
 ## Pull requests
 
-- Never make a PR unless the developer explicitly asks you to do so.
-- Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
-- Body: the problem in a sentence or two, then how you fixed it. End with the model and harness that did the work.
-- UI changes need before/after images. Motion or timing needs a short video.
-- Upload PR evidence to GitHub. Never commit PR-only screenshots or assets such as `.github/pr-assets/`.
-- One concern per PR. If the description says "also", split it.
-- When babysitting: poll checks and comments newer than the last push, verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new. Stop when the bots are green on the latest commit.
-
-## Documentation
-
-Most code changes do not need an internal documentation change. Agents can read the code.
-
-- `docs/internals/` is for architectural decisions and their reasons, constraints that span components, and implementation traps that are hard to discover from the source. Before adding a paragraph, ask what a maintainer would get wrong without it. If reading the relevant code answers the question, leave it out.
-- Do not document every feature, enumerate fields or methods, narrate control flow, maintain file catalogs, or append PR summaries. Types, tests, and code already record the implementation. The glossary defines shared vocabulary; it is not a feature index.
-- Keep a local implementation explanation in a nearby code comment. Use an internal doc when the reasoning crosses boundaries or needs context the code cannot carry well. Link to the relevant source instead of copying it.
-- When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behavior. A new internal page needs a distinct, durable reason to exist.
-- `docs/user/` helps users accomplish tasks. Give each major feature a concise section explaining what it does, how to start, and anything unintuitive. A settings path is useful; descriptions of visible buttons, icons, layouts, animations, or every UI state are not. Before adding text, ask what task or decision it helps the user with.
-- Keep user docs in the shipped product's voice, without implementation details or contributor tooling. Update the relevant feature section when how to use it changes. A UI tweak does not need a documentation entry, and a new control does not need its own page.
-- `docs/operations/` holds maintainer setup, release, and debugging procedures. Keep instructions for operating an installed E6 Code server in the user guides.
-
-## Plans and work artifacts
-
-- Do not commit implementation plans, research notes, or agent scratch files. Keep temporary working material outside the worktree. `.plans/` is gitignored only as a safety net for legacy tooling.
-- Track active maintainer work in the GitHub issue or project item that owns it. External proposals follow `CONTRIBUTING.md` and belong in Ideas discussions.
-- A merged PR is the implementation record. Close or update its tracking item when the work lands; do not preserve a second checklist in the repository.
-
-## How it works
-
-Clients send typed WebSocket requests. The server turns them into _commands_, a pure _decider_ turns commands into persisted _events_, and a _projector_ derives the read model the UI renders. Provider CLIs run as subprocesses; per-provider _adapters_ translate their native protocols into orchestration events. Side effects run in queue-backed _reactors_ that emit _receipts_ when milestones land. Each turn ends with a _checkpoint_, a hidden git ref, so the app can diff and restore.
-
-Full glossary with file links: `docs/internals/glossary.md`
-
-## Where code lives
-
-- `apps/server` - WebSocket, orchestration, providers, checkpointing. Effect-heavy: read `.repos/effect-smol/LLMS.md` before writing Effect code.
-- `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/mobile` is React Native, `apps/marketing` is the site.
-- `packages/contracts` - Effect/Schema contracts plus small derived helpers. No heavy runtime logic.
-- `packages/shared` - shared runtime utils, subpath exports, no barrel.
-- `packages/client-runtime` - client code shared by web and mobile.
-- `.repos/` - vendored read-only references. Prefer their patterns over invented ones. Never edit or import from them. Sync with `vpr sync:repos` when bumping the matching dependency.
-
-## Taste
-
-- Complexity belongs at the adapter boundary. Orchestration stays pure, UI stays dumb.
-- Inferred types over annotations. `any` is the enemy.
-- Comments describe how a thing is used, and move when the code moves. To be used mostly to describe functions, not to annotate every line of behavior.
-- People using E6 Code will notice dropped frames, lying spinners, and stale labels. No continuously repainting animations; they peg the GPU on high-refresh displays.
-- Color goes through the semantic roles in `apps/web/src/index.css` and `packages/shared/src/themePalettes.ts`, never hard-coded Tailwind palette colors. Built-in themes and mobile follow those roles; a raw `blue-500` follows nothing.
-- `primary` (Iris in the stock palette) means the next action or a live agent. Do not use it for decoration or headings. Text on a `primary` fill uses `primary-foreground`, never a hard-coded white. Text and icons coloured as the accent use `text-primary-text`, and selected outlines use `primary-edge`: those roles stay readable on every ground, while a theme's raw `primary` may not.
-- Never show a status by color alone. Pair every status dot or tint with a word or an icon.
-- If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
-
-## Additional tips
-
-- Don't verify with browsers or computer use unless the user explicitly agrees or requests it.
-- Security is important, but should not be over-indexed on, especially for dev mode/maintainer-only features.
+- Open a PR only when asked.
+- Write the PR body from `.github/PULL_REQUEST_TEMPLATE.md`. Organization members and users with
+  write access do not sign the Contributor License Agreement. An author who must sign sends a signed
+  PDF by email. Never sign, fill in, or send the agreement for the author.
+- For UI changes, show before and after. State the model and harness in the PR body.
+  Do not commit screenshots or other PR review image assets to the repository.
+- Do not run wider checks locally before a PR. Report focused checks and leave broad checks to CI.
+- A PR needs a named reason and is not auto-approvable if it adds `biome-ignore`, `@ts-expect-error`,
+  or `@ts-ignore`; disables rules through `biome.json` overrides or removes a GritQL plugin; widens
+  a boundary to `any` or `unknown`; or uses an assertion to bypass a checker. Fix the domain issue,
+  or explain why the rule is wrong and let the developer decide.
