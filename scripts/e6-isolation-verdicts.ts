@@ -208,37 +208,36 @@ export interface EvidenceInput {
   forkProcesses: number;
   emptySamples: number;
   failedSamples: number;
-  rootsMissedAtStart: number;
+  rootsAppearedAfterLaunch: number;
 }
 
-export type RootClassification = "born during the run" | "existed before the run" | "birthtime unknown";
+export type RootPhase = "seen before the fork started" | "appeared after the fork started";
 
-export interface AddedRoot {
+export interface RootRecord {
   path: string;
   birthtimeMs: number | null;
+  birth: string;
   isLink: boolean;
-  classification: RootClassification;
+  phase: RootPhase;
 }
 
-export const ROOT_CLOCK_TOLERANCE_MS = 2_000;
-
-export function classifyAddedRoot(
+export function describeRoot(
   root: { path: string; birthtimeMs: number | null; isLink: boolean },
-  runStartMs: number,
-  toleranceMs = ROOT_CLOCK_TOLERANCE_MS,
-): AddedRoot {
+  afterLaunch: boolean,
+): RootRecord {
   const born = root.birthtimeMs;
-  const classification: RootClassification =
-    born === null || !Number.isFinite(born) || born <= 0
-      ? "birthtime unknown"
-      : born >= runStartMs - toleranceMs
-        ? "born during the run"
-        : "existed before the run";
-  return { ...root, classification };
+  const known = born !== null && Number.isFinite(born) && born > 0;
+  return {
+    path: root.path,
+    birthtimeMs: known ? born : null,
+    birth: known ? new Date(born).toISOString() : "unknown",
+    isLink: root.isLink,
+    phase: afterLaunch ? "appeared after the fork started" : "seen before the fork started",
+  };
 }
 
-export function rootsMissedAtStart(roots: readonly AddedRoot[]): number {
-  return roots.filter((root) => root.classification !== "born during the run").length;
+export function rootsAppearedAfterLaunch(roots: readonly RootRecord[]): number {
+  return roots.filter((root) => root.phase === "appeared after the fork started").length;
 }
 
 export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: string[] } {
@@ -247,10 +246,8 @@ export function evidenceStatus(input: EvidenceInput): { ok: boolean; reasons: st
   if (input.forkProcesses === 0) reasons.push("No fork process was sampled.");
   if (input.emptySamples > 0) reasons.push(`${input.emptySamples} lsof samples came back empty for live processes.`);
   if (input.failedSamples > 0) reasons.push(`${input.failedSamples} lsof or ps samples failed.`);
-  if (input.rootsMissedAtStart > 0) {
-    reasons.push(
-      `${input.rootsMissedAtStart} OpenBot roots existed before the run but were missed by the first snapshot.`,
-    );
+  if (input.rootsAppearedAfterLaunch > 0) {
+    reasons.push(`${input.rootsAppearedAfterLaunch} OpenBot roots appeared after the fork started.`);
   }
   return { ok: reasons.length === 0, reasons };
 }
@@ -264,6 +261,7 @@ export function reportLimits(sampleMs: number): string[] {
   return [
     `Open files are sampled with lsof every ${sampleMs / 1000} s, so a file opened and closed between two samples is not seen.`,
     "Listing changes under OpenBot's folders that hold no run marker and were not open in a fork process are counted as live-OpenBot noise; they stay listed but do not fail the run.",
+    "The OpenBot root inventory is taken right before the fork starts; a root that appears between that inventory and the spawn counts as appeared after the fork started and fails the evidence.",
     "Network peers are reported only; they never fail the run.",
     "Agent-driven probes depend on the model calling the tool; an inconclusive one fails the run, except the upload probes, which may end as an untested upload surface.",
   ];

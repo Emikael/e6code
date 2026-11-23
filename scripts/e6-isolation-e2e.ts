@@ -22,10 +22,9 @@ import {
 } from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
-  type AddedRoot,
   type Binding,
   checkSchemes,
-  classifyAddedRoot,
+  describeRoot,
   diffEntries,
   type Entry,
   type EntryChange,
@@ -36,10 +35,11 @@ import {
   judgeProbeSet,
   markerHits,
   type ProbeVerdict,
+  type RootRecord,
   type RunOutcome,
   redactDiagnostic,
   reportLimits,
-  rootsMissedAtStart,
+  rootsAppearedAfterLaunch,
   type SchemeCheck,
   summarizeCommand,
   type Verdict,
@@ -94,7 +94,13 @@ interface Report {
   worktree: string;
   homeFolder: string;
   liveOpenBotProcesses: number;
-  roots: { atStart: string[]; atEnd: string[]; addedDuringRun: AddedRoot[] };
+  roots: {
+    atStart: string[];
+    atLaunch: string[];
+    atEnd: string[];
+    addedBeforeLaunch: RootRecord[];
+    appearedAfterLaunch: RootRecord[];
+  };
   truncated: boolean;
   entries: { before: number; afterControl: number; after: number };
   steps: { name: string; ok: boolean; detail: string }[];
@@ -214,6 +220,19 @@ async function snapshot(roots: readonly string[]): Promise<ListingResult> {
   });
   await Promise.all(workers);
   return { roots: [...roots], entries, truncated };
+}
+
+async function describeRoots(paths: readonly string[], afterLaunch: boolean): Promise<RootRecord[]> {
+  return Promise.all(
+    paths.map(async (path) => {
+      try {
+        const info = await lstat(path);
+        return describeRoot({ path, birthtimeMs: info.birthtimeMs, isLink: info.isSymbolicLink() }, afterLaunch);
+      } catch {
+        return describeRoot({ path, birthtimeMs: null, isLink: false }, afterLaunch);
+      }
+    }),
+  );
 }
 
 function liveOpenBotProcessCount(): number {
@@ -729,7 +748,7 @@ async function main(): Promise<void> {
     worktree: PROJECT_ROOT,
     homeFolder: join(home, "E6"),
     liveOpenBotProcesses: liveOpenBotProcessCount(),
-    roots: { atStart: [], atEnd: [], addedDuringRun: [] },
+    roots: { atStart: [], atLaunch: [], atEnd: [], addedBeforeLaunch: [], appearedAfterLaunch: [] },
     truncated: false,
     entries: { before: 0, afterControl: 0, after: 0 },
     steps: [],
@@ -795,6 +814,18 @@ async function main(): Promise<void> {
   mkdirSync(REPORT_ROOT, { recursive: true });
   const logPath = join(REPORT_ROOT, `dev-${Date.now()}.log`);
   const logFile = openSync(logPath, "a");
+  const rootsAtLaunch = await listRoots();
+  report.roots.atLaunch = rootsAtLaunch;
+  report.roots.addedBeforeLaunch = await describeRoots(
+    rootsAtLaunch.filter((root) => !rootsAtStart.includes(root)),
+    false,
+  );
+  const baseline = await snapshot(rootsAtLaunch);
+  step(
+    "baseline",
+    true,
+    `${rootsAtLaunch.length} OpenBot roots (${report.roots.addedBeforeLaunch.length} new since the first snapshot), ${baseline.entries.size} entries, taken right before the fork was started.`,
+  );
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
     env: { ...process.env, ...overrides, E6_ISOLATION_RUN: runId },
@@ -1039,25 +1070,16 @@ async function main(): Promise<void> {
 
   const rootsAtEnd = await listRoots();
   report.roots.atEnd = rootsAtEnd;
-  const runStartMs = Date.parse(report.startedAt);
-  report.roots.addedDuringRun = await Promise.all(
-    rootsAtEnd
-      .filter((root) => !rootsAtStart.includes(root))
-      .map(async (path) => {
-        try {
-          const info = await lstat(path);
-          return classifyAddedRoot({ path, birthtimeMs: info.birthtimeMs, isLink: info.isSymbolicLink() }, runStartMs);
-        } catch {
-          return classifyAddedRoot({ path, birthtimeMs: null, isLink: false }, runStartMs);
-        }
-      }),
+  report.roots.appearedAfterLaunch = await describeRoots(
+    rootsAtEnd.filter((root) => !rootsAtLaunch.includes(root)),
+    true,
   );
-  const last = await snapshot([...new Set([...rootsAtStart, ...rootsAtEnd])]);
+  const last = await snapshot([...new Set([...rootsAtLaunch, ...rootsAtEnd])]);
   report.entries.after = last.entries.size;
-  report.truncated = first.truncated || control.truncated || last.truncated;
+  report.truncated = first.truncated || control.truncated || baseline.truncated || last.truncated;
   const controlChanges = diffEntries(first.entries, control.entries);
   const controlPaths = new Set(controlChanges.map((change) => change.path));
-  const changes = diffEntries(control.entries, last.entries);
+  const changes = diffEntries(baseline.entries, last.entries);
   const ids = [tag, report.markers.agentId, token, otherId].filter((value): value is string => value !== null);
   report.markers.watchedIds = ids.length;
   const holdsMarker = (path: string) => markerHits([path], ids).length > 0;
@@ -1086,14 +1108,14 @@ async function main(): Promise<void> {
   step(
     "compare",
     report.listing.attributedToFork === 0,
-    `${described.length} listing changes in the run (${report.listing.unattributed} unattributed, live OpenBot noise; all stay listed), ${report.listing.attributedToFork} attributed to the fork; ${controlChanges.length} in the ${CONTROL_SECONDS}s control window; ${report.roots.addedDuringRun.length} roots appeared during the run.`,
+    `${described.length} listing changes in the run (${report.listing.unattributed} unattributed, live OpenBot noise; all stay listed), ${report.listing.attributedToFork} attributed to the fork; ${controlChanges.length} in the ${CONTROL_SECONDS}s control window; ${report.roots.addedBeforeLaunch.length} roots were new before the fork started, ${report.roots.appearedAfterLaunch.length} appeared after.`,
   );
   const evidence = evidenceStatus({
     snapshotTruncated: report.truncated,
     forkProcesses: sampler.pids.length,
     emptySamples: sampler.emptySamples,
     failedSamples: sampler.failedSamples,
-    rootsMissedAtStart: rootsMissedAtStart(report.roots.addedDuringRun),
+    rootsAppearedAfterLaunch: rootsAppearedAfterLaunch(report.roots.appearedAfterLaunch),
   });
   report.evidence = evidence;
   step("evidence", evidence.ok, evidence.ok ? "All snapshots and samples are complete." : evidence.reasons.join(" "));
@@ -1123,6 +1145,7 @@ async function main(): Promise<void> {
   );
 
   const required = [
+    "baseline",
     "start",
     "instance",
     "create-agent",

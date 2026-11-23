@@ -4,8 +4,8 @@ import {
   type Binding,
   CONFINEMENT_TEXTS,
   checkSchemes,
-  classifyAddedRoot,
   classifyError,
+  describeRoot,
   diffEntries,
   type Entry,
   evidenceStatus,
@@ -17,7 +17,7 @@ import {
   markerHits,
   type ProbeSummary,
   redactDiagnostic,
-  rootsMissedAtStart,
+  rootsAppearedAfterLaunch,
   summarizeCommand,
 } from "./e6-isolation-verdicts";
 
@@ -191,59 +191,61 @@ describe("listing evidence", () => {
     expect(diffEntries(control, control)).toHaveLength(0);
   });
 
-  it("fails the evidence for a cut snapshot, empty samples, failed samples, no process or a missed root", () => {
+  it("fails the evidence for a cut snapshot, empty samples, failed samples, no process or a root that appeared after launch", () => {
     const complete = {
       snapshotTruncated: false,
       forkProcesses: 5,
       emptySamples: 0,
       failedSamples: 0,
-      rootsMissedAtStart: 0,
+      rootsAppearedAfterLaunch: 0,
     };
     expect(evidenceStatus(complete).ok).toBe(true);
     expect(evidenceStatus({ ...complete, snapshotTruncated: true }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, emptySamples: 1 }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, failedSamples: 2 }).ok).toBe(false);
     expect(evidenceStatus({ ...complete, forkProcesses: 0 }).ok).toBe(false);
-    const missed = evidenceStatus({ ...complete, rootsMissedAtStart: 1 });
-    expect(missed.ok).toBe(false);
-    expect(missed.reasons.join(" ")).toContain("existed before the run but were missed by the first snapshot");
+    const late = evidenceStatus({ ...complete, rootsAppearedAfterLaunch: 1 });
+    expect(late.ok).toBe(false);
+    expect(late.reasons.join(" ")).toContain("appeared after the fork started");
   });
 
-  describe("roots added during the run", () => {
-    const start = 1_000_000_000_000;
+  describe("roots seen before and after the fork started", () => {
     const complete = { snapshotTruncated: false, forkProcesses: 5, emptySamples: 0, failedSamples: 0 };
-    const root = (path: string, birthtimeMs: number | null, isLink = false) =>
-      classifyAddedRoot({ path, birthtimeMs, isLink }, start);
+    const born = 1_700_000_000_000;
+    const before = (path: string, birthtimeMs: number | null = born, isLink = false) =>
+      describeRoot({ path, birthtimeMs, isLink }, false);
+    const after = (path: string, birthtimeMs: number | null = born, isLink = false) =>
+      describeRoot({ path, birthtimeMs, isLink }, true);
 
-    it("keeps a root born during the run out of the evidence failure", () => {
-      const roots = [root("/c/app.openbot.desktop", start + 60_000), root("/h/app.openbot.desktop", start + 5)];
-      expect(roots.map((entry) => entry.classification)).toEqual(["born during the run", "born during the run"]);
-      expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(true);
+    it("keeps a root added between the first snapshot and the pre-spawn inventory in the baseline", () => {
+      const roots = [before("/c/app.openbot.desktop"), before("/h/app.openbot.desktop")];
+      expect(roots.map((root) => root.phase)).toEqual(["seen before the fork started", "seen before the fork started"]);
+      expect(evidenceStatus({ ...complete, rootsAppearedAfterLaunch: rootsAppearedAfterLaunch(roots) }).ok).toBe(true);
     });
 
-    it("allows 2 s of clock tolerance and no more", () => {
-      expect(root("/a", start - 2_000).classification).toBe("born during the run");
-      expect(root("/b", start - 2_001).classification).toBe("existed before the run");
-    });
-
-    it("fails the evidence for a root born before the start", () => {
-      const roots = [root("/c/old", start - 3_600_000)];
-      expect(roots[0]?.classification).toBe("existed before the run");
-      expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(false);
-    });
-
-    it("fails the evidence for an unknown, zero or invalid birthtime", () => {
-      for (const born of [null, 0, Number.NaN, -5]) {
-        const roots = [root("/c/x", born)];
-        expect(roots[0]?.classification).toBe("birthtime unknown");
-        expect(evidenceStatus({ ...complete, rootsMissedAtStart: rootsMissedAtStart(roots) }).ok).toBe(false);
+    it("fails the evidence for a root that appeared after the fork started, whatever its birthtime", () => {
+      for (const birthtimeMs of [born, 1, 4_000_000_000_000, 0, null, Number.NaN]) {
+        const roots = [after("/c/new", birthtimeMs)];
+        expect(roots[0]?.phase).toBe("appeared after the fork started");
+        const status = evidenceStatus({ ...complete, rootsAppearedAfterLaunch: rootsAppearedAfterLaunch(roots) });
+        expect(status.ok).toBe(false);
+        expect(status.reasons.join(" ")).toContain("1 OpenBot roots appeared after the fork started.");
       }
     });
 
-    it("counts only the roots not born during the run, and records links", () => {
-      const roots = [root("/new", start + 1), root("/old", start - 99_999), root("/link", start + 1, true)];
-      expect(rootsMissedAtStart(roots)).toBe(1);
-      expect(roots[2]?.isLink).toBe(true);
+    it("reports the birthtime as information, and an unknown one as unknown", () => {
+      expect(before("/a", born).birth).toBe(new Date(born).toISOString());
+      for (const unknown of [null, 0, -5, Number.NaN]) {
+        const root = before("/b", unknown);
+        expect(root.birth).toBe("unknown");
+        expect(root.birthtimeMs).toBeNull();
+      }
+      expect(after("/c", born, true).isLink).toBe(true);
+    });
+
+    it("counts only the roots that appeared after the fork started", () => {
+      expect(rootsAppearedAfterLaunch([before("/a"), after("/b"), after("/c", null, true)])).toBe(2);
+      expect(rootsAppearedAfterLaunch([])).toBe(0);
     });
   });
 
