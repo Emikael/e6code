@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { SKILL_DESCRIPTION_MAX_LENGTH, type SkillPackagePreview } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect";
 import { strFromU8, unzipSync, type Zippable, zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import { causeHelpers } from "../backend/effect-boundary";
+import { guardedReaddir, readGuardedFile } from "../backend/guarded-walk";
 
 export const SKILL_FRONTMATTER = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
 
@@ -36,7 +37,7 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
   let expandedSize = 0;
   function visit(directory: string): Effect.Effect<void, SkillArchiveFailure> {
     return Effect.gen(function* () {
-      for (const entry of yield* archiveIO(() => readdir(directory, { withFileTypes: true }))) {
+      for (const entry of yield* archiveIO(() => guardedReaddir(directory))) {
         if (entry.name === ".git" || entry.name === "node_modules" || entry.name === FINDER_METADATA_FILE) continue;
         const path = join(directory, entry.name);
         if (entry.isSymbolicLink())
@@ -50,7 +51,7 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
           if (stats.mode & 0o111) executable.add(name);
           if (expandedSize > MAX_BYTES)
             return yield* new SkillArchiveFailure({ cause: new Error(sourceText("error.skill.expandedTooLarge")) });
-          files[name] = new Uint8Array(yield* archiveIO(() => readFile(path)));
+          files[name] = new Uint8Array(yield* archiveIO(() => readGuardedFile(path)));
           if (Object.keys(files).length > MAX_FILES)
             return yield* new SkillArchiveFailure({
               cause: new Error(sourceText("error.skill.tooManyFiles", { limit: MAX_FILES })),

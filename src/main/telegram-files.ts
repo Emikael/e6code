@@ -1,4 +1,4 @@
-import { open, readFile, rm } from "node:fs/promises";
+import { open, rm } from "node:fs/promises";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
   TELEGRAM_FILE_BYTES_LIMIT,
@@ -6,6 +6,7 @@ import {
   TELEGRAM_UPLOADS_PATH,
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import { Effect } from "effect";
+import { readGuardedFile } from "../backend/guarded-walk";
 import { MessagingAdapterError, TelegramCallError } from "../backend/messaging/messaging-types";
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -67,7 +68,7 @@ export const downloadTelegramFile = Effect.fnUntraced(function* (
 });
 
 export const uploadTelegramFile = Effect.fnUntraced(function* (origin: string, uploadToken: string, path: string) {
-  const bytes = yield* filesIo(() => readFile(path));
+  const bytes = yield* filesIo(() => readGuardedFile(path));
   if (bytes.byteLength === 0 || bytes.byteLength > TELEGRAM_FILE_BYTES_LIMIT)
     return yield* failure(413, "file_too_large");
   const response = yield* filesIo((signal) =>

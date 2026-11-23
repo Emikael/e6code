@@ -35,8 +35,10 @@ import { sourceText } from "@openbot/i18n/source";
 import { Cache, Effect, Exit, Result, Schema, Semaphore } from "effect";
 import { parse as parseYaml } from "yaml";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
+import { authorizedRealPath } from "../backend/app-home-folder";
 import { isHeldTargetError, writeFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
+import { guardedReaddir, readGuardedFile } from "../backend/guarded-walk";
 import { toArrayBuffer } from "./agent-marketplace-service";
 import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
@@ -170,10 +172,11 @@ export class SkillMarketplaceService {
   stage(path: string): Effect.Effect<SkillPackagePreview, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<SkillPackagePreview, SkillMarketplaceFailure> {
       this.expireDrafts();
-      const stats = yield* skillIO(() => lstat(path));
+      const checked = yield* skillIO(() => authorizedRealPath(path));
+      const stats = yield* skillIO(() => lstat(checked));
       const bytes = stats.isDirectory()
-        ? yield* archiveDirectory(path).pipe(Effect.mapError(({ cause }) => new SkillMarketplaceFailure({ cause })))
-        : new Uint8Array(yield* skillIO(() => readFile(path)));
+        ? yield* archiveDirectory(checked).pipe(Effect.mapError(({ cause }) => new SkillMarketplaceFailure({ cause })))
+        : new Uint8Array(yield* skillIO(() => readFile(checked)));
       const inspected = yield* skillSync(() => inspectArchive(bytes));
       const draftId = randomUUID();
       const preview = { draftId, ...inspected, size: bytes.byteLength };
@@ -846,7 +849,7 @@ const readSkillFiles = Effect.fn("SkillMarketplace.readFiles")(function* (root: 
   const executable = new Set<string>();
   const visit = (directory: string): Effect.Effect<void, SkillMarketplaceFailure> =>
     Effect.gen(function* () {
-      for (const entry of yield* skillIO(() => readdir(directory, { withFileTypes: true }))) {
+      for (const entry of yield* skillIO(() => guardedReaddir(directory))) {
         const path = join(directory, entry.name);
         if (entry.isSymbolicLink())
           return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.symlinks")) });
@@ -854,7 +857,7 @@ const readSkillFiles = Effect.fn("SkillMarketplace.readFiles")(function* (root: 
           if (!isRuntimeCacheFolder(entry.name)) yield* visit(path);
         } else if (entry.isFile()) {
           const name = relative(root, path).replaceAll("\\", "/");
-          files[name] = new Uint8Array(yield* skillIO(() => readFile(path)));
+          files[name] = new Uint8Array(yield* skillIO(() => readGuardedFile(path)));
           if ((yield* skillIO(() => lstat(path))).mode & 0o111) executable.add(name);
         }
       }

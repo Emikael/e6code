@@ -1,4 +1,4 @@
-import { readdir, realpath, stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { appHomeAlias } from "@openbot/contracts/app-folders";
@@ -19,6 +19,7 @@ import {
   isInstalledOpenBotPath,
 } from "./app-home-folder";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure, attachmentSync } from "./attachment-effects";
+import { guardedReaddir } from "./guarded-walk";
 import { isRecord } from "./protocol";
 
 export interface ResolvedSharedFile {
@@ -345,7 +346,7 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     const inside = relative(workspaceRoot, path);
     return inside ? `./${encode(inside)}` : ".";
   };
-  const dirents = yield* attachmentCall(() => readdir(resolvedPath, { withFileTypes: true }));
+  const dirents = yield* attachmentCall(() => guardedReaddir(resolvedPath, { skipProtected: true }));
   const candidates: { name: string; target: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
   for (const dirent of dirents) {
     if (dirent.name.includes("\\")) continue;

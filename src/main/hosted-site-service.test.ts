@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Cause, Effect, Exit } from "effect";
@@ -28,6 +28,19 @@ describe("hosted site publishing", () => {
     writeFileSync(join(root, "OpenBot", "page.html"), "<html></html>");
     const exit = await Effect.runPromiseExit(
       service.publish({ sourcePath: root, title: "Site", description: "Probe" }),
+    );
+    expect(Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "").toMatch(/installed OpenBot's folders/u);
+  });
+
+  it("refuses framework files that link into OpenBot's folders before it reads them", async () => {
+    const outside = join(root, "elsewhere");
+    mkdirSync(join(root, "OpenBot", "Shared"), { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(root, "OpenBot", "Shared", "package.json"), '{"dependencies":{"astro":"1"}}');
+    writeFileSync(join(outside, "index.html"), "<html></html>");
+    symlinkSync(join(root, "OpenBot", "Shared", "package.json"), join(outside, "package.json"));
+    const exit = await Effect.runPromiseExit(
+      service.publish({ sourcePath: outside, title: "Site", description: "Probe" }),
     );
     expect(Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "").toMatch(/installed OpenBot's folders/u);
   });

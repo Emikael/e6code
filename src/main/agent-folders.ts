@@ -1,4 +1,4 @@
-import { readdir, realpath, stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import {
@@ -19,6 +19,7 @@ import { effectiveAgentFolders } from "../backend/agent/workspace-sandbox";
 import type { AgentService } from "../backend/agent-service";
 import { isInstalledOpenBotPath } from "../backend/app-home-folder";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { guardedReaddir } from "../backend/guarded-walk";
 import { oneAtATimePerKey } from "./ipc/one-at-a-time";
 
 export interface AgentFoldersDependencies {
@@ -35,7 +36,7 @@ export async function realFolder(path: string): Promise<string> {
 }
 
 async function subfolders(folder: string): Promise<string[] | null> {
-  const items = await readdir(folder, { withFileTypes: true }).catch(() => null);
+  const items = await guardedReaddir(folder, { skipProtected: true }).catch(() => null);
   if (!items) return null;
   const visible = items.filter((item) => !item.name.startsWith("."));
   const kept = await Promise.all(

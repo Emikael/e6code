@@ -1,15 +1,17 @@
 import {
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { authorizedRealPath, isInstalledOpenBotPath, isInstalledOpenBotPathSync } from "./app-home-folder";
 import { createStagingFile } from "./exclusive-part-file";
@@ -137,7 +139,8 @@ describe("staging files", () => {
     await first.handle.close();
     await second.handle.close();
     expect(first.path).not.toBe(second.path);
-    expect(first.path).toMatch(/export\.zip\.[0-9a-f]{8}\.part$/u);
+    expect(dirname(first.path)).toBe(folder);
+    expect(basename(first.path)).toMatch(/^\.e6-[0-9a-f]{16}\.part$/u);
     expect(readdirSync(folder).sort()).toEqual([basename(first.path), basename(second.path)].sort());
   });
 
@@ -151,8 +154,18 @@ describe("staging files", () => {
     await staged.handle.writeFile("new");
     await staged.handle.close();
     expect(readFileSync(`${destination}.part`, "utf8")).toBe("old export");
+    expect(lstatSync(join(folder, "export.zip.link.part")).isSymbolicLink()).toBe(true);
     expect(readFileSync(target, "utf8")).toBe("keep");
     expect(readFileSync(staged.path, "utf8")).toBe("new");
+  });
+
+  it("keeps a destination name at the file-system limit working", async () => {
+    const destination = join(folder, `${"a".repeat(251)}.zip`);
+    const staged = await createStagingFile(destination);
+    await staged.handle.writeFile("long");
+    await staged.handle.close();
+    renameSync(staged.path, destination);
+    expect(readFileSync(destination, "utf8")).toBe("long");
   });
 
   it("refuses a destination inside OpenBot's folders and creates nothing", async () => {

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readdir, readFile, realpath } from "node:fs/promises";
+import { lstat, open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   checkHostedSitePath,
@@ -26,9 +26,14 @@ import type {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Result, Schema } from "effect";
-import { assertNotInstalledOpenBotPath } from "../backend/app-home-folder";
+import {
+  assertNotInstalledOpenBotPath,
+  authorizedRealPath,
+  InstalledOpenBotPathRefused,
+} from "../backend/app-home-folder";
 import { causeHelpers } from "../backend/effect-boundary";
 import { isMissingFileError } from "../backend/file-errors";
+import { guardedReaddir, readGuardedFile, walkGuarded } from "../backend/guarded-walk";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 
 const PATH_PROBLEM_KEYS = {
@@ -374,7 +379,7 @@ const detectFramework = Effect.fn("HostedSite.detectFramework")(function* (
 ): Effect.fn.Return<HostedSiteFramework, HostedSiteFailure> {
   const packagePath = join(root, "package.json");
   const parsed = yield* Effect.result(
-    siteIO(() => readFile(packagePath, "utf8")).pipe(Effect.flatMap((text) => siteSync(() => JSON.parse(text)))),
+    siteIO(() => readGuardedFile(packagePath, "utf8")).pipe(Effect.flatMap((text) => siteSync(() => JSON.parse(text)))),
   );
   if (Result.isSuccess(parsed)) {
     const value = parsed.success;
@@ -383,10 +388,12 @@ const detectFramework = Effect.fn("HostedSite.detectFramework")(function* (
       [value.dependencies, value.devDependencies].some((group) => isDynamicRecord(group) && isString(group.astro))
     )
       return "astro";
+  } else if (parsed.failure.cause instanceof InstalledOpenBotPathRefused) {
+    return yield* parsed.failure;
   } else if (!isMissingFileError(parsed.failure.cause))
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.packageJsonInvalid")) });
   for (const name of ["astro.config.mjs", "astro.config.js", "astro.config.ts"]) {
-    const found = yield* Effect.result(siteIO(() => lstat(join(root, name))));
+    const found = yield* Effect.result(guardedLstat(join(root, name)));
     if (Result.isSuccess(found)) return "astro";
     if (!isMissingFileError(found.failure.cause)) return yield* found.failure;
   }
@@ -400,7 +407,7 @@ const staticAstroOutput = Effect.fn("HostedSite.staticAstroOutput")(function* (
     ["astro.config.mjs", "astro.config.js", "astro.config.ts"].map((name) => join(root, name)),
   );
   if (configPath) {
-    const config = yield* siteIO(() => readFile(configPath, "utf8"));
+    const config = yield* siteIO(() => readGuardedFile(configPath, "utf8"));
     if (/output\s*:\s*["'](?:server|hybrid)["']/u.test(config))
       return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.astroServerOutput")) });
     if (/adapter|@astrojs\/react|integrations\s*:\s*\[[^\]]*react/isu.test(config)) {
@@ -412,20 +419,20 @@ const staticAstroOutput = Effect.fn("HostedSite.staticAstroOutput")(function* (
     if (yield* exists(path))
       return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.astroApiRoutes")) });
   }
-  const sourceEntries = yield* siteIO(() => readdir(join(root, "src"), { recursive: true }).catch(() => []));
+  const sourceEntries = yield* siteIO(() => listSourceEntries(join(root, "src")));
   if (sourceEntries.some((entry) => /(^|\/)(?:middleware|[^/]+\.server)\.[cm]?[jt]s$/u.test(String(entry)))) {
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.astroMiddleware")) });
   }
   const output = join(root, "dist");
   const stats = yield* siteIO(() =>
-    lstat(output).catch((error: unknown) => {
+    lstatGuarded(output).catch((error: unknown) => {
       if (isMissingFileError(error)) throw new Error(sourceText("error.site.astroNotBuilt"));
       throw error;
     }),
   );
   if (stats.isSymbolicLink() || !stats.isDirectory())
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.astroDistNotDirectory")) });
-  const canonicalOutput = yield* siteIO(() => realpath(output));
+  const canonicalOutput = yield* siteIO(() => authorizedRealPath(output));
   if (!isInside(root, canonicalOutput))
     return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.astroDistOutside")) });
   return canonicalOutput;
@@ -438,15 +445,13 @@ const collectFiles = Effect.fn("HostedSite.collectFiles")(function* (
   let total = 0;
   function visit(directory: string): Effect.Effect<void, HostedSiteFailure> {
     return Effect.gen(function* () {
-      yield* siteIO(() => assertNotInstalledOpenBotPath(directory));
       const canonicalDirectory = yield* siteIO(() => realpath(directory));
       if (!isInside(root, canonicalDirectory))
         return yield* new HostedSiteFailure({ cause: new Error(sourceText("error.site.directoryOutsideRoot")) });
-      const entries = yield* siteIO(() => readdir(directory, { withFileTypes: true }));
+      const entries = yield* siteIO(() => guardedReaddir(directory));
       entries.sort((left, right) => left.name.localeCompare(right.name));
       for (const entry of entries) {
         const absolute = join(directory, entry.name);
-        yield* siteIO(() => assertNotInstalledOpenBotPath(absolute));
         const stats = yield* siteIO(() => lstat(absolute));
         if (stats.isSymbolicLink())
           return yield* new HostedSiteFailure({
@@ -610,8 +615,29 @@ const firstExisting = Effect.fn("HostedSite.firstExisting")(function* (
   return null;
 });
 
+const lstatGuarded = async (path: string) => {
+  await assertNotInstalledOpenBotPath(path);
+  return lstat(path);
+};
+
+const guardedLstat = (path: string) => siteIO(() => lstatGuarded(path));
+
+const listSourceEntries = async (directory: string): Promise<string[]> => {
+  const names: string[] = [];
+  try {
+    await walkGuarded(directory, async (_entry, path) => {
+      names.push(relative(directory, path).split("\\").join("/"));
+      return undefined;
+    });
+  } catch (error) {
+    if (error instanceof InstalledOpenBotPathRefused) throw error;
+    return [];
+  }
+  return names;
+};
+
 const exists = Effect.fn("HostedSite.exists")((path: string) =>
-  siteIO(() => lstat(path)).pipe(
+  guardedLstat(path).pipe(
     Effect.as(true),
     Effect.catch((error) => (isMissingFileError(error.cause) ? Effect.succeed(false) : Effect.fail(error))),
   ),

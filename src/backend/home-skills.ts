@@ -1,8 +1,9 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { HOME_SKILL_ID_PREFIX } from "@openbot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
+import { guardedReaddir, readGuardedFile } from "./guarded-walk";
 import { readSkillFrontmatter } from "./skill-frontmatter";
 
 export const HOME_SKILL_FOLDER = ".agents/skills";
@@ -43,10 +44,13 @@ export function homeSkillTagSlug(id: string): string | null {
 }
 
 export const skillFolderNames = Effect.fn("HomeSkills.folderNames")(function* (directory: string) {
-  const entries = yield* optionalRead(() => readdir(directory));
+  const entries = yield* optionalRead(() => guardedReaddir(directory, { skipProtected: true }));
   if (Option.isNone(entries)) return new Set<string>();
   const names = new Set<string>();
-  for (const name of entries.value.filter((entry) => !entry.startsWith(".")).sort()) {
+  for (const name of entries.value
+    .map((entry) => entry.name)
+    .filter((entry) => !entry.startsWith("."))
+    .sort()) {
     const file = yield* optionalRead(() => stat(join(directory, name, "SKILL.md")));
     if (Option.isSome(file) && file.value.isFile()) names.add(name);
   }
@@ -71,7 +75,7 @@ export const listHomeSkills = Effect.fn("HomeSkills.list")(function* () {
     const file = join(directory, "SKILL.md");
     const size = yield* optionalRead(() => stat(file));
     if (Option.isNone(size) || size.value.size > MAX_SKILL_FILE_BYTES) continue;
-    const text = yield* optionalRead(() => readFile(file, "utf8"));
+    const text = yield* optionalRead(() => readGuardedFile(file, "utf8"));
     if (Option.isNone(text)) continue;
     const checked = readSkillFrontmatter(text.value, slug);
     if (checked.problem === undefined) skills.push({ slug, description: checked.description, directory, file });
