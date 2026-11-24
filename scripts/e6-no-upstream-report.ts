@@ -207,11 +207,13 @@ export function crossCheckPeers(
   resolved: ResolvedHosts = {},
 ): PeerCrossCheck[] {
   const hostsByAddressAndPort = new Map<string, Set<string>>();
+  const hostsByLiteral = new Map<string, Set<string>>();
   const portsByName = new Map<string, Set<number>>();
   for (const entry of entries) {
     const { name, ports } = splitHost(entry.host);
     for (const port of ports) {
       addTo(portsByName, name, port);
+      addTo(hostsByLiteral, `${normalizeAddress(name)}|${port}`, entry.host);
       if (entry.ip !== undefined) addTo(hostsByAddressAndPort, `${normalizeAddress(entry.ip)}|${port}`, entry.host);
     }
   }
@@ -230,12 +232,8 @@ export function crossCheckPeers(
     const key = `${normalizeAddress(peer.host)}|${peer.port}`;
     const exact = [...(hostsByAddressAndPort.get(key) ?? [])].sort();
     if (exact.length > 0) return { ...peer, classification: "in the request log", loggedHosts: exact };
-    const literal = splitHost(
-      entries.find((entry) => splitHost(entry.host).name === normalizeAddress(peer.host))?.host ?? "",
-    );
-    if (literal.name !== "" && literal.ports.includes(peer.port)) {
-      return { ...peer, classification: "in the request log", loggedHosts: [`${peer.host}:${peer.port}`] };
-    }
+    const literal = [...(hostsByLiteral.get(key) ?? [])].sort();
+    if (literal.length > 0) return { ...peer, classification: "in the request log", loggedHosts: literal };
     if (peer.port === 53) return { ...peer, classification: "DNS resolver traffic", loggedHosts: [] };
     const byLookup = [...(hostsByResolvedAddress.get(key) ?? [])].sort();
     if (byLookup.length > 0) {

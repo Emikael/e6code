@@ -48,6 +48,7 @@ import {
   summarizeHosts,
 } from "./e6-no-upstream-report";
 import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
+import { closeQuietly, runOrClose } from "./e6-release-on-failure";
 import {
   createRunDirectory,
   REPORT_FILE,
@@ -138,6 +139,8 @@ async function clickByName(page: Page, name: string): Promise<string> {
   return `Clicked the "${name}" button.`;
 }
 
+let openSink: { close: () => Promise<void> } | null = null;
+
 async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
@@ -180,6 +183,7 @@ async function main(): Promise<void> {
   const ipcLogPath = ipcCallLogFile(requestLogPath);
   writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
+  openSink = sink;
   const appDataRoot = resolveDevelopmentAppDataRoot();
   const freshNames = FRESH_PROFILE ? freshProfileNames(PROJECT_ROOT, runId, appDataRoot) : null;
   let fresh: FreshProfile | null = null;
@@ -259,7 +263,7 @@ async function main(): Promise<void> {
   }
 
   if (freshNames !== null) {
-    fresh = reserveFreshProfile(PROJECT_ROOT, runId, appDataRoot);
+    fresh = await runOrClose(sink, () => reserveFreshProfile(PROJECT_ROOT, runId, appDataRoot));
     step(
       "fresh-profile",
       true,
@@ -622,8 +626,9 @@ if (reanalyzeIndex >= 0) {
   if (target === undefined) throw new Error("--reanalyze needs a report file.");
   await reanalyzeReport(target);
 } else {
-  main().catch((error: unknown) => {
+  main().catch(async (error: unknown) => {
     logger.error(toLogValue(error));
+    await closeQuietly(openSink);
     process.exitCode = 1;
   });
 }

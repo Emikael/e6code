@@ -51,6 +51,7 @@ describe("DuringRunDns", () => {
       },
     );
     dns.poll();
+    await dns.flush();
     expect(await dns.stop()).toEqual({ "ok.test": ["9.9.9.9"] });
     expect(asked).toEqual(["ok.test"]);
   });
@@ -121,6 +122,20 @@ describe("DuringRunDns", () => {
     clock = 200;
     dns.seal();
     clock = 300;
+    answer(["9.9.9.9"]);
+    expect(await dns.stop()).toEqual({});
+  });
+
+  it("discards an answer that arrives after the seal even when the clock has not moved", async () => {
+    const text = [header, line("slow.test")].join("\n");
+    let answer: (addresses: string[]) => void = () => undefined;
+    const dns = new DuringRunDns(
+      () => text,
+      () => new Promise<string[]>((done) => (answer = done)),
+      () => 100,
+    );
+    dns.poll();
+    dns.seal();
     answer(["9.9.9.9"]);
     expect(await dns.stop()).toEqual({});
   });

@@ -152,6 +152,41 @@ describe("crossCheckPeers", () => {
     expect(dns[0]?.classification).toBe(DNS_CORROBORATED);
   });
 
+  it("joins a peer to a logged literal address on any of its ports, not only the first one logged", () => {
+    const result = crossCheckPeers(
+      [
+        peer("192.168.0.147", ["Electron Helper"], 3101),
+        peer("192.168.0.147", ["Electron Helper"], 3102),
+        peer("192.168.0.147", ["Electron Helper"], 3103),
+      ],
+      [
+        entry("192.168.0.147:3101", "/a", { error: "net::ERR_FAILED" }),
+        entry("192.168.0.147:3102", "/b", { error: "net::ERR_FAILED" }),
+      ],
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "in the request log",
+      "in the request log",
+      "gap: Electron peer with no log entry",
+    ]);
+  });
+
+  it("joins a peer to a bracketed IPv6 literal that was logged, by address and port", () => {
+    const result = crossCheckPeers(
+      [peer("2001:db8::1", ["Electron Helper"], 443), peer("2001:db8::1", ["Electron Helper"], 8443)],
+      [entry("[2001:db8::1]:443", "/", { error: "net::ERR_FAILED" })],
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "in the request log",
+      "gap: Electron peer with no log entry",
+    ]);
+    const bracketedPeer = crossCheckPeers(
+      [peer("[2001:db8::1]", ["Electron Helper"], 443)],
+      [entry("[2001:db8::1]:443", "/", { error: "net::ERR_FAILED" })],
+    );
+    expect(bracketedPeer[0]?.classification).toBe("in the request log");
+  });
+
   it("leaves a peer as a gap when there is no recorded answer for its host, whatever the reason", () => {
     const result = crossCheckPeers([peer("1.1.1.1", ["Electron Helper"])], [entry("late.test", "/")], {});
     expect(result[0]?.classification).toBe("gap: Electron peer with no log entry");

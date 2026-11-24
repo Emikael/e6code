@@ -15,14 +15,14 @@ export function resolvableName(host: string): string | null {
 
 /**
  * Resolves every host name of the request log once, when it first appears, while the app is still running. Only an
- * answer taken before `seal()` counts, and `seal()` is called before the first stop signal: after it, no host is
- * looked up and a late answer is dropped. A lookup made after the run is not evidence.
+ * answer that arrives before `seal()` counts, and `seal()` is called before the first stop signal: after it, no host is
+ * looked up and any answer that arrives is dropped, whatever the clock says. A lookup made after the run is not evidence.
  */
 export class DuringRunDns {
   readonly #read: () => string;
   readonly #lookup: Lookup;
   readonly #now: () => number;
-  readonly #answers = new Map<string, { addresses: readonly string[]; at: number }>();
+  readonly #answers = new Map<string, readonly string[]>();
   readonly #requested = new Set<string>();
   readonly #pending = new Set<Promise<void>>();
   #timer: ReturnType<typeof setInterval> | null = null;
@@ -48,7 +48,7 @@ export class DuringRunDns {
       this.#requested.add(name);
       const task = this.#lookup(name).then(
         (addresses) => {
-          if (addresses.length > 0) this.#answers.set(name, { addresses, at: this.#now() });
+          if (this.#sealedAt === null && addresses.length > 0) this.#answers.set(name, addresses);
         },
         () => undefined,
       );
@@ -73,12 +73,7 @@ export class DuringRunDns {
   async stop(): Promise<ResolvedHosts> {
     this.seal();
     await Promise.all([...this.#pending]);
-    const sealedAt = this.#sealedAt ?? this.#now();
-    return Object.fromEntries(
-      [...this.#answers]
-        .filter(([, answer]) => answer.at <= sealedAt)
-        .map(([name, answer]) => [name, answer.addresses]),
-    );
+    return Object.fromEntries(this.#answers);
   }
 }
 
