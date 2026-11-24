@@ -268,6 +268,9 @@ export const messages = {
   "routine.trigger.customDescription": "Em um agendamento cron",
   "routine.trigger.webhookDescription": "Quando este webhook receber uma requisição",
   "routine.webhook.url": "Endpoint",
+  "routine.webhook.unavailable":
+    "Esta rotina começa a partir de um webhook, que não está disponível nesta versão, então ela não é executada. Você ainda pode pausá-la ou excluí-la.",
+  "routine.settings.webhookUnavailableShort": "Webhook, indisponível nesta versão",
   "routine.webhook.copyUrl": "Copiar endpoint",
   "routine.webhook.urlAfterSave": "Salve a rotina para obter seu endpoint e segredo de assinatura.",
   "routine.webhook.urlPending": "Criando o endpoint…",

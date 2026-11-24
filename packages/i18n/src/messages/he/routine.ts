@@ -294,6 +294,9 @@ export const messages = {
   "routine.trigger.webhookDescription": "כש-Webhook הזה מקבל בקשה",
 
   "routine.webhook.url": "נקודת קצה",
+  "routine.webhook.unavailable":
+    "השגרה הזו מתחילה מ-webhook, שאינו זמין בגרסה הזו, ולכן היא לא רצה. אפשר עדיין להשהות אותה או למחוק אותה.",
+  "routine.settings.webhookUnavailableShort": "Webhook, לא זמין בגרסה הזו",
   "routine.webhook.copyUrl": "העתקת נקודת הקצה",
   "routine.webhook.urlAfterSave": "יש לשמור את השגרה כדי לקבל את נקודת הקצה שלה ואת סוד החתימה.",
   "routine.webhook.urlPending": "יוצר את נקודת הקצה…",

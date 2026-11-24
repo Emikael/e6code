@@ -348,6 +348,9 @@ export const messages = {
   "routine.trigger.webhookDescription": "عندما يتلقى webhook هذا طلبًا",
 
   "routine.webhook.url": "نقطة النهاية",
+  "routine.webhook.unavailable":
+    "يبدأ هذا الروتين من webhook وهو غير متاح في هذا الإصدار، لذلك لا يعمل. ما زال بإمكانك إيقافه مؤقتًا أو حذفه.",
+  "routine.settings.webhookUnavailableShort": "Webhook، غير متاح في هذا الإصدار",
   "routine.webhook.copyUrl": "نسخ نقطة النهاية",
   "routine.webhook.urlAfterSave": "احفظ المهمة الدورية للحصول على نقطة النهاية وسر التوقيع.",
   "routine.webhook.urlPending": "جارٍ إنشاء نقطة النهاية…",

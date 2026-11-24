@@ -268,6 +268,9 @@ export const messages = {
   "routine.trigger.customDescription": "Volgens een cron-schema",
   "routine.trigger.webhookDescription": "Als deze webhook een verzoek ontvangt",
   "routine.webhook.url": "Endpoint",
+  "routine.webhook.unavailable":
+    "Deze routine start met een webhook, die in deze versie niet beschikbaar is, dus hij wordt niet uitgevoerd. Je kunt hem nog wel pauzeren of verwijderen.",
+  "routine.settings.webhookUnavailableShort": "Webhook, niet beschikbaar in deze versie",
   "routine.webhook.copyUrl": "Endpoint kopiëren",
   "routine.webhook.urlAfterSave": "Sla de routine op om het endpoint en ondertekeningsgeheim te krijgen.",
   "routine.webhook.urlPending": "Endpoint maken…",

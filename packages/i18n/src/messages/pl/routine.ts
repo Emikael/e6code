@@ -323,6 +323,9 @@ export const messages = {
   "routine.trigger.webhookDescription": "Gdy ten webhook otrzyma żądanie",
 
   "routine.webhook.url": "Endpoint",
+  "routine.webhook.unavailable":
+    "Ta rutyna uruchamia się z webhooka, który nie jest dostępny w tej wersji, więc nie działa. Nadal możesz ją wstrzymać lub usunąć.",
+  "routine.settings.webhookUnavailableShort": "Webhook, niedostępny w tej wersji",
   "routine.webhook.copyUrl": "Kopiuj endpoint",
   "routine.webhook.urlAfterSave": "Zapisz rutynę, aby otrzymać jej endpoint i sekret podpisu.",
   "routine.webhook.urlPending": "Tworzenie endpointu…",

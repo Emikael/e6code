@@ -283,6 +283,9 @@ export const messages = {
   "routine.trigger.customDescription": "Selon une planification cron",
   "routine.trigger.webhookDescription": "Quand ce webhook reçoit une requête",
   "routine.webhook.url": "Point de terminaison",
+  "routine.webhook.unavailable":
+    "Cette routine démarre par un webhook, qui n’est pas disponible dans cette version, donc elle ne s’exécute pas. Vous pouvez encore la mettre en pause ou la supprimer.",
+  "routine.settings.webhookUnavailableShort": "Webhook, non disponible dans cette version",
   "routine.webhook.copyUrl": "Copier l’URL",
   "routine.webhook.urlAfterSave":
     "Enregistrez la routine pour obtenir son point de terminaison et son secret de signature.",

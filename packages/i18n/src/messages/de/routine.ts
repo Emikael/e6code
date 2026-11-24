@@ -284,6 +284,9 @@ export const messages = {
   "routine.trigger.customDescription": "Nach einem Cron-Zeitplan",
   "routine.trigger.webhookDescription": "Wenn dieser Webhook eine Anfrage erhält",
   "routine.webhook.url": "Endpunkt",
+  "routine.webhook.unavailable":
+    "Diese Routine startet über einen Webhook, der in diesem Build nicht verfügbar ist, und läuft deshalb nicht. Du kannst sie weiterhin pausieren oder löschen.",
+  "routine.settings.webhookUnavailableShort": "Webhook, in diesem Build nicht verfügbar",
   "routine.webhook.copyUrl": "Endpunkt kopieren",
   "routine.webhook.urlAfterSave": "Speichere die Routine, um ihren Endpunkt und ihr Signaturgeheimnis zu erhalten.",
   "routine.webhook.urlPending": "Endpunkt wird erstellt…",

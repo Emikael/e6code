@@ -272,6 +272,9 @@ export const messages = {
   "routine.trigger.customDescription": "cron スケジュールで",
   "routine.trigger.webhookDescription": "この Webhook がリクエストを受信したとき",
   "routine.webhook.url": "エンドポイント",
+  "routine.webhook.unavailable":
+    "このルーティンは Webhook で始まりますが、このビルドでは Webhook を使えないため実行されません。一時停止や削除はできます。",
+  "routine.settings.webhookUnavailableShort": "Webhook、このビルドでは利用できません",
   "routine.webhook.copyUrl": "エンドポイントをコピー",
   "routine.webhook.urlAfterSave": "エンドポイントと署名シークレットを取得するには、ルーティンを保存してください。",
   "routine.webhook.urlPending": "エンドポイントを作成しています…",

@@ -282,6 +282,9 @@ export const messages = {
   "routine.trigger.webhookDescription": "Quando questo webhook riceve una richiesta",
 
   "routine.webhook.url": "Endpoint",
+  "routine.webhook.unavailable":
+    "Questa routine parte da un webhook, che non è disponibile in questa versione, quindi non viene eseguita. Puoi comunque metterla in pausa o eliminarla.",
+  "routine.settings.webhookUnavailableShort": "Webhook, non disponibile in questa versione",
   "routine.webhook.copyUrl": "Copia endpoint",
   "routine.webhook.urlAfterSave": "Salva la routine per ottenere il suo endpoint e il segreto di firma.",
   "routine.webhook.urlPending": "Creazione dell'endpoint…",

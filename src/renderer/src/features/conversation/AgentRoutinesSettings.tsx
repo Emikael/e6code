@@ -890,7 +890,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                                 <small>
                                   {routineCompleted(routine())
                                     ? t("routine.settings.completed", { schedule: routineListSummary(routine(), text) })
-                                    : routineListSummary(routine(), text)}
+                                    : centralOff() && routineTriggerKind(routine()) === "webhook"
+                                      ? t("routine.settings.webhookUnavailableShort")
+                                      : routineListSummary(routine(), text)}
                                 </small>
                                 <Show when={routinePausedByRunLabel(routine(), text)}>
                                   {(reason) => <small>{reason()}</small>}
@@ -1047,23 +1049,32 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                 <Show
                   when={current().triggerKind === "schedule"}
                   fallback={
-                    <RoutineWebhookTrigger
-                      url={savedWebhook()?.url ?? null}
-                      saved={savedWebhook() !== null}
-                      connected={webhook.connected}
-                      eventType={current().eventType}
-                      filters={current().eventFilters}
-                      onEventTypeChange={(eventType) => changeDraft((value) => ({ ...value, eventType }))}
-                      onFiltersChange={(eventFilters) => changeDraft((value) => ({ ...value, eventFilters }))}
-                      secret={webhook.secret}
-                      onSecretDismiss={resetWebhookState}
-                      onRegenerateSecret={regenerateSecret}
-                      onUseSenderSecret={senderSecret()}
-                      agentSecret={agentSecret()}
-                      onSave={() => void saveDraft()}
-                      saving={saving()}
-                      onSendTest={sendTestEvent()}
-                    />
+                    <Show
+                      when={!centralOff()}
+                      fallback={
+                        <Text as="p" variant="body-sm" tone="muted" role="note">
+                          {t("routine.webhook.unavailable")}
+                        </Text>
+                      }
+                    >
+                      <RoutineWebhookTrigger
+                        url={savedWebhook()?.url ?? null}
+                        saved={savedWebhook() !== null}
+                        connected={webhook.connected}
+                        eventType={current().eventType}
+                        filters={current().eventFilters}
+                        onEventTypeChange={(eventType) => changeDraft((value) => ({ ...value, eventType }))}
+                        onFiltersChange={(eventFilters) => changeDraft((value) => ({ ...value, eventFilters }))}
+                        secret={webhook.secret}
+                        onSecretDismiss={resetWebhookState}
+                        onRegenerateSecret={regenerateSecret}
+                        onUseSenderSecret={senderSecret()}
+                        agentSecret={agentSecret()}
+                        onSave={() => void saveDraft()}
+                        saving={saving()}
+                        onSendTest={sendTestEvent()}
+                      />
+                    </Show>
                   }
                 >
                   <RoutineSchedulePicker

@@ -324,6 +324,9 @@ export const messages = {
   "routine.trigger.webhookDescription": "Когда этот вебхук получает запрос",
 
   "routine.webhook.url": "Эндпоинт",
+  "routine.webhook.unavailable":
+    "Эта рутина запускается через webhook, который недоступен в этой сборке, поэтому она не выполняется. Её всё ещё можно приостановить или удалить.",
+  "routine.settings.webhookUnavailableShort": "Webhook, недоступен в этой сборке",
   "routine.webhook.copyUrl": "Копировать эндпоинт",
   "routine.webhook.urlAfterSave": "Сохраните регулярную задачу, чтобы получить эндпоинт и секрет подписи.",
   "routine.webhook.urlPending": "Создаём эндпоинт…",
