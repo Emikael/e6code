@@ -11,6 +11,7 @@ import {
   setAsideDamagedFile,
   writeJsonFileAtomically,
 } from "../backend/atomic-json-file";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import {
   emptyStoredRemoteServers,
   readStoredRemoteServers,
@@ -64,10 +65,13 @@ export class RemoteServerStore implements RemoteServerDirectory {
   #state: StoredRemoteServers = emptyStoredRemoteServers();
   #writes = Semaphore.makeUnsafe(1);
   #activeServerRevision = 0;
+  readonly #remoteAccess: boolean;
+  readonly #attached = new Set<string>();
 
-  constructor(options: { path: string; cipher: TokenCipher }) {
+  constructor(options: { path: string; cipher: TokenCipher; remoteAccess?: boolean }) {
     this.#path = options.path;
     this.#cipher = options.cipher;
+    this.#remoteAccess = options.remoteAccess ?? CENTRAL_SERVICES_AVAILABLE;
   }
 
   readonly load = Effect.fn("RemoteStore.load")(function* (
@@ -86,7 +90,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
     const stored = yield* remoteDecode(() => parseStoredJson(this.#path, attempt0.success, readStoredRemoteServers));
     if (!stored)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverListUnreadable")) });
-    this.#state = stored;
+    this.#state = this.#remoteAccess
+      ? stored
+      : { ...stored, activeServerId: LOCAL_SERVER_ID, unreadableActiveServerId: null };
   });
 
   get activeServerId(): string {
@@ -119,7 +125,9 @@ export class RemoteServerStore implements RemoteServerDirectory {
   }
 
   get servers(): readonly StoredRemoteServerView[] {
-    return this.#state.servers;
+    return this.#remoteAccess
+      ? this.#state.servers
+      : this.#state.servers.filter((server) => this.#attached.has(server.id));
   }
 
   require(serverId: string): StoredRemoteServerView {
@@ -129,11 +137,11 @@ export class RemoteServerStore implements RemoteServerDirectory {
   }
 
   find(serverId: string): StoredRemoteServerView | null {
-    return this.#state.servers.find((candidate) => candidate.id === serverId) ?? null;
+    return this.servers.find((candidate) => candidate.id === serverId) ?? null;
   }
 
   has(serverId: string): boolean {
-    return this.#state.servers.some((candidate) => candidate.id === serverId);
+    return this.servers.some((candidate) => candidate.id === serverId);
   }
 
   isHiddenHost(hostId: string): boolean {
@@ -186,7 +194,8 @@ export class RemoteServerStore implements RemoteServerDirectory {
     server: StoredRemoteServer,
   ): Effect.fn.Return<void, RemoteWorkflowError> {
     this.#forgetUnreadable(server.id);
-    this.#state.servers = this.has(server.id)
+    this.#attached.add(server.id);
+    this.#state.servers = this.#state.servers.some((candidate) => candidate.id === server.id)
       ? this.#state.servers.map((candidate) => (candidate.id === server.id ? server : candidate))
       : [...this.#state.servers, server];
     yield* this.persist();

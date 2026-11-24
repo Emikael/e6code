@@ -348,7 +348,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     options: RemoteServerManagerOptions = {},
   ) {
     super();
-    this.#store = new RemoteServerStore({ path, cipher });
+    this.#remoteAccess = options.remoteAccessAvailable ?? CENTRAL_SERVICES_AVAILABLE;
+    this.#store = new RemoteServerStore({ path, cipher, remoteAccess: this.#remoteAccess });
     this.#pictures = new RemotePictureCache(join(dirname(path), REMOTE_PICTURES_DIRECTORY));
     this.#appVersion = options.appVersion ?? null;
     this.#connections = new RemoteServerConnections({
@@ -362,7 +363,6 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       allowLocalDevelopmentApiUrl: this.#allowLocalDevelopmentInvites,
       selfHostedApiOrigin: options.selfHostedApiOrigin,
     };
-    this.#remoteAccess = options.remoteAccessAvailable ?? CENTRAL_SERVICES_AVAILABLE;
     this.#webrtcTransport = this.#remoteAccess ? (options.webrtcTransport ?? null) : null;
     this.#getLocalHostId = options.getLocalHostId ?? (() => null);
     this.#hostedServers = options.hostedServers ?? null;
