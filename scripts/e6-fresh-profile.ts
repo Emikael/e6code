@@ -8,6 +8,7 @@ export interface FreshProfile {
   userDataDir: string;
   env: Record<string, string>;
   identity: { dev: number; ino: number };
+  root: { path: string; dev: number; ino: number };
 }
 
 export function freshProfileNames(projectRoot: string, runId: string, appDataRoot: string) {
@@ -27,13 +28,21 @@ export function reserveFreshProfile(projectRoot: string, runId: string, appDataR
   if (realpathSync(appDataRoot) !== appDataRoot) {
     throw new Error(`${appDataRoot} is not a real folder path; no profile was reserved.`);
   }
+  const rootStat = lstatSync(appDataRoot);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+    throw new Error(`${appDataRoot} is not a plain folder; no profile was reserved.`);
+  }
   const names = freshProfileNames(projectRoot, runId, appDataRoot);
   mkdirSync(names.userDataDir, { mode: 0o700 });
   const stat = lstatSync(names.userDataDir);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error(`${names.userDataDir} is not a plain folder after it was reserved.`);
   }
-  return { ...names, identity: { dev: stat.dev, ino: stat.ino } };
+  return {
+    ...names,
+    identity: { dev: stat.dev, ino: stat.ino },
+    root: { path: appDataRoot, dev: rootStat.dev, ino: rootStat.ino },
+  };
 }
 
 export interface FreshProfileCleanup {
@@ -62,6 +71,22 @@ export function removeFreshProfile(
   const expected = join(appDataRoot, developmentUserDataName("app", profile.instanceId));
   if (profile.userDataDir !== expected || dirname(profile.userDataDir) !== appDataRoot) {
     return keep("The folder is not where this run reserved it.");
+  }
+  let rootStat: ReturnType<typeof lstatSync>;
+  try {
+    rootStat = lstatSync(appDataRoot);
+    if (
+      rootStat.isSymbolicLink() ||
+      !rootStat.isDirectory() ||
+      realpathSync(appDataRoot) !== appDataRoot ||
+      profile.root.path !== appDataRoot ||
+      rootStat.dev !== profile.root.dev ||
+      rootStat.ino !== profile.root.ino
+    ) {
+      return keep("The app data folder is not the one this run reserved the profile in.");
+    }
+  } catch {
+    return keep("The app data folder cannot be checked.");
   }
   let stat: ReturnType<typeof lstatSync>;
   try {

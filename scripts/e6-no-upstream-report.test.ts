@@ -187,6 +187,35 @@ describe("crossCheckPeers", () => {
     expect(bracketedPeer[0]?.classification).toBe("in the request log");
   });
 
+  it("joins :443 and :80 to a literal that was logged both with a port and without one", () => {
+    const result = crossCheckPeers(
+      [
+        peer("192.0.2.17", ["Electron Helper"], 443),
+        peer("192.0.2.17", ["Electron Helper"], 80),
+        peer("192.0.2.17", ["Electron Helper"], 8443),
+        peer("192.0.2.17", ["Electron Helper"], 9000),
+      ],
+      [
+        entry("192.0.2.17:8443", "/", { error: "net::ERR_FAILED" }),
+        entry("192.0.2.17", "/", { error: "net::ERR_FAILED" }),
+      ],
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "in the request log",
+      "in the request log",
+      "in the request log",
+      "gap: Electron peer with no log entry",
+    ]);
+  });
+
+  it("joins an unbracketed IPv6 peer on :443 and :80 to a port-less bracketed literal with no separate address", () => {
+    const result = crossCheckPeers(
+      [peer("2001:db8::17", ["Electron Helper"], 443), peer("2001:DB8::17", ["Electron Helper"], 80)],
+      [entry("[2001:db8::17]", "/", { error: "net::ERR_FAILED" })],
+    );
+    expect(result.map((item) => item.classification)).toEqual(["in the request log", "in the request log"]);
+  });
+
   it("leaves a peer as a gap when there is no recorded answer for its host, whatever the reason", () => {
     const result = crossCheckPeers([peer("1.1.1.1", ["Electron Helper"])], [entry("late.test", "/")], {});
     expect(result[0]?.classification).toBe("gap: Electron peer with no log entry");

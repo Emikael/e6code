@@ -149,6 +149,34 @@ describe("removeFreshProfile", () => {
     expect(realpathSync(join(target, "keep.txt"))).toBeTruthy();
   });
 
+  it("leaves the folder when the app data root was renamed and a link to it put at the old path", () => {
+    const base = appData();
+    const root = join(base, "data");
+    mkdirSync(root);
+    const profile = reserveFreshProfile("/work/tree", "run-1", root);
+    const moved = join(base, "moved");
+    renameSync(root, moved);
+    symlinkSync(moved, root);
+    const result = removeFreshProfile(profile, root, READY);
+    expect(result.removed).toBe(false);
+    expect(result.detail).toContain(profile.userDataDir);
+    expect(realpathSync(join(moved, `E6 Code 2 Dev ${profile.instanceId}`))).toBeTruthy();
+  });
+
+  it("leaves the folder when the root was replaced by another folder at the same path", () => {
+    const base = appData();
+    const root = join(base, "data");
+    mkdirSync(root);
+    const profile = reserveFreshProfile("/work/tree", "run-1", root);
+    const moved = join(base, "moved");
+    renameSync(root, moved);
+    mkdirSync(root);
+    mkdirSync(join(root, `E6 Code 2 Dev ${profile.instanceId}`));
+    const result = removeFreshProfile(profile, root, READY);
+    expect(result.removed).toBe(false);
+    expect(realpathSync(join(moved, `E6 Code 2 Dev ${profile.instanceId}`))).toBeTruthy();
+  });
+
   it("leaves a folder that is not where it was reserved", () => {
     const { root, profile } = reserved();
     const result = removeFreshProfile({ ...profile, userDataDir: join(root, "E6 Code 2 Dev") }, root, READY);
