@@ -4,6 +4,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
 import { appPort } from "./app-port";
 import {
+  accountServersFor,
   gateAccount,
   localOnboardingStep,
   splashReady as splashIsReady,
@@ -58,9 +59,7 @@ export function AppAccessGate() {
   const settings = useSettings();
   const { joinRemoteDuringSetup, openServerDuringSetup } = useServerSelection();
   const { servers } = useServers();
-  const accountServers = createMemo(() =>
-    servers().filter((server) => server.kind === "remote" && server.thisComputer !== true),
-  );
+  const accountServers = createMemo(() => accountServersFor(centralOff(), servers()));
   const updates = useUpdates();
   const [requiredUpdateDismissed, setRequiredUpdateDismissed] = createSignal(false);
   const updateRequired = () => updates.status().requiredVersion !== undefined && !requiredUpdateDismissed();
@@ -198,7 +197,7 @@ export function AppAccessGate() {
                               }
                               onProviderStepShown={detection.scanOnce}
                               logoVariant={platform.appInfo()?.variant ?? "production"}
-                              existingServers={centralOff() ? [] : accountServers()}
+                              existingServers={accountServers()}
                               onOpenServer={openServerDuringSetup}
                             />
                           </Loading>

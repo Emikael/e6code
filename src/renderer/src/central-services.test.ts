@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AppInfo, CentralAuthUser } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
+  accountServersFor,
   centralServicesOff,
   gateAccount,
   LOCAL_ACCOUNT_FALLBACK,
@@ -132,5 +135,24 @@ describe("splashReady", () => {
 describe("central services before the app info is known", () => {
   it("count as off, so nothing central is fetched while the answer is unknown", () => {
     expect(centralServicesOff(null)).toBe(true);
+  });
+});
+
+describe("accountServersFor", () => {
+  const servers = [
+    { id: "local", kind: "local" },
+    { id: "child", kind: "remote", thisComputer: true },
+    { id: "far", kind: "remote" },
+  ] as const;
+
+  it("lists the account's remote servers when central services are on, and none when they are off", () => {
+    expect(accountServersFor(false, servers).map((server) => server.id)).toEqual(["far"]);
+    expect(accountServersFor(true, servers)).toEqual([]);
+  });
+
+  it("is computed once, outside the JSX props of AppView, because a ternary there creates a memo inside an effect", () => {
+    const source = readFileSync(join(import.meta.dirname, "AppView.tsx"), "utf8");
+    expect(source).not.toMatch(/existingServers=\{centralOff\(\)/u);
+    expect(source).toMatch(/accountServersFor\(centralOff\(\), servers\(\)\)/u);
   });
 });

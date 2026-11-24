@@ -161,13 +161,34 @@ async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: b
       .first()
       .click({ timeout: UI_TIMEOUT_MS });
     seen.push("name");
-    await page
-      .getByRole("button", { name: ui.t("app.rail.settings"), exact: true })
-      .first()
-      .waitFor({ timeout: UI_TIMEOUT_MS });
+    const settingsButton = page.getByRole("button", { name: ui.t("app.rail.settings"), exact: true }).first();
+    const workspaceDeadline = Date.now() + START_TIMEOUT_MS / 4;
+    let firstRunSeen = false;
+    for (;;) {
+      if ((await settingsButton.count()) > 0 && (await settingsButton.isVisible())) break;
+      const setup = await bridge(page, "window.openbot.getSetupState().then((value) => value.completed === true)");
+      if (setup.ok && setup.value === false && !firstRunSeen) {
+        firstRunSeen = true;
+        seen.push("first-run");
+        await sleep(SETTLE_MS / 2);
+        await shot(page, screens, "onboarding-3-first-run");
+        const saved = await bridge(
+          page,
+          'window.openbot.saveSetup({ preferredProvider: "claude", preferredModel: null }).then((value) => value.completed === true)',
+        );
+        if (!saved.ok || saved.value !== true) {
+          throw new Error(`The first-run setup was not saved: ${saved.ok ? String(saved.value) : saved.text}`);
+        }
+      }
+      if (Date.now() > workspaceDeadline) throw new Error("The workspace did not appear after the name step.");
+      await sleep(1_000);
+    }
     seen.push("workspace");
-    await shot(page, screens, "onboarding-3-workspace");
-    return { ok: true, detail: `A fresh unseeded profile showed ${seen.join(" -> ")}.` };
+    await shot(page, screens, "onboarding-4-workspace");
+    const note = firstRunSeen
+      ? " The first-run provider step was completed through the app saveSetup call, not by clicking through it."
+      : "";
+    return { ok: true, detail: `A fresh unseeded profile showed ${seen.join(" -> ")}.${note}` };
   } catch (error) {
     return { ok: false, detail: `Reached ${seen.join(" -> ") || "nothing"}; ${errorText(error)}` };
   }
@@ -478,6 +499,34 @@ async function main(): Promise<void> {
       mkdirSync(screens, { mode: 0o700, recursive: true });
       const shots: string[] = [];
       try {
+        const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
+        await trigger.click({ timeout: UI_TIMEOUT_MS });
+        const menu = page.getByRole("menu").first();
+        await menu.waitFor({ timeout: UI_TIMEOUT_MS });
+        const items = await bridge(
+          page,
+          `JSON.stringify([...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((item) => item.textContent.trim()))`,
+        );
+        const labels: string[] = items.ok ? JSON.parse(String(items.value)) : [];
+        const shotMenu = await shot(page, screens, "server-menu");
+        const forbidden = [
+          ui.t("server.install.title"),
+          ui.t("server.rail.addRemote"),
+          ui.t("server.rail.add"),
+          ui.t("server.menu.layout"),
+        ];
+        const found = forbidden.filter((text) => labels.some((label) => label.includes(text)));
+        const hasCreate = labels.some((label) => label.includes(ui.t("server.local.createTitle")));
+        await page.keyboard.press("Escape");
+        step(
+          "server-menu",
+          hasCreate && found.length === 0,
+          `Menu entries: ${labels.join(" | ") || "none read"}; has "${ui.t("server.local.createTitle")}": ${hasCreate}; remote or layout entries found: ${found.join(", ") || "none"}. Screenshot: ${shotMenu}.`,
+        );
+      } catch (error) {
+        step("server-menu", false, errorText(error));
+      }
+      try {
         shots.push(await shot(page, screens, "sidebar"));
         const detail = await clickByName(page, ui.t("app.rail.settings"));
         await sleep(SETTLE_MS);
@@ -594,6 +643,7 @@ async function main(): Promise<void> {
         "onboarding",
         "create-agent",
         "claude-turn",
+        "server-menu",
         "settings",
         "marketplace",
         "stop",

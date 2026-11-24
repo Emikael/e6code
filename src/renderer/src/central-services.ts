@@ -70,3 +70,10 @@ export function splashReady(input: {
     input.started && !input.waitsForAccount && (!input.workspaceShown || input.workspaceReady || input.updateRequired)
   );
 }
+
+export function accountServersFor<Server extends { kind: string; thisComputer?: true | undefined }>(
+  off: boolean,
+  servers: readonly Server[],
+): Server[] {
+  return off ? [] : servers.filter((server) => server.kind === "remote" && server.thisComputer !== true);
+}
