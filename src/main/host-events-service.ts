@@ -45,7 +45,7 @@ import {
   hostEventsFailureMessage,
   WebhookRouteConflict,
 } from "./host-events-api";
-import { webhookRoutineRefusal } from "./host-events-webhook-guard";
+import { webhookRoutineRefusal, webhookSecretRefusal } from "./host-events-webhook-guard";
 import type { SecretCipher } from "./provider-credential-store";
 import type { WebhookIngressDelivery } from "./signal-ingress";
 import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "./webhook-security";
@@ -320,6 +320,8 @@ export class HostEventsService implements HostEventsApi {
 
   readonly rotateSecret = Effect.fn("HostEvents.rotateSecret")(
     function* (this: HostEventsService, input: EventRoutineRef) {
+      const unavailable = webhookSecretRefusal();
+      if (unavailable !== null) return yield* eventFailure(unavailable);
       const routine = yield* this.#requireRoutine(input);
       if (routine.trigger.kind !== "webhook")
         return yield* eventFailure(sourceText("error.backend.webhookSettingsInvalid"));
@@ -335,6 +337,8 @@ export class HostEventsService implements HostEventsApi {
       this: HostEventsService,
       input: EventRoutineRef,
     ): Effect.fn.Return<AgentWebhookSecret, HostEventsFailure> {
+      const unavailable = webhookSecretRefusal();
+      if (unavailable !== null) return yield* eventFailure(unavailable);
       const keys = this.#options.agentKeys;
       if (input.owner.kind !== "agent" || !keys)
         return yield* eventFailure(sourceText("error.backend.webhookSettingsInvalid"));
@@ -383,6 +387,8 @@ export class HostEventsService implements HostEventsApi {
 
   readonly setSecret = Effect.fn("HostEvents.setSecret")(
     function* (this: HostEventsService, input: SetWebhookSecretInput) {
+      const unavailable = webhookSecretRefusal();
+      if (unavailable !== null) return yield* eventFailure(unavailable);
       const secret = input.secret.trim();
       if (!SENDER_SECRET_PATTERN.test(secret))
         return yield* eventFailure(sourceText("error.backend.webhookSenderSecretInvalid"));
@@ -398,6 +404,8 @@ export class HostEventsService implements HostEventsApi {
     this: HostEventsService,
     input: WorkflowTriggerInput,
   ): Effect.fn.Return<WorkflowWebhookSecret, HostEventsFailure> {
+    const unavailable = webhookSecretRefusal();
+    if (unavailable !== null) return yield* eventFailure(unavailable);
     const secret = yield* this.#writeWorkflowSecret(input);
     yield* this.syncRoutes({ all: false });
     this.#options.workflows?.changed(input.workflowId);

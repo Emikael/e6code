@@ -101,6 +101,9 @@ export function TriggerNode(props: {
     if (type === trigger()) return true;
     return HOST_TYPES.includes(type) ? triggers?.includes(type) === true : (triggers?.includes(type) ?? true);
   };
+  // A saved webhook trigger stays on the canvas as it was stored. While the host does not offer the webhook trigger,
+  // the node says so and shows no address and no way to create or rotate its secret.
+  const webhookUnavailable = () => trigger() === "webhook" && board.features()?.triggers?.includes("webhook") === false;
   const [edited, setEdited] = createSignal<RoutineScheduleDraft>();
   const schedule = () => {
     const saved = board.schedule(props.id) ?? newTriggerSchedule();
@@ -170,7 +173,7 @@ export function TriggerNode(props: {
       style={{ "--wfn-width": "320px" }}
       toolbar={
         <NodeToolbar id={props.id} name={t("workflow.trigger.name")} locked={locked()} onLock={setLocked}>
-          <Show when={trigger() === "webhook"}>
+          <Show when={trigger() === "webhook" && !webhookUnavailable()}>
             <AnswerAction id={props.id} field="answer" locked={locked()} />
           </Show>
         </NodeToolbar>
@@ -207,7 +210,14 @@ export function TriggerNode(props: {
             )}
           </Show>
         </Show>
-        <Show when={trigger() === "webhook" ? props.webhookUrl : undefined}>
+        <Show when={webhookUnavailable()}>
+          <SettingsFoot>
+            <StaticRow name={t("workflow.trigger.type.webhook")}>
+              <span class="wfn-row-text">{t("workflow.trigger.webhook.unavailable")}</span>
+            </StaticRow>
+          </SettingsFoot>
+        </Show>
+        <Show when={trigger() === "webhook" && !webhookUnavailable() ? props.webhookUrl : undefined}>
           {(url) => (
             <div class="wfn-row" data-static="">
               <span class="wfn-row-name">{t("workflow.trigger.webhook.address")}</span>
@@ -216,7 +226,7 @@ export function TriggerNode(props: {
             </div>
           )}
         </Show>
-        <Show when={trigger() === "webhook" && board.rotateWebhookSecret}>
+        <Show when={trigger() === "webhook" && !webhookUnavailable() && board.rotateWebhookSecret}>
           <Show
             when={props.webhookUrl || secret()}
             fallback={
@@ -241,7 +251,7 @@ export function TriggerNode(props: {
             </div>
           </Show>
         </Show>
-        <Show when={trigger() === "webhook"}>
+        <Show when={trigger() === "webhook" && !webhookUnavailable()}>
           <AnswerProblems id={props.id} />
         </Show>
         <Show when={trigger() === "message"}>

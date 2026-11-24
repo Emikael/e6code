@@ -2,7 +2,7 @@ import type { SaveEventRoutineInput } from "@openbot/contracts/ipc-events";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { HostEventsService } from "./host-events-service";
-import { webhookRoutineRefusal } from "./host-events-webhook-guard";
+import { webhookRoutineRefusal, webhookSecretRefusal } from "./host-events-webhook-guard";
 
 const REFUSED = /not available in this build/iu;
 const stored = (active: boolean) => ({ trigger: { kind: "webhook" as const }, active });
@@ -83,5 +83,68 @@ describe("HostEventsService.saveRoutine while central services are off", () => {
     const { host, save } = service({ trigger: { kind: "webhook" }, active: true });
     await Effect.runPromise(host.saveRoutine(input(false))).catch(() => undefined);
     expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("webhook secrets while central services are off", () => {
+  it("refuses every secret write, and nothing while they are on", () => {
+    expect(webhookSecretRefusal(false)).toMatch(REFUSED);
+    expect(webhookSecretRefusal(true)).toBeNull();
+  });
+
+  function secretService() {
+    const spies = {
+      routeRotate: vi.fn(),
+      workflowRotate: vi.fn(),
+      hasWorkflowRoute: vi.fn(() => true),
+      list: vi.fn(() => []),
+      getRoutine: vi.fn(() => ({ trigger: { kind: "webhook" }, active: false })),
+      keySave: vi.fn(),
+      encrypt: vi.fn(() => "ciphertext"),
+      changed: vi.fn(),
+    };
+    const routes = Object.create({
+      rotateSecret: spies.routeRotate,
+      rotateWorkflowSecret: spies.workflowRotate,
+      hasWorkflowRoute: spies.hasWorkflowRoute,
+      list: spies.list,
+    });
+    const routines = Object.create({ ownerExists: () => true, get: spies.getRoutine, routes });
+    const options: ConstructorParameters<typeof HostEventsService>[0] = Object.create({
+      routines,
+      accountPrincipal: () => null,
+      cipher: Object.create({ encrypt: spies.encrypt }),
+      relay: Object.create({ connected: () => false }),
+      agentKeys: Object.create({ save: spies.keySave, has: () => false }),
+      workflows: Object.create({ changed: spies.changed }),
+    });
+    return { host: new HostEventsService(options), spies };
+  }
+
+  const owner = { kind: "agent" as const, id: "agent-1" };
+  const ref = { owner, id: "r1" };
+
+  async function refusal<A, E>(effect: Effect.Effect<A, E>): Promise<string> {
+    const failure = await Effect.runPromise(Effect.flip(effect));
+    const cause = typeof failure === "object" && failure !== null && "cause" in failure ? failure.cause : failure;
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+
+  it("refuses to rotate, set or hand over a routine's secret, and stores nothing", async () => {
+    const { host, spies } = secretService();
+    expect(await refusal(host.rotateSecret(ref))).toMatch(REFUSED);
+    expect(await refusal(host.giveSecretToAgent(ref))).toMatch(REFUSED);
+    expect(await refusal(host.setSecret({ ...ref, secret: "a".repeat(40) }))).toMatch(REFUSED);
+    expect(spies.routeRotate).not.toHaveBeenCalled();
+    expect(spies.keySave).not.toHaveBeenCalled();
+    expect(spies.encrypt).not.toHaveBeenCalled();
+  });
+
+  it("refuses to create or rotate a workflow trigger's secret, and stores nothing", async () => {
+    const { host, spies } = secretService();
+    expect(await refusal(host.rotateWorkflowSecret({ workflowId: "w1", nodeId: "hook" }))).toMatch(REFUSED);
+    expect(spies.workflowRotate).not.toHaveBeenCalled();
+    expect(spies.encrypt).not.toHaveBeenCalled();
+    expect(spies.changed).not.toHaveBeenCalled();
   });
 });

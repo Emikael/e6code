@@ -178,12 +178,24 @@ export class WorkflowStore {
     });
   }
 
-  saveGraph(workflowId: string, baseRevision: number, graph: WorkflowGraph, now = new Date()): WorkflowSaveResult {
+  /**
+   * `refusal` is a write policy that looks at the graph this save would replace. It runs after the revision check, so
+   * a save from an older revision gets the conflict it can rebase on, never a refusal about a graph it does not see.
+   */
+  saveGraph(
+    workflowId: string,
+    baseRevision: number,
+    graph: WorkflowGraph,
+    now = new Date(),
+    refusal?: (replaced: WorkflowGraph) => string | null,
+  ): WorkflowSaveResult {
     assertRunnable(graph);
     return this.#transaction(() => {
       const revision = this.#revision(workflowId);
       if (revision !== baseRevision) return { ok: false, conflict: this.#requireDetail(workflowId) };
       const saved = this.#requireDetail(workflowId);
+      const refused = refusal?.(saved.graph) ?? null;
+      if (refused !== null) throw new WorkflowStoreError({ code: "refused", message: refused });
       this.#refusePlaceholders(workflowId, saved, graph);
       assertKnownValues(graph, () => saved.graph.nodes);
       this.#writeGraph(workflowId, graph, now);

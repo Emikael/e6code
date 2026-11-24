@@ -21,3 +21,12 @@ export function webhookRoutineRefusal(
   }
   return sourceText("error.backend.webhookUnavailable");
 }
+
+/**
+ * A webhook secret is the key to a URL that OpenBot's online services provide. While they are off, nothing may create,
+ * rotate, set or hand over one: a stored webhook trigger or routine keeps the secret it has, and no write reports a
+ * new one as if the address worked.
+ */
+export function webhookSecretRefusal(available: boolean = CENTRAL_SERVICES_AVAILABLE): string | null {
+  return available ? null : sourceText("error.backend.webhookUnavailable");
+}

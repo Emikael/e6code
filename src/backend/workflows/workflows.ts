@@ -1607,9 +1607,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
 
         const saveGraph = Effect.fn("Workflows.saveGraph")(function* (input: SaveWorkflowGraphInput, agentId?: string) {
           const prepared = prepareGraph(input.graph);
-          const unavailable = webhookWriteRefusal(yield* attempt(() => detailOf(input.workflowId).graph), prepared);
-          if (unavailable !== null) return yield* refuse("refused", unavailable);
-          const result = yield* attempt(() => store.saveGraph(input.workflowId, input.baseRevision, prepared, now()));
+          const result = yield* attempt(() =>
+            store.saveGraph(input.workflowId, input.baseRevision, prepared, now(), (replaced) =>
+              webhookWriteRefusal(replaced, prepared),
+            ),
+          );
           if (result.ok) {
             changed(input.workflowId, agentId);
             rearm();

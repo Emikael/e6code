@@ -231,6 +231,8 @@ export const messages = defineMessages("workflow", {
   "workflow.trigger.type.message": "Message",
   "workflow.trigger.copyWebhook": "Copy webhook address",
   "workflow.trigger.webhook.create": "Create webhook address",
+  "workflow.trigger.webhook.unavailable":
+    "Not available in this build. This trigger needs online services that E6 Code 2 does not use.",
   "workflow.trigger.webhook.creating": "Creating the address",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",
