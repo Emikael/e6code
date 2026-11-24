@@ -496,7 +496,19 @@ async function main(): Promise<void> {
         const detail = await clickByName(page, ui.t("app.rail.marketplace"));
         await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
         await sleep(SETTLE_MS);
-        step("marketplace", true, `${detail} The marketplace title is visible.`);
+        const nav = await bridge(
+          page,
+          `JSON.stringify([...document.querySelectorAll(".marketplace-nav nav button")].map((item) => ({ text: item.textContent.trim(), current: item.getAttribute("aria-current") })))`,
+        );
+        const tabs: { text: string; current: string | null }[] = nav.ok ? JSON.parse(String(nav.value)) : [];
+        const shot1 = await shot(page, screens, "marketplace");
+        const onlyApps = tabs.length === 1 && tabs[0]?.text.startsWith(ui.t("marketplace.tab.apps")) === true;
+        const onApps = tabs[0]?.current === "page";
+        step(
+          "marketplace",
+          onlyApps && onApps,
+          `${detail} Tabs: ${tabs.map((tab) => `${tab.text}${tab.current ? " (current)" : ""}`).join(", ") || "none read"}; expected the Apps tab alone, open on it. Screenshot: ${shot1}.`,
+        );
       } catch (error) {
         step("marketplace", false, errorText(error));
       }

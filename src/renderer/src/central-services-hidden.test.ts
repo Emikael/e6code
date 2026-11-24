@@ -37,11 +37,9 @@ describe("entries that are hidden while central services are off", () => {
     );
   });
 
-  it("the server settings sections for people, remote desktop, sites and transfer", () => {
+  it("the server settings sections for people, remote desktop and sites (instance transfer stays: local file only)", () => {
     const source = read("features/servers/ServerSettingsModal.tsx");
-    expect(source).toMatch(
-      /new Set\(\[\s*"members",\s*"roles",\s*"audit",\s*"desktop",\s*"sites",\s*"transfer",?\s*\]\)/u,
-    );
+    expect(source).toMatch(/new Set\(\[\s*"members",\s*"roles",\s*"audit",\s*"desktop",\s*"sites",?\s*\]\)/u);
     expect(source).toMatch(/props\.centralServicesUnavailable === true && CENTRAL_ONLY_SECTIONS\.has\(value\)/u);
     expect(read("WorkspaceOverlays.tsx")).toContain("centralServicesUnavailable={centralOff()}");
   });

@@ -43,6 +43,7 @@ interface SettingsUpdatesTabProps {
   value: GeneralSettingsValue;
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
   selectMount: HTMLElement | undefined;
+  serverMembersShown?: boolean | undefined;
 }
 
 export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
@@ -251,13 +252,15 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
                 label={t("settings.updates.autoInstall.title")}
                 description={t("settings.updates.autoInstall.description")}
               />
-              <SwitchField
-                data-settings-row="settings.updates.allowRemote.title"
-                checked={props.value.allowRemoteUpdates}
-                onChange={(checked) => props.onUpdateSetting("allowRemoteUpdates", checked)}
-                label={t("settings.updates.allowRemote.title")}
-                description={t("settings.updates.allowRemote.description")}
-              />
+              <Show when={props.serverMembersShown !== false}>
+                <SwitchField
+                  data-settings-row="settings.updates.allowRemote.title"
+                  checked={props.value.allowRemoteUpdates}
+                  onChange={(checked) => props.onUpdateSetting("allowRemoteUpdates", checked)}
+                  label={t("settings.updates.allowRemote.title")}
+                  description={t("settings.updates.allowRemote.description")}
+                />
+              </Show>
             </>
           }
         >

@@ -50,3 +50,15 @@ describe("the group heading above the profile tab", () => {
     expect(updates && settingsNavGroup(updates, true)).toBe(updates?.group);
   });
 });
+
+describe("the update row for server members in the settings search", () => {
+  it("is not listed while central services are off", () => {
+    const updates = navItems.find((item) => item.value === "updates");
+    const row = updates?.rows.find((candidate) => candidate.titleKey === "settings.updates.allowRemote.title");
+    expect(row).toBeDefined();
+    if (row) {
+      expect(settingsRowShown(row, "darwin", true)).toBe(false);
+      expect(settingsRowShown(row, "darwin", false)).toBe(true);
+    }
+  });
+});

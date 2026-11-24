@@ -21,6 +21,8 @@ import {
 import { currentText, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
+import { useCentralServicesOff } from "../../central-services";
+import { triggersWithoutWebhook } from "./workflow-features";
 import { mediaServiceAccountName, noteMediaStepEnded } from "./workflow-media-credits";
 import { createWorkflowsController, type WorkflowRequest } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
@@ -244,6 +246,7 @@ export function WorkflowsCanvas(props: {
       return props.self;
     },
   };
+  const centralOff = useCentralServicesOff();
   const features = createMemo<WorkflowFeatures>(() => {
     const github = props.admin && props.host.githubSupported();
     const discord = props.admin && workflows.discord().length > 0;
@@ -264,7 +267,7 @@ export function WorkflowsCanvas(props: {
       ...WORKFLOW_FEATURES_V1,
       kinds: media ? [...WORKFLOW_FEATURES_V1.kinds, "image", "asset"] : WORKFLOW_FEATURES_V1.kinds,
       uploads: media,
-      triggers: [...WORKFLOW_FEATURES_V1.triggers, ...added],
+      triggers: [...triggersWithoutWebhook(WORKFLOW_FEATURES_V1.triggers, centralOff()), ...added],
       outputs: [...outputs, ...added],
       format: workflows.detail()?.hostFormat ?? WORKFLOW_FEATURES_V1.format,
     };

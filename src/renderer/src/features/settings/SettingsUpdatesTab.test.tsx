@@ -18,10 +18,16 @@ const NOT_YET: UpdateStatus = {
 
 const VALUE = DEFAULT_GENERAL_SETTINGS;
 
-function show(status: UpdateStatus, onUpdateAction = vi.fn(async () => undefined)) {
+function show(status: UpdateStatus, onUpdateAction = vi.fn(async () => undefined), serverMembersShown?: boolean) {
   const store = createSettingsUpdatesStore({ appInfo: null, updateStatus: status, onUpdateAction });
   render(() => (
-    <SettingsUpdatesTab store={store} value={VALUE} onUpdateSetting={() => undefined} selectMount={undefined} />
+    <SettingsUpdatesTab
+      store={store}
+      value={VALUE}
+      onUpdateSetting={() => undefined}
+      selectMount={undefined}
+      {...(serverMembersShown === undefined ? {} : { serverMembersShown })}
+    />
   ));
   return { store, onUpdateAction };
 }
@@ -54,5 +60,22 @@ describe("the update entry of Settings while updates are switched off", () => {
   it("keeps showing the Stable track text for a build that can update", () => {
     show({ ...NOT_YET, phase: "idle", message: null });
     expect(screen.getByText(/follow the Stable track/iu)).toBeInTheDocument();
+  });
+});
+
+describe("Allow updates from server members", () => {
+  const idle: UpdateStatus = { ...NOT_YET, phase: "idle", message: null };
+
+  it("is shown by default, so a build with central services keeps it", () => {
+    show(idle);
+    expect(screen.getByText("Allow updates from server members")).toBeInTheDocument();
+    expect(screen.getAllByRole("switch")).toHaveLength(3);
+  });
+
+  it("is not shown while central services are off, and the other update switches stay", () => {
+    show(idle, undefined, false);
+    expect(screen.queryByText("Allow updates from server members")).toBeNull();
+    expect(screen.getByRole("switch", { name: /download updates|download/iu })).toBeInTheDocument();
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
   });
 });

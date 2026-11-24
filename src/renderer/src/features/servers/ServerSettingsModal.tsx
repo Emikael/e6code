@@ -282,14 +282,7 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "experimental", icon: FlaskConical, group: "server.settings.group.server" },
 ];
 
-const CENTRAL_ONLY_SECTIONS: ReadonlySet<Section> = new Set([
-  "members",
-  "roles",
-  "audit",
-  "desktop",
-  "sites",
-  "transfer",
-]);
+export const CENTRAL_ONLY_SECTIONS: ReadonlySet<Section> = new Set(["members", "roles", "audit", "desktop", "sites"]);
 
 export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const { t, errorMessage } = useText();

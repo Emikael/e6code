@@ -503,6 +503,7 @@ export function SettingsModal(props: SettingsModalProps) {
             value={props.value}
             onUpdateSetting={updateSetting}
             selectMount={modalElement}
+            serverMembersShown={!centralServicesOff(props.appInfo)}
           />
         </Tabs.Content>
       </SettingsDialogShell>

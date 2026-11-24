@@ -72,6 +72,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { desktopAnalytics } from "../../analytics";
+import { useCentralServicesOff } from "../../central-services";
 import { writeClipboardText } from "../../clipboard";
 import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../servers/hosted-server-upsell-controller";
 import { trackRoutineAction } from "./routine-analytics";
@@ -149,6 +150,9 @@ function codeUnitOrder(a: string, b: string): number {
 export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   const text = useText();
   const { t, errorMessage } = text;
+  const centralOff = useCentralServicesOff();
+  /** A webhook routine needs a URL that OpenBot's online services provide, so it is not offered while they are off. */
+  const routineEvents = () => (centralOff() ? undefined : props.port.events);
   const [routines, setRoutines] = createSignal<RoutineEditorRecord[]>([]);
   const listedRoutines = createMemo(() =>
     [...routines()].sort((a, b) => codeUnitOrder(b.createdAt, a.createdAt) || codeUnitOrder(a.id, b.id)),
@@ -263,7 +267,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   });
 
   createEffect(
-    () => (draft()?.triggerKind === "webhook" ? props.port.events?.api : undefined),
+    () => (draft()?.triggerKind === "webhook" ? routineEvents()?.api : undefined),
     (api) => {
       if (!api) return;
       void api.getStatus().then(
@@ -699,7 +703,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   function triggerMenu(current: () => RoutineDraft): JSX.Element {
-    if (!props.port.events) return undefined;
+    if (!routineEvents()) return undefined;
     return (
       <RoutineTriggerMenu
         value={current().scheduleDraft.kind}
@@ -718,7 +722,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   function sendTestEvent(): (() => Promise<WebhookTestResult>) | undefined {
-    const events = props.port.events;
+    const events = routineEvents();
     const send = events?.api.sendTestEvent;
     if (!events || !send) return undefined;
     return async () => {
@@ -731,7 +735,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   async function regenerateSecret(): Promise<void> {
-    const events = props.port.events;
+    const events = routineEvents();
     const id = draft()?.id;
     if (!events || !id) return;
     const { secret } = await events.api.rotateSecret({ id, owner: events.owner });
@@ -742,7 +746,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   function senderSecret(): ((secret: string) => Promise<void>) | undefined {
-    const events = props.port.events;
+    const events = routineEvents();
     const set = events?.api.setSecret;
     if (!events || !set) return undefined;
     return async (secret) => {
@@ -757,7 +761,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   function agentSecret(): RoutineWebhookTriggerProps["agentSecret"] {
-    const events = props.port.events;
+    const events = routineEvents();
     const give = events?.api.giveSecretToAgent;
     const agentName = props.agentName;
     const id = draft()?.id;
@@ -784,7 +788,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     return routine && isEventRoutine(routine) && routine.trigger.kind === "webhook" ? routine.trigger : null;
   };
   const webhookActivity = () => {
-    const events = props.port.events;
+    const events = routineEvents();
     const id = draft()?.id;
     return events && id && savedWebhook() ? { api: events.api, routine: { id, owner: events.owner } } : undefined;
   };
@@ -1009,7 +1013,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
               </label>
               <section class="agent-routine-when" aria-labelledby="agent-routine-when-heading">
                 <h3 id="agent-routine-when-heading">{t("routine.settings.whenToRun")}</h3>
-                <Show when={props.port.events}>
+                <Show when={routineEvents()}>
                   <fieldset class="agent-routine-trigger-kind">
                     <legend class="sr-only">{t("routine.trigger.kind")}</legend>
                     <Button
