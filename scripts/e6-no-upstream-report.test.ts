@@ -8,6 +8,7 @@ import {
   appListenerVerdict,
   countClasses,
   crossCheckPeers,
+  devServiceListenerVerdict,
   forbiddenHosts,
   type Listener,
   mountCallErrors,
@@ -1144,5 +1145,43 @@ describe("noCentralIpcVerdict", () => {
     expect(noCentralIpcVerdict({ mainLog: "x", ipcLog: null }).ok).toBe(false);
     expect(noCentralIpcVerdict({ mainLog: "x", ipcLog: "" }).ok).toBe(false);
     expect(noCentralIpcVerdict({ mainLog: null, ipcLog: `${header}\n` }).ok).toBe(false);
+  });
+});
+
+describe("devServiceListenerVerdict", () => {
+  const listener = (command: string, address: string, scope: Listener["scope"], port = 3100): Listener => ({
+    pid: 7,
+    command,
+    address,
+    port,
+    scope,
+  });
+  const ran = { status: 0, failed: false, output: "p7\n" };
+  const loopback = [
+    listener("Electron", "127.0.0.1", "loopback", 9333),
+    listener("bun", "127.0.0.1", "loopback", 3101),
+  ];
+
+  it("passes when the dev services and the app are all on loopback", () => {
+    expect(devServiceListenerVerdict(ran, loopback).ok).toBe(true);
+  });
+
+  it("fails on a dev service on all interfaces, as the Auth API and Signal were", () => {
+    const verdict = devServiceListenerVerdict(ran, [...loopback, listener("node", "*", "all interfaces")]);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("node *:3100");
+  });
+
+  it("fails on a dev service on a LAN address", () => {
+    const parsed = parseListeners("p7\ncbun\nn192.168.1.20:3101\np8\ncElectron\nn127.0.0.1:9333\n");
+    expect(parsed[0]?.scope).toBe("other address");
+    expect(devServiceListenerVerdict(ran, parsed).ok).toBe(false);
+  });
+
+  it("fails closed without a dev service in the listing, and when lsof did not run or exited with an error", () => {
+    expect(devServiceListenerVerdict(ran, [listener("Electron", "127.0.0.1", "loopback", 9333)]).ok).toBe(false);
+    expect(devServiceListenerVerdict({ status: null, failed: true, output: "" }, loopback).ok).toBe(false);
+    expect(devServiceListenerVerdict({ status: 1, failed: false, output: "" }, loopback).ok).toBe(false);
+    expect(devServiceListenerVerdict({ status: 2, failed: false, output: "p7\n" }, loopback).ok).toBe(false);
   });
 });

@@ -363,6 +363,35 @@ export function appListenerVerdict(
   };
 }
 
+// Every listening socket of the run's own process tree, the dev services included, must be on loopback. The
+// check is not limited to the app: a service that listens on all interfaces (the Auth API on 3100 and Signal
+// on 3101 did, before stage 4b) is reachable from the local network.
+export function devServiceListenerVerdict(
+  lsof: { status: number | null; failed: boolean; output: string },
+  listeners: readonly Listener[],
+): { ok: boolean; detail: string } {
+  if (lsof.failed || lsof.status === null)
+    return { ok: false, detail: "lsof did not run, so the listeners of the dev services are unknown." };
+  if (lsof.output.trim() === "")
+    return { ok: false, detail: "lsof printed nothing, so the listeners of the dev services are unknown." };
+  if (lsof.status !== 0)
+    return { ok: false, detail: `lsof exited with ${lsof.status}, so the listing may be partial.` };
+  const services = listeners.filter((item) => !APP_COMMAND.test(item.command));
+  if (services.length === 0)
+    return { ok: false, detail: "lsof showed no listening socket of a dev service, so nothing was checked." };
+  const off = listeners.filter((item) => item.scope !== "loopback");
+  if (off.length > 0) {
+    return {
+      ok: false,
+      detail: `Listening off loopback: ${off.map((item) => `${item.command} ${item.address}:${item.port}`).join(", ")}.`,
+    };
+  }
+  return {
+    ok: true,
+    detail: `All ${listeners.length} listening sockets of the run, ${services.length} of them of dev services, are on loopback.`,
+  };
+}
+
 export function appListenersOffLoopback(listeners: readonly Listener[]): Listener[] {
   return listeners.filter((item) => APP_COMMAND.test(item.command) && item.scope !== "loopback");
 }
