@@ -730,6 +730,34 @@ describe("sanitizing twice gives the same text and the same tallies", () => {
   });
 });
 
+describe("a URL whose host cannot be parsed becomes the placeholder and stays stable", () => {
+  const hosts = ["foo.123", "a.0x1f", "1.2.3.999", "999.1", "foo.1.2"];
+  for (const scheme of ["http", "https", "ws", "wss"]) {
+    for (const host of hosts) {
+      it(`for ${scheme}://${host}`, () => {
+        for (const tail of ["", "/v1/models", "/p?q=SENTINELPARSE1#SENTINELPARSE2"]) {
+          const url = `${scheme}://${host}${tail}`;
+          const tally = { invalidHosts: 0 };
+          const first = sanitizeText(`GET ${url} failed`, HOME, 400, tally);
+          expect(first).toBe(`GET ${scheme}://${INVALID_HOST} failed`);
+          expect(tally.invalidHosts).toBe(1);
+          const again = { invalidHosts: 0 };
+          expect(sanitizeText(first, HOME, 400, again)).toBe(first);
+          expect(again.invalidHosts).toBe(0);
+          expect(sanitizeUrl(url)).toBe(`${scheme}://${INVALID_HOST}`);
+        }
+      });
+    }
+  }
+
+  it("never turns a network URL into [url]", () => {
+    for (const url of ["http://", "https://[", "wss://a.com:99999/x", "ws://999.1", "https://%"]) {
+      expect(sanitizeUrl(url), url).not.toBe("[url]");
+      expect(sanitizeUrl(url), url).toMatch(/^(?:https?|wss?):\/\/\[invalid-host\]$/u);
+    }
+  });
+});
+
 describe("a request-log entry with an invalid host", () => {
   it("is dropped when the host text is not the placeholder, and kept and counted when it is", () => {
     const text = [

@@ -49,17 +49,18 @@ export interface RedactedTarget {
 }
 
 const NETWORK_URL = /^\s*(?:https?|wss?):/iu;
+const INVALID_TARGET: RedactedTarget = { host: INVALID_HOST };
 
 export function redactTarget(rawUrl: string): RedactedTarget | null {
   if (!NETWORK_URL.test(rawUrl)) return null;
-  if (!authorityIsPlain(rawUrl)) return { host: INVALID_HOST };
+  if (!authorityIsPlain(rawUrl)) return INVALID_TARGET;
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
-    return null;
+    return INVALID_TARGET;
   }
-  if (!LOGGED_PROTOCOLS.has(url.protocol)) return null;
+  if (!LOGGED_PROTOCOLS.has(url.protocol)) return INVALID_TARGET;
   const host = safeHost(rawUrl, url.hostname, url.port);
   const path = host === INVALID_HOST ? undefined : allowedRoute(url.pathname);
   return { host, ...(path === undefined ? {} : { path }) };
@@ -114,7 +115,6 @@ export interface NodeRequestParts {
 
 const ABSOLUTE_FORM = /^[a-z][a-z0-9+.-]*:\/\//iu;
 const AUTHORITY_FORM = /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\]):\d{1,5}$/u;
-const INVALID_TARGET: RedactedTarget = { host: INVALID_HOST };
 
 const ORIGIN_ONLY = /^(https?|wss?):\/\/([^/?#@\s\\]+)$/iu;
 
@@ -130,15 +130,15 @@ function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
   if (method === "CONNECT") {
     return AUTHORITY_FORM.test(parts.path) && isValidHost(parts.path) ? { host: parts.path } : INVALID_TARGET;
   }
-  if (ABSOLUTE_FORM.test(parts.path)) return redactTarget(parts.path);
+  if (!NETWORK_URL.test(parts.origin)) return null;
+  if (ABSOLUTE_FORM.test(parts.path)) return redactTarget(parts.path) ?? INVALID_TARGET;
   const isOriginForm = parts.path.startsWith("/");
   const isAsterisk = parts.path === "*" && method === "OPTIONS";
   if (!isOriginForm && !isAsterisk) return INVALID_TARGET;
-  if (!NETWORK_URL.test(parts.origin)) return null;
   const origin = checkedOrigin(parts.origin);
   if (origin === null) return INVALID_TARGET;
-  const base = redactTarget(`${origin}/`);
-  if (base === null || base.host === INVALID_HOST) return base;
+  const base = redactTarget(`${origin}/`) ?? INVALID_TARGET;
+  if (base.host === INVALID_HOST) return INVALID_TARGET;
   if (isAsterisk) return { host: base.host };
   return redactTarget(`${origin}${parts.path}`) ?? { host: base.host };
 }
@@ -169,8 +169,7 @@ export function partsFromHttpMessage(message: unknown): NodeRequestParts | null 
   const { protocol, host, method, path } = request;
   if (typeof protocol !== "string" || typeof method !== "string" || typeof path !== "string") return null;
   const header = typeof request.getHeader === "function" ? request.getHeader("host") : undefined;
-  const authority = typeof header === "string" && header !== "" ? header : typeof host === "string" ? host : null;
-  if (authority === null) return null;
+  const authority = typeof header === "string" && header !== "" ? header : typeof host === "string" ? host : "";
   return { method, origin: `${protocol}//${authority}`, path };
 }
 

@@ -462,6 +462,127 @@ describe("a Node origin must be an origin and nothing else", () => {
   });
 });
 
+describe("a request with a network scheme is never dropped, even when its host cannot be parsed", () => {
+  const schemes = ["http", "https", "ws", "wss"];
+  const oddHosts = [
+    "foo.123",
+    "a.0x1f",
+    "1.2.3.999",
+    "999.1",
+    "foo.1.2",
+    "0x7f.0x0.0x0.0x1",
+    "1.2.3.4.5",
+    "[zz]",
+    "[::1",
+    "a.com:99999",
+  ];
+
+  for (const scheme of schemes) {
+    it(`redactTarget gives the placeholder and no path for odd ${scheme} URLs, and never null`, () => {
+      for (const host of oddHosts) {
+        for (const tail of ["", "/", "/v1/models", "/v1/models?x=1#f"]) {
+          const url = `${scheme}://${host}${tail}`;
+          expect(redactTarget(url), url).toEqual({ host: INVALID_HOST });
+          expect(redactTarget(url.replace(scheme, scheme.toUpperCase())), url).toEqual({ host: INVALID_HOST });
+        }
+      }
+    });
+  }
+
+  it("redactTarget never returns null for anything that starts with a network scheme", () => {
+    for (const url of [
+      "http:",
+      "https:",
+      "ws:",
+      "wss:",
+      "http://",
+      "http://[",
+      "https://a b",
+      "https://a.com:99999",
+      "https://%",
+      "wss://\u0000",
+      "https://a.com:/v1/models",
+      "https://ok.vendor.com:8443/v1/models",
+      " https://ok.vendor.com",
+    ]) {
+      expect(redactTarget(url), url).not.toBeNull();
+    }
+    expect(redactTarget("https://a.com:/v1/models")).toEqual({ host: "a.com", path: "/v1/models" });
+    expect(redactTarget("file:///etc/hosts")).toBeNull();
+    expect(redactTarget("ftp://a.com/x")).toBeNull();
+    expect(redactTarget("data:text/plain,hi")).toBeNull();
+  });
+
+  const shapes: [string, string][] = [
+    ["OPTIONS", "*"],
+    ["GET", "/v1/models"],
+    ["POST", "/health/live"],
+  ];
+
+  function expectMasked(entry: ReturnType<typeof entryFromNode>) {
+    expect(entry).not.toBeNull();
+    if (entry === null) return;
+    expect(entry.host).toBe(INVALID_HOST);
+    expect(entry).not.toHaveProperty("path");
+    expect(formatEntry(entry)).not.toContain("/v1/models");
+  }
+
+  for (const scheme of schemes) {
+    for (const host of oddHosts.filter((value) => !value.includes("[") && !value.includes(":"))) {
+      it(`logs ${scheme}://${host} as the placeholder through both adapters, for * and for origin-form and absolute-form targets`, () => {
+        for (const [method, path] of shapes) {
+          const http = partsFromHttpMessage({
+            request: { protocol: `${scheme}:`, host: "x", method, path, getHeader: () => host },
+          });
+          expect(http).not.toBeNull();
+          if (http !== null) expectMasked(entryFromNode(http, "node-http", NOW));
+          const undici = partsFromUndiciMessage({ request: { origin: `${scheme}://${host}`, method, path } });
+          expect(undici).not.toBeNull();
+          if (undici !== null) expectMasked(entryFromNode(undici, "undici", NOW));
+        }
+        expectMasked(
+          entryFromNode(
+            { method: "GET", origin: "https://ok.vendor.com", path: `${scheme}://${host}/v1/models` },
+            "undici",
+            NOW,
+          ),
+        );
+        expectMasked(
+          entryFromNode(
+            { method: "GET", origin: `${scheme}://${host}`, path: `${scheme}://${host}/v1/models` },
+            "undici",
+            NOW,
+          ),
+        );
+      });
+    }
+  }
+
+  it("keeps an absolute-form target with another scheme from being dropped when the origin is a network origin", () => {
+    for (const path of ["ftp://ok.vendor.com/x", "file:///x", "gopher://a.com/x"]) {
+      const entry = entryFromNode({ method: "GET", origin: "https://ok.vendor.com", path }, "undici", NOW);
+      expect(entry, path).not.toBeNull();
+      expect(entry?.host, path).toBe(INVALID_HOST);
+    }
+  });
+
+  it("logs a node:http request that has no Host header and no host at all, as the placeholder", () => {
+    for (const scheme of ["http:", "https:", "ws:", "wss:"]) {
+      const parts = partsFromHttpMessage({ request: { protocol: scheme, method: "GET", path: "/v1/models" } });
+      expect(parts).not.toBeNull();
+      if (parts === null) continue;
+      expectMasked(entryFromNode(parts, "node-http", NOW));
+    }
+    const other = partsFromHttpMessage({ request: { protocol: "ftp:", method: "GET", path: "/x" } });
+    expect(other === null ? null : entryFromNode(other, "node-http", NOW)).toBeNull();
+  });
+
+  it("still does not log an origin that is not a network origin", () => {
+    expect(entryFromNode({ method: "GET", origin: "ftp://ok.vendor.com", path: "/x" }, "undici", NOW)).toBeNull();
+    expect(entryFromNode({ method: "GET", origin: "garbage", path: "https://a.com/x" }, "undici", NOW)).toBeNull();
+  });
+});
+
 describe("only the default port of the actual scheme is dropped", () => {
   it("keeps :443 on http and :80 on https, and drops each scheme's own default", () => {
     expect(redactTarget("http://host.vendor.com:443/x")?.host).toBe("host.vendor.com:443");
@@ -620,7 +741,12 @@ describe("Node-side messages", () => {
         request: { protocol: "https:", host: "h.test", method: "GET", path: "/p", getHeader: () => "h.test:8443" },
       }),
     ).toEqual({ method: "GET", origin: "https://h.test:8443", path: "/p" });
-    expect(partsFromHttpMessage({ request: { protocol: "https:", method: "GET", path: "/p" } })).toBeNull();
+    expect(partsFromHttpMessage({ request: { protocol: "https:", method: "GET", path: "/p" } })).toEqual({
+      method: "GET",
+      origin: "https://",
+      path: "/p",
+    });
+    expect(partsFromHttpMessage({ request: { method: "GET", path: "/p" } })).toBeNull();
   });
 
   it("sees real fetch and node:http requests through diagnostics_channel", async () => {
