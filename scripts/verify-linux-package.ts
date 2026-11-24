@@ -48,7 +48,6 @@ if (architecture !== "x64" && architecture !== "arm64") {
 }
 const target = LINUX_ARCHITECTURES[architecture];
 
-const requireUpdateMetadata = process.argv.includes("--require-update-metadata");
 const appPathArgument = process.argv.slice(2).find((argument) => !argument.startsWith("--"));
 const appPath = resolve(
   appPathArgument ?? (architecture === "x64" ? "dist/linux-unpacked" : "dist/linux-arm64-unpacked"),
@@ -159,16 +158,7 @@ for (const appImage of appImages) {
   }
 }
 
-const updateMetadataPath = resolve(resourcesPath, "app-update.yml");
-let updateMetadata: string | null = null;
-try {
-  updateMetadata = await readFile(updateMetadataPath, "utf8");
-} catch (error) {
-  if (requireUpdateMetadata) throw error;
-}
-if (updateMetadata !== null && !updateMetadata.includes("provider: github")) {
-  throw new Error("The packaged update provider is not GitHub.");
-}
+await assertAbsent(resolve(resourcesPath, "app-update.yml"), "The package carries no update metadata");
 
 const fuses = await getCurrentFuseWire(executablePath);
 const expectedFuses: Array<[FuseV1Options, number]> = [

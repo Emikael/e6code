@@ -1144,7 +1144,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     }
     const release = releaseSchema.parse(body);
     const version = release.tag_name.replace(/^v/u, "");
-    const asset = release.assets.find((item) => item.name === `OpenBot-${version}-x86_64.AppImage`);
+    const asset = release.assets.find((item) => item.name === `E6-Code-2-${version}-x86_64.AppImage`);
     const sha256 = asset?.digest?.replace(/^sha256:/u, "") ?? "";
     if (!VERSION_PATTERN.test(version) || !asset || !/^[0-9a-f]{64}$/u.test(sha256)) {
       throw new Error(`Release ${release.tag_name} has no x86_64 AppImage with a SHA-256.`);

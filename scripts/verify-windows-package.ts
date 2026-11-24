@@ -7,8 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { parse as parseYaml } from "yaml";
 import { isMissingFileError } from "../src/backend/file-errors";
+import { readSigningPublisher } from "./windows-signing-publisher";
 
 const logger = createOpenBotLogger("verify-windows-package");
 
@@ -21,7 +21,6 @@ if (process.platform !== "win32") {
   throw new Error("The Windows package verifier must run on Windows.");
 }
 
-const requireUpdateMetadata = process.argv.includes("--require-update-metadata");
 const requireSignature = process.argv.includes("--require-signature");
 const appPathArgument = process.argv.slice(2).find((argument) => !argument.startsWith("--"));
 const appPath = resolve(appPathArgument ?? "dist/win-unpacked");
@@ -111,27 +110,13 @@ if (!String(versionInfo.ProductVersion).startsWith(packageJson.version)) {
   );
 }
 
-const updateMetadataPath = resolve(resourcesPath, "app-update.yml");
-let updateMetadata: string | null = null;
-try {
-  updateMetadata = await readFile(updateMetadataPath, "utf8");
-} catch (error) {
-  if (requireUpdateMetadata) throw error;
-}
-if (updateMetadata !== null && !updateMetadata.includes("provider: github")) {
-  throw new Error("The packaged update provider is not GitHub.");
-}
+await assertAbsent(resolve(resourcesPath, "app-update.yml"), "The package carries no update metadata");
 
-const ownExecutables = [
-  executablePath,
-];
+const ownExecutables = [executablePath];
 if (requireSignature) {
-  const metadata = updateMetadata === null ? null : parseYaml(updateMetadata);
-  const publisherNames = isDynamicRecord(metadata) ? metadata.publisherName : undefined;
-  if (!Array.isArray(publisherNames) || publisherNames.length !== 1 || !isString(publisherNames[0])) {
-    throw new Error("app-update.yml must name exactly one publisher.");
-  }
-  const publisherName = publisherNames[0];
+  const publisherName = readSigningPublisher(
+    await readFile(resolve(import.meta.dirname, "../electron-builder.windows-signing.yml"), "utf8"),
+  );
   for (const path of [...ownExecutables, resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")]) {
     verifyAuthenticode(path, "Valid", publisherName);
   }
@@ -169,13 +154,13 @@ function expectEqual(actual: unknown, expected: unknown, label: string): void {
   }
 }
 
-async function assertAbsent(path: string): Promise<void> {
+async function assertAbsent(path: string, reason = "Provider runtime must not be packaged"): Promise<void> {
   try {
     await access(path);
   } catch {
     return;
   }
-  throw new Error(`Provider runtime must not be packaged: ${path}`);
+  throw new Error(`${reason}: ${path}`);
 }
 
 function powerShellLiteral(value: string): string {

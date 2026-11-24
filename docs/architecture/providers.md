@@ -408,12 +408,13 @@ registry date, and keep the pinned command. An upstream install writes `openbot-
 file it installed, and every start verifies that record and the binary's `--version` before the
 install is used. The newest version in the store that verifies is the one that runs.
 
-`provider-runtime-blocklist.json` on `main` names versions no installation may offer. It stops a
-broken upstream release without an OpenBot release. When the OpenBot copy of a provider runs a blocked
+`provider-runtime-blocklist.json` is bundled into the app at build time, and the app reads no list from
+`main` or from any other address. It names versions no installation may offer, so a broken upstream
+release is stopped by a new E6 Code 2 release. When the OpenBot copy of a provider runs a blocked
 version, the automatic update installs the version that the check offers, also when it is older, and then
 removes the blocked copy. Each update check also removes a blocked copy that is not active. A copy that
-another OpenBot process stamped in the retention time stays. A CLI that the user installed or configured stays. A list
-that cannot be read blocks nothing.
+another OpenBot process stamped in the retention time stays. A CLI that the user installed or configured stays. A bundled list
+that is missing or cannot be read blocks nothing.
 
 The `Provider CLI canary` workflow (`.github/workflows/provider-cli-canary.yml`) finds a broken
 release before many users install it. Every six hours it reads the newest release of each provider

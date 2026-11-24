@@ -270,7 +270,7 @@ async function newestRelease() {
   );
   const release = releaseSchema.parse(body);
   const version = release.tag_name.replace(/^v/u, "");
-  const asset = release.assets.find((item) => item.name === `OpenBot-${version}-x86_64.AppImage`);
+  const asset = release.assets.find((item) => item.name === `E6-Code-2-${version}-x86_64.AppImage`);
   const sha256 = asset?.digest?.replace(/^sha256:/u, "") ?? "";
   if (!asset || !/^[0-9a-f]{64}$/u.test(sha256)) throw new Error(`Release ${version} has no AppImage with a SHA-256.`);
   return { version, url: asset.browser_download_url, sha256 };

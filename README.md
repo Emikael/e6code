@@ -503,9 +503,11 @@ setup messages. Team data uses direct DataChannels when possible and the project
 direct ICE fails. Cloudflare stores accounts, configuration, memberships, invitations, logical session
 records, and public assets. It does not carry chats, files, commands, or remote desktop media.
 
-The development runner advertises both Mobile Connect and its Signal service on the preferred private
-LAN interface. Restart the runner after changing networks so newly generated QR codes contain the
-current address.
+The development runner listens on `127.0.0.1` only. For a mobile test, start it with
+`OPENBOT_DEV_MOBILE_LAN=1`: it then advertises both Mobile Connect and its Signal service on the
+preferred private LAN interface. Restart the runner after changing networks so newly generated QR
+codes contain the current address. Without that flag, a non-loopback `OPENBOT_API_HOST`,
+`REMOTE_SIGNAL_HOST` or `REMOTE_HEALTH_HOST` stops the start.
 
 Production mobile analytics setup and required OpenPanel credentials are documented in
 [OpenBot Mobile](apps/mobile/README.md#openpanel-product-analytics).

@@ -570,21 +570,51 @@ export function configureSiteHostingDevelopmentEnvironment(environment: NodeJS.P
   environment.SITE_LOCAL_ORIGIN ??= `http://openbot.localhost:${apiPort}`;
 }
 
+export const MOBILE_LAN_FLAG = "OPENBOT_DEV_MOBILE_LAN";
+const BIND_ENVIRONMENT = ["OPENBOT_API_HOST", "REMOTE_SIGNAL_HOST", "REMOTE_HEALTH_HOST"] as const;
+
+export function isLoopbackHost(value: string): boolean {
+  return value === "localhost" || value === "::1" || value === "[::1]" || /^127(?:\.\d{1,3}){3}$/u.test(value);
+}
+
+// The dev services listen on the loopback address. A phone on the local network can reach them only
+// when the run sets OPENBOT_DEV_MOBILE_LAN=1. Without it, a bind address from the environment that is not a
+// loopback address stops the start, so an old shell variable cannot open the services by accident.
+// A blank value counts as unset: listening on "" would mean all interfaces.
+function pinLoopbackBinds(services: DevelopmentService[], environment: NodeJS.ProcessEnv): void {
+  for (const name of BIND_ENVIRONMENT) {
+    const value = environment[name]?.trim();
+    if (value === undefined || value === "") {
+      delete environment[name];
+    } else if (!isLoopbackHost(value)) {
+      throw new Error(
+        `${name}=${value} is not a loopback address. Set ${MOBILE_LAN_FLAG}=1 to open the dev services to the local network for a mobile test.`,
+      );
+    }
+  }
+  environment.OPENBOT_API_HOST ??= "127.0.0.1";
+  if (!services.includes("remote")) return;
+  environment.REMOTE_SIGNAL_HOST ??= "127.0.0.1";
+  environment.REMOTE_HEALTH_HOST ??= "127.0.0.1";
+}
+
 export function configureMobileConnectDevelopmentNetwork(
   services: DevelopmentService[],
   environment: NodeJS.ProcessEnv,
   interfaces: DevelopmentNetworkInterfaces,
 ): void {
+  const mobileLan = environment[MOBILE_LAN_FLAG] === "1";
+  if (!mobileLan) pinLoopbackBinds(services, environment);
   const hasMobileClient = services.some((service) => service === "app" || service === "test-client");
   const apiPort = readPort(environment.OPENBOT_API_PORT);
   if (!apiPort) return;
-  const exposeToLan = hasMobileClient && environment.OPENBOT_API_HOST !== "127.0.0.1";
+  const exposeToLan = mobileLan && hasMobileClient && environment.OPENBOT_API_HOST !== "127.0.0.1";
   const address = exposeToLan ? selectMobileConnectLanAddress(interfaces) : null;
 
   if (services.includes("remote")) {
     const signalPort = readPort(environment.REMOTE_SIGNAL_PORT) ?? DEFAULT_REMOTE_SIGNAL_PORT;
     environment.REMOTE_SIGNAL_PORT ??= String(signalPort);
-    environment.REMOTE_SIGNAL_HOST ??= "0.0.0.0";
+    environment.REMOTE_SIGNAL_HOST ??= mobileLan ? "0.0.0.0" : "127.0.0.1";
     environment.REMOTE_TLS_DISABLED ??= "true";
     environment.REMOTE_CONTROL_PLANE_URL ??= `http://127.0.0.1:${apiPort}`;
     environment.REMOTE_AUTH_WEBHOOK_URL ??= `http://127.0.0.1:${signalPort}/internal/auth-events`;
@@ -595,7 +625,7 @@ export function configureMobileConnectDevelopmentNetwork(
   }
 
   if (!address) return;
-  environment.OPENBOT_API_HOST ??= "0.0.0.0";
+  environment.OPENBOT_API_HOST ??= mobileLan ? "0.0.0.0" : "127.0.0.1";
   environment.OPENBOT_MOBILE_AUTH_API_URL ??= `http://${address}:${apiPort}`;
 }
 

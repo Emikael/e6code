@@ -136,7 +136,7 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
   if (!ticketJwks && !ticketJwksUrl)
     throw new Error("REMOTE_TICKET_PUBLIC_KEYS or REMOTE_TICKET_JWKS_URL is required.");
   return {
-    host: environment.REMOTE_SIGNAL_HOST ?? "0.0.0.0",
+    host: optional(environment.REMOTE_SIGNAL_HOST) ?? "127.0.0.1",
     port: positiveInteger(environment.REMOTE_SIGNAL_PORT, tlsDisabled ? 8081 : 8443),
     healthHost: environment.REMOTE_HEALTH_HOST ?? "127.0.0.1",
     healthPort: positiveInteger(environment.REMOTE_HEALTH_PORT, 8080),

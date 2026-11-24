@@ -16,10 +16,10 @@ const root = resolve(import.meta.dir, "..");
 const sourcesPath = resolve(root, "nix/sources.json");
 
 const assetNames: Record<string, (version: string) => string> = {
-  "x86_64-linux": (version) => `OpenBot-${version}-x86_64.AppImage`,
-  "aarch64-linux": (version) => `OpenBot-${version}-arm64.AppImage`,
-  "x86_64-darwin": (version) => `OpenBot-${version}-x64.zip`,
-  "aarch64-darwin": (version) => `OpenBot-${version}-arm64.zip`,
+  "x86_64-linux": (version) => `E6-Code-2-${version}-x86_64.AppImage`,
+  "aarch64-linux": (version) => `E6-Code-2-${version}-arm64.AppImage`,
+  "x86_64-darwin": (version) => `E6-Code-2-${version}-x64.zip`,
+  "aarch64-darwin": (version) => `E6-Code-2-${version}-arm64.zip`,
 };
 
 function parseChecksums(text: string): Map<string, string> {

@@ -145,17 +145,14 @@ A tag build signs the Windows release with Azure Artifact Signing. It needs no s
   installer, and its uninstaller. It does not sign the `.node` and `.dll` files of the voice runtime,
   because the overlay sets no `win.signExts`. The provider CLIs are not packaged on Windows, so their
   vendor signatures do not change.
-- `verify:package:win --require-signature` requires a valid signature with the `app-update.yml`
-  publisher on each of those executables, and the next step requires the same signer on the
+- `verify:package:win --require-signature` requires a valid signature with the `publisherName` of
+  `electron-builder.windows-signing.yml` on each of those executables, and the next step requires the same signer on the
   installer. A dry run requires `NotSigned` instead.
 - `-f mode=windows-signing` checks the login and the signing service without a release (see
   [Publish a version](#publish-a-version) for the command).
 
-electron-builder writes `publisherName` to `app-update.yml`. An installed signed build accepts an
-update only when its installer certificate has that CN. A change of the legal name or of the identity
-validation therefore stops auto-updates for every signed install: ship a release that lists both names
-in `publisherName` before the certificate changes. An unsigned install has no `publisherName` and
-accepts the first signed update.
+The package carries no `app-update.yml` and the app has no update channel (`publish: null`), so the publisher
+name matters only for the signature checks above.
 
 The signature removes the Unknown publisher warning. SmartScreen can still warn until the new
 certificate builds download reputation.
