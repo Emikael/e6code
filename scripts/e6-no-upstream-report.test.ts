@@ -626,6 +626,55 @@ describe("a host with punctuation or look-alike characters becomes a fixed place
   });
 });
 
+describe("an empty or ambiguous authority becomes the placeholder in the report text", () => {
+  const cases: [string, string, string][] = [
+    ["an empty authority", "https:///SENTINELRN", "https"],
+    ["an empty authority with more slashes", "http:////SENTINELRO/p", "http"],
+    ["backslashes after the scheme", String.raw`http:\\SENTINELRP`, "http"],
+    ["one slash after the scheme", "https:/SENTINELRQ", "https"],
+    ["no slash after the scheme", "https:SENTINELRR", "https"],
+    ["two @", "https://a@b@SENTINELRS.vendor.com/p", "https"],
+    ["an empty host after the @", "https://user@/SENTINELRT", "https"],
+    ["a backslash after the host", String.raw`https://SENTINELRU.vendor.com\path`, "https"],
+    ["a Unicode label in an absolute target", "https://SENTINELRV\u0435.example-x.com/p", "https"],
+    ["an encoded dot in an absolute target", "https://qa%2ESENTINELRW.example-x.com/p", "https"],
+  ];
+
+  for (const [name, url, scheme] of cases) {
+    it(`for ${name}`, () => {
+      const out = sanitizeText(`GET ${url} failed`, HOME);
+      expect(out).toBe(`GET ${scheme}://${INVALID_HOST} failed`);
+      const tally = { invalidHosts: 0 };
+      expect(sanitizeUrl(url, tally)).toBe(`${scheme}://${INVALID_HOST}`);
+      expect(tally.invalidHosts).toBe(1);
+    });
+  }
+
+  it("keeps every sentinel out of a live and a saved report", () => {
+    const text = cases.map(([, url]) => url).join(" | ");
+    const saved: DynamicRecord = {
+      ...savedReport(),
+      stopError: text,
+      collectError: text,
+      setup: { state: text },
+      limits: [text],
+    };
+    const clean = sanitizeSavedReport(saved, HOME);
+    for (const output of [serializeReport(clean, HOME), serializeReport({ ...clean, stopError: text }, HOME)]) {
+      expect(output.toLowerCase()).not.toContain("sentinel");
+      expect(output).not.toContain("xn--");
+    }
+    expect(clean.redactions.invalidHostsInText).toBeGreaterThanOrEqual(cases.length * 4);
+  });
+
+  it("still keeps a valid URL, a single @ and a per-scheme port", () => {
+    expect(sanitizeUrl("https://user:pw@ok.vendor.com/v1/models?x=1")).toBe("https://ok.vendor.com/v1/models");
+    expect(sanitizeUrl("http://ok.vendor.com:443/v1/models")).toBe("http://ok.vendor.com:443/v1/models");
+    expect(sanitizeUrl("https://ok.vendor.com:80/x")).toBe("https://ok.vendor.com:80");
+    expect(sanitizeUrl("https://ok.vendor.com:443/x")).toBe("https://ok.vendor.com");
+  });
+});
+
 describe("a request-log entry with an invalid host", () => {
   it("is dropped when the host text is not the placeholder, and kept and counted when it is", () => {
     const text = [

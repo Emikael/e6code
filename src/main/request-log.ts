@@ -1,5 +1,5 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { INVALID_HOST, safeHost } from "./request-host";
+import { authorityIsPlain, INVALID_HOST, safeHost } from "./request-host";
 
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
@@ -19,7 +19,6 @@ export interface RequestLogEntry {
 }
 
 const LOGGED_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
-const DEFAULT_PORTS = new Set(["80", "443", ""]);
 export const ALLOWED_ROUTES: ReadonlySet<string> = new Set([
   "/health/live",
   "/health/ready",
@@ -49,7 +48,11 @@ export interface RedactedTarget {
   path?: string;
 }
 
+const NETWORK_URL = /^\s*(?:https?|wss?):/iu;
+
 export function redactTarget(rawUrl: string): RedactedTarget | null {
+  if (!NETWORK_URL.test(rawUrl)) return null;
+  if (!authorityIsPlain(rawUrl)) return { host: INVALID_HOST };
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -57,7 +60,7 @@ export function redactTarget(rawUrl: string): RedactedTarget | null {
     return null;
   }
   if (!LOGGED_PROTOCOLS.has(url.protocol)) return null;
-  const host = safeHost(rawUrl, url.hostname, DEFAULT_PORTS.has(url.port) ? "" : url.port);
+  const host = safeHost(rawUrl, url.hostname, url.port);
   const path = host === INVALID_HOST ? undefined : allowedRoute(url.pathname);
   return { host, ...(path === undefined ? {} : { path }) };
 }
@@ -109,15 +112,18 @@ export interface NodeRequestParts {
   path: string;
 }
 
+const ABSOLUTE_FORM = /^[a-z][a-z0-9+.-]*:\/\//iu;
+
+function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
+  if (ABSOLUTE_FORM.test(parts.path)) return redactTarget(parts.path);
+  const base = redactTarget(`${parts.origin}/`);
+  if (base === null || base.host === INVALID_HOST) return base;
+  if (!parts.path.startsWith("/")) return { host: base.host };
+  return redactTarget(`${parts.origin}${parts.path}`) ?? { host: base.host };
+}
+
 export function entryFromNode(parts: NodeRequestParts, via: "node-http" | "undici", now: Date): RequestLogEntry | null {
-  let target: RedactedTarget | null;
-  try {
-    target = redactTarget(
-      parts.path.startsWith("/") ? `${parts.origin}${parts.path}` : new URL(parts.path, parts.origin).href,
-    );
-  } catch {
-    return null;
-  }
+  const target = nodeTarget(parts);
   if (target === null) return null;
   return {
     at: now.toISOString(),

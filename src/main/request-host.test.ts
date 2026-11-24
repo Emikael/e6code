@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { authorityIsPlain, INVALID_HOST, isValidAddress, isValidHost, isValidHostname, safeHost } from "./request-host";
+import {
+  authorityIsPlain,
+  authorityOf,
+  INVALID_HOST,
+  isValidAddress,
+  isValidHost,
+  isValidHostname,
+  safeHost,
+} from "./request-host";
 
 describe("isValidHost", () => {
   it("accepts a lower-case DNS name, an IPv4 address and a bracketed IPv6 address, with an optional port 0-65535", () => {
@@ -90,5 +98,49 @@ describe("authorityIsPlain and safeHost", () => {
     expect(safeHost("https://a.vendor.com:8443/p", "a.vendor.com", "8443")).toBe("a.vendor.com:8443");
     expect(safeHost("https://Evil;SENTINEL.vendor.com/p", "evil;sentinel.vendor.com", "")).toBe(INVALID_HOST);
     expect(safeHost("https://a.vendor.com/p", "a.vendor.com", "99999")).toBe(INVALID_HOST);
+  });
+});
+
+describe("authorityOf: an empty or ambiguous authority is never accepted", () => {
+  it("returns the authority text of a plain URL", () => {
+    expect(authorityOf("https://a.vendor.com/p")).toBe("a.vendor.com");
+    expect(authorityOf("https://user:pw@a.vendor.com:8443/p?q#f")).toBe("user:pw@a.vendor.com:8443");
+    expect(authorityOf("http://[::1]:3100")).toBe("[::1]:3100");
+  });
+
+  it("returns nothing for an empty authority, another number of slashes, backslashes, whitespace or two @", () => {
+    for (const url of [
+      "https:///x",
+      "https:////x",
+      "https://",
+      "https://?q",
+      "https://#f",
+      "http:/x",
+      "http:x",
+      "http:\\\\x",
+      "https:\\/x",
+      "https://a.vendor.com\\p",
+      "https://a b.com/p",
+      "https://a\tb.com/p",
+      " https://a.vendor.com/p",
+      "https://a@b@c.vendor.com/p",
+      "https://user@@c.vendor.com/p",
+      "https://user@/p",
+      "https://a%2Evendor.com/p",
+      "https://\u0435.vendor.com/p",
+      "",
+    ]) {
+      expect(authorityOf(url), url).toBeNull();
+    }
+  });
+});
+
+describe("safeHost compares the raw host with what the URL parser made of it", () => {
+  it("accepts a host that the parser kept as it was, and refuses one that it rewrote", () => {
+    expect(safeHost("https://A.Vendor.com:8443/p", "a.vendor.com", "8443")).toBe("a.vendor.com:8443");
+    expect(safeHost("https://[::1]:3100/p", "[::1]", "3100")).toBe("[::1]:3100");
+    expect(safeHost("http://0x7f.1/", "127.0.0.1", "")).toBe(INVALID_HOST);
+    expect(safeHost("https://[0:0:0:0:0:0:0:1]/", "[::1]", "")).toBe(INVALID_HOST);
+    expect(safeHost("https:///SENTINEL", "sentinel", "")).toBe(INVALID_HOST);
   });
 });

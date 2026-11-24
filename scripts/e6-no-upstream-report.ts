@@ -325,7 +325,7 @@ export interface RunReport {
   redactions: { invalidHostsInText: number };
 }
 
-const URL_IN_TEXT = /(?:https?|wss?):(?:\\?\/){2}[^\s"'`<>]+/giu;
+const URL_IN_TEXT = /(?:https?|wss?):[\\/]*[^\s"'`<>]+/giu;
 const ENCODED_URL_IN_TEXT = /(?:https?|wss?)%3A%2F%2F[^\s"'`<>]*/giu;
 
 export interface RedactionTally {
@@ -334,19 +334,15 @@ export interface RedactionTally {
 
 export function sanitizeUrl(url: string, tally?: RedactionTally): string {
   const cleaned = url.replace(/\\\//gu, "/");
-  let protocol: string;
-  try {
-    protocol = new URL(cleaned).protocol;
-  } catch {
-    return "[url]";
-  }
+  const protocol = /^(https?|wss?):/iu.exec(cleaned)?.[1]?.toLowerCase();
+  if (protocol === undefined) return "[url]";
   const target = redactTarget(cleaned);
   if (target === null) return "[url]";
   if (target.host === INVALID_HOST) {
     if (tally !== undefined) tally.invalidHosts += 1;
-    return `${protocol}//${INVALID_HOST}`;
+    return `${protocol}://${INVALID_HOST}`;
   }
-  return `${protocol}//${target.host}${target.path ?? ""}`;
+  return `${protocol}://${target.host}${target.path ?? ""}`;
 }
 
 export function sanitizeText(value: string, home: string, limit = 400, tally?: RedactionTally): string {

@@ -157,6 +157,143 @@ describe("a host with punctuation or look-alike characters is written as a fixed
   });
 });
 
+describe("an authority that is empty or ambiguous is never recovered", () => {
+  const cases: [string, string][] = [
+    ["an empty authority", "https:///SENTINELONE"],
+    ["an empty authority with more slashes", "http:////SENTINELTWO/p"],
+    ["backslashes after the scheme", "http:\\\\SENTINELTHREE"],
+    ["one slash after the scheme", "http:/SENTINELFOUR"],
+    ["no slash after the scheme", "https:SENTINELFIVE"],
+    ["two @ in the authority", "https://a@b@SENTINELSIX.vendor.com/p"],
+    ["an empty host after the @", "https://user@/SENTINELSEVEN"],
+    ["a backslash in the authority", "https://SENTINELEIGHT.vendor.com\\path"],
+    ["a space in the authority", "https://SENTINELNINE .vendor.com/p"],
+    ["leading whitespace", " https://SENTINELTEN.vendor.com/p"],
+  ];
+
+  for (const [name, url] of cases) {
+    it(`for ${name}`, () => {
+      expect(redactTarget(url)).toEqual({ host: INVALID_HOST });
+      const entry = entryFromChromium({ url, method: "GET", webContentsId: 1, statusCode: 200 }, NOW);
+      expect(entry).not.toBeNull();
+      if (entry === null) return;
+      expect(entry.host).toBe(INVALID_HOST);
+      expect(entry).not.toHaveProperty("path");
+      expect(formatEntry(entry).toLowerCase()).not.toContain("sentinel");
+    });
+  }
+
+  it("still accepts a single @ and a valid host", () => {
+    expect(redactTarget("https://user:pw@ok.vendor.com/v1/models")).toEqual({
+      host: "ok.vendor.com",
+      path: "/v1/models",
+    });
+    expect(redactTarget("https://ok.vendor.com/v1/models")).toEqual({ host: "ok.vendor.com", path: "/v1/models" });
+  });
+
+  it("does not read a number written in another base as the host that the parser would make of it", () => {
+    expect(redactTarget("http://0x7f.1/")).toEqual({ host: INVALID_HOST });
+    expect(redactTarget("http://127.0.0.1:3100/")).toEqual({ host: "127.0.0.1:3100" });
+  });
+});
+
+describe("a Node request target is checked as the Node request gave it, before any URL resolution", () => {
+  const node = (origin: string, path: string, method = "GET") => entryFromNode({ method, origin, path }, "undici", NOW);
+
+  const invalid: [string, string, string][] = [
+    ["a Unicode origin and a path that is not a slash", "https://SENTINELA\u0435.vendor.com", "foo"],
+    ["a Unicode origin and a star", "https://SENTINELB\u0435.vendor.com", "*"],
+    ["a percent-encoded origin and a star", "https://evil%3BSENTINELC.vendor.com", "*"],
+    ["an encoded dot in the origin and a path", "https://qa%2ESENTINELD.vendor.com", "foo"],
+    ["an empty authority in the origin", "https://", "/v1/models"],
+    ["backslashes in the origin", "http:\\\\SENTINELE", "/v1/models"],
+    ["two @ in the origin", "https://a@b@SENTINELF.vendor.com", "/v1/models"],
+    ["an absolute path with a Unicode label", "https://ok.vendor.com", "https://SENTINELG\u0435.example-x.com/p"],
+    ["an absolute path with an encoded dot", "https://ok.vendor.com", "https://qa%2ESENTINELH.example-x.com/p"],
+    ["an absolute path with an empty authority", "https://ok.vendor.com", "https:///SENTINELI"],
+    ["an absolute path with a bad host", "https://ok.vendor.com", "https://evil;SENTINELJ.example-x.com/p"],
+  ];
+
+  for (const [name, origin, path] of invalid) {
+    it(`gives the placeholder for ${name}`, () => {
+      const entry = node(origin, path);
+      expect(entry).not.toBeNull();
+      if (entry === null) return;
+      expect(entry.host).toBe(INVALID_HOST);
+      expect(entry).not.toHaveProperty("path");
+      const line = formatEntry(entry);
+      expect(line.toLowerCase()).not.toContain("sentinel");
+      for (const piece of ["xn--", "%2E", "%3B", "\u0435"]) expect(line).not.toContain(piece);
+    });
+  }
+
+  it("keeps a valid host for OPTIONS * and never records a path", () => {
+    const entry = node("https://ok.vendor.com:8443", "*", "options");
+    expect(entry).toMatchObject({ method: "OPTIONS", host: "ok.vendor.com:8443" });
+    expect(entry).not.toHaveProperty("path");
+  });
+
+  it("keeps a valid host and no path for a target that does not start with a slash", () => {
+    const entry = node("https://ok.vendor.com", "v1/models");
+    expect(entry).toMatchObject({ host: "ok.vendor.com" });
+    expect(entry).not.toHaveProperty("path");
+  });
+
+  it("uses the host of a valid absolute-form target, with its allowlisted route", () => {
+    expect(node("https://ok.vendor.com", "https://other.vendor.com/v1/models?x=1")).toMatchObject({
+      host: "other.vendor.com",
+      path: "/v1/models",
+    });
+  });
+
+  it("still logs an ordinary request, and an unsupported origin is not logged at all", () => {
+    expect(node("https://ok.vendor.com", "/v1/models?x=1")).toMatchObject({
+      host: "ok.vendor.com",
+      path: "/v1/models",
+    });
+    expect(node("ftp://ok.vendor.com", "/x")).toBeNull();
+  });
+
+  it("applies the same rule to the host header of a node:http request", () => {
+    const parts = partsFromHttpMessage({
+      request: {
+        protocol: "https:",
+        host: "x",
+        method: "GET",
+        path: "*",
+        getHeader: () => "SENTINELK\u0435.vendor.com",
+      },
+    });
+    expect(parts).not.toBeNull();
+    if (parts === null) return;
+    const entry = entryFromNode(parts, "node-http", NOW);
+    expect(entry?.host).toBe(INVALID_HOST);
+    expect(JSON.stringify(entry).toLowerCase()).not.toContain("sentinel");
+  });
+});
+
+describe("only the default port of the actual scheme is dropped", () => {
+  it("keeps :443 on http and :80 on https, and drops each scheme's own default", () => {
+    expect(redactTarget("http://host.vendor.com:443/x")?.host).toBe("host.vendor.com:443");
+    expect(redactTarget("https://host.vendor.com:80/x")?.host).toBe("host.vendor.com:80");
+    expect(redactTarget("ws://host.vendor.com:443/x")?.host).toBe("host.vendor.com:443");
+    expect(redactTarget("wss://host.vendor.com:80/x")?.host).toBe("host.vendor.com:80");
+    expect(redactTarget("http://host.vendor.com:80/x")?.host).toBe("host.vendor.com");
+    expect(redactTarget("https://host.vendor.com:443/x")?.host).toBe("host.vendor.com");
+    expect(redactTarget("ws://host.vendor.com:80/x")?.host).toBe("host.vendor.com");
+    expect(redactTarget("wss://host.vendor.com:443/x")?.host).toBe("host.vendor.com");
+  });
+
+  it("does the same for a Node request", () => {
+    expect(
+      entryFromNode({ method: "GET", origin: "http://host.vendor.com:443", path: "/x" }, "undici", NOW)?.host,
+    ).toBe("host.vendor.com:443");
+    expect(
+      entryFromNode({ method: "GET", origin: "https://host.vendor.com:443", path: "/x" }, "undici", NOW)?.host,
+    ).toBe("host.vendor.com");
+  });
+});
+
 describe("the written line leaves no trace of a path secret", () => {
   const secrets: [string, string][] = [
     ["a token-like segment", "/bot123456789:AAFh7sKq3LmN0pQrStUvWxYz12345678/sendMessage"],

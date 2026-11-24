@@ -30,17 +30,32 @@ export function isValidAddress(value: string): boolean {
   return value.length <= 47 && isIP(value.replace(/^\[|\]$/gu, "")) !== 0;
 }
 
-const AUTHORITY = /^\s*[a-z][a-z0-9+.-]*:(?:\\?\/){2}([^/\\?#]*)/iu;
+const PLAIN_URL = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/iu;
+
+export function authorityOf(rawUrl: string): string | null {
+  const authority = PLAIN_URL.exec(rawUrl)?.[1];
+  if (authority === undefined || authority === "") return null;
+  if (/[\s\\]/u.test(authority)) return null;
+  const parts = authority.split("@");
+  if (parts.length > 2) return null;
+  const hostPart = parts[parts.length - 1] ?? "";
+  if (hostPart === "" || /[^\x21-\x7e]/u.test(hostPart) || hostPart.includes("%")) return null;
+  return authority;
+}
 
 export function authorityIsPlain(rawUrl: string): boolean {
-  const authority = AUTHORITY.exec(rawUrl)?.[1];
-  if (authority === undefined) return false;
+  return authorityOf(rawUrl) !== null;
+}
+
+function rawHostName(authority: string): string {
   const hostPart = authority.slice(authority.lastIndexOf("@") + 1);
-  return !/[^\x21-\x7e]/u.test(hostPart) && !hostPart.includes("%");
+  if (hostPart.startsWith("[")) return hostPart.slice(0, hostPart.indexOf("]") + 1).toLowerCase();
+  return (hostPart.split(":")[0] ?? "").toLowerCase();
 }
 
 export function safeHost(rawUrl: string, hostname: string, port: string): string {
-  if (!authorityIsPlain(rawUrl)) return INVALID_HOST;
+  const authority = authorityOf(rawUrl);
+  if (authority === null || rawHostName(authority) !== hostname.toLowerCase()) return INVALID_HOST;
   const host = `${hostname.toLowerCase()}${port === "" ? "" : `:${port}`}`;
   return isValidHost(host) ? host : INVALID_HOST;
 }
