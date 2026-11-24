@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { mobileLanEnabled, readDevBindHost } from "@openbot/contracts/dev-bind-hosts";
 import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
@@ -118,8 +119,6 @@ function bloubServerBuild(): Plugin {
   };
 }
 
-function readApiHost(value: string | undefined): "127.0.0.1" | "0.0.0.0" {
-  if (value === undefined || value.trim() === "") return "127.0.0.1";
-  if (value === "127.0.0.1" || value === "0.0.0.0") return value;
-  throw new Error("OPENBOT_API_HOST must be 127.0.0.1 or 0.0.0.0.");
+function readApiHost(value: string | undefined): string {
+  return readDevBindHost("OPENBOT_API_HOST", value, mobileLanEnabled(process.env)) ?? "127.0.0.1";
 }

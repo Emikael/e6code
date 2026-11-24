@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertDevBinds } from "@openbot/contracts/dev-bind-hosts";
 import {
   developmentChildEnvironment,
   developmentSettingsForService,
@@ -39,12 +40,15 @@ async function main(): Promise<void> {
       ...extra,
     ];
   }
+  const childEnvironment =
+    mode === "api" || mode === "remote"
+      ? developmentChildEnvironment({ ...developmentSettingsForService(environment, mode), ...process.env }, mode)
+      : environment;
+  // The standalone api and remote commands answer to the same bind rule as the development runner.
+  if (mode === "api" || mode === "remote") assertDevBinds(childEnvironment);
   const child = spawn(executable, args, {
     cwd,
-    env:
-      mode === "api" || mode === "remote"
-        ? developmentChildEnvironment({ ...developmentSettingsForService(environment, mode), ...process.env }, mode)
-        : environment,
+    env: childEnvironment,
     stdio: "inherit",
   });
   const terminate = () => child.kill("SIGTERM");

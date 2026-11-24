@@ -507,7 +507,9 @@ The development runner listens on `127.0.0.1` only. For a mobile test, start it 
 `OPENBOT_DEV_MOBILE_LAN=1`: it then advertises both Mobile Connect and its Signal service on the
 preferred private LAN interface. Restart the runner after changing networks so newly generated QR
 codes contain the current address. Without that flag, a non-loopback `OPENBOT_API_HOST`,
-`REMOTE_SIGNAL_HOST` or `REMOTE_HEALTH_HOST` stops the start.
+`REMOTE_SIGNAL_HOST` or `REMOTE_HEALTH_HOST` stops the start, also for the standalone `api` and `remote` commands and the
+Auth API dev server; they all accept `127.0.0.1` and `::1`, and `0.0.0.0` with the flag. `remote/compose.dev.yaml` publishes its
+host ports on `127.0.0.1`; set `OPENBOT_DEV_BIND_HOST=0.0.0.0` to open them.
 
 Production mobile analytics setup and required OpenPanel credentials are documented in
 [OpenBot Mobile](apps/mobile/README.md#openpanel-product-analytics).

@@ -184,10 +184,12 @@ function previousTag(ageDays?: number): string {
   return `v${newest}`;
 }
 
+// The name of a download of a historical release. Those releases ship file names with the old product name; a build of
+// this repository is named E6-Code-2-.
 function artifactName(version: string): string {
-  if (target === "macos") return `E6-Code-2-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;
-  if (target === "windows") return `E6-Code-2-${version}-x64.exe`;
-  return `E6-Code-2-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;
+  if (target === "macos") return `OpenBot-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;
+  if (target === "windows") return `OpenBot-${version}-x64.exe`;
+  return `OpenBot-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;
 }
 
 async function sha256(path: string): Promise<string> {

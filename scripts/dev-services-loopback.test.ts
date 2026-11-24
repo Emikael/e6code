@@ -43,13 +43,16 @@ describe("the dev services bind to the loopback address", () => {
     expect(environment.REMOTE_SIGNAL_HOST).toBe("127.0.0.1");
   });
 
-  it.each(["0.0.0.0", "::", "192.168.1.20", "example.test", "*"])("refuses %s from the environment", (value) => {
-    for (const name of BIND_VARIABLES) {
-      expect(() => configure(["api", "remote", "app"], { [name]: value }), `${name}=${value}`).toThrow(
-        /OPENBOT_DEV_MOBILE_LAN/u,
-      );
-    }
-  });
+  it.each(["0.0.0.0", "::", "192.168.1.20", "example.test", "*", "localhost", "127.1.2.3", " 127.0.0.1"])(
+    "refuses %s from the environment",
+    (value) => {
+      for (const name of BIND_VARIABLES) {
+        expect(() => configure(["api", "remote", "app"], { [name]: value }), `${name}=${value}`).toThrow(
+          /OPENBOT_DEV_MOBILE_LAN/u,
+        );
+      }
+    },
+  );
 
   it("treats an empty or blank value as unset, never as all interfaces", () => {
     const environment = configure(["api", "remote", "app"], {
@@ -60,7 +63,7 @@ describe("the dev services bind to the loopback address", () => {
     for (const name of BIND_VARIABLES) expect(environment[name], name).toBe("127.0.0.1");
   });
 
-  it.each(["127.0.0.1", "127.1.2.3", "localhost", "::1"])("accepts the loopback value %s", (value) => {
+  it.each(["127.0.0.1", "::1"])("accepts the loopback value %s", (value) => {
     const environment = configure(["api", "remote", "app"], { OPENBOT_API_HOST: value, REMOTE_SIGNAL_HOST: value });
     expect(environment.OPENBOT_API_HOST).toBe(value);
     expect(environment.REMOTE_SIGNAL_HOST).toBe(value);
@@ -101,13 +104,14 @@ describe("the remote API binds to the loopback address unless told otherwise", (
   };
 
   it("by default, and for an empty value", () => {
-    expect(readRemoteApiConfig(base).host).toBe("127.0.0.1");
-    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "" }).host).toBe("127.0.0.1");
-    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "  " }).host).toBe("127.0.0.1");
+    const outside = { inContainer: false };
+    expect(readRemoteApiConfig(base, outside).host).toBe("127.0.0.1");
+    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "" }, outside).host).toBe("127.0.0.1");
+    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "  " }, outside).host).toBe("127.0.0.1");
   });
 
-  it("keeps an explicit address, as the container files set one", () => {
-    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "0.0.0.0" }).host).toBe("0.0.0.0");
+  it("keeps an explicit address inside a container, as the container files set one", () => {
+    expect(readRemoteApiConfig({ ...base, REMOTE_SIGNAL_HOST: "0.0.0.0" }, { inContainer: true }).host).toBe("0.0.0.0");
   });
 
   it("has no all-interfaces default in the source", () => {

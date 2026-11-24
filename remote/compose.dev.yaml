@@ -28,7 +28,7 @@ services:
       TURN_SHARED_SECRET: ${TURN_SHARED_SECRET:?TURN_SHARED_SECRET is required}
       TURN_HOST: 127.0.0.1
     ports:
-      - "8081:8081/tcp"
+      - "${OPENBOT_DEV_BIND_HOST:-127.0.0.1}:8081:8081/tcp"
 
   coturn:
     build:
@@ -41,6 +41,6 @@ services:
       TURN_MIN_PORT: 49152
       TURN_MAX_PORT: 49252
     ports:
-      - "3478:3478/udp"
-      - "3478:3478/tcp"
-      - "49152-49252:49152-49252/udp"
+      - "${OPENBOT_DEV_BIND_HOST:-127.0.0.1}:3478:3478/udp"
+      - "${OPENBOT_DEV_BIND_HOST:-127.0.0.1}:3478:3478/tcp"
+      - "${OPENBOT_DEV_BIND_HOST:-127.0.0.1}:49152-49252:49152-49252/udp"

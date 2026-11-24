@@ -26,19 +26,53 @@ const RELEASE_WORKFLOWS = [
   ".github/workflows/release-upgrade-history.yml",
 ];
 
+// The upgrade tests download installers of historical releases (v0.52.1, v0.53.0, ...), which ship OpenBot- file
+// names. These exact lines name those downloads and nothing else may keep the old name. A new artifact is E6-Code-2-.
+// That these tests download from the old repository at all is filed to T13 (turn them off in CI).
+const LEGACY_FIXTURE_LINES: Readonly<Record<string, readonly string[]>> = {
+  "scripts/release-upgrade-e2e.ts": [
+    'if (target === "macos") return `OpenBot-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;',
+    'if (target === "windows") return `OpenBot-${version}-x64.exe`;',
+    'return `OpenBot-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;',
+  ],
+  ".github/workflows/windows-installer-e2e.yml": [
+    'gh release download "v$EARLIER_VERSION" -R "$GITHUB_REPOSITORY" -p "OpenBot-$EARLIER_VERSION-x64.exe" -D .openbot-build/installers',
+    'gh release download "v$APP_VERSION" -R "$GITHUB_REPOSITORY" -p "OpenBot-$APP_VERSION-x64.exe" -D .openbot-build/installers',
+    "7z x -y -o.openbot-build/released \".openbot-build/installers/OpenBot-$APP_VERSION-x64.exe\" '$PLUGINSDIR/app-64.7z'",
+    'bun scripts/windows-home-install-update-e2e.ts ".openbot-build/installers/OpenBot-$EARLIER_VERSION-x64.exe" "$installer"',
+  ],
+};
+
 describe("release file names", () => {
   for (const file of NAMED_FILES) {
-    it(`${file} names no OpenBot- artifact`, () => {
-      expect(read(file)).not.toMatch(/OpenBot-/u);
+    it(`${file} names no OpenBot- artifact, except the listed downloads of historical releases`, () => {
+      const allowed = LEGACY_FIXTURE_LINES[file] ?? [];
+      const legacy = read(file)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => /OpenBot-/u.test(line));
+      expect(legacy.filter((line) => !allowed.includes(line))).toEqual([]);
+      for (const line of allowed) expect(read(file), line).toContain(line);
     });
   }
 
   it("the release scripts name the files that electron-builder writes", () => {
     const builder = read("electron-builder.yml");
     expect(builder).toMatch(/^artifactName: E6-Code-2-\$\{version\}-\$\{arch\}\.\$\{ext\}$/mu);
-    for (const file of ["scripts/nix-sources.ts", "scripts/release-upgrade-e2e.ts", "scripts/install-server.sh"]) {
+    for (const file of ["scripts/nix-sources.ts", "scripts/install-server.sh"]) {
       expect(read(file), file).toContain("E6-Code-2-");
     }
+    expect(read(".github/workflows/windows-installer-e2e.yml")).toContain("E6-Code-2-*-x64.exe");
+  });
+});
+
+describe("the Windows executable that CI checks", () => {
+  it("is the one electron-builder builds and the verifier reads, in every workflow", () => {
+    expect(read("scripts/verify-windows-package.ts")).toContain('"E6 Code 2.exe"');
+    for (const file of RELEASE_WORKFLOWS) {
+      expect(read(file), file).not.toMatch(/OpenBot\.exe/u);
+    }
+    expect(read(".github/workflows/release.yml")).toContain("dist/win-unpacked/E6 Code 2.exe");
   });
 });
 

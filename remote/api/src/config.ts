@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { mobileLanEnabled, readDevBindHost } from "@openbot/contracts/dev-bind-hosts";
 import { TELEGRAM_BOT_ID_PATTERN } from "@openbot/contracts/signal-protocol/telegram-route";
 
 export interface RemoteApiConfig {
@@ -129,16 +131,37 @@ function readDiscordBot(
   return { botToken, applicationId: id, messageContent: messageContent !== "false" };
 }
 
-export function readRemoteApiConfig(environment: Record<string, string | undefined> = process.env): RemoteApiConfig {
+function runsInContainer(): boolean {
+  return existsSync("/.dockerenv") || existsSync("/run/.containerenv");
+}
+
+// A service that serves plain HTTP (TLS off, the development setup) outside a container listens where the shared
+// development rule allows: the loopback address, or every interface with OPENBOT_DEV_MOBILE_LAN=1. Inside a container
+// the host port mapping decides who can reach it, and with TLS on (production) the address is the operator's choice.
+function readBindAddress(
+  name: "REMOTE_SIGNAL_HOST" | "REMOTE_HEALTH_HOST",
+  environment: Record<string, string | undefined>,
+  development: boolean,
+): string {
+  const value = environment[name];
+  if (development) return readDevBindHost(name, value, mobileLanEnabled(environment)) ?? "127.0.0.1";
+  return optional(value) ?? "127.0.0.1";
+}
+
+export function readRemoteApiConfig(
+  environment: Record<string, string | undefined> = process.env,
+  options: { inContainer?: boolean } = {},
+): RemoteApiConfig {
   const tlsDisabled = environment.REMOTE_TLS_DISABLED === "true";
+  const development = tlsDisabled && !(options.inContainer ?? runsInContainer());
   const ticketJwks = optional(environment.REMOTE_TICKET_PUBLIC_KEYS ?? environment.REMOTE_TICKET_PUBLIC_JWKS);
   const ticketJwksUrl = optional(environment.REMOTE_TICKET_JWKS_URL);
   if (!ticketJwks && !ticketJwksUrl)
     throw new Error("REMOTE_TICKET_PUBLIC_KEYS or REMOTE_TICKET_JWKS_URL is required.");
   return {
-    host: optional(environment.REMOTE_SIGNAL_HOST) ?? "127.0.0.1",
+    host: readBindAddress("REMOTE_SIGNAL_HOST", environment, development),
     port: positiveInteger(environment.REMOTE_SIGNAL_PORT, tlsDisabled ? 8081 : 8443),
-    healthHost: environment.REMOTE_HEALTH_HOST ?? "127.0.0.1",
+    healthHost: readBindAddress("REMOTE_HEALTH_HOST", environment, development),
     healthPort: positiveInteger(environment.REMOTE_HEALTH_PORT, 8080),
     tlsCertificatePath: tlsDisabled ? null : required(environment.REMOTE_TLS_CERT_PATH, "REMOTE_TLS_CERT_PATH"),
     tlsPrivateKeyPath: tlsDisabled ? null : required(environment.REMOTE_TLS_KEY_PATH, "REMOTE_TLS_KEY_PATH"),
