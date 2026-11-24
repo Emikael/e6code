@@ -10,6 +10,7 @@ import { createEffect, createMemo, createSignal, flush, onSettled, untrack } fro
 import { actionToast } from "../../action-toast";
 import { FALLBACK_HOST_STATUS } from "../../app-defaults";
 import { useCentralServicesOff } from "../../central-services";
+import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { refreshEndedPlansOnFocus } from "./ServerPlanReminder";
 import {
@@ -34,6 +35,7 @@ function readLocalServerHidden(): boolean {
 const Servers = createSimpleContext({
   name: "Servers",
   init: () => {
+    const platform = usePlatform();
     const centralOff = useCentralServicesOff();
     const [serversLoaded, setServersLoaded] = createSignal(false);
     const [serversLoadFailed, setServersLoadFailed] = createSignal(false);
@@ -247,7 +249,6 @@ const Servers = createSimpleContext({
         .host.getStatus()
         .then(setHostStatus)
         .catch(() => undefined);
-      void refreshHostedServersAvailable();
       let signedInUserId: string | null = null;
       const unsubscribeAuth = serversPort().auth.onEvent((state) => {
         if (state.status !== "signed_in" && state.status !== "signed_out") return;
@@ -273,6 +274,13 @@ const Servers = createSimpleContext({
         stopPlanRefresh();
       };
     });
+
+    createEffect(
+      () => platform.appInfo() !== null,
+      (loaded) => {
+        if (loaded) void refreshHostedServersAvailable();
+      },
+    );
 
     let hostedListRequest = 0;
     async function refreshHostedServersAvailable(): Promise<boolean> {

@@ -161,6 +161,7 @@ export interface PeerInput {
 export type PeerClass =
   | "in the request log"
   | "consistent with a logged host (host-name lookup)"
+  | "consistent with a logged host (same network block)"
   | "main-process request, not matched to an address"
   | "DNS resolver traffic"
   | "gap: Electron peer with no log entry"
@@ -169,6 +170,11 @@ export type PeerClass =
 export interface PeerCrossCheck extends PeerInput {
   classification: PeerClass;
   loggedHosts: string[];
+}
+
+function ipv4Block(address: string): string | null {
+  const match = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/u.exec(address);
+  return match?.[1] ?? null;
 }
 
 function normalizeAddress(address: string): string {
@@ -213,6 +219,21 @@ export function crossCheckPeers(
     const byLookup = [...(hostsByResolvedIp.get(normalizeAddress(peer.host)) ?? [])].sort();
     if (byLookup.length > 0) {
       return { ...peer, classification: "consistent with a logged host (host-name lookup)", loggedHosts: byLookup };
+    }
+    const block = ipv4Block(peer.host);
+    const sameBlock =
+      block === null
+        ? []
+        : [...hostsByResolvedIp]
+            .filter(([address]) => ipv4Block(address) === block)
+            .flatMap(([, hosts]) => [...hosts])
+            .sort();
+    if (sameBlock.length > 0) {
+      return {
+        ...peer,
+        classification: "consistent with a logged host (same network block)",
+        loggedHosts: [...new Set(sameBlock)],
+      };
     }
     if (peer.commands.includes("Electron") && nodeSideRequests) {
       return { ...peer, classification: "main-process request, not matched to an address", loggedHosts: [] };

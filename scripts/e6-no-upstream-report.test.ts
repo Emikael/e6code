@@ -142,6 +142,24 @@ describe("crossCheckPeers", () => {
     expect(result[0]?.loggedHosts).toEqual(["app.example.test"]);
   });
 
+  it("joins a peer to a logged host whose name resolves into the same /24, which CDN pools rotate within", () => {
+    const result = crossCheckPeers(
+      [
+        peer("66.33.60.66", ["Electron Helper"]),
+        peer("66.33.61.66", ["Electron Helper"]),
+        peer("2606:4700::1", ["Electron Helper"]),
+      ],
+      [entry("www.firecrawl.dev", "/")],
+      { "www.firecrawl.dev": ["66.33.60.193", "76.76.21.98", "2606:4700::6810"] },
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "consistent with a logged host (same network block)",
+      "gap: Electron peer with no log entry",
+      "gap: Electron peer with no log entry",
+    ]);
+    expect(result[0]?.loggedHosts).toEqual(["www.firecrawl.dev"]);
+  });
+
   it("never marks a child process peer as logged, even when its address matches a logged host", () => {
     const result = crossCheckPeers([peer("1.1.1.1", ["claude"])], [entry("a.test", "/", { ip: "1.1.1.1" })], {
       "a.test": ["1.1.1.1"],

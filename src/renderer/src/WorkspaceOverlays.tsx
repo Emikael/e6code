@@ -998,6 +998,7 @@ function trackHostedSiteDelete(): (result: HostedSiteDeleteResult) => void {
 }
 
 function AppSettings(props: AccountProps) {
+  const centralOff = useCentralServicesOff();
   const windowPage = useWindowPage();
   const platform = usePlatform();
   const auth = useAuth();
@@ -1094,14 +1095,14 @@ function AppSettings(props: AccountProps) {
         onListAccountSessions={auth.listAccountSessions}
         onRevokeAccountSession={auth.revokeAccountSession}
         onSignOut={platform.landingPreview ? undefined : auth.logoutCentralAccount}
-        billingApi={appPort().billing}
-        referralApi={appPort().referral}
-        licenseApi={appPort().license}
-        creditsApi={appPort().credits}
+        billingApi={centralOff() ? undefined : appPort().billing}
+        referralApi={centralOff() ? undefined : appPort().referral}
+        licenseApi={centralOff() ? undefined : appPort().license}
+        creditsApi={centralOff() ? undefined : appPort().credits}
         onCreditsChange={windowPage.adoptCredits}
         onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
         onContactUs={() => void appPort().openExternal("hosted-server-contact")}
-        hostedServersApi={appPort().hostedServers}
+        hostedServersApi={centralOff() ? undefined : appPort().hostedServers}
         onAddHostedServer={() => {
           setAppSettingsOpen(false);
           setAddServerOpen(true, "settings_billing");
