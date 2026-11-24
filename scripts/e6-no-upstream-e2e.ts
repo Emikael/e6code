@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
+import { INVALID_HOST } from "../src/main/request-host";
 import { REQUEST_LOG_ENV } from "../src/main/request-log-config";
 import {
   bridge,
@@ -126,6 +127,7 @@ async function main(): Promise<void> {
       entries: 0,
       skippedLines: 0,
       droppedEntries: 0,
+      invalidHosts: 0,
       byInitiator: {},
       byVia: {},
       hosts: [],
@@ -147,6 +149,7 @@ async function main(): Promise<void> {
     environment: { overrides: safeOverrides(overrides), freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
     stopError: null,
     collectError: null,
+    redactions: { invalidHostsInText: 0 },
     survivors: { checked: 0, pids: [] },
     limits: [
       "The request log lists the host of what the main process and the app windows ask for through Chromium, fetch, node:http and ws, with the path only for a short list of fixed routes; every other path is left out. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
@@ -209,6 +212,7 @@ async function main(): Promise<void> {
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
       droppedEntries: parsed.droppedEntries,
+      invalidHosts: parsed.invalidHosts,
       byInitiator: count(parsed.entries.map((entry) => entry.initiator)),
       byVia: count(parsed.entries.map((entry) => entry.via)),
       hosts: summarizeHosts(parsed.entries),
@@ -391,7 +395,7 @@ async function main(): Promise<void> {
       step(
         "request-log",
         report.requestLog.headerSeen && report.requestLog.entries > 0,
-        `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines, ${report.requestLog.droppedEntries} entries dropped.`,
+        `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines, ${report.requestLog.droppedEntries} entries dropped, ${report.requestLog.invalidHosts} with an invalid host.`,
       );
       step(
         "lsof",
@@ -430,7 +434,7 @@ async function main(): Promise<void> {
 
 async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<string, string[]>> {
   const names = [...new Set(hosts.map((host) => host.replace(/:\d+$/u, "")))].filter(
-    (name) => name !== "localhost" && !/^[\d.]+$/u.test(name) && !name.includes(":"),
+    (name) => name !== "localhost" && name !== INVALID_HOST && !/^[\d.]+$/u.test(name) && !name.includes(":"),
   );
   const answers = await Promise.all(
     names.map(async (name) => {

@@ -1,4 +1,5 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { INVALID_HOST, safeHost } from "./request-host";
 
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
@@ -56,9 +57,9 @@ export function redactTarget(rawUrl: string): RedactedTarget | null {
     return null;
   }
   if (!LOGGED_PROTOCOLS.has(url.protocol)) return null;
-  const port = DEFAULT_PORTS.has(url.port) ? "" : `:${url.port}`;
-  const path = allowedRoute(url.pathname);
-  return { host: `${url.hostname.toLowerCase()}${port}`, ...(path === undefined ? {} : { path }) };
+  const host = safeHost(rawUrl, url.hostname, DEFAULT_PORTS.has(url.port) ? "" : url.port);
+  const path = host === INVALID_HOST ? undefined : allowedRoute(url.pathname);
+  return { host, ...(path === undefined ? {} : { path }) };
 }
 
 export interface ChromiumRequestDetails {
@@ -111,7 +112,9 @@ export interface NodeRequestParts {
 export function entryFromNode(parts: NodeRequestParts, via: "node-http" | "undici", now: Date): RequestLogEntry | null {
   let target: RedactedTarget | null;
   try {
-    target = redactTarget(new URL(parts.path, parts.origin).href);
+    target = redactTarget(
+      parts.path.startsWith("/") ? `${parts.origin}${parts.path}` : new URL(parts.path, parts.origin).href,
+    );
   } catch {
     return null;
   }

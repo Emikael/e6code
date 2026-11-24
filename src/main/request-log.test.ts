@@ -1,6 +1,7 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { createServer, get } from "node:http";
 import { describe, expect, it } from "vitest";
+import { INVALID_HOST } from "./request-host";
 import {
   type ChromiumRequestDetails,
   classifyInitiator,
@@ -98,6 +99,61 @@ describe("an allowlisted route with a suffix records no path and leaves no trace
       NOW,
     );
     expect(entry).toMatchObject({ host: "host.test", path: "/v2/hosting/servers/" });
+  });
+});
+
+describe("a host with punctuation or look-alike characters is written as a fixed placeholder", () => {
+  const cases: [string, string][] = [
+    ["a semicolon", "https://evil;SENTINELONE.vendor.com/p"],
+    ["a comma", "https://a,SENTINELCOMMA.com/p"],
+    ["a closing bracket", "https://x)SENTINELTWO/p"],
+    ["an opening bracket", "https://x(SENTINELPAREN.vendor.com/p"],
+    ["an encoded semicolon", "https://evil%3BSENTINELTHREE.vendor.com/p"],
+    ["an encoded dot", "https://SENTINELFOUR%2Evendor.com/p"],
+    ["a full-width semicolon", "https://evil\uff1bSENTINELFIVE.vendor.com/p"],
+    ["a Cyrillic look-alike letter", "https://SENTINELSIX\u0435.vendor.com/p"],
+    ["a snowman", "https://SENTINELSEVEN\u2603.vendor.com/p"],
+    ["an underscore", "https://sentinel_eight.vendor.com/p"],
+    ["user info with a bad host", "https://user:SENTINELNINE@evil;h.vendor.com/p"],
+    ["an empty label", "https://a..SENTINELTEN.com/p"],
+    ["a leading dash", "https://-SENTINELELEVEN.vendor.com/p"],
+  ];
+
+  for (const [name, url] of cases) {
+    it(`for ${name}`, () => {
+      const sentinel = /sentinel[a-z]*/iu.exec(url)?.[0] ?? "sentinel";
+      const target = redactTarget(url);
+      expect(target).toEqual({ host: INVALID_HOST });
+      const origin = url.slice(0, url.indexOf("/p"));
+      const entries = [
+        entryFromChromium({ url, method: "GET", webContentsId: 1, statusCode: 200 }, NOW),
+        entryFromNode({ method: "GET", origin, path: "/p?q=1" }, "undici", NOW),
+      ];
+      for (const entry of entries) {
+        expect(entry).not.toBeNull();
+        if (entry === null) continue;
+        const line = formatEntry(entry);
+        expect(entry.host).toBe(INVALID_HOST);
+        expect(entry).not.toHaveProperty("path");
+        expect(line.toLowerCase()).not.toContain(sentinel.toLowerCase());
+        for (const piece of [";", ")", "(", "%3B", "%2E", "\uff1b", "\u0435", "\u2603", "user:"])
+          expect(line).not.toContain(piece);
+      }
+    });
+  }
+
+  it("never writes a path next to the placeholder, even for an allowlisted route", () => {
+    expect(redactTarget("https://evil;x.vendor.com/v1/models")).toEqual({ host: INVALID_HOST });
+  });
+
+  it("keeps the real host of an ordinary, an IP and a punycode address", () => {
+    expect(redactTarget("https://a-b.vendor.com:8443/health/live")).toEqual({
+      host: "a-b.vendor.com:8443",
+      path: "/health/live",
+    });
+    expect(redactTarget("http://127.0.0.1:3101/v1/signal")).toEqual({ host: "127.0.0.1:3101", path: "/v1/signal" });
+    expect(redactTarget("https://[2001:db8::1]:3100/x")).toEqual({ host: "[2001:db8::1]:3100" });
+    expect(redactTarget("https://xn--e1afmkfd.xn--p1ai/x")).toEqual({ host: "xn--e1afmkfd.xn--p1ai" });
   });
 });
 

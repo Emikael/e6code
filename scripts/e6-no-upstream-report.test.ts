@@ -1,5 +1,6 @@
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { describe, expect, it } from "vitest";
+import { INVALID_HOST } from "../src/main/request-host";
 import type { RequestLogEntry } from "../src/main/request-log";
 import {
   countClasses,
@@ -11,6 +12,7 @@ import {
   safeOverrides,
   sanitizeSavedReport,
   sanitizeText,
+  sanitizeUrl,
   serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
@@ -344,6 +346,7 @@ describe("sanitizeSavedReport", () => {
         "outcome",
         "ownership",
         "passed",
+        "redactions",
         "requestLog",
         "runDirectory",
         "runId",
@@ -562,5 +565,83 @@ describe("a malformed host, method or address in requests.jsonl never reaches a 
     );
     expect(parsed.droppedEntries).toBe(0);
     expect(parsed.entries).toHaveLength(3);
+  });
+});
+
+describe("a host with punctuation or look-alike characters becomes a fixed placeholder in the report text", () => {
+  const cases: [string, string][] = [
+    ["a semicolon", "https://evil;SENTINELRA.vendor.com/v1/models"],
+    ["a comma", "https://a,SENTINELRB.com/p"],
+    ["a closing bracket", "https://x)SENTINELRC/p"],
+    ["an encoded semicolon", "https://evil%3BSENTINELRD.vendor.com/p"],
+    ["an encoded dot", "https://SENTINELRE%2Evendor.com/p"],
+    ["a full-width semicolon", "https://evil\uff1bSENTINELRF.vendor.com/p"],
+    ["a Cyrillic look-alike letter", "https://SENTINELRG\u0435.vendor.com/p"],
+    ["a snowman", "https://SENTINELRH\u2603.vendor.com/p"],
+    ["an underscore", "https://sentinel_ri.vendor.com/p"],
+    ["user info with a bad host", "https://user:SENTINELRJ@evil;h.vendor.com/p"],
+    ["a JSON-escaped URL", String.raw`https:\/\/evil;SENTINELRK.vendor.com\/p`],
+  ];
+
+  for (const [name, url] of cases) {
+    it(`for ${name}`, () => {
+      const out = sanitizeText(`GET ${url} failed`, HOME);
+      expect(out).toBe(`GET https://${INVALID_HOST} failed`);
+      expect(out.toLowerCase()).not.toContain("sentinel");
+      const tally = { invalidHosts: 0 };
+      expect(sanitizeUrl(url, tally)).toBe(`https://${INVALID_HOST}`);
+      expect(tally.invalidHosts).toBe(1);
+    });
+  }
+
+  it("keeps a valid host, an address and a punycode name, and counts none of them", () => {
+    const tally = { invalidHosts: 0 };
+    expect(sanitizeUrl("https://a-b.vendor.com:8443/v1/models?x=1", tally)).toBe(
+      "https://a-b.vendor.com:8443/v1/models",
+    );
+    expect(sanitizeUrl("http://127.0.0.1:3101/v1/signal", tally)).toBe("http://127.0.0.1:3101/v1/signal");
+    expect(sanitizeUrl("https://[2001:db8::1]:3100/x", tally)).toBe("https://[2001:db8::1]:3100");
+    expect(sanitizeUrl("https://xn--e1afmkfd.xn--p1ai/x", tally)).toBe("https://xn--e1afmkfd.xn--p1ai");
+    expect(tally.invalidHosts).toBe(0);
+  });
+
+  it("keeps every sentinel out of a live and a saved report and counts the replaced hosts", () => {
+    const text = cases.map(([, url]) => url).join(" | ");
+    const saved: DynamicRecord = {
+      ...savedReport(),
+      stopError: text,
+      collectError: text,
+      setup: { state: text },
+      limits: [text],
+    };
+    const clean = sanitizeSavedReport(saved, HOME);
+    const output = serializeReport(clean, HOME);
+    expect(output.toLowerCase()).not.toContain("sentinel");
+    for (const piece of ["evil;", "%3B", "%2E", "\uff1b", "\u0435", "\u2603", "user:"])
+      expect(output).not.toContain(piece);
+    expect(clean.redactions.invalidHostsInText).toBeGreaterThanOrEqual(cases.length * 4);
+    expect(JSON.parse(output).redactions.invalidHostsInText).toBe(clean.redactions.invalidHostsInText);
+    const live: RunReport = { ...clean, stopError: text };
+    expect(serializeReport(live, HOME).toLowerCase()).not.toContain("sentinel");
+  });
+});
+
+describe("a request-log entry with an invalid host", () => {
+  it("is dropped when the host text is not the placeholder, and kept and counted when it is", () => {
+    const text = [
+      JSON.stringify(entry("evil;SENTINELRL.vendor.com", "/v1/models")),
+      JSON.stringify(entry("Upper.vendor.com", "/v1/models")),
+      JSON.stringify(entry("x)SENTINELRM", "/v1/models")),
+      JSON.stringify(entry(INVALID_HOST, "/v1/models")),
+      JSON.stringify(entry(INVALID_HOST, "/track")),
+      JSON.stringify(entry("good.vendor.com", "/v1/models")),
+    ].join("\n");
+    const parsed = parseRequestLog(text);
+    expect(parsed.entries.map((item) => item.host)).toEqual([INVALID_HOST, INVALID_HOST, "good.vendor.com"]);
+    expect(parsed.droppedEntries).toBe(3);
+    expect(parsed.invalidHosts).toBe(2);
+    const next = reanalyze(sanitizeSavedReport(savedReport(), HOME), text);
+    expect(next.requestLog).toMatchObject({ droppedEntries: 3, invalidHosts: 2 });
+    expect(serializeReport(next, HOME).toLowerCase()).not.toContain("sentinel");
   });
 });

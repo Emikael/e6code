@@ -33,6 +33,10 @@ describe("hostKeysOf", () => {
     }
   });
 
+  it("skips a name that is not a valid host, such as an empty label", () => {
+    expect(hostKeysOf("https://a..vendor-x.com/p https://ok.vendor-x.com/p")).toEqual(["ok.vendor-x.com"]);
+  });
+
   it("lists a nightly-labs path apart from the same host without it", () => {
     expect(hostKeysOf("https://github.com/nightly-labs/openbot/issues")).toEqual(["github.com/nightly-labs"]);
     expect(hostKeysOf("https://github.com/openai/codex")).toEqual(["github.com"]);

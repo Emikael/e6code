@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isValidHostname } from "../src/main/request-host";
 import { type Decision, GROUPS, type Surface } from "./e6-upstream-scan";
 
 export type HostClass =
@@ -139,7 +140,14 @@ export function hostKeysOf(rawLine: string, options: { literals?: boolean } = {}
   for (const match of line.matchAll(URL_PATTERN)) {
     const host = (match[1] ?? "").toLowerCase();
     const path = match[2] ?? "";
-    if (host === "" || PLACEHOLDER_HOST.test(host) || /^[\d.]+$/u.test(host) || !host.includes(".")) continue;
+    if (
+      host === "" ||
+      PLACEHOLDER_HOST.test(host) ||
+      /^[\d.]+$/u.test(host) ||
+      !host.includes(".") ||
+      !isValidHostname(host)
+    )
+      continue;
     keys.add(/nightly-labs/u.test(path) ? `${host}/nightly-labs` : host);
   }
   for (const match of line.matchAll(BARE_OPENBOT)) keys.add((match[1] ?? "").toLowerCase());

@@ -1,5 +1,5 @@
-import { isIP } from "node:net";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { INVALID_HOST, isValidAddress, isValidHost } from "../src/main/request-host";
 import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
 import type { OpenFileHit } from "./e6-isolation-sampler";
 import { redactDiagnostic } from "./e6-isolation-verdicts";
@@ -12,20 +12,19 @@ export interface ParsedRequestLog {
   entries: RequestLogEntry[];
   skippedLines: number;
   droppedEntries: number;
+  invalidHosts: number;
 }
 
-const LOGGED_HOST =
-  /^(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\[[0-9a-f:]{2,45}\])(?::\d{1,5})?$/u;
 const LOGGED_METHOD = /^[A-Z]{3,10}$/u;
 const LOGGED_ERROR = /^(?:net::[A-Z0-9_]{1,60}|error)$/u;
 const LOGGED_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 
 export function isLoggedHost(value: string): boolean {
-  return value.length <= 260 && LOGGED_HOST.test(value);
+  return value === INVALID_HOST || isValidHost(value);
 }
 
 export function isLoggedAddress(value: string): boolean {
-  return value.length <= 45 && isIP(value.replace(/^\[|\]$/gu, "")) !== 0;
+  return isValidAddress(value);
 }
 
 function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; valid: boolean } {
@@ -79,6 +78,7 @@ export function parseRequestLog(text: string): ParsedRequestLog {
   let header: ParsedRequestLog["header"] = null;
   let skippedLines = 0;
   let droppedEntries = 0;
+  let invalidHosts = 0;
   for (const line of text.split("\n")) {
     if (line.trim() === "") continue;
     let value: unknown;
@@ -101,9 +101,12 @@ export function parseRequestLog(text: string): ParsedRequestLog {
     const parsed = entryFields(value);
     if (!parsed.valid) skippedLines += 1;
     else if (parsed.entry === null) droppedEntries += 1;
-    else entries.push(parsed.entry);
+    else {
+      entries.push(parsed.entry);
+      if (parsed.entry.host === INVALID_HOST) invalidHosts += 1;
+    }
   }
-  return { header, entries, skippedLines, droppedEntries };
+  return { header, entries, skippedLines, droppedEntries, invalidHosts };
 }
 
 export interface HostSummary {
@@ -295,6 +298,7 @@ export interface RunReport {
     entries: number;
     skippedLines: number;
     droppedEntries: number;
+    invalidHosts: number;
     byInitiator: Record<string, number>;
     byVia: Record<string, number>;
     hosts: HostSummary[];
@@ -318,26 +322,36 @@ export interface RunReport {
   collectError: string | null;
   survivors: { checked: number; pids: number[] };
   limits: string[];
+  redactions: { invalidHostsInText: number };
 }
 
 const URL_IN_TEXT = /(?:https?|wss?):(?:\\?\/){2}[^\s"'`<>]+/giu;
 const ENCODED_URL_IN_TEXT = /(?:https?|wss?)%3A%2F%2F[^\s"'`<>]*/giu;
 
-export function sanitizeUrl(url: string): string {
-  let parsed: URL;
+export interface RedactionTally {
+  invalidHosts: number;
+}
+
+export function sanitizeUrl(url: string, tally?: RedactionTally): string {
+  const cleaned = url.replace(/\\\//gu, "/");
+  let protocol: string;
   try {
-    parsed = new URL(url.replace(/\\\//gu, "/"));
+    protocol = new URL(cleaned).protocol;
   } catch {
     return "[url]";
   }
-  const target = redactTarget(parsed.href);
+  const target = redactTarget(cleaned);
   if (target === null) return "[url]";
-  return `${parsed.protocol}//${target.host}${target.path ?? ""}`;
+  if (target.host === INVALID_HOST) {
+    if (tally !== undefined) tally.invalidHosts += 1;
+    return `${protocol}//${INVALID_HOST}`;
+  }
+  return `${protocol}//${target.host}${target.path ?? ""}`;
 }
 
-export function sanitizeText(value: string, home: string, limit = 400): string {
+export function sanitizeText(value: string, home: string, limit = 400, tally?: RedactionTally): string {
   return redactDiagnostic(
-    value.replace(URL_IN_TEXT, (match) => sanitizeUrl(match)).replace(ENCODED_URL_IN_TEXT, "[url]"),
+    value.replace(URL_IN_TEXT, (match) => sanitizeUrl(match, tally)).replace(ENCODED_URL_IN_TEXT, "[url]"),
     home,
     limit,
   );
@@ -361,11 +375,19 @@ export function safeOverrides(overrides: Readonly<Record<string, string>>): Reco
 }
 
 export function serializeReport(report: RunReport, home: string): string {
-  return `${JSON.stringify(report, (_key, value: unknown) => (typeof value === "string" ? sanitizeText(value, home) : value), 2)}\n`;
+  const tally = { invalidHosts: 0 };
+  JSON.stringify(report, (_key, value: unknown) =>
+    typeof value === "string" ? sanitizeText(value, home, 400, tally) : value,
+  );
+  const fresh = { invalidHosts: 0 };
+  return `${JSON.stringify(
+    { ...report, redactions: { invalidHostsInText: report.redactions.invalidHostsInText + tally.invalidHosts } },
+    (_key, value: unknown) => (typeof value === "string" ? sanitizeText(value, home, 400, fresh) : value),
+    2,
+  )}\n`;
 }
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
-const HOST_NAME = /^(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:]+\])(?::\d{1,5})?$/iu;
 const ADDRESS = /^[0-9a-f:.]{2,45}$/iu;
 const STEP_NAME = /^[a-z][a-z0-9-]{0,39}$/u;
 const METHOD = /^[A-Z]{3,10}$/u;
@@ -399,19 +421,21 @@ function readOutcome(value: unknown): RunReport["outcome"] {
   return value === "passed" || value === "interrupted" ? value : "failed";
 }
 
-function counts(value: unknown, home: string): Record<string, number> {
+function counts(value: unknown, home: string, tally: RedactionTally): Record<string, number> {
   return Object.fromEntries(
     Object.entries(rawObject(value)).flatMap(([key, amount]) =>
-      typeof amount === "number" && Number.isFinite(amount) ? [[sanitizeText(key, home, 80), amount]] : [],
+      typeof amount === "number" && Number.isFinite(amount) ? [[sanitizeText(key, home, 80, tally), amount]] : [],
     ),
   );
 }
 
 export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
   const input = rawObject(raw);
+  const tally: RedactionTally = { invalidHosts: count(rawObject(input.redactions).invalidHostsInText) };
   const text = (value: unknown, limit = 400): string =>
-    typeof value === "string" ? sanitizeText(value, home, limit) : "";
-  const textOrNull = (value: unknown): string | null => (typeof value === "string" ? sanitizeText(value, home) : null);
+    typeof value === "string" ? sanitizeText(value, home, limit, tally) : "";
+  const textOrNull = (value: unknown): string | null =>
+    typeof value === "string" ? sanitizeText(value, home, 400, tally) : null;
   const ownership = rawObject(input.ownership);
   const requestLog = rawObject(input.requestLog);
   const lsof = rawObject(input.lsof);
@@ -463,11 +487,12 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
       entries: count(requestLog.entries),
       skippedLines: count(requestLog.skippedLines),
       droppedEntries: count(requestLog.droppedEntries),
-      byInitiator: counts(requestLog.byInitiator, home),
-      byVia: counts(requestLog.byVia, home),
+      invalidHosts: count(requestLog.invalidHosts),
+      byInitiator: counts(requestLog.byInitiator, home, tally),
+      byVia: counts(requestLog.byVia, home, tally),
       hosts: rawArray(requestLog.hosts).flatMap((value): HostSummary[] => {
         const item = rawObject(value);
-        if (typeof item.host !== "string" || !HOST_NAME.test(item.host)) return [];
+        if (typeof item.host !== "string" || !isLoggedHost(item.host)) return [];
         const strings = (list: unknown, accept: (entry: string) => boolean) =>
           rawArray(list).flatMap((entry) => (typeof entry === "string" && accept(entry) ? [entry] : []));
         return [
@@ -502,13 +527,13 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
             commands: rawArray(item.commands).flatMap((command) =>
               typeof command === "string" ? [text(command, 80)] : [],
             ),
-            name: typeof item.name === "string" && HOST_NAME.test(item.name) ? item.name : null,
+            name: typeof item.name === "string" && isValidHost(item.name) ? item.name : null,
             classification: "child process, not in the log by design",
             loggedHosts: [],
           },
         ];
       }),
-      peerClasses: counts(lsof.peerClasses, home),
+      peerClasses: counts(lsof.peerClasses, home, tally),
       electronGaps: rawArray(lsof.electronGaps).flatMap((entry) =>
         typeof entry === "string" ? [text(entry, 120)] : [],
       ),
@@ -557,6 +582,7 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
     limits: rawArray(input.limits)
       .flatMap((entry) => (typeof entry === "string" ? [text(entry, 600)] : []))
       .slice(0, 20),
+    redactions: { invalidHostsInText: tally.invalidHosts },
   };
 }
 
@@ -572,6 +598,7 @@ export function reanalyze(report: RunReport, logText: string, resolved: Resolved
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
       droppedEntries: parsed.droppedEntries,
+      invalidHosts: parsed.invalidHosts,
       byInitiator: countBy(parsed.entries.map((entry) => entry.initiator)),
       byVia: countBy(parsed.entries.map((entry) => entry.via)),
       hosts: summarizeHosts(parsed.entries),
