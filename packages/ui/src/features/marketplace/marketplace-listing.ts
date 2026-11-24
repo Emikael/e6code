@@ -111,6 +111,7 @@ export function createMarketplaceListing<T extends CatalogItem>(options: {
   category: () => SkillCategory | null;
   sort?: (() => MarketplaceSkillSort) | undefined;
   verified?: (() => boolean | undefined) | undefined;
+  enabled?: (() => boolean) | undefined;
 }): MarketplaceListing<T> {
   const filter = (): ListingFilter => ({
     category: options.category(),
@@ -183,10 +184,11 @@ export function createMarketplaceListing<T extends CatalogItem>(options: {
   }
 
   createEffect(
-    () => [filter(), options.query()] as const,
-    ([current, query], previous) => {
+    () => [filter(), options.query(), options.enabled?.() ?? true] as const,
+    ([current, query, enabled], previous) => {
       clearTimeout(timer);
-      if (previous && sameFilter(previous[0], current)) {
+      if (!enabled) return;
+      if (previous?.[2] === true && sameFilter(previous[0], current)) {
         if (previous[1] === query) return;
         requestVersion++;
         setState((s) => {

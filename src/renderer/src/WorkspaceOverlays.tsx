@@ -109,8 +109,8 @@ export function WorkspaceOverlays(props: AccountProps) {
   });
   return (
     <>
-      <SharedAgentInstall />
       <Show when={!centralOff()}>
+        <SharedAgentInstall />
         <JoinServer account={props.account} />
         <AddServer />
       </Show>

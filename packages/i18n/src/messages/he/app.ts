@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "OpenBot נטען",
+  "app.link.unavailable.title": "הקישור הזה אינו זמין בגרסה הזו",
+  "app.link.unavailable.body":
+    "הגרסה הזו פועלת במחשב הזה בלבד. הזמנות, סוכנים משותפים ופריטי השוק דורשים את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם.",
   "app.leftPanel.resize": "שינוי גודל סרגל הצד השמאלי",
   "app.host.thisMac": "ה-Mac הזה",
   "app.host.thisComputer": "המחשב הזה",

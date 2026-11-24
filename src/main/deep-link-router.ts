@@ -12,6 +12,28 @@ export type DeepLink =
   | { kind: "slack-workspace"; nonce: string; grant: string }
   | { kind: "discord-guild"; nonce: string; grant: string };
 
+export type DeepLinkRoute = "renderer" | "mcp-auth" | "messaging" | "unavailable";
+
+/**
+ * Invites, shared agents and agent or skill listings need OpenBot's online services. A build without them answers
+ * those links with "not available" and does not store or forward them. The MCP OAuth callback and plugin links do not.
+ */
+export function deepLinkRoute(link: DeepLink, centralServicesAvailable: boolean): DeepLinkRoute {
+  switch (link.kind) {
+    case "mcp-auth":
+      return "mcp-auth";
+    case "slack-workspace":
+    case "discord-guild":
+      return "messaging";
+    case "invite":
+    case "agent-template":
+    case "marketplace":
+      return centralServicesAvailable ? "renderer" : "unavailable";
+    case "plugin":
+      return "renderer";
+  }
+}
+
 export const MCP_OAUTH_REDIRECT_URL = "e6code2://mcp-auth";
 
 const MCP_OAUTH_HOST = "mcp-auth";

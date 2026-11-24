@@ -59,6 +59,7 @@ const loadAgentSettingsPanel = () => import("./AgentSettingsPanel");
 import { type HostFolderPick, HostFolderPicker } from "@openbot/ui/features/conversation/HostFolderPicker";
 import { Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, Loading, lazy, onSettled, Show, untrack } from "solid-js";
+import { useCentralServicesOff } from "../../central-services";
 import {
   agentFolderCalls,
   agentInstructionsCalls,
@@ -238,6 +239,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     replyJump,
   } = useConversationViewScope();
   const { t, errorMessage } = useText();
+  const centralOff = useCentralServicesOff();
   const chatAgentKey = () => (props.agent ? `${props.server?.id ?? "local"}:${props.agent.id}` : null);
   const voiceKey = () => (voiceConversationOpen() && !channel && chatAgentKey()) || null;
   const [voicePill, setVoicePill] = createSignal<{ key: string } | null>(null);
@@ -365,10 +367,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     return remote && remote.serverId === memoryLimitServerId() ? remote.limit : undefined;
   };
   const canPublish = () =>
-    props.runtime
+    !centralOff() &&
+    (props.runtime
       ? props.runtime.admin !== undefined && serverCanAdminister(props.server, "agent-publish-v1")
       : props.server?.kind === "local" ||
-        (props.server?.kind === "remote" && serverCanAdminister(props.server, "agent-publish-v1"));
+        (props.server?.kind === "remote" && serverCanAdminister(props.server, "agent-publish-v1")));
   const browserProfileServerId = createMemo(() =>
     props.server && serverSupportsCapability(props.server, BROWSER_PROFILES_CAPABILITY) ? props.server.id : undefined,
   );

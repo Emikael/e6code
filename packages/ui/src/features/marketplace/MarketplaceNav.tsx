@@ -4,13 +4,7 @@ import { Dynamic } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import type { BrowseLists } from "./MarketplaceBrowse";
 import { AppMark } from "./MarketplaceParts";
-import {
-  MARKETPLACE_TAB_LABEL,
-  MARKETPLACE_TABS,
-  type MarketplaceScope,
-  type MarketplaceTab,
-  ownedApps,
-} from "./marketplace-view";
+import { MARKETPLACE_TAB_LABEL, type MarketplaceScope, type MarketplaceTab, ownedApps } from "./marketplace-view";
 
 const TAB_ICON = { apps: Blocks, agents: Bot, skills: BookOpen } as const;
 
@@ -37,7 +31,7 @@ export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLi
       </h2>
       <nav aria-label={t("marketplace.kinds")}>
         <ul class="settings-modal-nav marketplace-nav-list">
-          <For each={MARKETPLACE_TABS}>
+          <For each={nav().tabs()}>
             {(tab) => (
               <li>
                 <Button

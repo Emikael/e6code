@@ -2,6 +2,9 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("app", {
   "app.loading": "Loading OpenBot",
+  "app.link.unavailable.title": "This link is not available in this build",
+  "app.link.unavailable.body":
+    "This build works on this computer only. Invitations, shared agents and marketplace listings need OpenBot’s online services, which it does not use.",
   "app.leftPanel.resize": "Resize left sidebar",
   "app.host.thisMac": "This Mac",
   "app.host.thisComputer": "This computer",

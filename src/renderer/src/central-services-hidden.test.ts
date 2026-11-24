@@ -49,4 +49,13 @@ describe("entries that are hidden while central services are off", () => {
   it("the people entry of the command palette", () => {
     expect(read("global-search-sources.ts")).toMatch(/\.\.\.\(centralServicesOff\(platform\.appInfo\(\)\)\s+\? \[\]/u);
   });
+
+  it("agent publish and sharing, and the shared-agent install overlay (source guard, supporting evidence)", () => {
+    expect(read("features/conversation/ConversationPanels.tsx")).toMatch(
+      /const canPublish = \(\) =>\s+!centralOff\(\) &&/u,
+    );
+    const overlays = read("WorkspaceOverlays.tsx");
+    const body = overlays.slice(overlays.indexOf("export function WorkspaceOverlays"));
+    expect(body).toMatch(/<Show when=\{!centralOff\(\)\}>\s+<SharedAgentInstall \/>/u);
+  });
 });

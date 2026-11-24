@@ -34,6 +34,7 @@ export function createMovingNavigation(base: MarketplaceNavigation): Marketplace
     get state() {
       return base.state;
     },
+    tabs: base.tabs,
     go: (view) => moveView("forward", () => base.go(view), shareGroup(top(), view)),
     back: () => moveView("back", () => base.back(), shareGroup(top(), base.state.stack.at(-2))),
     backTo: (index) =>

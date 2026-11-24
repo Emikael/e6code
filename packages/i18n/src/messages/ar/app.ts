@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "جارٍ تحميل OpenBot",
+  "app.link.unavailable.title": "هذا الرابط غير متاح في هذا الإصدار",
+  "app.link.unavailable.body":
+    "يعمل هذا الإصدار على هذا الحاسوب فقط. تحتاج الدعوات والوكلاء المشتركون وقوائم المتجر إلى خدمات OpenBot عبر الإنترنت، وهذا الإصدار لا يستخدمها.",
   "app.leftPanel.resize": "تغيير حجم الشريط الجانبي الأيسر",
   "app.host.thisMac": "جهاز Mac هذا",
   "app.host.thisComputer": "هذا الحاسوب",

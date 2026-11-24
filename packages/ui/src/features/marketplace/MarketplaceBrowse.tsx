@@ -9,13 +9,7 @@ import { MissingNotice } from "./MarketplaceParts";
 import { GroupHead, MarketplaceSearch, SkillLibrary } from "./MarketplaceSkills";
 import { CATEGORY_LABELS } from "./marketplace-listing";
 import type { MarketplaceApp } from "./marketplace-model";
-import {
-  appCategories,
-  MARKETPLACE_TABS,
-  type MarketplaceScope,
-  type MarketplaceTab,
-  matchesApp,
-} from "./marketplace-view";
+import { appCategories, type MarketplaceScope, type MarketplaceTab, matchesApp } from "./marketplace-view";
 
 const APP_GROUP_LIMIT = 6;
 
@@ -47,7 +41,10 @@ function NoMatch(props: {
   const { t } = useText();
   const nav = () => props.scope.nav;
   const searching = () => nav().state.query.trim() !== "";
-  const others = () => MARKETPLACE_TABS.filter((tab) => tab !== props.tab && props.counts()[tab] > 0);
+  const others = () =>
+    nav()
+      .tabs()
+      .filter((tab) => tab !== props.tab && props.counts()[tab] > 0);
   return (
     <div class="marketplace-empty">
       <MarketplaceNoMatchPlush />

@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "Загрузка OpenBot",
+  "app.link.unavailable.title": "Эта ссылка недоступна в этой сборке",
+  "app.link.unavailable.body":
+    "Эта сборка работает только на этом компьютере. Приглашениям, общим агентам и записям каталога нужны онлайн-сервисы OpenBot, которые она не использует.",
   "app.leftPanel.resize": "Изменить размер левой боковой панели",
   "app.host.thisMac": "Этот Mac",
   "app.host.thisComputer": "Этот компьютер",

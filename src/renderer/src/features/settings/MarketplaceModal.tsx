@@ -3,12 +3,13 @@ import { ConfirmDialog } from "@openbot/ui";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
 import type { MarketplaceApp } from "@openbot/ui/features/marketplace/marketplace-model";
-import { createMarketplaceNavigation } from "@openbot/ui/features/marketplace/marketplace-view";
+import { createMarketplaceNavigation, marketplaceTabs } from "@openbot/ui/features/marketplace/marketplace-view";
 import { McpConnectDialog } from "@openbot/ui/features/settings/McpConnectDialog";
 import { McpSignInPageDialog, McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
 import { PluginUninstallDialog } from "@openbot/ui/features/settings/PluginUninstallDialog";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { useCentralServicesOff } from "../../central-services";
 import { McpServerControls } from "../servers/McpServerControls";
 import { McpServerForm } from "../servers/McpServerForm";
 import {
@@ -27,7 +28,8 @@ export interface MarketplaceModalProps extends MarketplaceControllerProps {
 
 export function MarketplaceModal(props: MarketplaceModalProps) {
   const { t } = useText();
-  const nav = createMarketplaceNavigation();
+  const centralOff = useCentralServicesOff();
+  const nav = createMarketplaceNavigation(() => marketplaceTabs(centralOff()));
   const controller = createMarketplaceController(props, (tools) => ({
     form: (form) => <McpServerForm tools={tools} id={form.id} onClose={form.onClose} />,
     controls: (controls) => <McpServerControls tools={tools} id={controls.id} />,
@@ -78,6 +80,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
       const request = listingRequest;
       nav.reset();
       untrack(() => props.onInitialListingConsumed)?.();
+      if (untrack(centralOff)) return;
       void controller.readListing(link).then((listing) => {
         if (request !== listingRequest) return;
         if (listing?.kind === "agent")

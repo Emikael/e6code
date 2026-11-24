@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "OpenBot laden",
+  "app.link.unavailable.title": "Deze link is niet beschikbaar in deze versie",
+  "app.link.unavailable.body":
+    "Deze versie werkt alleen op deze computer. Uitnodigingen, gedeelde agents en marktplaatsvermeldingen hebben de onlinediensten van OpenBot nodig, die deze versie niet gebruikt.",
   "app.leftPanel.resize": "Grootte van linkerzijbalk wijzigen",
   "app.host.thisMac": "Deze Mac",
   "app.host.thisComputer": "Deze computer",

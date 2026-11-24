@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "OpenBot 불러오는 중",
+  "app.link.unavailable.title": "이 링크는 이 빌드에서 사용할 수 없습니다",
+  "app.link.unavailable.body":
+    "이 빌드는 이 컴퓨터에서만 작동합니다. 초대, 공유된 에이전트, 마켓플레이스 항목에는 OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다.",
   "app.leftPanel.resize": "왼쪽 사이드바 크기 조절",
   "app.host.thisMac": "이 Mac",
   "app.host.thisComputer": "이 컴퓨터",

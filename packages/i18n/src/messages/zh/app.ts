@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "正在加载 OpenBot",
+  "app.link.unavailable.title": "此版本不支持这个链接",
+  "app.link.unavailable.body":
+    "此版本只在这台电脑上运行。邀请、共享的智能体和市场条目需要 OpenBot 的在线服务，而此版本不使用这些服务。",
   "app.leftPanel.resize": "调整左侧栏宽度",
   "app.host.thisMac": "这台 Mac",
   "app.host.thisComputer": "这台电脑",

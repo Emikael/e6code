@@ -54,7 +54,7 @@ import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
 import { guardConsoleOutput } from "./console-output";
-import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
+import { type DeepLink, deepLinkRoute, findDeepLink, parseDeepLink } from "./deep-link-router";
 import { requestNotificationPermission, showRetainedNotification } from "./desktop-notifications";
 import {
   developmentUserDataName,
@@ -1321,7 +1321,27 @@ function forwardCentralAuth(state: CentralAuthState): void {
   sendToRenderer(window, IPC_ENDPOINTS.auth.event, state);
 }
 
+function announceLinkUnavailable(): void {
+  void app.whenReady().then(() => {
+    const translate = services?.language.translate ?? translateFor(resolveLocale("system", app.getLocale()));
+    const window = windowHolder.current;
+    const options = {
+      type: "info" as const,
+      message: translate("app.link.unavailable.title"),
+      detail: translate("app.link.unavailable.body"),
+    };
+    void (
+      window && !window.isDestroyed() ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options)
+    ).catch(() => undefined);
+  });
+}
+
 function acceptDeepLink(link: DeepLink): void {
+  const route = deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE);
+  if (route === "unavailable") {
+    announceLinkUnavailable();
+    return;
+  }
   if (link.kind === "mcp-auth") {
     receiveMcpAuthorizationCode(link.state, link.code);
     return;
@@ -1368,9 +1388,13 @@ function isDeepLinkKind<Kind extends RendererDeepLink["kind"]>(
 }
 
 function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
-  return link && link.kind !== "mcp-auth" && link.kind !== "slack-workspace" && link.kind !== "discord-guild"
-    ? link
-    : null;
+  if (!link || link.kind === "mcp-auth" || link.kind === "slack-workspace" || link.kind === "discord-guild")
+    return null;
+  if (deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE) === "unavailable") {
+    announceLinkUnavailable();
+    return null;
+  }
+  return link;
 }
 
 function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspace" | "discord-guild" }>): void {

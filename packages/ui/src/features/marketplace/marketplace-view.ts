@@ -32,6 +32,13 @@ export type MarketplaceTab = "apps" | "agents" | "skills";
 
 export const MARKETPLACE_TABS: readonly MarketplaceTab[] = ["apps", "agents", "skills"];
 
+const LOCAL_ONLY_TABS: readonly MarketplaceTab[] = ["apps"];
+
+/** The agent and skill catalogs live on OpenBot's servers, so a build without them offers the apps tab alone. */
+export function marketplaceTabs(centralServicesOff: boolean): readonly MarketplaceTab[] {
+  return centralServicesOff ? LOCAL_ONLY_TABS : MARKETPLACE_TABS;
+}
+
 export const MARKETPLACE_TAB_LABEL = {
   agents: "marketplace.tab.agents",
   apps: "marketplace.tab.apps",
@@ -57,6 +64,7 @@ export function sourceVerified(source: SkillSource | null): boolean | undefined 
 
 export interface MarketplaceNavigation {
   state: MarketplaceNavigationState;
+  tabs: () => readonly MarketplaceTab[];
   set: (change: (draft: MarketplaceNavigationState) => void) => void;
   go: (view: MarketplaceView) => void;
   back: () => void;
@@ -65,10 +73,10 @@ export interface MarketplaceNavigation {
   reset: () => void;
 }
 
-function initialState(): MarketplaceNavigationState {
+function initialState(tabs: readonly MarketplaceTab[]): MarketplaceNavigationState {
   return {
     stack: [{ kind: "browse" }],
-    tab: "apps",
+    tab: tabs[0] ?? "apps",
     query: "",
     agentSource: null,
     skillSort: "installs",
@@ -86,11 +94,14 @@ export interface MarketplaceScope {
   skills: MarketplaceListing<MarketplaceSkillSummary>;
 }
 
-export function createMarketplaceNavigation(): MarketplaceNavigation {
-  const [state, set] = createStore<MarketplaceNavigationState>(initialState());
+export function createMarketplaceNavigation(
+  tabs: () => readonly MarketplaceTab[] = () => MARKETPLACE_TABS,
+): MarketplaceNavigation {
+  const [state, set] = createStore<MarketplaceNavigationState>(initialState(untrack(tabs)));
   return {
     state,
     set,
+    tabs,
     go: (view) =>
       set((draft) => {
         draft.stack = [...draft.stack, view];
@@ -107,13 +118,15 @@ export function createMarketplaceNavigation(): MarketplaceNavigation {
       }),
     show: (tab, view) =>
       set((draft) => {
-        draft.tab = tab;
+        const offered = tabs();
+        const shown = offered.includes(tab);
+        draft.tab = shown ? tab : (offered[0] ?? "apps");
         draft.missingApp = null;
         draft.missingListing = null;
-        if (view) draft.stack = [draft.stack[0] ?? { kind: "browse" }, view];
+        if (view && shown) draft.stack = [draft.stack[0] ?? { kind: "browse" }, view];
         else draft.stack = draft.stack.slice(0, 1);
       }),
-    reset: () => set((draft) => Object.assign(draft, initialState())),
+    reset: () => set((draft) => Object.assign(draft, initialState(tabs()))),
   };
 }
 

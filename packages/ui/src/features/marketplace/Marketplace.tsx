@@ -92,6 +92,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
       query: () => nav.state.query,
       category: () => null,
       verified: () => sourceVerified(nav.state.agentSource),
+      enabled: () => nav.tabs().includes("agents"),
     }),
     skills: createMarketplaceListing({
       list: (query) => props.model.listSkills(query),
@@ -99,6 +100,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
       query: () => nav.state.query,
       category: () => null,
       verified: () => sourceVerified(nav.state.skillSource),
+      enabled: () => nav.tabs().includes("skills"),
     }),
   };
   const lists = createBrowseLists(scope);
@@ -138,6 +140,12 @@ function MarketplaceWindow(props: MarketplaceProps) {
     () => nav.state.tab,
     (_tab, previous) => {
       if (previous !== undefined) body?.scrollTo({ top: 0 });
+    },
+  );
+  createEffect(
+    () => nav.tabs().includes(nav.state.tab),
+    (offered) => {
+      if (!offered) nav.show(nav.tabs()[0] ?? "apps");
     },
   );
 

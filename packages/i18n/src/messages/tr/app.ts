@@ -3,6 +3,9 @@ import type { messages as source } from "../en/app";
 
 export const messages = {
   "app.loading": "OpenBot yükleniyor",
+  "app.link.unavailable.title": "Bu bağlantı bu sürümde kullanılamıyor",
+  "app.link.unavailable.body":
+    "Bu sürüm yalnızca bu bilgisayarda çalışır. Davetler, paylaşılan ajanlar ve pazar yeri girişleri OpenBot’un çevrimiçi hizmetlerini gerektirir; bu sürüm onları kullanmaz.",
   "app.leftPanel.resize": "Sol kenar çubuğunu yeniden boyutlandır",
   "app.host.thisMac": "Bu Mac",
   "app.host.thisComputer": "Bu bilgisayar",
