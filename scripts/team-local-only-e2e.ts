@@ -177,6 +177,10 @@ async function call(
   return { status: response.status, text: await response.text() };
 }
 
+const UPGRADE_ANSWER_DEADLINE_MS = 5_000;
+
+// The probe answers "timeout" when the host sends nothing within the deadline, and closes its
+// socket on every path.
 async function upgradeStatus(port: number, path: string, protocols: readonly string[] = []): Promise<string> {
   const answer = Promise.withResolvers<string>();
   const socket = await Bun.connect({
@@ -194,12 +198,16 @@ async function upgradeStatus(port: number, path: string, protocols: readonly str
       },
     },
   });
-  socket.write(
-    `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n${protocols.length > 0 ? `Sec-WebSocket-Protocol: ${protocols.join(", ")}\r\n` : ""}Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
-  );
-  const status = await answer.promise;
-  socket.end();
-  return status;
+  const deadline = setTimeout(() => answer.resolve("timeout"), UPGRADE_ANSWER_DEADLINE_MS);
+  try {
+    socket.write(
+      `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n${protocols.length > 0 ? `Sec-WebSocket-Protocol: ${protocols.join(", ")}\r\n` : ""}Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
+    );
+    return await answer.promise;
+  } finally {
+    clearTimeout(deadline);
+    socket.end();
+  }
 }
 
 const checks: string[] = [];
