@@ -107,6 +107,7 @@ export const messages = defineMessages("app", {
   "app.settingsPage.title": "Your settings",
   "app.settingsPage.serverSettings": "{server} server settings",
   "app.settingsPage.localServerSettings": "Settings for this computer’s server",
+  "app.settingsPage.localChildServerSettings": "Settings for {server} on this computer",
   "app.settingsPage.search": "Search settings",
   "app.settingsPage.searchPlaceholder": "Search settings…",
   "app.settingsPage.results": "Settings search results",

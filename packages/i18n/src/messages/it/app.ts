@@ -106,6 +106,7 @@ export const messages = {
   "app.settingsPage.title": "Le tue impostazioni",
   "app.settingsPage.serverSettings": "Impostazioni server {server}",
   "app.settingsPage.localServerSettings": "Impostazioni del server di questo computer",
+  "app.settingsPage.localChildServerSettings": "Impostazioni di {server} su questo computer",
   "app.settingsPage.search": "Cerca nelle impostazioni",
   "app.settingsPage.searchPlaceholder": "Cerca nelle impostazioni…",
   "app.settingsPage.results": "Risultati della ricerca nelle impostazioni",

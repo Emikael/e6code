@@ -106,6 +106,7 @@ export const messages = {
   "app.settingsPage.title": "Ayarlarınız",
   "app.settingsPage.serverSettings": "{server} sunucu ayarları",
   "app.settingsPage.localServerSettings": "Bu bilgisayarın sunucu ayarları",
+  "app.settingsPage.localChildServerSettings": "Bu bilgisayardaki {server} ayarları",
   "app.settingsPage.search": "Ayarlarda ara",
   "app.settingsPage.searchPlaceholder": "Ayarlarda ara…",
   "app.settingsPage.results": "Ayar arama sonuçları",

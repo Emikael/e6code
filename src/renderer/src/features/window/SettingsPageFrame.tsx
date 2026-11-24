@@ -118,9 +118,11 @@ export function ServerSettingsLink(props: { server: ServerSummary; thisComputer?
         <ServerMark server={props.server} />
       </span>
       <span class="settings-page-switch-label">
-        {props.thisComputer === true
-          ? t("app.settingsPage.localServerSettings")
-          : t("app.settingsPage.serverSettings", { server: props.server.name })}
+        {props.thisComputer !== true
+          ? t("app.settingsPage.serverSettings", { server: props.server.name })
+          : props.server.kind === "remote"
+            ? t("app.settingsPage.localChildServerSettings", { server: props.server.name })
+            : t("app.settingsPage.localServerSettings")}
       </span>
       <ChevronRight class="settings-page-switch-chevron" aria-hidden="true" />
     </Button>

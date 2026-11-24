@@ -11,6 +11,12 @@ describe("the server link in the footer of Settings", () => {
     expect(screen.getByRole("button")).toHaveTextContent("Studio Mac server settings");
   });
 
+  it("names the local child server that is active, and says it is on this computer", () => {
+    const child = serverSummary({ id: "child-1", name: "Side project", kind: "remote", thisComputer: true });
+    render(() => <ServerSettingsLink server={child} thisComputer onOpen={() => undefined} />);
+    expect(screen.getByRole("button")).toHaveTextContent("Settings for Side project on this computer");
+  });
+
   it("says it is for this computer, with no server name, when it opens the local server", () => {
     const onOpen = vi.fn();
     render(() => <ServerSettingsLink server={server} thisComputer onOpen={onOpen} />);

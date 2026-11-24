@@ -110,6 +110,7 @@ export const messages = {
   "app.settingsPage.title": "ההגדרות שלך",
   "app.settingsPage.serverSettings": "הגדרות השרת {server}",
   "app.settingsPage.localServerSettings": "הגדרות השרת של המחשב הזה",
+  "app.settingsPage.localChildServerSettings": "הגדרות {server} במחשב הזה",
   "app.settingsPage.search": "חיפוש בהגדרות",
   "app.settingsPage.searchPlaceholder": "חיפוש בהגדרות…",
   "app.settingsPage.results": "תוצאות חיפוש בהגדרות",
