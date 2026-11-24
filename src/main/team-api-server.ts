@@ -324,6 +324,7 @@ import { canConfineProcesses } from "../backend/process-confinement";
 import { StoredStateFailure } from "../backend/stored-state-effects";
 import type { TeamChatStore } from "../backend/team-chat-store";
 import { agentAccessLevel } from "./agent-access-store";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { LifecycleGate } from "./lifecycle-gate";
 import { listenLoopback } from "./listen-loopback";
 import { mcpAccessLevel } from "./mcp-access-store";
@@ -502,6 +503,7 @@ import { routeWorkflowFolders } from "./team-api/route-workflow-folders";
 import { routeWorkflows } from "./team-api/route-workflows";
 import { routeWorkspaceDirectory } from "./team-api/route-workspace-directory";
 import { visibleWorkflowIds } from "./team-api/workflow-visibility";
+import { isRemoteEntryRoute } from "./team-api-remote-routes";
 import { TeamStoreError } from "./team-store";
 
 const EVENT_PAYLOAD_LIMIT = 256 * 1_024;
@@ -594,6 +596,7 @@ export class TeamApiServer {
             ? TEST_LEGACY_EVENT_PROTOCOL
             : false,
   });
+  readonly #remoteEntryPoints: boolean;
   readonly #rateLimitCapacity: number;
   readonly #now: () => number;
   #server: Server | null = null;
@@ -617,7 +620,12 @@ export class TeamApiServer {
   #nextRateLimitSweepAt = 0;
 
   constructor(options: TeamApiOptions) {
-    this.#options = { ...options, sidebarLayout: options.sidebarLayout ?? unavailableSidebarLayout() };
+    this.#remoteEntryPoints = options.remoteEntryPoints ?? CENTRAL_SERVICES_AVAILABLE;
+    const { remoteScreen, createInvite, redeemCentralTicket, ...local } = options;
+    this.#options = {
+      ...(this.#remoteEntryPoints ? options : local),
+      sidebarLayout: options.sidebarLayout ?? unavailableSidebarLayout(),
+    };
     this.#rateLimitCapacity = options.rateLimitCapacity ?? RATE_LIMIT_CAPACITY;
     this.#now = options.now ?? Date.now;
   }
@@ -1030,6 +1038,10 @@ export class TeamApiServer {
 
       if (method === "GET" && url.pathname === TEAM_API_ROUTES.compatibility) {
         return this.#json(response, 200, this.#protocolSupport(requestProtocol(request)));
+      }
+
+      if (!this.#remoteEntryPoints && isRemoteEntryRoute(method, url.pathname)) {
+        return this.#json(response, 403, { error: sourceText("error.auth.localOnly") });
       }
 
       if (this.#options.remoteScreen?.handlesHttp(url)) {

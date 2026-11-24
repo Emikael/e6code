@@ -462,6 +462,7 @@ export class HostService extends EventEmitter<HostEvents> {
           })
         : undefined;
     this.#api = new TeamApiServer({
+      remoteEntryPoints: this.#centralServices,
       appVersion: options.appVersion,
       store: options.store,
       agents: options.agents,

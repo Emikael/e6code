@@ -37,6 +37,7 @@ import {
   type WriteJsonFileOptions,
   writeFileAtomically,
 } from "../backend/atomic-json-file";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { RemoteWorkflowError, remoteCall, remoteDecode } from "./remote-service-effects";
 
 class TeamStoreFiles extends Context.Service<
@@ -198,9 +199,11 @@ export class TeamStore {
   >();
   #writeChain: Deferred.Deferred<void> | null = null;
   #unreadableFile = false;
+  readonly #centralServices: boolean;
   #readOnly = false;
 
-  constructor(path: string, legacyPath: string | null = null) {
+  constructor(path: string, legacyPath: string | null = null, options: { centralServicesAvailable?: boolean } = {}) {
+    this.#centralServices = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
     this.#path = path;
     this.#legacyPath = legacyPath;
     this.#logoRoot = join(dirname(path), `${basename(path)}.assets`, "logo");
@@ -975,6 +978,7 @@ export class TeamStore {
     role: TeamRole;
     expiresAt?: number;
   }): AuthenticatedMember {
+    if (!this.#centralServices) throw new Error(sourceText("error.auth.localOnly"));
     const sessionToken = randomBytes(32).toString("base64url");
     const sessionExpiresAt = new Date(input.expiresAt ?? Date.now() + SESSION_TTL_MS).toISOString();
     const stored = this.#requireState().members.find((member) => member.id === input.membershipId);

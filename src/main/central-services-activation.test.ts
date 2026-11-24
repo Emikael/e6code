@@ -215,7 +215,9 @@ describe("the sites in the application that start central activity", () => {
   it("starts no active-server connection, directory refresh, directory watch or host signal renewal", () => {
     const source = read("index.ts");
     expect(source).toMatch(/CENTRAL_SERVICES_AVAILABLE && built\.centralAuth\.getState\(\)\.status === "signed_in"/u);
-    expect(source).toMatch(/const publishOnLaunch = \(\) => \{\s+if \(!CENTRAL_SERVICES_AVAILABLE\) return;/u);
+    expect(source).toMatch(
+      /const publishOnLaunch = \(\) => \{\s+if \(!CENTRAL_SERVICES_AVAILABLE\) \{\s+void runCauseEffect\(provisionLocalHost\(/u,
+    );
     expect(source).toMatch(/!CENTRAL_SERVICES_AVAILABLE \|\|\s+generation !== centralAuthGeneration/u);
     expect(source).toMatch(/CENTRAL_SERVICES_AVAILABLE &&\s+isAppWindow\(BrowserWindow\.getFocusedWindow\(\)\)/u);
     expect(source).toMatch(/const renewHostSignal = \(\) => \{\s+if \(!CENTRAL_SERVICES_AVAILABLE\) return;/u);

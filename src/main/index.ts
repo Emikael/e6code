@@ -145,6 +145,7 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
+import { provisionLocalHost } from "./local-host";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
@@ -1702,7 +1703,12 @@ if (!hasSingleInstanceLock) {
         return;
       }
       const publishOnLaunch = () => {
-        if (!CENTRAL_SERVICES_AVAILABLE) return;
+        if (!CENTRAL_SERVICES_AVAILABLE) {
+          void runCauseEffect(provisionLocalHost({ store: teamStore, host, serverName: "E6 Code 2" })).catch((error) =>
+            logger.error("Unable to start the local host:", toLogValue(error)),
+          );
+          return;
+        }
         const teamIdentity = teamStore.getIdentity();
         if (built.serverMode) {
           const serverModeControl = built.serverMode;
