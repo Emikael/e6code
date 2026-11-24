@@ -68,6 +68,7 @@ import {
   LIST_WAITS_TOOL,
   listWaitsToolSchema,
 } from "./agent-waits/agent-waits";
+import { withoutCentralTools } from "./central-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
 import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
@@ -276,7 +277,7 @@ export const MARKETPLACE_APP_IDS: readonly string[] = [
   ...CONNECTOR_IDS,
 ];
 
-export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
+const ALL_OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   ...CHANNEL_TOOL_DEFINITIONS,
   ...MESSAGING_TOOL_DEFINITIONS,
   ...HISTORY_TOOL_DEFINITIONS,
@@ -871,6 +872,9 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     },
   },
 ];
+
+export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] =
+  withoutCentralTools(ALL_OPENBOT_TOOL_DEFINITIONS);
 
 export const OPENBOT_DYNAMIC_TOOLS = {
   type: "namespace",
