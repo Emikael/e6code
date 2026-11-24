@@ -56,31 +56,13 @@ await Promise.all([
   ...voiceRuntimeFiles.map((name) => access(resolve(voiceRuntimePath, name))),
   access(voiceHostPath),
   access(speechHostPath),
-  access(resolve(resourcesPath, "remote-desktop-runtime/licenses/Sunshine-GPL-3.0.txt")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/licenses/moonlight-web-stream-GPL-3.0.txt")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/source-manifest.json")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/DISTRIBUTION-SHA256SUMS.txt")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/Sunshine-v2026.516.143833-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/sunshine-v2026.516.143833-openbot.patch")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot-source.tar.gz")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot.patch")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/sunshine.exe")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/web-server.exe")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/streamer.exe")),
-  access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/static/stream.html")),
-  access(
-    resolve(
-      resourcesPath,
-      "remote-desktop-runtime/win32/x64/assets/shaders/directx/convert_yuv420_packed_uv_type0_ps.hlsl",
-    ),
-  ),
-  access(resolve(resourcesPath, "remote-desktop-runtime/win32/x64/SHA256SUMS.txt")),
   access(resolve(resourcesPath, "cua-driver/win32/x64/cua-driver.exe")),
   access(resolve(resourcesPath, "cua-driver/win32/x64/LICENSE.md")),
 ]);
 await Promise.all(["darwin", "linux"].map((name) => assertAbsent(resolve(resourcesPath, "cua-driver", name))));
 await Promise.all(["codex", "claude", "grok"].map((name) => assertAbsent(resolve(resourcesPath, name))));
 await assertAbsent(resolve(resourcesPath, "cloudflared"));
+await assertAbsent(resolve(resourcesPath, "remote-desktop-runtime"));
 await assertAbsent(resolve(resourcesPath, "app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-win32-x64"));
 
 if (
@@ -142,9 +124,6 @@ if (updateMetadata !== null && !updateMetadata.includes("provider: github")) {
 
 const ownExecutables = [
   executablePath,
-  ...["sunshine.exe", "web-server.exe", "streamer.exe"].map((name) =>
-    resolve(resourcesPath, "remote-desktop-runtime/win32/x64", name),
-  ),
 ];
 if (requireSignature) {
   const metadata = updateMetadata === null ? null : parseYaml(updateMetadata);

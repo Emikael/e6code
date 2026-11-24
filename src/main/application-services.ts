@@ -422,7 +422,6 @@ import {
 import { remoteSyncProfileFile } from "./remote-sync-profile-file";
 import { sendToRenderer } from "./renderer-ipc";
 import { HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, RequestedUpdate, RequestedUpdateRefusal } from "./requested-update";
-import { RequiredUpdate } from "./required-update";
 import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
@@ -569,7 +568,6 @@ const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 const TEARDOWN_ORDER = {
   resourceMonitor: 9,
   startupTiming: 9.5,
-  requiredUpdate: 9.8,
   updater: 10,
   idleRestart: 11,
   hostUpdateCoordinator: 12,
@@ -696,7 +694,6 @@ export interface ApplicationServices {
   hostUpdateCoordinator: HostUpdateCoordinator;
   requestedUpdate: RequestedUpdate;
   idleRestart: IdleRestart;
-  requiredUpdate: RequiredUpdate | null;
   setupFile: string;
   analyticsPreferences: AnalyticsPreferenceService;
   analyticsInstallId: string | null;
@@ -4155,22 +4152,6 @@ export async function createApplicationServices({
     log: (message) => logger.info(message),
   });
   teardown.push(TEARDOWN_ORDER.idleRestart, "the restart when idle", () => idleRestart.dispose());
-  const requiredUpdate =
-    CENTRAL_SERVICES_AVAILABLE && app.isPackaged && !localServerChild
-      ? new RequiredUpdate({
-          surface: hostedServer || serverModeEnvironment ? "host" : "desktop",
-          currentVersion,
-          resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
-          updater,
-          setRequired: (required) => remoteUpdate.setRequired(required),
-          log: (message) => logger.info(message),
-        })
-      : null;
-  if (requiredUpdate) {
-    teardown.push(TEARDOWN_ORDER.requiredUpdate, "the minimum version check", () =>
-      Effect.runPromise(requiredUpdate.dispose()),
-    );
-  }
   if (hostedServer) {
     const hostedServerStartRetry = new HostedServerStartRetry({
       hostPhase: () => host.getStatus().phase,
@@ -4373,7 +4354,6 @@ export async function createApplicationServices({
     hostUpdateCoordinator,
     requestedUpdate: remoteUpdate,
     idleRestart,
-    requiredUpdate,
     describeRestartReadiness,
     sidebarLayout,
     host,

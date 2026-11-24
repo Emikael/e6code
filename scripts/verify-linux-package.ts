@@ -126,23 +126,7 @@ for (const [path, name] of [
     throw new Error(`The ${name} host must import nothing but node: builtins.`);
   }
 }
-if (architecture === "x64") {
-  await Promise.all(
-    ["sunshine", "web-server", "streamer", "static/stream.html"].map((name) =>
-      access(resolve(resourcesPath, "remote-desktop-runtime/linux/x64", name)),
-    ),
-  );
-  await Promise.all(
-    ["darwin", "win32"].map((name) =>
-      assertAbsent(resolve(resourcesPath, "remote-desktop-runtime", name), "Only this platform's runtime ships"),
-    ),
-  );
-} else {
-  await assertAbsent(
-    resolve(resourcesPath, "remote-desktop-runtime"),
-    "Remote desktop is not available on Linux arm64",
-  );
-}
+await assertAbsent(resolve(resourcesPath, "remote-desktop-runtime"), "The remote desktop runtime is not packaged");
 
 await Promise.all(
   ["codex", "claude", "grok", "cloudflared"].map((name) =>

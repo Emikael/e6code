@@ -1702,7 +1702,6 @@ if (!hasSingleInstanceLock) {
       });
       built.requestedUpdate.on("preference", forwardUpdatePreference);
       updater.start();
-      built.requiredUpdate?.start();
       built.hostUpdateCoordinator.setStopHandler(async () => {
         await prepareForUpdateInstall(SHUTDOWN_DEADLINE_MS);
         app.quit();

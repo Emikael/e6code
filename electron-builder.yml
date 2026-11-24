@@ -100,8 +100,6 @@ mac:
         - "*.png"
     - from: .openbot-build/voice/runtime
       to: voice/runtime
-    - from: build/remote-desktop-runtime
-      to: remote-desktop-runtime
     - from: build/cua-driver/darwin/${arch}
       to: cua-driver/darwin/${arch}
   signIgnore:
@@ -130,8 +128,6 @@ win:
   extraResources:
     - from: .openbot-build/voice/runtime
       to: voice/runtime
-    - from: build/remote-desktop-runtime
-      to: remote-desktop-runtime
     - from: build/cua-driver/win32/x64
       to: cua-driver/win32/x64
   target:
@@ -155,8 +151,6 @@ linux:
         - "!*.ts"
     - from: .openbot-build/voice/runtime
       to: voice/runtime
-    - from: build/remote-desktop-runtime
-      to: remote-desktop-runtime
     - from: build/cua-driver/linux/${arch}
       to: cua-driver/linux/${arch}
   syncDesktopName: true
