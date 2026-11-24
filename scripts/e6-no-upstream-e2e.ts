@@ -1,0 +1,446 @@
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { translateFor } from "@openbot/i18n";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
+import { REQUEST_LOG_ENV } from "../src/main/request-log-config";
+import {
+  bridge,
+  connectWhenReady,
+  errorText,
+  type Page,
+  PROJECT_ROOT,
+  processEnvironmentHas,
+  processRows,
+  realStopDeps,
+  sleep,
+  waitForCompletedReply,
+  waitForInstance,
+} from "./e6-app-driver";
+import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
+import { ForkSampler, type OpenFileHit } from "./e6-isolation-sampler";
+import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
+import {
+  crossCheckPeers,
+  type HostSummary,
+  type Listener,
+  type PeerCrossCheck,
+  parseListeners,
+  parseRequestLog,
+  summarizeHosts,
+} from "./e6-no-upstream-report";
+import { stopOwnedApp } from "./e6-owned-stop";
+
+const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
+const english = translateFor("en");
+
+const REPORT_ROOT = join(PROJECT_ROOT, ".openbot-build", "e6-no-upstream");
+const START_TIMEOUT_MS = 480_000;
+const CONNECT_TIMEOUT_MS = 180_000;
+const TURN_TIMEOUT_MS = 180_000;
+const UI_TIMEOUT_MS = 20_000;
+const SETTLE_MS = 8_000;
+const MIN_FREE_KB = 5 * 1024 * 1024;
+
+interface Step {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+interface Report {
+  startedAt: string;
+  finishedAt: string | null;
+  runId: string;
+  worktree: string;
+  outcome: "passed" | "failed" | "interrupted";
+  passed: boolean;
+  interrupted: { signal: string } | null;
+  steps: Step[];
+  ownership: {
+    runnerPid: number | null;
+    instancePid: number | null;
+    descendantOfRunner: boolean;
+    tokenSeenInPid: number | null;
+  };
+  setup: { state: string };
+  requestLog: {
+    path: string;
+    headerSeen: boolean;
+    entries: number;
+    skippedLines: number;
+    byInitiator: Record<string, number>;
+    byVia: Record<string, number>;
+    hosts: HostSummary[];
+  };
+  lsof: {
+    forkProcesses: number;
+    samples: number;
+    pathsChecked: number;
+    emptySamples: number;
+    failedSamples: number;
+    peers: PeerCrossCheck[];
+    electronGaps: string[];
+    openFilesUnderOpenBotRoots: OpenFileHit[];
+    processes: Record<number, string>;
+  };
+  listeners: { all: Listener[]; allInterfaces: Listener[] };
+  analytics: { sink: string; requests: number };
+  environment: { overrides: Record<string, string>; freeKbBefore: number; freeKbAfter: number };
+  stopError: string | null;
+  limits: string[];
+}
+
+function freeKilobytes(path: string): number {
+  const result = spawnSync("df", ["-k", path], { encoding: "utf8" });
+  const columns = result.stdout.trim().split("\n").at(-1)?.split(/\s+/u) ?? [];
+  return Number(columns[3] ?? 0);
+}
+
+async function startAnalyticsSink(): Promise<{ url: string; requests: string[]; close: () => Promise<void> }> {
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    requests.push(`${request.method ?? "?"} ${(request.url ?? "/").split("?")[0]}`);
+    request.resume();
+    response.writeHead(204).end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise<void>((done) => server.close(() => done())),
+  };
+}
+
+function withRedaction(report: Report, home: string): string {
+  return `${JSON.stringify(
+    report,
+    (_key, value: unknown) => (typeof value === "string" ? redactDiagnostic(value, home, 400) : value),
+    2,
+  )}\n`;
+}
+
+function count(values: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
+  return counts;
+}
+
+async function clickByName(page: Page, name: string): Promise<string> {
+  const button = page.getByRole("button", { name, exact: true }).first();
+  await button.click({ timeout: UI_TIMEOUT_MS });
+  return `Clicked the "${name}" button.`;
+}
+
+async function main(): Promise<void> {
+  const home = homedir();
+  const runId = randomUUID();
+  const stamp = Date.now();
+  mkdirSync(REPORT_ROOT, { recursive: true });
+  const requestLogPath = join(REPORT_ROOT, `requests-${stamp}.jsonl`);
+  const reportPath = join(REPORT_ROOT, `report-${stamp}.json`);
+  const runnerLogPath = join(REPORT_ROOT, `dev-${stamp}.log`);
+  const sink = await startAnalyticsSink();
+  const overrides = {
+    OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
+    OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
+    [REQUEST_LOG_ENV]: requestLogPath,
+  };
+  const report: Report = {
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+    runId,
+    worktree: PROJECT_ROOT,
+    outcome: "failed",
+    passed: false,
+    interrupted: null,
+    steps: [],
+    ownership: { runnerPid: null, instancePid: null, descendantOfRunner: false, tokenSeenInPid: null },
+    setup: { state: "not read" },
+    requestLog: {
+      path: requestLogPath,
+      headerSeen: false,
+      entries: 0,
+      skippedLines: 0,
+      byInitiator: {},
+      byVia: {},
+      hosts: [],
+    },
+    lsof: {
+      forkProcesses: 0,
+      samples: 0,
+      pathsChecked: 0,
+      emptySamples: 0,
+      failedSamples: 0,
+      peers: [],
+      electronGaps: [],
+      openFilesUnderOpenBotRoots: [],
+      processes: {},
+    },
+    listeners: { all: [], allInterfaces: [] },
+    analytics: { sink: sink.url, requests: 0 },
+    environment: { overrides, freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
+    stopError: null,
+    limits: [
+      "The request log lists what the main process and the app windows ask for through Chromium, fetch, node:http and ws. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
+      "Requests from child processes (claude, codex, opencode, cursor-agent, git, ssh, uv, python) never appear in the request log; they show up only in the lsof peers, with their command names.",
+      "lsof samples every 1.5 s, so a connection that opens and closes between two samples is missed.",
+      "This run reports only. No host is judged here.",
+    ],
+  };
+  const step = (name: string, ok: boolean, detail: string) => {
+    report.steps.push({ name, ok, detail: redactDiagnostic(detail, home, 400) });
+    logger.info(`${ok ? "ok" : "FAILED"} ${name}: ${redactDiagnostic(detail, home, 400)}`);
+  };
+
+  if (report.environment.freeKbBefore < MIN_FREE_KB) {
+    step(
+      "disk",
+      false,
+      `Only ${Math.round(report.environment.freeKbBefore / 1024 / 1024)} GiB free; at least 5 GiB are needed.`,
+    );
+    report.finishedAt = new Date().toISOString();
+    writeFileSync(reportPath, withRedaction(report, home));
+    await sink.close();
+    process.exitCode = 1;
+    return;
+  }
+
+  const logFile = openSync(runnerLogPath, "a");
+  const runner = spawn("bun", ["run", "dev"], {
+    cwd: PROJECT_ROOT,
+    env: { ...process.env, ...overrides, E6_NO_UPSTREAM_RUN: runId },
+    stdio: ["ignore", logFile, logFile],
+    detached: false,
+  });
+  closeSync(logFile);
+  const runnerPid = runner.pid;
+  if (runnerPid === undefined) throw new Error("bun run dev did not start.");
+  report.ownership.runnerPid = runnerPid;
+  step("start", true, `bun run dev, runner pid ${runnerPid}, log ${runnerLogPath}`);
+
+  const lifecycle = new RunLifecycle(
+    () => stopOwnedApp(runnerPid, realStopDeps(runnerPid)),
+    async () => [],
+  );
+  const sampler = new ForkSampler({
+    rootPid: runnerPid,
+    ownPid: process.pid,
+    isProtected: (path) => isInstalledOpenBotPath(path),
+    skipPrefixes: [`${PROJECT_ROOT}/node_modules/`],
+  });
+  sampler.start();
+
+  const collect = async () => {
+    await sampler.stop();
+    await sampler.resolveNames();
+    const text = existsSync(requestLogPath) ? readFileSync(requestLogPath, "utf8") : "";
+    const parsed = parseRequestLog(text);
+    report.requestLog = {
+      path: requestLogPath,
+      headerSeen: parsed.header !== null,
+      entries: parsed.entries.length,
+      skippedLines: parsed.skippedLines,
+      byInitiator: count(parsed.entries.map((entry) => entry.initiator)),
+      byVia: count(parsed.entries.map((entry) => entry.via)),
+      hosts: summarizeHosts(parsed.entries),
+    };
+    const peers = crossCheckPeers(
+      sampler.peers.map((peer) => ({
+        host: peer.host,
+        port: peer.port,
+        pids: peer.pids,
+        commands: peer.commands.map((command) => summarizeCommand(command, home)),
+        name: peer.name,
+      })),
+      parsed.entries,
+    );
+    report.lsof = {
+      forkProcesses: sampler.pids.length,
+      samples: sampler.samples,
+      pathsChecked: sampler.pathsChecked,
+      emptySamples: sampler.emptySamples,
+      failedSamples: sampler.failedSamples,
+      peers,
+      electronGaps: peers
+        .filter((peer) => peer.classification === "gap: Electron peer with no log entry")
+        .map((peer) => `${peer.host}:${peer.port}${peer.name ? ` (${peer.name})` : ""}`),
+      openFilesUnderOpenBotRoots: sampler.openFileHits,
+      processes: Object.fromEntries(
+        Object.entries(sampler.commands).map(([pid, command]) => [pid, summarizeCommand(command, home)]),
+      ),
+    };
+    report.analytics.requests = sink.requests.length;
+    report.environment.freeKbAfter = freeKilobytes(home);
+  };
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => {
+      void lifecycle.interrupt(
+        signal,
+        async (interrupted) => {
+          report.interrupted = { signal: interrupted.signal };
+          report.outcome = "interrupted";
+          report.stopError = interrupted.stop.error;
+          step("interrupted", false, `Received ${interrupted.signal}; the run was stopped.`);
+          step("stop", interrupted.stop.ok, interrupted.stop.detail);
+          try {
+            await collect();
+          } catch (error) {
+            step("collect", false, errorText(error));
+          }
+          report.finishedAt = new Date().toISOString();
+          writeFileSync(reportPath, withRedaction(report, home));
+          logger.info(`INTERRUPTED. Report: ${reportPath}`);
+        },
+        (code) => process.exit(code),
+      );
+    });
+  }
+
+  try {
+    const instance = await waitForInstance(runnerPid, START_TIMEOUT_MS);
+    const rows = processRows();
+    const holder = (chainBelow(instance.pid, runnerPid, rows) ?? []).find((pid) => processEnvironmentHas(pid, runId));
+    report.ownership.instancePid = instance.pid;
+    report.ownership.descendantOfRunner = isDescendant(instance.pid, runnerPid, rows);
+    report.ownership.tokenSeenInPid = holder ?? null;
+    requireOwnership({
+      rows,
+      ownPid: process.pid,
+      runnerPid,
+      instancePid: instance.pid,
+      instanceProjectRoot: instance.projectRoot,
+      projectRoot: PROJECT_ROOT,
+      tokenSeen: holder !== undefined,
+    });
+    step(
+      "instance",
+      true,
+      `debugging port ${instance.remoteDebuggingPort}, renderer ${instance.rendererPort}; runner ${runnerPid} started by this run, app ${instance.pid} below it, token seen in pid ${holder}.`,
+    );
+    const session = await connectWhenReady(instance, CONNECT_TIMEOUT_MS);
+    try {
+      const page = session.page;
+      const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
+      report.setup.state = setup.ok ? String(setup.value) : setup.text;
+      step(
+        "onboarding",
+        setup.ok,
+        setup.ok ? `Setup state (seeded, nothing signed in): ${String(setup.value)}.` : setup.text,
+      );
+
+      const agent = await bridge(
+        page,
+        `window.openbot.agent.createAgent(${JSON.stringify({
+          name: "E6 no-upstream probe",
+          description: "Throwaway agent for the no-upstream check.",
+          avatarSeed: "e6-no-upstream",
+          avatarHue: null,
+          initialMessage: "Reply with only the word ok.",
+          provider: "claude",
+        })}).then((value) => value.id)`,
+      );
+      if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
+      const agentId = String(agent.value);
+      step("create-agent", true, `agent ${agentId}`);
+
+      const marker = `ready-${randomUUID().slice(0, 6)}`;
+      const sent = await bridge(
+        page,
+        `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
+      );
+      if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
+      const turn = await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS);
+      step(
+        "claude-turn",
+        turn?.completed === true,
+        turn === null ? "No reply in time." : `Completed: ${turn.completed}.`,
+      );
+
+      try {
+        const detail = await clickByName(page, english("app.rail.settings"));
+        await sleep(SETTLE_MS);
+        step("settings", true, detail);
+      } catch (error) {
+        step("settings", false, errorText(error));
+      }
+      try {
+        const detail = await clickByName(page, english("app.rail.marketplace"));
+        await page.getByText(english("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
+        await sleep(SETTLE_MS);
+        step("marketplace", true, `${detail} The marketplace title is visible.`);
+      } catch (error) {
+        step("marketplace", false, errorText(error));
+      }
+
+      const forkPids = processRows()
+        .filter((row) => isDescendant(row.pid, runnerPid, processRows()))
+        .map((row) => row.pid);
+      const listening = spawnSync(
+        "lsof",
+        ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", forkPids.join(","), "-F", "pcn"],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+      const listeners = parseListeners(listening.stdout);
+      report.listeners = { all: listeners, allInterfaces: listeners.filter((item) => item.scope === "all interfaces") };
+      step(
+        "listeners",
+        true,
+        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces.`,
+      );
+    } finally {
+      await session.close();
+    }
+  } catch (error) {
+    step("run", false, errorText(error));
+  } finally {
+    const finished = await lifecycle.finish();
+    report.stopError = finished.stop.error;
+    step("stop", finished.stop.ok, finished.stop.detail);
+  }
+
+  await sleep(2_000);
+  await collect();
+  await sink.close();
+  step(
+    "request-log",
+    report.requestLog.headerSeen && report.requestLog.entries > 0,
+    `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines.`,
+  );
+  step(
+    "lsof",
+    report.lsof.forkProcesses > 0 && report.lsof.emptySamples === 0 && report.lsof.failedSamples === 0,
+    `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.electronGaps.length} Electron peers without a log entry.`,
+  );
+
+  const required = [
+    "start",
+    "instance",
+    "onboarding",
+    "create-agent",
+    "claude-turn",
+    "settings",
+    "marketplace",
+    "stop",
+    "request-log",
+    "lsof",
+  ];
+  report.passed = required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
+  report.outcome = report.passed ? "passed" : "failed";
+  report.finishedAt = new Date().toISOString();
+  writeFileSync(reportPath, withRedaction(report, home));
+  logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
+  process.exitCode = report.passed ? 0 : 1;
+}
+
+main().catch((error: unknown) => {
+  logger.error(toLogValue(error));
+  process.exitCode = 1;
+});
