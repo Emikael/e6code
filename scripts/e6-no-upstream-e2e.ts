@@ -26,6 +26,12 @@ import {
   waitForInstance,
 } from "./e6-app-driver";
 import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
+import {
+  exerciseLocalOwner,
+  probeRemoteOperations,
+  proveSavedStateIsLoadedAndAsleep,
+  walkRealFirstRun,
+} from "./e6-gate-driver";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -34,6 +40,7 @@ import {
   appListenerVerdict,
   countClasses,
   crossCheckPeers,
+  devServiceListenerVerdict,
   forbiddenHosts,
   noCentralIpcVerdict,
   parseListeners,
@@ -48,6 +55,7 @@ import {
   summarizeHosts,
 } from "./e6-no-upstream-report";
 import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
+import { PLANTED_SERVER_NAME, plantSavedState } from "./e6-plant-state";
 import { closeQuietly, runOrClose } from "./e6-release-on-failure";
 import {
   createRunDirectory,
@@ -59,6 +67,7 @@ import {
   writeNewFile,
 } from "./e6-run-files";
 import { finishRun } from "./e6-run-finish";
+import { startTripwire, type Tripwire } from "./e6-tripwire";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
 
@@ -141,7 +150,11 @@ async function clickByName(page: Page, name: string): Promise<string> {
 
 let openSink: { close: () => Promise<void> } | null = null;
 
-async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: boolean; detail: string }> {
+async function walkFreshOnboarding(
+  page: Page,
+  screens: string,
+  realFirstRun: boolean,
+): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
     const first = await uiTranslator(page);
@@ -167,7 +180,14 @@ async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: b
     for (;;) {
       if ((await settingsButton.count()) > 0 && (await settingsButton.isVisible())) break;
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => value.completed === true)");
-      if (setup.ok && setup.value === false && !firstRunSeen) {
+      if (setup.ok && setup.value === false && !firstRunSeen && realFirstRun) {
+        firstRunSeen = true;
+        seen.push("first-run");
+        const probe = await bridge(page, SCREEN_PROBE);
+        const flow = await walkRealFirstRun(page, ui.t, (name) => shot(page, screens, name), SCREEN_PROBE);
+        if (!flow.ok) throw new Error(`${flow.detail} ${probe.ok ? "" : probe.text}`.trim());
+        seen.push(`first-run clicked (${flow.detail})`);
+      } else if (setup.ok && setup.value === false && !firstRunSeen) {
         firstRunSeen = true;
         seen.push("first-run");
         await sleep(SETTLE_MS / 2);
@@ -187,16 +207,173 @@ async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: b
     }
     seen.push("workspace");
     await shot(page, screens, "onboarding-4-workspace");
-    const note = firstRunSeen
-      ? " The first-run provider step was completed through the app saveSetup call and a reload, not by clicking through it."
-      : "";
+    const note = !firstRunSeen
+      ? ""
+      : realFirstRun
+        ? " The first-run screens were clicked through, as a person does; saveSetup was not called by the script."
+        : " The first-run provider step was completed through the app saveSetup call and a reload, not by clicking through it.";
     return { ok: true, detail: `A fresh unseeded profile showed ${seen.join(" -> ")}.${note}` };
   } catch (error) {
     return { ok: false, detail: `Reached ${seen.join(" -> ") || "nothing"}; ${errorText(error)}` };
   }
 }
 
-async function main(): Promise<void> {
+interface ScenarioContext {
+  page: Page;
+  step: (name: string, ok: boolean, detail: string) => void;
+  runDirectory: string;
+  home: string;
+  report: RunReport;
+  freshProfile: boolean;
+  /** What a scenario hands to the next phase. */
+  outputs: { agentId: string | null };
+}
+
+interface LaunchSpec {
+  /** The profile of this launch: reserved and removed by the launch itself, or reserved by the caller and kept. */
+  profile: { kind: "own"; fresh: boolean } | { kind: "shared"; names: ReturnType<typeof freshProfileNames> };
+  scenario: (context: ScenarioContext) => Promise<void>;
+  /** Steps that must pass, besides the ones every launch has. */
+  required: readonly string[];
+  label?: string;
+}
+
+interface LaunchOutcome {
+  report: RunReport;
+  reportPath: string;
+  runDirectory: string;
+  ownershipEstablished: boolean;
+  stopOk: boolean;
+  survivorsClear: boolean;
+  outputs: ScenarioContext["outputs"];
+}
+
+async function checkServerMenu(
+  page: Page,
+  ui: { t: ReturnType<typeof translateFor> },
+  screens: string,
+  step: (name: string, ok: boolean, detail: string) => void,
+  mustBeAbsent: readonly string[],
+): Promise<void> {
+  try {
+    const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
+    await trigger.click({ timeout: UI_TIMEOUT_MS });
+    const menu = page.getByRole("menu").first();
+    await menu.waitFor({ timeout: UI_TIMEOUT_MS });
+    const items = await bridge(
+      page,
+      `JSON.stringify([...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((item) => item.textContent.trim()))`,
+    );
+    const labels: string[] = items.ok ? JSON.parse(String(items.value)) : [];
+    const shotMenu = await shot(page, screens, "server-menu");
+    const forbidden = [
+      ui.t("server.install.title"),
+      ui.t("server.rail.addRemote"),
+      ui.t("server.rail.add"),
+      ui.t("server.menu.layout"),
+      ...mustBeAbsent,
+    ];
+    const found = forbidden.filter((text) => labels.some((label) => label.includes(text)));
+    const hasCreate = labels.some((label) => label.includes(ui.t("server.local.createTitle")));
+    await page.keyboard.press("Escape");
+    step(
+      "server-menu",
+      hasCreate && found.length === 0,
+      `Menu entries: ${labels.join(" | ") || "none read"}; has "${ui.t("server.local.createTitle")}": ${hasCreate}; remote, layout or saved-server entries found: ${found.join(", ") || "none"}. Screenshot: ${shotMenu}.`,
+    );
+  } catch (error) {
+    step("server-menu", false, errorText(error));
+  }
+}
+
+async function defaultScenario(context: ScenarioContext, options: { realFirstRun: boolean }): Promise<void> {
+  const { page, step, runDirectory, report } = context;
+  const fresh = context.freshProfile;
+  if (fresh) {
+    const screens = join(runDirectory, "screens");
+    mkdirSync(screens, { mode: 0o700, recursive: true });
+    const walk = await walkFreshOnboarding(page, screens, options.realFirstRun);
+    step("fresh-onboarding", walk.ok, walk.detail);
+    if (!walk.ok) throw new Error(walk.detail);
+  }
+  const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
+  report.setup.state = setup.ok ? String(setup.value) : setup.text;
+  step(
+    "onboarding",
+    setup.ok,
+    setup.ok
+      ? `Setup state (${fresh ? "fresh unseeded profile" : "seeded profile"}, nothing signed in): ${String(setup.value)}.`
+      : setup.text,
+  );
+
+  const agent = await bridge(
+    page,
+    `window.openbot.agent.createAgent(${JSON.stringify({
+      name: "E6 no-upstream probe",
+      description: "Throwaway agent for the no-upstream check.",
+      avatarSeed: "e6-no-upstream",
+      avatarHue: null,
+      initialMessage: "Reply with only the word ok.",
+      provider: "claude",
+    })}).then((value) => value.id)`,
+  );
+  if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
+  const agentId = String(agent.value);
+  context.outputs.agentId = agentId;
+  step("create-agent", true, `agent ${agentId}`);
+
+  const marker = `ready-${randomUUID().slice(0, 6)}`;
+  const sent = await bridge(
+    page,
+    `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
+  );
+  if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
+  const turn = await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS);
+  step("claude-turn", turn?.completed === true, turn === null ? "No reply in time." : `Completed: ${turn.completed}.`);
+
+  const ui = await uiTranslator(page);
+  const screens = join(runDirectory, "screens");
+  mkdirSync(screens, { mode: 0o700, recursive: true });
+  const shots: string[] = [];
+  await checkServerMenu(page, ui, screens, step, []);
+  try {
+    shots.push(await shot(page, screens, "sidebar"));
+    const detail = await clickByName(page, ui.t("app.rail.settings"));
+    await sleep(SETTLE_MS);
+    shots.push(await shot(page, screens, "settings"));
+    await clickLabel(page, ui.t("settings.tab.profile.title"));
+    await sleep(SETTLE_MS / 4);
+    shots.push(await shot(page, screens, "settings-profile"));
+    await clickLabel(page, ui.t("settings.tab.updates.title"));
+    await sleep(SETTLE_MS / 4);
+    shots.push(await shot(page, screens, "settings-updates"));
+    step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
+  } catch (error) {
+    step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
+  }
+  try {
+    const detail = await clickByName(page, ui.t("app.rail.marketplace"));
+    await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS);
+    const nav = await bridge(
+      page,
+      `JSON.stringify([...document.querySelectorAll(".marketplace-nav nav button")].map((item) => ({ text: item.textContent.trim(), current: item.getAttribute("aria-current") })))`,
+    );
+    const tabs: { text: string; current: string | null }[] = nav.ok ? JSON.parse(String(nav.value)) : [];
+    const shot1 = await shot(page, screens, "marketplace");
+    const onlyApps = tabs.length === 1 && tabs[0]?.text.startsWith(ui.t("marketplace.tab.apps")) === true;
+    const onApps = tabs[0]?.current === "page";
+    step(
+      "marketplace",
+      onlyApps && onApps,
+      `${detail} Tabs: ${tabs.map((tab) => `${tab.text}${tab.current ? " (current)" : ""}`).join(", ") || "none read"}; expected the Apps tab alone, open on it. Screenshot: ${shot1}.`,
+    );
+  } catch (error) {
+    step("marketplace", false, errorText(error));
+  }
+}
+
+async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
   const home = homedir();
   const runId = randomUUID();
   const runDirectory = createRunDirectory(PROJECT_ROOT, runId);
@@ -208,7 +385,13 @@ async function main(): Promise<void> {
   const sink = await startAnalyticsSink();
   openSink = sink;
   const appDataRoot = resolveDevelopmentAppDataRoot();
-  const freshNames = FRESH_PROFILE ? freshProfileNames(PROJECT_ROOT, runId, appDataRoot) : null;
+  const freshNames =
+    spec.profile.kind === "shared"
+      ? spec.profile.names
+      : spec.profile.fresh
+        ? freshProfileNames(PROJECT_ROOT, runId, appDataRoot)
+        : null;
+  const ownsProfile = spec.profile.kind === "own";
   let fresh: FreshProfile | null = null;
   const overrides = {
     ...(freshNames?.env ?? {}),
@@ -281,11 +464,18 @@ async function main(): Promise<void> {
     report.finishedAt = new Date().toISOString();
     writeExclusive(reportPath, serializeReport(report, home));
     await sink.close();
-    process.exitCode = 1;
-    return;
+    return {
+      report,
+      reportPath,
+      runDirectory,
+      ownershipEstablished: false,
+      stopOk: false,
+      survivorsClear: true,
+      outputs: { agentId: null },
+    };
   }
 
-  if (freshNames !== null) {
+  if (freshNames !== null && ownsProfile) {
     fresh = await runOrClose(sink, () => reserveFreshProfile(PROJECT_ROOT, runId, appDataRoot));
     step(
       "fresh-profile",
@@ -385,7 +575,7 @@ async function main(): Promise<void> {
         ? `${stop.detail} All ${report.survivors.checked} sampled fork processes are gone.`
         : `${stop.detail} ${report.survivors.pids.length} of ${report.survivors.checked} sampled fork processes still run: ${report.survivors.pids.join(", ")}.`,
     );
-    if (fresh !== null) {
+    if (fresh !== null && ownsProfile) {
       const cleanup = removeFreshProfile(fresh, appDataRoot, {
         ownershipEstablished,
         stopSucceeded: stop.ok,
@@ -395,8 +585,9 @@ async function main(): Promise<void> {
     }
   };
 
+  const signalHandlers: Array<[NodeJS.Signals, () => void]> = [];
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, () => {
+    const handler = () => {
       void lifecycle.interrupt(
         signal,
         async (interrupted) => {
@@ -416,9 +607,12 @@ async function main(): Promise<void> {
         },
         (code) => process.exit(code),
       );
-    });
+    };
+    signalHandlers.push([signal, handler]);
+    process.on(signal, handler);
   }
 
+  const outputs: ScenarioContext["outputs"] = { agentId: null };
   let ownershipEstablished = false;
   let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
   let recordedApiPort: number | null = null;
@@ -451,119 +645,7 @@ async function main(): Promise<void> {
     const session = await connectWhenReady(instance, CONNECT_TIMEOUT_MS);
     try {
       const page = session.page;
-      if (freshNames !== null) {
-        const screens = join(runDirectory, "screens");
-        mkdirSync(screens, { mode: 0o700, recursive: true });
-        const walk = await walkFreshOnboarding(page, screens);
-        step("fresh-onboarding", walk.ok, walk.detail);
-        if (!walk.ok) throw new Error(walk.detail);
-      }
-      const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
-      report.setup.state = setup.ok ? String(setup.value) : setup.text;
-      step(
-        "onboarding",
-        setup.ok,
-        setup.ok
-          ? `Setup state (${fresh === null ? "seeded profile" : "fresh unseeded profile"}, nothing signed in): ${String(setup.value)}.`
-          : setup.text,
-      );
-
-      const agent = await bridge(
-        page,
-        `window.openbot.agent.createAgent(${JSON.stringify({
-          name: "E6 no-upstream probe",
-          description: "Throwaway agent for the no-upstream check.",
-          avatarSeed: "e6-no-upstream",
-          avatarHue: null,
-          initialMessage: "Reply with only the word ok.",
-          provider: "claude",
-        })}).then((value) => value.id)`,
-      );
-      if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
-      const agentId = String(agent.value);
-      step("create-agent", true, `agent ${agentId}`);
-
-      const marker = `ready-${randomUUID().slice(0, 6)}`;
-      const sent = await bridge(
-        page,
-        `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
-      );
-      if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
-      const turn = await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS);
-      step(
-        "claude-turn",
-        turn?.completed === true,
-        turn === null ? "No reply in time." : `Completed: ${turn.completed}.`,
-      );
-
-      const ui = await uiTranslator(page);
-      const screens = join(runDirectory, "screens");
-      mkdirSync(screens, { mode: 0o700, recursive: true });
-      const shots: string[] = [];
-      try {
-        const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
-        await trigger.click({ timeout: UI_TIMEOUT_MS });
-        const menu = page.getByRole("menu").first();
-        await menu.waitFor({ timeout: UI_TIMEOUT_MS });
-        const items = await bridge(
-          page,
-          `JSON.stringify([...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] [role="menuitemradio"]')].map((item) => item.textContent.trim()))`,
-        );
-        const labels: string[] = items.ok ? JSON.parse(String(items.value)) : [];
-        const shotMenu = await shot(page, screens, "server-menu");
-        const forbidden = [
-          ui.t("server.install.title"),
-          ui.t("server.rail.addRemote"),
-          ui.t("server.rail.add"),
-          ui.t("server.menu.layout"),
-        ];
-        const found = forbidden.filter((text) => labels.some((label) => label.includes(text)));
-        const hasCreate = labels.some((label) => label.includes(ui.t("server.local.createTitle")));
-        await page.keyboard.press("Escape");
-        step(
-          "server-menu",
-          hasCreate && found.length === 0,
-          `Menu entries: ${labels.join(" | ") || "none read"}; has "${ui.t("server.local.createTitle")}": ${hasCreate}; remote or layout entries found: ${found.join(", ") || "none"}. Screenshot: ${shotMenu}.`,
-        );
-      } catch (error) {
-        step("server-menu", false, errorText(error));
-      }
-      try {
-        shots.push(await shot(page, screens, "sidebar"));
-        const detail = await clickByName(page, ui.t("app.rail.settings"));
-        await sleep(SETTLE_MS);
-        shots.push(await shot(page, screens, "settings"));
-        await clickLabel(page, ui.t("settings.tab.profile.title"));
-        await sleep(SETTLE_MS / 4);
-        shots.push(await shot(page, screens, "settings-profile"));
-        await clickLabel(page, ui.t("settings.tab.updates.title"));
-        await sleep(SETTLE_MS / 4);
-        shots.push(await shot(page, screens, "settings-updates"));
-        step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
-      } catch (error) {
-        step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
-      }
-      try {
-        const detail = await clickByName(page, ui.t("app.rail.marketplace"));
-        await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
-        await sleep(SETTLE_MS);
-        const nav = await bridge(
-          page,
-          `JSON.stringify([...document.querySelectorAll(".marketplace-nav nav button")].map((item) => ({ text: item.textContent.trim(), current: item.getAttribute("aria-current") })))`,
-        );
-        const tabs: { text: string; current: string | null }[] = nav.ok ? JSON.parse(String(nav.value)) : [];
-        const shot1 = await shot(page, screens, "marketplace");
-        const onlyApps = tabs.length === 1 && tabs[0]?.text.startsWith(ui.t("marketplace.tab.apps")) === true;
-        const onApps = tabs[0]?.current === "page";
-        step(
-          "marketplace",
-          onlyApps && onApps,
-          `${detail} Tabs: ${tabs.map((tab) => `${tab.text}${tab.current ? " (current)" : ""}`).join(", ") || "none read"}; expected the Apps tab alone, open on it. Screenshot: ${shot1}.`,
-        );
-      } catch (error) {
-        step("marketplace", false, errorText(error));
-      }
-
+      await spec.scenario({ page, step, runDirectory, home, report, freshProfile: freshNames !== null, outputs });
       const allRows = processRows();
       const forkPids = allRows.filter((row) => isDescendant(row.pid, runnerPid, allRows)).map((row) => row.pid);
       const listening = spawnSync(
@@ -583,6 +665,11 @@ async function main(): Promise<void> {
         listeners,
       );
       step("app-listeners", listenerVerdict.ok, listenerVerdict.detail);
+      const devVerdict = devServiceListenerVerdict(
+        { status: listening.status, failed: listening.error !== undefined, output: listening.stdout },
+        listeners,
+      );
+      step("dev-listeners", devVerdict.ok, devVerdict.detail);
       await dns.flush();
     } finally {
       await session.close();
@@ -639,22 +726,18 @@ async function main(): Promise<void> {
           : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
       );
       const required = [
-        ...(freshNames === null ? [] : ["fresh-profile", "fresh-onboarding", "fresh-profile-cleanup"]),
+        ...(freshNames === null || !ownsProfile ? [] : ["fresh-profile", "fresh-onboarding", "fresh-profile-cleanup"]),
         "start",
         "instance",
-        "onboarding",
-        "create-agent",
-        "claude-turn",
-        "server-menu",
-        "settings",
-        "marketplace",
         "stop",
         "request-log",
         "lsof",
         "app-listeners",
+        "dev-listeners",
         "auth-api-port",
         "no-central-ipc",
         "no-central-contact",
+        ...spec.required,
       ];
       report.passed =
         report.collectError === null &&
@@ -664,14 +747,198 @@ async function main(): Promise<void> {
     writeReport: () => {
       report.finishedAt = new Date().toISOString();
       writeExclusive(reportPath, serializeReport(report, home));
-      logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
-      process.exitCode = report.passed ? 0 : 1;
+      logger.info(`${spec.label ? `${spec.label}: ` : ""}${report.outcome.toUpperCase()}. Report: ${reportPath}`);
     },
     fail: (stage, message) => {
       if (stage === "collect") report.collectError = redactDiagnostic(message, home, 400);
       step(stage === "summary" ? "summary" : stage, false, message);
     },
   });
+  for (const [signal, handler] of signalHandlers) process.off(signal, handler);
+  return {
+    report,
+    reportPath,
+    runDirectory,
+    ownershipEstablished,
+    stopOk: finished?.stop.ok === true,
+    survivorsClear: report.survivors.checked > 0 && report.survivors.pids.length === 0,
+    outputs,
+  };
+}
+
+const DEFAULT_REQUIRED = [
+  "onboarding",
+  "create-agent",
+  "claude-turn",
+  "server-menu",
+  "settings",
+  "marketplace",
+] as const;
+
+async function main(): Promise<void> {
+  const outcome = await runLaunch({
+    profile: { kind: "own", fresh: FRESH_PROFILE },
+    scenario: (context) => defaultScenario(context, { realFirstRun: false }),
+    required: DEFAULT_REQUIRED,
+  });
+  process.exitCode = outcome.report.passed ? 0 : 1;
+}
+
+async function waitForWorkspace(page: Page, ui: { t: ReturnType<typeof translateFor> }): Promise<void> {
+  const settings = page.getByRole("button", { name: ui.t("app.rail.settings"), exact: true }).first();
+  await settings.waitFor({ timeout: START_TIMEOUT_MS / 4 });
+}
+
+function phaseTwoScenario(input: {
+  planted: Awaited<ReturnType<typeof plantSavedState>>;
+  agentId: string;
+  userDataDir: string;
+  tripwire: Tripwire;
+}): (context: ScenarioContext) => Promise<void> {
+  return async ({ page, step, runDirectory, report }) => {
+    const ui = await uiTranslator(page);
+    await waitForWorkspace(page, ui);
+    const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
+    report.setup.state = setup.ok ? String(setup.value) : setup.text;
+    step(
+      "onboarding",
+      setup.ok && String(setup.value).includes('"completed":true'),
+      `The second launch on the same profile went to the workspace with no first-run screen. Setup state: ${report.setup.state}.`,
+    );
+    const context = {
+      planted: input.planted,
+      agentId: input.agentId,
+      userDataDir: input.userDataDir,
+      inviteApiUrl: input.tripwire.inviteApiUrl,
+    };
+    try {
+      step("planted-state", true, await proveSavedStateIsLoadedAndAsleep(page, context));
+    } catch (error) {
+      step("planted-state", false, errorText(error));
+    }
+    for (const probe of await probeRemoteOperations(page, context))
+      step(`denied-${probe.name}`, probe.ok, probe.detail);
+    try {
+      step("local-owner", true, await exerciseLocalOwner(page));
+    } catch (error) {
+      step("local-owner", false, errorText(error));
+    }
+    const screens = join(runDirectory, "screens");
+    mkdirSync(screens, { mode: 0o700, recursive: true });
+    await checkServerMenu(page, ui, screens, step, [PLANTED_SERVER_NAME]);
+    step(
+      "tripwire",
+      input.tripwire.hits.length === 0,
+      input.tripwire.hits.length === 0
+        ? `Nothing contacted the planted server's address ${input.tripwire.url} (also reached as localhost by the join probe).`
+        : `The planted server's address was contacted ${input.tripwire.hits.length} times: ${input.tripwire.hits.join(", ")}.`,
+    );
+  };
+}
+
+const PHASE_ONE_REQUIRED = ["fresh-onboarding", ...DEFAULT_REQUIRED] as const;
+const PHASE_TWO_REQUIRED = [
+  "onboarding",
+  "planted-state",
+  "denied-invite",
+  "denied-join",
+  "denied-remote-select",
+  "local-owner",
+  "server-menu",
+  "tripwire",
+] as const;
+
+// One invocation, two launches on one profile. Phase 1 is a first run, driven through the real screens. Between the
+// phases, with the app stopped, the script plants what an older build left. Phase 2 must leave all of it asleep.
+async function releaseGate(): Promise<void> {
+  const home = homedir();
+  const gateRunId = randomUUID();
+  const gateDirectory = createRunDirectory(PROJECT_ROOT, gateRunId);
+  const appDataRoot = resolveDevelopmentAppDataRoot();
+  const names = freshProfileNames(PROJECT_ROOT, gateRunId, appDataRoot);
+  const tripwire = await startTripwire();
+  const fresh = await runOrClose(tripwire, () => reserveFreshProfile(PROJECT_ROOT, gateRunId, appDataRoot));
+  const summary: { name: string; ok: boolean; detail: string }[] = [
+    {
+      name: "fresh-profile",
+      ok: true,
+      detail: `Reserved ${fresh.userDataDir}; removed only at the end, after both stops.`,
+    },
+  ];
+  const phases: { label: string; outcome: LaunchOutcome }[] = [];
+  try {
+    const first = await runLaunch({
+      profile: { kind: "shared", names },
+      scenario: (context) => defaultScenario(context, { realFirstRun: true }),
+      required: PHASE_ONE_REQUIRED,
+      label: "phase 1",
+    });
+    phases.push({ label: "phase 1", outcome: first });
+    const clean = first.ownershipEstablished && first.stopOk && first.survivorsClear;
+    const agentId = first.outputs.agentId;
+    if (!clean || agentId === null) {
+      summary.push({
+        name: "plant",
+        ok: false,
+        detail: `Phase 2 was skipped: ${clean ? "phase 1 made no agent for the planted routine" : "phase 1 did not stop cleanly"}. The profile folder was kept.`,
+      });
+    } else {
+      const planted = await plantSavedState({ userDataDir: fresh.userDataDir, agentId, tripwireUrl: tripwire.url });
+      summary.push({
+        name: "plant",
+        ok: true,
+        detail: `Planted a webhook routine (${planted.routineId}), a webhook workflow (${planted.workflowId}) and the saved remote server ${planted.serverId} with the app's own stores, while the app was stopped.`,
+      });
+      const second = await runLaunch({
+        profile: { kind: "shared", names },
+        scenario: phaseTwoScenario({ planted, agentId, userDataDir: fresh.userDataDir, tripwire }),
+        required: PHASE_TWO_REQUIRED,
+        label: "phase 2",
+      });
+      phases.push({ label: "phase 2", outcome: second });
+    }
+  } finally {
+    await tripwire.close();
+  }
+  const stopped =
+    phases.length === 2 && phases.every((phase) => phase.outcome.ownershipEstablished && phase.outcome.stopOk);
+  const cleanup = removeFreshProfile(fresh, appDataRoot, {
+    ownershipEstablished: phases.length > 0 && phases.every((phase) => phase.outcome.ownershipEstablished),
+    stopSucceeded: stopped,
+    survivorsClear: phases.length === 2 && phases.every((phase) => phase.outcome.survivorsClear),
+  });
+  summary.push({ name: "fresh-profile-cleanup", ok: cleanup.removed, detail: cleanup.detail });
+  for (const phase of phases) {
+    summary.push({
+      name: phase.label,
+      ok: phase.outcome.report.passed,
+      detail: `${phase.outcome.report.outcome}; report ${phase.outcome.reportPath}`,
+    });
+  }
+  const passed = phases.length === 2 && summary.every((entry) => entry.ok);
+  writeExclusive(
+    join(gateDirectory, "release-gate.json"),
+    `${JSON.stringify(
+      {
+        runId: gateRunId,
+        worktree: PROJECT_ROOT,
+        passed,
+        profile: fresh.userDataDir,
+        tripwireHits: tripwire.hits,
+        phases: phases.map((phase) => ({
+          label: phase.label,
+          runDirectory: phase.outcome.runDirectory,
+          passed: phase.outcome.report.passed,
+          failedSteps: phase.outcome.report.steps.filter((entry) => !entry.ok).map((entry) => entry.name),
+        })),
+        summary,
+      },
+      null,
+      2,
+    ).replaceAll(home, "~")}\n`,
+  );
+  logger.info(`${passed ? "PASSED" : "FAILED"}. Release gate: ${join(gateDirectory, "release-gate.json")}`);
+  process.exitCode = passed ? 0 : 1;
 }
 
 async function reanalyzeReport(input: string): Promise<void> {
@@ -689,6 +956,12 @@ if (reanalyzeIndex >= 0) {
   const target = process.argv[reanalyzeIndex + 1];
   if (target === undefined) throw new Error("--reanalyze needs a report file.");
   await reanalyzeReport(target);
+} else if (process.argv.includes("--release-gate")) {
+  releaseGate().catch(async (error: unknown) => {
+    logger.error(toLogValue(error));
+    await closeQuietly(openSink);
+    process.exitCode = 1;
+  });
 } else {
   main().catch(async (error: unknown) => {
     logger.error(toLogValue(error));
