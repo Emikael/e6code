@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
@@ -191,10 +191,10 @@ describe("the sites in the application that start central activity", () => {
     for (const line of lines) expect(line).toMatch(/=>|CENTRAL_SERVICES_AVAILABLE/u);
   });
 
-  it("does not build the minimum-version check", () => {
-    expect(read("application-services.ts")).toMatch(
-      /CENTRAL_SERVICES_AVAILABLE && app\.isPackaged && !localServerChild/u,
-    );
+  it("has no minimum-version check at all: the module is gone and nothing builds or starts it", () => {
+    expect(existsSync(join(root, "required-update.ts"))).toBe(false);
+    expect(read("application-services.ts")).not.toMatch(/RequiredUpdate|required-update/u);
+    expect(read("index.ts")).not.toMatch(/RequiredUpdate|required-update/u);
   });
 
   it("does not refresh the profile, and builds the analytics transport and failure reports only when on", () => {
