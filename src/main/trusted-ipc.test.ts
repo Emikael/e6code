@@ -1,7 +1,13 @@
 // @vitest-environment node
 
 import { describe, expect, it, vi } from "vitest";
-import { handleTrusted, handleTrustedWithEvent, type IpcCallRecord, setIpcCallObserver } from "./trusted-ipc";
+import {
+  addIpcEntryListener,
+  handleTrusted,
+  handleTrustedWithEvent,
+  type IpcCallRecord,
+  setIpcCallObserver,
+} from "./trusted-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 
 const { registrations } = vi.hoisted(() => ({
@@ -132,6 +138,43 @@ describe("trusted IPC wrappers", () => {
       "Rejected Dynamic Island IPC request outside the main renderer.",
     );
     expect(order).toEqual(["authorize"]);
+  });
+});
+
+describe("the IPC entry listener", () => {
+  it("is told about a call before its handler runs, so a call that never settles is still seen", () => {
+    const entered: string[] = [];
+    addIpcEntryListener((channel) => entered.push(channel));
+    let handlerRan = false;
+    handleTrusted("test:entry-pending", () => {
+      handlerRan = true;
+      return new Promise<never>(() => undefined);
+    });
+    handleTrusted("test:entry-order", () => {
+      expect(entered).toContain("test:entry-order");
+    });
+    const pending = registrations.get("test:entry-pending")?.(TRUSTED_EVENT);
+    expect(pending).toBeInstanceOf(Promise);
+    expect(entered).toContain("test:entry-pending");
+    expect(handlerRan).toBe(true);
+    registrations.get("test:entry-order")?.(TRUSTED_EVENT);
+  });
+
+  it("is told about a call whose decoder rejects the payload, and not about an untrusted renderer's call", () => {
+    const entered: string[] = [];
+    addIpcEntryListener((channel) => entered.push(channel));
+    handleTrusted(
+      "test:entry-bad-payload",
+      () => {
+        throw new Error("Invalid payload.");
+      },
+      () => undefined,
+    );
+    handleTrusted("test:entry-untrusted", () => undefined);
+    expect(() => registrations.get("test:entry-bad-payload")?.(TRUSTED_EVENT, "x")).toThrow();
+    expect(() => registrations.get("test:entry-untrusted")?.(UNTRUSTED_EVENT)).toThrow();
+    expect(entered).toContain("test:entry-bad-payload");
+    expect(entered).not.toContain("test:entry-untrusted");
   });
 });
 

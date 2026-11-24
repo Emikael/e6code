@@ -2,6 +2,7 @@ import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { describe, expect, it } from "vitest";
 import { INVALID_HOST } from "../src/main/request-host";
 import type { RequestLogEntry } from "../src/main/request-log";
+import { IPC_CALL_LOG_FAILED } from "../src/main/request-log-config";
 import {
   appListenersOffLoopback,
   appListenerVerdict,
@@ -117,6 +118,44 @@ describe("crossCheckPeers", () => {
       "child process, not in the log by design",
     ]);
     expect(result[0]?.loggedHosts).toEqual(["api.test"]);
+  });
+
+  it("fails a connection to :443 when the log has the same address only on :8443, for the Chromium address and for DNS", () => {
+    const chromium = crossCheckPeers(
+      [peer("1.1.1.1", ["Electron Helper"], 443)],
+      [entry("api.test:8443", "/", { ip: "1.1.1.1" })],
+    );
+    expect(chromium[0]?.classification).toBe("gap: Electron peer with no log entry");
+    const dns = crossCheckPeers([peer("1.1.1.1", ["Electron Helper"], 443)], [entry("api.test:8443", "/")], {
+      "api.test": ["1.1.1.1"],
+    });
+    expect(dns[0]?.classification).toBe("gap: Electron peer with no log entry");
+  });
+
+  it("passes the same connection on the port that was logged, and treats a logged host without a port as 80 or 443", () => {
+    const explicit = crossCheckPeers(
+      [peer("1.1.1.1", ["Electron Helper"], 8443)],
+      [entry("api.test:8443", "/", { ip: "1.1.1.1" })],
+    );
+    expect(explicit[0]?.classification).toBe("in the request log");
+    const implicit = crossCheckPeers(
+      [peer("1.1.1.1", ["Electron Helper"], 443), peer("1.1.1.1", ["Electron Helper"], 8443)],
+      [entry("api.test", "/", { ip: "1.1.1.1" })],
+    );
+    expect(implicit.map((item) => item.classification)).toEqual([
+      "in the request log",
+      "gap: Electron peer with no log entry",
+    ]);
+    const dns = crossCheckPeers([peer("1.1.1.1", ["Electron Helper"], 8443)], [entry("api.test:8443", "/")], {
+      "api.test": ["1.1.1.1"],
+    });
+    expect(dns[0]?.classification).toBe(DNS_CORROBORATED);
+  });
+
+  it("leaves a peer as a gap when there is no recorded answer for its host, whatever the reason", () => {
+    const result = crossCheckPeers([peer("1.1.1.1", ["Electron Helper"])], [entry("late.test", "/")], {});
+    expect(result[0]?.classification).toBe("gap: Electron peer with no log entry");
+    expect(peerGaps(result)).toHaveLength(1);
   });
 
   it("treats a mapped IPv4 address and a bracketed address as the same", () => {
@@ -1029,6 +1068,12 @@ describe("noCentralIpcVerdict", () => {
   it("fails on a handler error even when the call log shows nothing", () => {
     const log = "Error occurred in handler for 'hosted-servers:list': Error";
     expect(noCentralIpcVerdict({ mainLog: log, ipcLog: `${header}\n` }).ok).toBe(false);
+  });
+
+  it("fails when the app says that it could not write the call log, whatever the log shows", () => {
+    const verdict = noCentralIpcVerdict({ mainLog: `INFO ok\n${IPC_CALL_LOG_FAILED}\n`, ipcLog: `${header}\n` });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toMatch(/could not write/iu);
   });
 
   it("fails when the call log or the main log is missing or has no header", () => {

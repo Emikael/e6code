@@ -1,7 +1,7 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { INVALID_HOST, isValidAddress, isValidHost } from "../src/main/request-host";
 import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
-import { CENTRAL_IPC_CHANNELS, IPC_CALL_LOG_HEADER } from "../src/main/request-log-config";
+import { CENTRAL_IPC_CHANNELS, IPC_CALL_LOG_FAILED, IPC_CALL_LOG_HEADER } from "../src/main/request-log-config";
 import type { OpenFileHit } from "./e6-isolation-sampler";
 import { redactDiagnostic } from "./e6-isolation-verdicts";
 import { isRunId } from "./e6-run-files";
@@ -183,35 +183,61 @@ const ELECTRON_COMMAND = /^Electron(?: Helper.*)?$/u;
 
 export type ResolvedHosts = Readonly<Record<string, readonly string[]>>;
 
+const DEFAULT_PORTS: readonly number[] = [80, 443];
+
+function splitHost(host: string): { name: string; ports: readonly number[] } {
+  const match = /^(.*):(\d{1,5})$/u.exec(host);
+  if (match === null || match[1] === undefined || (match[1].includes(":") && !match[1].endsWith("]"))) {
+    return { name: host, ports: DEFAULT_PORTS };
+  }
+  return { name: match[1], ports: [Number(match[2])] };
+}
+
+function addTo<Key, Value>(map: Map<Key, Set<Value>>, key: Key, value: Value): void {
+  map.set(key, new Set([...(map.get(key) ?? []), value]));
+}
+
+/**
+ * An Electron peer is attributed only by an exact address and port. The log does not record the scheme, so a host
+ * logged without a port stands for port 80 or 443; a host logged with a port stands for that port alone.
+ */
 export function crossCheckPeers(
   peers: readonly PeerInput[],
   entries: readonly RequestLogEntry[],
   resolved: ResolvedHosts = {},
 ): PeerCrossCheck[] {
-  const hostsByIp = new Map<string, Set<string>>();
+  const hostsByAddressAndPort = new Map<string, Set<string>>();
+  const portsByName = new Map<string, Set<number>>();
   for (const entry of entries) {
-    if (entry.ip === undefined) continue;
-    const key = normalizeAddress(entry.ip);
-    hostsByIp.set(key, new Set([...(hostsByIp.get(key) ?? []), entry.host]));
+    const { name, ports } = splitHost(entry.host);
+    for (const port of ports) {
+      addTo(portsByName, name, port);
+      if (entry.ip !== undefined) addTo(hostsByAddressAndPort, `${normalizeAddress(entry.ip)}|${port}`, entry.host);
+    }
   }
-  const hostsByResolvedIp = new Map<string, Set<string>>();
+  const hostsByResolvedAddress = new Map<string, Set<string>>();
   for (const [host, addresses] of Object.entries(resolved)) {
     for (const address of addresses) {
-      const key = normalizeAddress(address);
-      hostsByResolvedIp.set(key, new Set([...(hostsByResolvedIp.get(key) ?? []), host]));
+      for (const port of portsByName.get(host) ?? []) {
+        addTo(hostsByResolvedAddress, `${normalizeAddress(address)}|${port}`, host);
+      }
     }
   }
   const nodeSideRequests = entries.some((entry) => entry.via !== "chromium");
   return peers.map((peer): PeerCrossCheck => {
     const electron = peer.commands.some((command) => ELECTRON_COMMAND.test(command));
     if (!electron) return { ...peer, classification: "child process, not in the log by design", loggedHosts: [] };
-    const exact = [...(hostsByIp.get(normalizeAddress(peer.host)) ?? [])].sort();
+    const key = `${normalizeAddress(peer.host)}|${peer.port}`;
+    const exact = [...(hostsByAddressAndPort.get(key) ?? [])].sort();
     if (exact.length > 0) return { ...peer, classification: "in the request log", loggedHosts: exact };
-    if (entries.some((entry) => entry.host === `${peer.host}:${peer.port}` || entry.host === peer.host)) {
+    const literal = splitHost(
+      entries.find((entry) => splitHost(entry.host).name === normalizeAddress(peer.host))?.host ?? "",
+    );
+    if (literal.name !== "" && literal.ports.includes(peer.port)) {
       return { ...peer, classification: "in the request log", loggedHosts: [`${peer.host}:${peer.port}`] };
     }
     if (peer.port === 53) return { ...peer, classification: "DNS resolver traffic", loggedHosts: [] };
-    const byLookup = [...(hostsByResolvedIp.get(normalizeAddress(peer.host)) ?? [])].sort();
+    const byLookup = [...(hostsByResolvedAddress.get(key) ?? [])].sort();
     if (byLookup.length > 0) {
       return {
         ...peer,
@@ -283,6 +309,9 @@ export function noCentralIpcVerdict(input: { mainLog: string | null; ipcLog: str
   detail: string;
 } {
   if (input.mainLog === null) return { ok: false, detail: "The dev log could not be read." };
+  if (input.mainLog.includes(IPC_CALL_LOG_FAILED)) {
+    return { ok: false, detail: "The app could not write its IPC call log, so the invocations were not all counted." };
+  }
   const calls = centralIpcCalls(input.ipcLog);
   if (!calls.ready) {
     return { ok: false, detail: "The app's IPC call log was not written, so the invocations could not be counted." };

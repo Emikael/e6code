@@ -31,7 +31,7 @@ describe("request log build switch", () => {
     expect(output).not.toContain("undici:request:create");
     expect(output).not.toContain("onCompleted");
     expect(output).not.toContain(IPC_CALL_LOG_HEADER);
-    expect(output).not.toContain("addIpcCallListener");
+    expect(output).not.toContain("addIpcEntryListener");
   });
 
   it("includes the log module in a development build", async () => {

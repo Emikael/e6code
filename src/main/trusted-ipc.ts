@@ -41,25 +41,24 @@ export interface IpcCallRecord {
 
 let ipcCallObserver: ((call: IpcCallRecord) => void) | null = null;
 
-const ipcCallListeners: ((call: IpcCallRecord) => void)[] = [];
+const ipcEntryListeners: ((channel: string) => void)[] = [];
 
 export function setIpcCallObserver(observer: ((call: IpcCallRecord) => void) | null): void {
   ipcCallObserver = observer;
 }
 
-export function addIpcCallListener(listener: (call: IpcCallRecord) => void): void {
-  ipcCallListeners.push(listener);
+/** Called when a trusted call enters its channel, before it is decoded or handled, so a call that never settles counts. */
+export function addIpcEntryListener(listener: (channel: string) => void): void {
+  ipcEntryListeners.push(listener);
 }
 
 function observeCall<Result>(channel: string, run: () => Result): Result {
+  for (const listener of ipcEntryListeners) listener(channel);
   const observer = ipcCallObserver;
-  if (!observer && ipcCallListeners.length === 0) return run();
+  if (!observer) return run();
   const startedAt = performance.now();
-  const finish = (outcome: IpcCallRecord["outcome"]) => {
-    const call = { name: channel, durationMs: performance.now() - startedAt, outcome };
-    observer?.(call);
-    for (const listener of ipcCallListeners) listener(call);
-  };
+  const finish = (outcome: IpcCallRecord["outcome"]) =>
+    observer({ name: channel, durationMs: performance.now() - startedAt, outcome });
   let result: Result;
   try {
     result = run();

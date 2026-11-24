@@ -25,7 +25,7 @@ import {
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
-import { type FreshProfile, freshProfile, removeFreshProfile } from "./e6-fresh-profile";
+import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -180,11 +180,11 @@ async function main(): Promise<void> {
   const ipcLogPath = ipcCallLogFile(requestLogPath);
   writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
-  const fresh: FreshProfile | null = FRESH_PROFILE
-    ? freshProfile(PROJECT_ROOT, runId, resolveDevelopmentAppDataRoot())
-    : null;
+  const appDataRoot = resolveDevelopmentAppDataRoot();
+  const freshNames = FRESH_PROFILE ? freshProfileNames(PROJECT_ROOT, runId, appDataRoot) : null;
+  let fresh: FreshProfile | null = null;
   const overrides = {
-    ...(fresh?.env ?? {}),
+    ...(freshNames?.env ?? {}),
     OPENBOT_API_PORT: String(AUTH_API_PORT),
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
@@ -258,6 +258,14 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (freshNames !== null) {
+    fresh = reserveFreshProfile(PROJECT_ROOT, runId, appDataRoot);
+    step(
+      "fresh-profile",
+      true,
+      `Reserved ${fresh.userDataDir} (device ${fresh.identity.dev}, inode ${fresh.identity.ino}); it is removed only after a clean, owned stop.`,
+    );
+  }
   writeExclusive(runnerLogPath, "");
   const logFile = openSync(runnerLogPath, "a");
   const runner = spawn("bun", ["run", "dev"], {
@@ -272,8 +280,15 @@ async function main(): Promise<void> {
   report.ownership.runnerPid = runnerPid;
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${runnerLogPath}`);
 
+  const dns = new DuringRunDns(
+    () => readFileSync(requestLogPath, "utf8"),
+    withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
+  );
   const lifecycle = new RunLifecycle(
-    () => stopOwnedApp(runnerPid, realStopDeps(runnerPid)),
+    () => {
+      dns.seal();
+      return stopOwnedApp(runnerPid, realStopDeps(runnerPid));
+    },
     async () => [],
   );
   const sampler = new ForkSampler({
@@ -283,10 +298,6 @@ async function main(): Promise<void> {
     skipPrefixes: [`${PROJECT_ROOT}/node_modules/`],
   });
   sampler.start();
-  const dns = new DuringRunDns(
-    () => readFileSync(requestLogPath, "utf8"),
-    withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
-  );
   dns.start();
 
   const collect = async () => {
@@ -347,6 +358,14 @@ async function main(): Promise<void> {
         ? `${stop.detail} All ${report.survivors.checked} sampled fork processes are gone.`
         : `${stop.detail} ${report.survivors.pids.length} of ${report.survivors.checked} sampled fork processes still run: ${report.survivors.pids.join(", ")}.`,
     );
+    if (fresh !== null) {
+      const cleanup = removeFreshProfile(fresh, appDataRoot, {
+        ownershipEstablished,
+        stopSucceeded: stop.ok,
+        survivorsClear: clear,
+      });
+      step("fresh-profile-cleanup", cleanup.removed, cleanup.detail);
+    }
   };
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -373,6 +392,7 @@ async function main(): Promise<void> {
     });
   }
 
+  let ownershipEstablished = false;
   let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
   let recordedApiPort: number | null = null;
   try {
@@ -395,6 +415,7 @@ async function main(): Promise<void> {
       projectRoot: PROJECT_ROOT,
       tokenSeen: holder !== undefined,
     });
+    ownershipEstablished = true;
     step(
       "instance",
       true,
@@ -403,7 +424,7 @@ async function main(): Promise<void> {
     const session = await connectWhenReady(instance, CONNECT_TIMEOUT_MS);
     try {
       const page = session.page;
-      if (fresh !== null) {
+      if (freshNames !== null) {
         const screens = join(runDirectory, "screens");
         mkdirSync(screens, { mode: 0o700, recursive: true });
         const walk = await walkFreshOnboarding(page, screens);
@@ -504,10 +525,6 @@ async function main(): Promise<void> {
   } finally {
     finished = await lifecycle.finish();
     report.stopError = finished.stop.error;
-    if (fresh !== null) {
-      const cleanup = removeFreshProfile(fresh, resolveDevelopmentAppDataRoot());
-      step("fresh-profile-cleanup", cleanup.removed, cleanup.detail);
-    }
   }
 
   await sleep(2_000);
@@ -555,7 +572,7 @@ async function main(): Promise<void> {
           : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
       );
       const required = [
-        ...(fresh === null ? [] : ["fresh-onboarding", "fresh-profile-cleanup"]),
+        ...(freshNames === null ? [] : ["fresh-profile", "fresh-onboarding", "fresh-profile-cleanup"]),
         "start",
         "instance",
         "onboarding",

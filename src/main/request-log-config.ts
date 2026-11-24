@@ -22,6 +22,9 @@ export const CENTRAL_IPC_CHANNELS = ["hosted-servers:list", "credits:get-state",
 
 export const IPC_CALL_LOG_HEADER = "# e6-ipc-call-log";
 
+/** Printed to the app's own output when the call log cannot be written, which makes the run's verdict invalid. */
+export const IPC_CALL_LOG_FAILED = "e6-ipc-call-log-write-failed";
+
 export function ipcCallLogFile(requestLogFile: string): string {
   return `${requestLogFile}.ipc`;
 }

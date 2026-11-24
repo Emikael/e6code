@@ -1,10 +1,15 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { developmentProfileToSeed } from "./dev-services";
 import { SKIP_SEED_ENV } from "./development-state-paths";
-import { freshProfile, removeFreshProfile } from "./e6-fresh-profile";
+import {
+  type FreshProfileCleanup,
+  freshProfileNames,
+  removeFreshProfile,
+  reserveFreshProfile,
+} from "./e6-fresh-profile";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -17,10 +22,12 @@ function appData(): string {
   return directory;
 }
 
-describe("freshProfile", () => {
-  it("gives each run its own instance id, folder name and an environment that skips the seed", () => {
-    const first = freshProfile("/work/tree", "run-1", "/data");
-    const second = freshProfile("/work/tree", "run-2", "/data");
+const READY: FreshProfileCleanup = { ownershipEstablished: true, stopSucceeded: true, survivorsClear: true };
+
+describe("freshProfileNames", () => {
+  it("gives each run its own instance id and folder name, and an environment that skips the seed", () => {
+    const first = freshProfileNames("/work/tree", "run-1", "/data");
+    const second = freshProfileNames("/work/tree", "run-2", "/data");
     expect(first.instanceId).toMatch(/^wt-[a-f0-9]{64}$/u);
     expect(first.instanceId).not.toBe(second.instanceId);
     expect(first.userDataDir).toBe(`/data/E6 Code 2 Dev ${first.instanceId}`);
@@ -28,8 +35,8 @@ describe("freshProfile", () => {
   });
 
   it("differs from the profile that the worktree normally opens", () => {
-    expect(freshProfile("/work/tree", "run-1", "/data").instanceId).not.toBe(
-      freshProfile("/work/tree", "", "/data").instanceId,
+    expect(freshProfileNames("/work/tree", "run-1", "/data").instanceId).not.toBe(
+      freshProfileNames("/work/tree", "", "/data").instanceId,
     );
   });
 });
@@ -48,28 +55,110 @@ describe("developmentProfileToSeed", () => {
   });
 });
 
-describe("removeFreshProfile", () => {
-  it("removes the folder that the run created and nothing else", () => {
+describe("reserveFreshProfile", () => {
+  it("creates the folder privately and records its identity", () => {
     const root = appData();
-    const profile = freshProfile("/work/tree", "run-1", root);
-    mkdirSync(profile.userDataDir);
+    const profile = reserveFreshProfile("/work/tree", "run-1", root);
+    expect(profile.identity.ino).toBeGreaterThan(0);
+    expect(realpathSync(profile.userDataDir)).toBe(profile.userDataDir);
+  });
+
+  it("refuses a folder that already exists, so it cannot claim something it did not create", () => {
+    const root = appData();
+    const names = freshProfileNames("/work/tree", "run-1", root);
+    mkdirSync(names.userDataDir);
+    writeFileSync(join(names.userDataDir, "keep.txt"), "mine");
+    expect(() => reserveFreshProfile("/work/tree", "run-1", root)).toThrow();
+  });
+
+  it("refuses a link planted at the folder's name, without following it", () => {
+    const root = appData();
+    const names = freshProfileNames("/work/tree", "run-1", root);
+    const target = join(root, "elsewhere");
+    mkdirSync(target);
+    symlinkSync(target, names.userDataDir);
+    expect(() => reserveFreshProfile("/work/tree", "run-1", root)).toThrow();
+    expect(realpathSync(target)).toBe(target);
+  });
+
+  it("refuses an app data root that is itself a link", () => {
+    const root = appData();
+    const link = join(root, "link");
+    mkdirSync(join(root, "real"));
+    symlinkSync(join(root, "real"), link);
+    expect(() => reserveFreshProfile("/work/tree", "run-1", link)).toThrow();
+  });
+});
+
+describe("removeFreshProfile", () => {
+  function reserved() {
+    const root = appData();
+    const profile = reserveFreshProfile("/work/tree", "run-1", root);
     writeFileSync(join(profile.userDataDir, "state.json"), "{}");
+    return { root, profile };
+  }
+
+  it("removes the folder it reserved, and only that, once ownership, stop and survivors are all clear", () => {
+    const { root, profile } = reserved();
     const other = join(root, "E6 Code 2 Dev");
     mkdirSync(other);
-    expect(removeFreshProfile(profile, root)).toEqual({ removed: true, detail: expect.any(String) });
+    expect(removeFreshProfile(profile, root, READY).removed).toBe(true);
     expect(() => realpathSync(profile.userDataDir)).toThrow();
     expect(realpathSync(other)).toBe(other);
   });
 
-  it("refuses a folder outside the app data root or with another name", () => {
-    const root = appData();
-    const profile = freshProfile("/work/tree", "run-1", root);
-    expect(removeFreshProfile({ ...profile, userDataDir: join(root, "E6 Code 2 Dev") }, root).removed).toBe(false);
-    expect(removeFreshProfile({ ...profile, userDataDir: join(root, "..", "elsewhere") }, root).removed).toBe(false);
+  for (const [name, state] of [
+    ["ownership was never established", { ...READY, ownershipEstablished: false }],
+    ["the app stop failed", { ...READY, stopSucceeded: false }],
+    ["a process of the app still runs", { ...READY, survivorsClear: false }],
+  ] as const) {
+    it(`leaves the folder and reports its path when ${name}`, () => {
+      const { root, profile } = reserved();
+      const result = removeFreshProfile(profile, root, state);
+      expect(result.removed).toBe(false);
+      expect(result.detail).toContain(profile.userDataDir);
+      expect(realpathSync(profile.userDataDir)).toBe(profile.userDataDir);
+    });
+  }
+
+  it("leaves a folder whose identity changed, because it is not the one this run reserved", () => {
+    const { root, profile } = reserved();
+    const moved = join(root, "moved");
+    renameSync(profile.userDataDir, moved);
+    mkdirSync(profile.userDataDir);
+    writeFileSync(join(profile.userDataDir, "theirs.txt"), "not mine");
+    const result = removeFreshProfile(
+      { ...profile, identity: { ...profile.identity, ino: profile.identity.ino + 12345 } },
+      root,
+      READY,
+    );
+    expect(result.removed).toBe(false);
+    expect(result.detail).toContain(profile.userDataDir);
+    expect(realpathSync(join(profile.userDataDir, "theirs.txt"))).toBeTruthy();
+  });
+
+  it("leaves a link that replaced the folder, and what it points to", () => {
+    const { root, profile } = reserved();
+    const target = join(root, "target");
+    mkdirSync(target);
+    writeFileSync(join(target, "keep.txt"), "mine");
+    rmSync(profile.userDataDir, { recursive: true });
+    symlinkSync(target, profile.userDataDir);
+    const result = removeFreshProfile(profile, root, READY);
+    expect(result.removed).toBe(false);
+    expect(realpathSync(join(target, "keep.txt"))).toBeTruthy();
+  });
+
+  it("leaves a folder that is not where it was reserved", () => {
+    const { root, profile } = reserved();
+    const result = removeFreshProfile({ ...profile, userDataDir: join(root, "E6 Code 2 Dev") }, root, READY);
+    expect(result.removed).toBe(false);
+    expect(realpathSync(profile.userDataDir)).toBe(profile.userDataDir);
   });
 
   it("says so when there is nothing to remove", () => {
-    const root = appData();
-    expect(removeFreshProfile(freshProfile("/work/tree", "run-1", root), root).removed).toBe(false);
+    const { root, profile } = reserved();
+    rmSync(profile.userDataDir, { recursive: true });
+    expect(removeFreshProfile(profile, root, READY).removed).toBe(false);
   });
 });

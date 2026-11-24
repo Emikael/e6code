@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { DuringRunDns, resolvableName } from "./e6-no-upstream-dns";
+import { describe, expect, it, vi } from "vitest";
+import { DuringRunDns, resolvableName, withTimeout } from "./e6-no-upstream-dns";
 
 const line = (host: string) =>
   JSON.stringify({ at: "2026-11-24T10:00:00.000Z", method: "GET", host, initiator: "main", via: "chromium" });
@@ -32,6 +32,112 @@ describe("DuringRunDns", () => {
     await dns.flush();
     expect(asked).toEqual(["a.test", "b.test"]);
     expect(await dns.stop()).toEqual({ "a.test": ["a.test-1"], "b.test": ["b.test-1"] });
+  });
+
+  it("never resolves a forbidden name: OpenBot, nightly-labs and the other forbidden hosts are skipped before any lookup", async () => {
+    const text = [
+      header,
+      line("api.openbot.run:443"),
+      line("hooks.openbot.site"),
+      line("registry.nightly-labs.dev"),
+      line("ok.test"),
+    ].join("\n");
+    const asked: string[] = [];
+    const dns = new DuringRunDns(
+      () => text,
+      async (name) => {
+        asked.push(name);
+        return ["9.9.9.9"];
+      },
+    );
+    dns.poll();
+    expect(await dns.stop()).toEqual({ "ok.test": ["9.9.9.9"] });
+    expect(asked).toEqual(["ok.test"]);
+  });
+
+  it("gives no answer for a lookup that times out, so the peer stays a gap", async () => {
+    const text = [header, line("slow.test")].join("\n");
+    const dns = new DuringRunDns(
+      () => text,
+      withTimeout(() => new Promise<never>(() => undefined), 20),
+    );
+    dns.poll();
+    expect(await dns.stop()).toEqual({});
+  });
+
+  it("looks up nothing and corroborates nothing for a host that first appears after the app's stop began", async () => {
+    let text = [header, line("before.test")].join("\n");
+    const asked: string[] = [];
+    const dns = new DuringRunDns(
+      () => text,
+      async (name) => {
+        asked.push(name);
+        return ["9.9.9.9"];
+      },
+    );
+    dns.poll();
+    await dns.flush();
+    dns.seal();
+    text = [header, line("before.test"), line("after.test")].join("\n");
+    dns.poll();
+    await dns.flush();
+    expect(asked).toEqual(["before.test"]);
+    expect(await dns.stop()).toEqual({ "before.test": ["9.9.9.9"] });
+  });
+
+  it("stops the timer when sealed, so the harness's wait after the stop cannot trigger a lookup", async () => {
+    vi.useFakeTimers();
+    try {
+      let text = [header].join("\n");
+      const asked: string[] = [];
+      const dns = new DuringRunDns(
+        () => text,
+        async (name) => {
+          asked.push(name);
+          return ["9.9.9.9"];
+        },
+      );
+      dns.start();
+      dns.seal();
+      text = [header, line("late.test")].join("\n");
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(asked).toEqual([]);
+      expect(await dns.stop()).toEqual({});
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("discards an answer that arrived after the seal, even for a host that was asked before it", async () => {
+    const text = [header, line("slow.test")].join("\n");
+    let answer: (addresses: string[]) => void = () => undefined;
+    let clock = 100;
+    const dns = new DuringRunDns(
+      () => text,
+      () => new Promise<string[]>((done) => (answer = done)),
+      () => clock,
+    );
+    dns.poll();
+    clock = 200;
+    dns.seal();
+    clock = 300;
+    answer(["9.9.9.9"]);
+    expect(await dns.stop()).toEqual({});
+  });
+
+  it("keeps an answer that arrived before the seal", async () => {
+    const text = [header, line("fast.test")].join("\n");
+    let clock = 100;
+    const dns = new DuringRunDns(
+      () => text,
+      async () => ["9.9.9.9"],
+      () => clock,
+    );
+    dns.poll();
+    await dns.flush();
+    clock = 200;
+    dns.seal();
+    expect(await dns.stop()).toEqual({ "fast.test": ["9.9.9.9"] });
   });
 
   it("does not look up a host that first appears after it stopped, and drops failed and empty answers", async () => {
