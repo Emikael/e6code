@@ -20,6 +20,7 @@ import type * as Ws from "ws";
 import { z } from "zod";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { recordRestartActivity } from "../backend/restart-activity";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { readBodyWithin } from "./http-body";
 import { listenLoopback } from "./listen-loopback";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
@@ -89,6 +90,8 @@ interface RemoteScreenGatewayOptions {
   writeClipboard?: (text: string) => void;
   onScreenRecordingDenied?: (denied: boolean) => void;
   confirmSession?: (memberId: string) => Effect.Effect<void, RemoteWorkflowError>;
+  /** Test seam: remote desktop exists only while OpenBot's online services do. */
+  centralServicesAvailable?: boolean;
 }
 
 export interface RemoteScreenRuntime {
@@ -176,7 +179,18 @@ export class RemoteScreenGateway {
   #activeStreamStart: { sessionId: string; timeout: ReturnType<typeof setTimeout> } | null = null;
   #linuxWithoutX11: boolean;
 
+  readonly #centralServices: boolean;
+
+  #localOnly() {
+    return Effect.fail(
+      new RemoteWorkflowError({
+        cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.auth.localOnly")),
+      }),
+    );
+  }
+
   constructor(options: RemoteScreenGatewayOptions) {
+    this.#centralServices = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
     this.#options = {
       ...options,
       createRuntime: options.createRuntime ?? ((runtimeOptions) => new SunshineMoonlightRuntime(runtimeOptions)),
@@ -225,6 +239,22 @@ export class RemoteScreenGateway {
   readonly #performSetup = Effect.fn("RemoteScreenGateway.checkSetup")(function* (
     this: RemoteScreenGateway,
   ): Effect.fn.Return<RemoteDesktopSetupStatus, RemoteWorkflowError> {
+    if (!this.#centralServices) {
+      return {
+        platform: this.#options.platform,
+        hostName: hostname(),
+        username: userInfo().username,
+        checkedAt: new Date(this.#options.now()).toISOString(),
+        screenRecording: "unavailable",
+        accessibility: "unavailable",
+        service: "unavailable",
+        displays: "unavailable",
+        guiSession: "unavailable",
+        restartRequired: false,
+        activeSessions: 0,
+        message: sourceText("error.auth.localOnly"),
+      };
+    }
     const result: RemoteDesktopSetupStatus = {
       platform: this.#options.platform,
       hostName: hostname(),
@@ -412,6 +442,7 @@ export class RemoteScreenGateway {
 
   readonly createLocalTestSession = Effect.fn("RemoteScreenGateway.createLocalTestSession")(
     function* (this: RemoteScreenGateway): Effect.fn.Return<RemoteDesktopSession, RemoteWorkflowError> {
+      if (!this.#centralServices) return yield* this.#localOnly();
       const server = createServer((request, response) => {
         let url: URL;
         try {
@@ -487,6 +518,7 @@ export class RemoteScreenGateway {
       this: RemoteScreenGateway,
       input: RemoteScreenSessionRequest,
     ): Effect.fn.Return<RemoteDesktopSession, RemoteWorkflowError> {
+      if (!this.#centralServices) return yield* this.#localOnly();
       if (this.#stopping)
         return yield* new RemoteWorkflowError({
           cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.runtimeUnavailable")),
@@ -1081,7 +1113,8 @@ export class RemoteScreenGateway {
     const stopping = this.#runtimeStopping;
     if (stopping) yield* Fiber.join(stopping);
     if (this.#runtimeState) return this.#runtimeState;
-    const paths = this.#options.runtimePaths;
+    const paths = this.#centralServices ? this.#options.runtimePaths : null;
+    if (!this.#centralServices) return yield* this.#localOnly();
     if (!paths || this.#linuxWithoutX11)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.runtimeUnavailable")) });
     const dependencies = yield* ScreenDependencies;

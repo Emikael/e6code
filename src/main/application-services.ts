@@ -404,7 +404,7 @@ import { RemoteConnectTrace } from "./remote-connect-trace";
 import { createRemoteControlPolicyStore } from "./remote-control-policy-store";
 import { createRemoteControlQuestion } from "./remote-control-question";
 import { RemoteDesktopManager } from "./remote-desktop-manager";
-import { resolveRemoteDesktopRuntime } from "./remote-desktop-runtime-artifact";
+import { discoverRemoteDesktopRuntime } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
 import { decodeVoid } from "./remote-host-decoding";
 import {
@@ -2825,16 +2825,16 @@ export async function createApplicationServices({
   const teamChatStore = new TeamChatStore(store.database);
   performance.mark("openbot:services.hosted");
   const remoteDesktopRuntime = await Effect.runPromise(
-    resolveRemoteDesktopRuntime({
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      sourceRoot: resolve(__dirname, "../.."),
-      platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
-      architecture: process.arch,
-      ...(process.env.OPENBOT_REMOTE_DESKTOP_RUNTIME_PATH === undefined
-        ? {}
-        : { overrideRoot: process.env.OPENBOT_REMOTE_DESKTOP_RUNTIME_PATH }),
-    }),
+    discoverRemoteDesktopRuntime(
+      {
+        isPackaged: app.isPackaged,
+        resourcesPath: process.resourcesPath,
+        sourceRoot: resolve(__dirname, "../.."),
+        platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
+        architecture: process.arch,
+      },
+      process.env,
+    ),
   );
   const agentAdminSettings = createAgentAdminSettings({ agents: service, approvalAutomation });
   const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults });

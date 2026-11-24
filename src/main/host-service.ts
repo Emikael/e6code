@@ -337,7 +337,7 @@ export class HostService extends EventEmitter<HostEvents> {
     this.#remoteScreen = new RemoteScreenGateway({
       platform: options.platform ?? normalizeRemoteDesktopPlatform(process.platform),
       unattended: options.unattended ?? false,
-      runtimePaths: options.remoteDesktopRuntimePaths ?? null,
+      runtimePaths: this.#centralServices ? (options.remoteDesktopRuntimePaths ?? null) : null,
       runtimeStateDirectory: options.remoteDesktopStateDirectory ?? ".openbot-remote-desktop",
       getRuntimeCredentials:
         options.getRemoteDesktopRuntimeCredentials ??
@@ -701,6 +701,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly openRemoteDesktopSetup = Effect.fn("HostService.openRemoteDesktopSetup")(
     function* (this: HostService, action: RemoteDesktopSetupAction): Effect.fn.Return<void, RemoteWorkflowError> {
+      yield* this.#requireCentralServices();
       const optionalOpenRemoteDesktopSetup = this.#options.openRemoteDesktopSetup;
       if (process.platform !== "darwin")
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("status.remote.setupMacOnly")) });

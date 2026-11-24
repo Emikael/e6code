@@ -5,6 +5,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CentralAuthManager } from "../central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "../central-services-policy";
 import type { HostService } from "../host-service";
 import type { LocalServers } from "../local-servers/local-servers";
 import type { RemoteDesktopManager } from "../remote-desktop-manager";
@@ -53,6 +54,10 @@ export function teamIpcHandlers({
   remoteServers,
   takePendingInvite,
 }: TeamIpcDependencies): Pick<IpcGroupHandlers, "servers" | "host" | "remoteDesktop"> {
+  /** Remote desktop is a feature of OpenBot's online services; a local-only build refuses it before any spawn. */
+  const requireRemoteDesktop = (): void => {
+    if (!CENTRAL_SERVICES_AVAILABLE) throw new Error(sourceText("error.auth.localOnly"));
+  };
   const ownerTransferUnsupported = (): never => {
     throw new Error(sourceText("error.team.ownerTransferUnsupported"));
   };
@@ -215,26 +220,33 @@ export function teamIpcHandlers({
       createInvite: payloadHandler(parseCreateTeamInvite, (invite) => runCauseEffect(host.createInvite(invite))),
     },
     remoteDesktop: {
-      checkSetup: payloadHandler(stringPayload("serverId"), (serverId) =>
-        routeToServer(serverId, {
+      checkSetup: payloadHandler(stringPayload("serverId"), (serverId) => {
+        requireRemoteDesktop();
+        return routeToServer(serverId, {
           local: () => runCauseEffect(host.checkRemoteDesktopSetup()),
           remote: (target) => runCauseEffect(remoteServers.checkRemoteDesktopSetup(target)),
-        }),
-      ),
-      openSetup: payloadHandler(parseRemoteDesktopSetupAction, (action) =>
-        runCauseEffect(host.openRemoteDesktopSetup(action)),
-      ),
-      test: payloadHandler(parseRemoteDesktopTest, (input) =>
-        routeToServer(input.serverId, {
+        });
+      }),
+      openSetup: payloadHandler(parseRemoteDesktopSetupAction, (action) => {
+        requireRemoteDesktop();
+        return runCauseEffect(host.openRemoteDesktopSetup(action));
+      }),
+      test: payloadHandler(parseRemoteDesktopTest, (input) => {
+        requireRemoteDesktop();
+        return routeToServer(input.serverId, {
           local: () => runCauseEffect(host.testLocalRemoteDesktop(input.sessionId, input.action)),
           remote: () => runCauseEffect(remoteServers.testRemoteDesktop(input)),
-        }),
-      ),
+        });
+      }),
       list: handler(() => remoteDesktop.list()),
-      connect: payloadHandler(parseRemoteDesktopConnect, (request) => runCauseEffect(remoteDesktop.connect(request))),
-      selectDisplay: payloadHandler(parseRemoteDesktopDisplay, (request) =>
-        runCauseEffect(remoteDesktop.selectDisplay(request.serverId, request.displayId)),
-      ),
+      connect: payloadHandler(parseRemoteDesktopConnect, (request) => {
+        requireRemoteDesktop();
+        return runCauseEffect(remoteDesktop.connect(request));
+      }),
+      selectDisplay: payloadHandler(parseRemoteDesktopDisplay, (request) => {
+        requireRemoteDesktop();
+        return runCauseEffect(remoteDesktop.selectDisplay(request.serverId, request.displayId));
+      }),
       disconnect: payloadHandler(stringPayload("sessionId"), (sessionId) =>
         runCauseEffect(remoteDesktop.disconnect(sessionId)),
       ),

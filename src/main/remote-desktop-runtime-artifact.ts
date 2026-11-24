@@ -1,6 +1,7 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { desktopCall } from "./remote-desktop-effects";
 
 export interface RemoteDesktopRuntimePaths {
@@ -45,3 +46,17 @@ export const resolveRemoteDesktopRuntime = Effect.fn("RemoteDesktop.resolveRunti
     Effect.catch(() => Effect.succeed(null)),
   );
 });
+
+/**
+ * The runtime that remote desktop needs is not part of this build, and a user-supplied one would let Sunshine listen
+ * beyond loopback. While central services are off, nothing is discovered and the override variable is not read.
+ */
+export function discoverRemoteDesktopRuntime(
+  input: Omit<ResolveRuntimeInput, "overrideRoot">,
+  env: Readonly<Record<string, string | undefined>>,
+  centralServicesAvailable: boolean = CENTRAL_SERVICES_AVAILABLE,
+) {
+  if (!centralServicesAvailable) return Effect.succeed<RemoteDesktopRuntimePaths | null>(null);
+  const overrideRoot = env.OPENBOT_REMOTE_DESKTOP_RUNTIME_PATH;
+  return resolveRemoteDesktopRuntime(overrideRoot === undefined ? input : { ...input, overrideRoot });
+}
