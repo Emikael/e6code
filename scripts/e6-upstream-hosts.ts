@@ -122,7 +122,18 @@ export function literalHostKeys(line: string): string[] {
   return keys;
 }
 
-export function hostKeysOf(line: string, options: { literals?: boolean } = {}): string[] {
+function decodeEscapes(line: string): string {
+  return line.replace(/%[0-9a-f]{2}/giu, (sequence) => {
+    try {
+      return decodeURIComponent(sequence);
+    } catch {
+      return sequence;
+    }
+  });
+}
+
+export function hostKeysOf(rawLine: string, options: { literals?: boolean } = {}): string[] {
+  const line = decodeEscapes(rawLine);
   const keys = new Set<string>();
   if (options.literals === true) for (const key of literalHostKeys(line)) keys.add(key);
   for (const match of line.matchAll(URL_PATTERN)) {

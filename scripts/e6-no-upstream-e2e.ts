@@ -32,6 +32,7 @@ import {
   parseRequestLog,
   type RunReport,
   reanalyze,
+  safeOverrides,
   sanitizeSavedReport,
   serializeReport,
   summarizeHosts,
@@ -124,6 +125,7 @@ async function main(): Promise<void> {
       headerSeen: false,
       entries: 0,
       skippedLines: 0,
+      droppedEntries: 0,
       byInitiator: {},
       byVia: {},
       hosts: [],
@@ -142,7 +144,7 @@ async function main(): Promise<void> {
     },
     listeners: { all: [], allInterfaces: [] },
     analytics: { sink: sink.url, requests: 0 },
-    environment: { overrides, freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
+    environment: { overrides: safeOverrides(overrides), freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
     stopError: null,
     collectError: null,
     survivors: { checked: 0, pids: [] },
@@ -206,6 +208,7 @@ async function main(): Promise<void> {
       headerSeen: parsed.header !== null,
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
+      droppedEntries: parsed.droppedEntries,
       byInitiator: count(parsed.entries.map((entry) => entry.initiator)),
       byVia: count(parsed.entries.map((entry) => entry.via)),
       hosts: summarizeHosts(parsed.entries),
@@ -388,7 +391,7 @@ async function main(): Promise<void> {
       step(
         "request-log",
         report.requestLog.headerSeen && report.requestLog.entries > 0,
-        `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines.`,
+        `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines, ${report.requestLog.droppedEntries} entries dropped.`,
       );
       step(
         "lsof",

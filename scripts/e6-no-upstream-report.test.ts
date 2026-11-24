@@ -8,6 +8,7 @@ import {
   parseRequestLog,
   type RunReport,
   reanalyze,
+  safeOverrides,
   sanitizeSavedReport,
   sanitizeText,
   serializeReport,
@@ -389,5 +390,177 @@ describe("reanalyze", () => {
     expect(next.requestLog.hosts.map((host) => host.host)).toEqual(["registry.test"]);
     expect(next.lsof.peers[0]?.classification).toBe("child process, not in the log by design");
     expect(next.lsof.electronGaps).toEqual([]);
+  });
+});
+
+describe("URL reduction keeps nothing after the host unless the whole path is an allowlisted route", () => {
+  const cases: [string, string, string][] = [
+    ["a semicolon suffix", "https://a.test/v1/models;SENTINELSEMICOLON1=x", "https://a.test"],
+    [
+      "a semicolon suffix with a query and a fragment",
+      "https://a.test/v1/models;SENTINELSEMICOLON2?q=SENTINELQUERY2#SENTINELFRAGMENT2",
+      "https://a.test",
+    ],
+    ["an encoded slash suffix", "https://a.test/v1/models%2FSENTINELSLASH3", "https://a.test"],
+    ["a lower-case encoded slash suffix", "https://a.test/v1/models%2fSENTINELSLASH4/more", "https://a.test"],
+    ["a fragment", "https://a.test/v1/models#SENTINELFRAGMENT5", "https://a.test/v1/models"],
+    ["a fragment on the host", "https://a.test#SENTINELFRAGMENT6", "https://a.test"],
+    ["a comma", "https://a.test/v1/models,SENTINELCOMMA7", "https://a.test"],
+    ["a closing bracket", "(https://a.test/v1/models)SENTINELBRACKET8", "(https://a.test"],
+    ["a json-escaped URL", String.raw`https:\/\/a.test\/v1\/models\/SENTINELJSON9`, "https://a.test"],
+  ];
+
+  for (const [name, input, expected] of cases) {
+    it(`for ${name}`, () => {
+      const sentinel = /SENTINEL[A-Z]+\d/u.exec(input)?.[0] ?? "NONE";
+      expect(sanitizeText(`GET ${input} failed`, HOME)).toBe(`GET ${expected} failed`);
+      expect(sanitizeText(`GET ${input} failed`, HOME)).not.toContain(sentinel);
+    });
+  }
+
+  it("removes an encoded URL that sits in plain text", () => {
+    expect(sanitizeText("redirect https%3A%2F%2Fa.test%2Fv1%2Fmodels%3Fk%3DSENTINELENCODED10 done", HOME)).toBe(
+      "redirect [url] done",
+    );
+  });
+
+  it("applies the rule to every string of a live report and of a saved report", () => {
+    const text = [
+      "https://a.test/v1/models;SENTINELLIVE11",
+      "https://a.test/v1/models%2FSENTINELLIVE12",
+      "https://a.test/#SENTINELLIVE13",
+    ].join(" ");
+    const saved: DynamicRecord = {
+      ...savedReport(),
+      stopError: text,
+      collectError: text,
+      setup: { state: text },
+      limits: [text],
+      analytics: { sink: text, requests: 1 },
+    };
+    const clean = sanitizeSavedReport(saved, HOME);
+    for (const output of [serializeReport(clean, HOME), JSON.stringify(clean)]) {
+      expect(output).not.toContain("SENTINELLIVE");
+    }
+    const live: RunReport = { ...clean, stopError: text, collectError: text, limits: [text] };
+    expect(serializeReport(live, HOME)).not.toContain("SENTINELLIVE");
+  });
+});
+
+describe("overrides: only a fixed list of keys, and only a safe value", () => {
+  it("drops a credential-named key and an unknown key, whatever the value", () => {
+    const kept = safeOverrides({
+      OPENBOT_ANALYTICS_CAPTURE_URL: "http://127.0.0.1:53362",
+      OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
+      OPENBOT_API_TOKEN: "SENTINELTOKEN14",
+      STRIPE_SECRET_KEY: "sk_test_SENTINELKEY15",
+      SOME_UNKNOWN_SETTING: "SENTINELUNKNOWN16",
+      E6_REQUEST_LOG: "/Users/someone/work/.openbot-build/run/requests.jsonl",
+    });
+    expect(kept).toEqual({
+      OPENBOT_ANALYTICS_CAPTURE_URL: "http://127.0.0.1:53362",
+      OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
+    });
+  });
+
+  it("drops a known key whose value is not a local URL, a port or a boolean", () => {
+    for (const value of [
+      "https://collect.vendor.test/api",
+      "http://127.0.0.1:9/path",
+      "http://127.0.0.1:9?k=SENTINELVALUE17",
+      "http://user:SENTINELPASS18@127.0.0.1:9",
+      "http://127.0.0.1.evil.test",
+      "SENTINELPLAIN19",
+      "99999",
+      "",
+    ]) {
+      expect(safeOverrides({ OPENBOT_ANALYTICS_CAPTURE_URL: value })).toEqual({});
+    }
+    expect(safeOverrides({ OPENBOT_DEV_STRIPE_API_BASE: "localhost:80" })).toEqual({});
+    expect(safeOverrides({ OPENBOT_DEV_STRIPE_API_BASE: "8080" })).toEqual({ OPENBOT_DEV_STRIPE_API_BASE: "8080" });
+    expect(safeOverrides({ OPENBOT_DEV_STRIPE_API_BASE: "false" })).toEqual({ OPENBOT_DEV_STRIPE_API_BASE: "false" });
+  });
+
+  it("leaves no override sentinel anywhere in a reanalyzed report", () => {
+    const saved: DynamicRecord = {
+      ...savedReport(),
+      environment: {
+        overrides: {
+          OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
+          AUTH_API_SECRET: "SENTINELCRED20",
+          openbot_lowercase_key: "SENTINELLOWER21",
+          NOT_KNOWN: "SENTINELKNOWN22",
+        },
+        freeKbBefore: 1,
+        freeKbAfter: 1,
+      },
+    };
+    const output = serializeReport(reanalyze(sanitizeSavedReport(saved, HOME), ""), HOME);
+    for (const sentinel of ["SENTINELCRED20", "SENTINELLOWER21", "SENTINELKNOWN22", "AUTH_API_SECRET", "NOT_KNOWN"]) {
+      expect(output).not.toContain(sentinel);
+    }
+    expect(output).toContain("OPENBOT_DEV_STRIPE_API_BASE");
+  });
+});
+
+describe("a malformed host, method or address in requests.jsonl never reaches a report", () => {
+  const good = JSON.stringify(entry("good.vendor.test", "/v1/models", { ip: "1.2.3.4", status: 200 }));
+  const lines = [
+    JSON.stringify(entry("evil.test/SENTINELHOST23<script>", "/v1/models")),
+    JSON.stringify(entry("UPPER.case.test", "/v1/models")),
+    JSON.stringify({ ...entry("ok.test", "/v1/models"), method: "GET SENTINELMETHOD24" }),
+    JSON.stringify({ ...entry("ok.test", "/v1/models"), method: "get" }),
+    JSON.stringify(entry("ok2.test", "/v1/models", { ip: "SENTINELIP25" })),
+    JSON.stringify(entry("ok3.test", "/v1/models", { ip: "1.2.3.4/SENTINELIP26" })),
+    JSON.stringify(entry("ok4.test", "/v1/models", { error: "SENTINELERROR27 with spaces" })),
+    JSON.stringify(entry("ok5.test", "/v1/models", { status: 99999 })),
+    JSON.stringify({ ...entry("ok6.test", "/v1/models"), at: "SENTINELTIME28" }),
+    JSON.stringify(entry("bad host.test", "/v1/models")),
+    JSON.stringify(entry("a".repeat(300), "/v1/models")),
+    good,
+  ];
+  const text = lines.join("\n");
+
+  it("drops each entry that fails a check and counts them, keeping the valid one", () => {
+    const parsed = parseRequestLog(text);
+    expect(parsed.entries.map((item) => item.host)).toEqual(["good.vendor.test"]);
+    expect(parsed.droppedEntries).toBe(11);
+    expect(parsed.skippedLines).toBe(0);
+  });
+
+  it("keeps every sentinel out of the summary, the peers, the lookups and the written report", () => {
+    const parsed = parseRequestLog(text);
+    const summary = JSON.stringify(summarizeHosts(parsed.entries));
+    const base = sanitizeSavedReport(savedReport(), HOME);
+    const next = reanalyze(base, text, { "good.vendor.test": ["1.2.3.4"] });
+    const output = serializeReport(next, HOME);
+    for (const sentinel of [
+      "SENTINELHOST23",
+      "SENTINELMETHOD24",
+      "SENTINELIP25",
+      "SENTINELIP26",
+      "SENTINELERROR27",
+      "SENTINELTIME28",
+      "<script>",
+      "UPPER.case",
+      "bad host",
+    ]) {
+      expect(summary).not.toContain(sentinel);
+      expect(output).not.toContain(sentinel);
+    }
+    expect(next.requestLog.droppedEntries).toBe(11);
+    expect(next.requestLog.hosts.map((host) => host.host)).toEqual(["good.vendor.test"]);
+  });
+
+  it("accepts an IPv6 literal host and address, a port, and a failed request", () => {
+    const parsed = parseRequestLog(
+      [
+        JSON.stringify(entry("[::1]:3100", "/v1/models", { ip: "::1" })),
+        JSON.stringify(entry("127.0.0.1:59396", "/track", { error: "net::ERR_FAILED" })),
+        JSON.stringify(entry("a-b.vendor.test:8443", "/v1/signal", { ip: "2001:db8::1", status: 101 })),
+      ].join("\n"),
+    );
+    expect(parsed.droppedEntries).toBe(0);
+    expect(parsed.entries).toHaveLength(3);
   });
 });

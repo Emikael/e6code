@@ -41,6 +41,32 @@ describe("hostKeysOf", () => {
   });
 });
 
+describe("percent-escapes in the text", () => {
+  it("reads %2F as a slash, so no host starts with a hex prefix", () => {
+    expect(hostKeysOf("openbot://mobile-connect?api=https%3A%2F%2Fapi.openbot.run&ticket=abc")).toEqual([
+      "api.openbot.run",
+    ]);
+    expect(hostKeysOf("link %2Fapi.openbot.run and %2fstory-host.openbot.run")).toEqual([
+      "api.openbot.run",
+      "story-host.openbot.run",
+    ]);
+    expect(hostKeysOf("https%3A%2F%2Fstudio-mac-k7m4q2pz-host.openbot.run%2Fpath")).toEqual([
+      "studio-mac-k7m4q2pz-host.openbot.run",
+    ]);
+  });
+
+  it("leaves a broken escape alone", () => {
+    expect(hostKeysOf("https://a.vendor-x.com/%E0%A4%A path")).toEqual(["a.vendor-x.com"]);
+  });
+
+  it("gives no row whose host starts with a hex prefix that only a %XX escape explains, in this repository", () => {
+    const hosts = scanHosts(readSources(new URL("..", import.meta.url).pathname)).map((host) => host.host);
+    expect(hosts.filter((host) => /^(?:2f|3a|3f|23|26|3d)[a-z]/u.test(host) && host.endsWith("openbot.run"))).toEqual(
+      [],
+    );
+  });
+});
+
 describe("hostname string literals", () => {
   it("finds a host that the code builds from a plain string", () => {
     expect(literalHostKeys('const CDN_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);')).toEqual([

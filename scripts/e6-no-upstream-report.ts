@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
 import type { OpenFileHit } from "./e6-isolation-sampler";
@@ -10,6 +11,59 @@ export interface ParsedRequestLog {
   header: { marker: string; startedAt: string; pid: number } | null;
   entries: RequestLogEntry[];
   skippedLines: number;
+  droppedEntries: number;
+}
+
+const LOGGED_HOST =
+  /^(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\[[0-9a-f:]{2,45}\])(?::\d{1,5})?$/u;
+const LOGGED_METHOD = /^[A-Z]{3,10}$/u;
+const LOGGED_ERROR = /^(?:net::[A-Z0-9_]{1,60}|error)$/u;
+const LOGGED_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
+export function isLoggedHost(value: string): boolean {
+  return value.length <= 260 && LOGGED_HOST.test(value);
+}
+
+export function isLoggedAddress(value: string): boolean {
+  return value.length <= 45 && isIP(value.replace(/^\[|\]$/gu, "")) !== 0;
+}
+
+function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; valid: boolean } {
+  if (
+    typeof value.at !== "string" ||
+    typeof value.method !== "string" ||
+    typeof value.host !== "string" ||
+    !isInitiator(value.initiator) ||
+    !isVia(value.via)
+  ) {
+    return { entry: null, valid: false };
+  }
+  const path = typeof value.path === "string" ? allowedRoute(value.path) : undefined;
+  const ip = typeof value.ip === "string" ? value.ip : undefined;
+  const error = typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? value.error : undefined;
+  const status = typeof value.status === "number" ? value.status : undefined;
+  const bad =
+    !LOGGED_TIME.test(value.at) ||
+    !LOGGED_METHOD.test(value.method) ||
+    !isLoggedHost(value.host) ||
+    (ip !== undefined && !isLoggedAddress(ip)) ||
+    (error !== undefined && !LOGGED_ERROR.test(error)) ||
+    (status !== undefined && !(Number.isInteger(status) && status >= 100 && status <= 599));
+  if (bad) return { entry: null, valid: true };
+  return {
+    valid: true,
+    entry: {
+      at: value.at,
+      method: value.method,
+      host: value.host,
+      ...(path === undefined ? {} : { path }),
+      initiator: value.initiator,
+      via: value.via,
+      ...(ip === undefined ? {} : { ip }),
+      ...(status === undefined ? {} : { status }),
+      ...(error === undefined ? {} : { error }),
+    },
+  };
 }
 
 function isInitiator(value: unknown): value is RequestLogEntry["initiator"] {
@@ -24,6 +78,7 @@ export function parseRequestLog(text: string): ParsedRequestLog {
   const entries: RequestLogEntry[] = [];
   let header: ParsedRequestLog["header"] = null;
   let skippedLines = 0;
+  let droppedEntries = 0;
   for (const line of text.split("\n")) {
     if (line.trim() === "") continue;
     let value: unknown;
@@ -43,29 +98,12 @@ export function parseRequestLog(text: string): ParsedRequestLog {
       }
       continue;
     }
-    if (
-      typeof value.at === "string" &&
-      typeof value.method === "string" &&
-      typeof value.host === "string" &&
-      isInitiator(value.initiator) &&
-      isVia(value.via)
-    ) {
-      entries.push({
-        at: value.at,
-        method: value.method,
-        host: value.host,
-        ...(typeof value.path === "string" && allowedRoute(value.path) !== undefined ? { path: value.path } : {}),
-        initiator: value.initiator,
-        via: value.via,
-        ...(typeof value.ip === "string" ? { ip: value.ip } : {}),
-        ...(typeof value.status === "number" ? { status: value.status } : {}),
-        ...(typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? { error: value.error } : {}),
-      });
-    } else {
-      skippedLines += 1;
-    }
+    const parsed = entryFields(value);
+    if (!parsed.valid) skippedLines += 1;
+    else if (parsed.entry === null) droppedEntries += 1;
+    else entries.push(parsed.entry);
   }
-  return { header, entries, skippedLines };
+  return { header, entries, skippedLines, droppedEntries };
 }
 
 export interface HostSummary {
@@ -256,6 +294,7 @@ export interface RunReport {
     headerSeen: boolean;
     entries: number;
     skippedLines: number;
+    droppedEntries: number;
     byInitiator: Record<string, number>;
     byVia: Record<string, number>;
     hosts: HostSummary[];
@@ -281,19 +320,43 @@ export interface RunReport {
   limits: string[];
 }
 
-const URL_IN_TEXT = /(?:https?|wss?):\/\/[^\s"'`<>)\]}\\,;]+/giu;
+const URL_IN_TEXT = /(?:https?|wss?):(?:\\?\/){2}[^\s"'`<>]+/giu;
+const ENCODED_URL_IN_TEXT = /(?:https?|wss?)%3A%2F%2F[^\s"'`<>]*/giu;
 
 export function sanitizeUrl(url: string): string {
-  const target = redactTarget(url);
+  let parsed: URL;
+  try {
+    parsed = new URL(url.replace(/\\\//gu, "/"));
+  } catch {
+    return "[url]";
+  }
+  const target = redactTarget(parsed.href);
   if (target === null) return "[url]";
-  return `${new URL(url).protocol}//${target.host}${target.path ?? ""}`;
+  return `${parsed.protocol}//${target.host}${target.path ?? ""}`;
 }
 
 export function sanitizeText(value: string, home: string, limit = 400): string {
   return redactDiagnostic(
-    value.replace(URL_IN_TEXT, (match) => sanitizeUrl(match)),
+    value.replace(URL_IN_TEXT, (match) => sanitizeUrl(match)).replace(ENCODED_URL_IN_TEXT, "[url]"),
     home,
     limit,
+  );
+}
+
+const SAFE_OVERRIDES: ReadonlyMap<string, (value: string) => boolean> = new Map([
+  ["OPENBOT_DEV_STRIPE_API_BASE", isLocalValue],
+  ["OPENBOT_ANALYTICS_CAPTURE_URL", isLocalValue],
+]);
+const LOCAL_URL = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/u;
+const PORT = /^\d{1,5}$/u;
+
+function isLocalValue(value: string): boolean {
+  return LOCAL_URL.test(value) || (PORT.test(value) && Number(value) <= 65535) || value === "true" || value === "false";
+}
+
+export function safeOverrides(overrides: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(overrides).filter(([key, value]) => SAFE_OVERRIDES.get(key)?.(value) === true),
   );
 }
 
@@ -305,7 +368,6 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 const HOST_NAME = /^(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:]+\])(?::\d{1,5})?$/iu;
 const ADDRESS = /^[0-9a-f:.]{2,45}$/iu;
 const STEP_NAME = /^[a-z][a-z0-9-]{0,39}$/u;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{2,63}$/u;
 const METHOD = /^[A-Z]{3,10}$/u;
 const SIGNALS = new Set(["SIGINT", "SIGTERM"]);
 
@@ -400,6 +462,7 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
       headerSeen: requestLog.headerSeen === true,
       entries: count(requestLog.entries),
       skippedLines: count(requestLog.skippedLines),
+      droppedEntries: count(requestLog.droppedEntries),
       byInitiator: counts(requestLog.byInitiator, home),
       byVia: counts(requestLog.byVia, home),
       hosts: rawArray(requestLog.hosts).flatMap((value): HostSummary[] => {
@@ -475,9 +538,11 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
     },
     analytics: { sink: text(analytics.sink, 120), requests: count(analytics.requests) },
     environment: {
-      overrides: Object.fromEntries(
-        Object.entries(rawObject(environment.overrides)).flatMap(([key, value]) =>
-          ENV_NAME.test(key) && typeof value === "string" ? [[key, text(value)]] : [],
+      overrides: safeOverrides(
+        Object.fromEntries(
+          Object.entries(rawObject(environment.overrides)).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value]] : [],
+          ),
         ),
       ),
       freeKbBefore: count(environment.freeKbBefore),
@@ -506,6 +571,7 @@ export function reanalyze(report: RunReport, logText: string, resolved: Resolved
       headerSeen: parsed.header !== null,
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
+      droppedEntries: parsed.droppedEntries,
       byInitiator: countBy(parsed.entries.map((entry) => entry.initiator)),
       byVia: countBy(parsed.entries.map((entry) => entry.via)),
       hosts: summarizeHosts(parsed.entries),
