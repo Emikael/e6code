@@ -142,7 +142,6 @@ describe("saved servers and the remote directory", () => {
     ["previewInvite", (m) => m.previewInvite({ inviteUrl: "e6code2://join?server=x" })],
     ["login", (m) => m.login({ serverId: "server-1" })],
     ["retryConnection", (m) => m.retryConnection("server-1")],
-    ["select a remote server", (m) => m.select("server-1")],
   ];
 
   for (const [name, call] of refused) {
@@ -151,6 +150,11 @@ describe("saved servers and the remote directory", () => {
       expect(messageOf(failure)).toBe(LOCAL_MESSAGE);
     });
   }
+
+  it("select of an unknown or saved remote server is refused as not found", async () => {
+    const failure = await Effect.runPromise(Effect.flip(manager({}).select("server-1")));
+    expect(messageOf(failure)).toBe(sourceText("error.remote.serverNotFound"));
+  });
 
   it("keeps the local server selectable and starts no remote connection", async () => {
     const target = manager({});

@@ -197,6 +197,15 @@ import {
 
 const STOPPED_LOCAL_SERVER_URL = "http://127.0.0.1:0";
 
+function isLoopbackApiUrl(apiUrl: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(apiUrl);
+    return protocol === "http:" && (hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]");
+  } catch {
+    return false;
+  }
+}
+
 export interface LocalServerAttachInput {
   serverId: string;
   apiUrl: string;
@@ -894,7 +903,6 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   readonly #selectEffect = Effect.fn("RemoteManager.select")(function* (this: RemoteServerManager, serverId: string) {
-    if (serverId !== LOCAL_SERVER_ID) yield* this.#requireRemoteAccess();
     if (serverId !== LOCAL_SERVER_ID && !this.#store.has(serverId))
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) });
     const previousSelection = this.#store.selection;
@@ -1160,6 +1168,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       input: LocalServerAttachInput,
     ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      if (!(this.#remoteAccess || isLoopbackApiUrl(input.apiUrl))) yield* this.#requireRemoteAccess();
       const verifiedIdentity = yield* this.#client.verifyIdentity(input.apiUrl, input.serverId, input.fingerprint);
       if (verifiedIdentity.publicKey !== input.publicKey)
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.identityNotVerified")) });
