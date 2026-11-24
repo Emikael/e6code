@@ -288,6 +288,7 @@ try {
       logger,
     });
     server = new TeamApiServer({
+      remoteEntryPoints: true,
       store: team,
       agents: service,
       mailbox,

@@ -254,6 +254,7 @@ async function startHost(withAccess = false): Promise<Host> {
     ...(withAccess ? { mcpAgentAccess: (mcpServerId, agentId) => access.allowsAgent(mcpServerId, agentId) } : {}),
   });
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

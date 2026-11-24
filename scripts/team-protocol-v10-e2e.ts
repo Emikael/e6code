@@ -326,6 +326,7 @@ try {
       agent.id === source.id ? { ...agent, model: wideModel.id, reasoningEffort: "ultra" } : agent,
     );
   server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

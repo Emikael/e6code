@@ -222,6 +222,7 @@ async function startHost(): Promise<Host> {
     createCrm({ database, settings: crmSettingsStore(preference), changed: () => agents.notifyCrmChanged() }),
   );
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

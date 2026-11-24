@@ -383,6 +383,7 @@ try {
     }),
   );
   server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

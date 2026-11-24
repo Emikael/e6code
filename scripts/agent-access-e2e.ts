@@ -246,6 +246,7 @@ async function startHost(): Promise<Host> {
   };
   const storage = new StorageUsageService(new StorageUsageScanner(storageSources), storageSources);
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

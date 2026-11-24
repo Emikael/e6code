@@ -159,6 +159,7 @@ async function runHost(root: string, configure: boolean): Promise<void> {
       };
     });
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

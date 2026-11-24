@@ -275,6 +275,7 @@ async function startHost(): Promise<Host> {
   agents.on("event", (event) => events.push(event));
   await runCauseEffect(agents.initialize());
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

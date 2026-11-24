@@ -575,6 +575,7 @@ try {
   const largest = Math.max(...options.clients);
   const tokens = await sessionTokens(largest);
   server = new TeamApiServer({
+    remoteEntryPoints: true,
     appVersion: APP_VERSION,
     store,
     agents: fakeAgents,

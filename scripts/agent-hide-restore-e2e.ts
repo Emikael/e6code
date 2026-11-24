@@ -299,6 +299,7 @@ async function startHost(mode: "app" | "stores-only" = "app"): Promise<Host> {
     await runCauseEffect(mailbox.initialize());
   }
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

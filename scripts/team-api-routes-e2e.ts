@@ -2663,6 +2663,7 @@ try {
     browse: (path) => agentFolders.browse(path),
   });
   server = new TeamApiServer({
+    remoteEntryPoints: true,
     appVersion: APP_VERSION,
     agentImport,
     libraryFolders,
@@ -9517,6 +9518,7 @@ try {
       }),
     );
     channelHost = new TeamApiServer({
+      remoteEntryPoints: true,
       appVersion: APP_VERSION,
       store,
       agents: fakeAgents,

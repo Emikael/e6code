@@ -234,6 +234,7 @@ async function startHost(): Promise<Host> {
   );
   folders.onChanged(() => agents.notifyWorkflowFoldersChanged());
   const server = new TeamApiServer({
+    remoteEntryPoints: true,
     store: team,
     agents,
     mailbox,

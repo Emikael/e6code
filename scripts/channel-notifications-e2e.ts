@@ -603,6 +603,7 @@ try {
     await runCauseEffect(team.configure("E2E Host", OWNER.username, OWNER.password));
     assert.ok(agents);
     server = new TeamApiServer({
+      remoteEntryPoints: true,
       store: team,
       agents,
       mailbox,
