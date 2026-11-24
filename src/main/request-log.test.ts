@@ -233,10 +233,81 @@ describe("a Node request target is checked as the Node request gave it, before a
     expect(entry).not.toHaveProperty("path");
   });
 
-  it("keeps a valid host and no path for a target that does not start with a slash", () => {
-    const entry = node("https://ok.vendor.com", "v1/models");
-    expect(entry).toMatchObject({ host: "ok.vendor.com" });
-    expect(entry).not.toHaveProperty("path");
+  const badTargets: [string, string, string?][] = [
+    ["a backslash form", String.raw`http:\\QASlash84`],
+    ["one slash after the scheme", "http:/QAOneSlash85"],
+    ["no slash after the scheme", "http:QANoSlash86"],
+    ["a bare word", "QABareWord87"],
+    ["a relative path", "v1/models"],
+    ["a star with GET", "*", "GET"],
+    ["a star with POST", "*", "POST"],
+    ["a star with CONNECT", "*", "CONNECT"],
+    ["an empty target", ""],
+    ["a query only", "?QAQuery88"],
+  ];
+
+  for (const [name, path, method] of badTargets) {
+    it(`never falls back to the origin for ${name}, whatever the origin is`, () => {
+      for (const origin of ["https://good.example-x.com", "https://good.example-x.com:8443"]) {
+        const entry = node(origin, path, method ?? "GET");
+        expect(entry).not.toBeNull();
+        if (entry === null) continue;
+        expect(entry.host).toBe(INVALID_HOST);
+        expect(entry).not.toHaveProperty("path");
+        const line = formatEntry(entry);
+        expect(line).not.toContain("good.example-x.com");
+        expect(line.toLowerCase()).not.toContain("qa");
+        expect(line).toContain(INVALID_HOST);
+      }
+    });
+  }
+
+  it("records the authority of a CONNECT target when it passes the strict host rule", () => {
+    for (const target of ["host.vendor.com:443", "127.0.0.1:3100", "[2001:db8::1]:443", "a-b.vendor.com:8443"]) {
+      for (const method of ["CONNECT", "connect"]) {
+        const entry = node("https://proxy.example-x.com", target, method);
+        expect(entry).toMatchObject({ method: "CONNECT", host: target });
+        expect(entry).not.toHaveProperty("path");
+      }
+    }
+  });
+
+  it("takes a CONNECT host from its own target, not from the origin", () => {
+    expect(node("https://SENTINELCA\u0435.vendor.com", "ok.vendor.com:443", "CONNECT")?.host).toBe("ok.vendor.com:443");
+    expect(node("https://ok.vendor.com", "evil;SENTINELCB.vendor.com:443", "CONNECT")?.host).toBe(INVALID_HOST);
+  });
+
+  it("gives the placeholder for a CONNECT target that is not a valid authority-form host and port", () => {
+    for (const target of [
+      "evil;SENTINELCC.vendor.com:443",
+      "SENTINELCD\u0435.vendor.com:443",
+      "evil%3BSENTINELCE.vendor.com:443",
+      "SENTINELCF.vendor.com",
+      "SENTINELCG.vendor.com:99999",
+      "SENTINELCH.vendor.com:",
+      "user@SENTINELCI.vendor.com:443",
+      "Upper.SENTINELCJ.vendor.com:443",
+      "/SENTINELCK",
+      "https://SENTINELCL.vendor.com:443",
+      "SENTINELCM.vendor.com:443/path",
+      "",
+    ]) {
+      const entry = node("https://ok.vendor.com", target, "CONNECT");
+      expect(entry, target).not.toBeNull();
+      expect(entry?.host, target).toBe(INVALID_HOST);
+      expect(entry).not.toHaveProperty("path");
+      expect(entry === null ? "" : formatEntry(entry).toLowerCase(), target).not.toContain("sentinel");
+    }
+  });
+
+  it("keeps the origin host for an origin-form path and for OPTIONS *, and nothing else", () => {
+    expect(node("https://ok.vendor.com", "/v1/models?x=1")).toMatchObject({
+      host: "ok.vendor.com",
+      path: "/v1/models",
+    });
+    const star = node("https://ok.vendor.com:8443", "*", "OPTIONS");
+    expect(star).toMatchObject({ method: "OPTIONS", host: "ok.vendor.com:8443" });
+    expect(star).not.toHaveProperty("path");
   });
 
   it("uses the host of a valid absolute-form target, with its allowlisted route", () => {

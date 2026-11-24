@@ -675,6 +675,61 @@ describe("an empty or ambiguous authority becomes the placeholder in the report 
   });
 });
 
+describe("sanitizing twice gives the same text and the same tallies", () => {
+  const samples = [
+    "GET http://[invalid-host] failed",
+    "https://[invalid-host]",
+    "wss://[invalid-host] and https://ok.vendor.com/v1/models",
+    "https://[invalid-host]/SENTINELIDEM1",
+    "https://ok.vendor.com:8443/v1/models",
+    "http://127.0.0.1:3101/v1/signal",
+    "https://[2001:db8::1]:3100",
+    "[url] stays [url]",
+    "plain text with no URL",
+    String.raw`http:\\SENTINELIDEM2 then https:///SENTINELIDEM3 then https://evil;SENTINELIDEM4.vendor.com/p`,
+    "see https://a.test/v1/models;SENTINELIDEM5 and https%3A%2F%2Fb.test%2FSENTINELIDEM6",
+  ];
+
+  for (const sample of samples) {
+    it(`for ${JSON.stringify(sample).slice(0, 60)}`, () => {
+      const first = sanitizeText(sample, HOME);
+      const tally = { invalidHosts: 0 };
+      expect(sanitizeText(first, HOME, 400, tally)).toBe(first);
+      expect(tally.invalidHosts).toBe(0);
+      expect(first.toLowerCase()).not.toContain("sentinel");
+    });
+  }
+
+  it("leaves an already-masked URL as it is, counts nothing for it and drops anything after the placeholder", () => {
+    const tally = { invalidHosts: 0 };
+    expect(sanitizeUrl("http://[invalid-host]", tally)).toBe("http://[invalid-host]");
+    expect(sanitizeUrl("https://[invalid-host]/SENTINELIDEM7?q=1", tally)).toBe("https://[invalid-host]");
+    expect(tally.invalidHosts).toBe(0);
+    const once = sanitizeUrl("https:///SENTINELIDEM8", tally);
+    expect(once).toBe("https://[invalid-host]");
+    expect(tally.invalidHosts).toBe(1);
+    expect(sanitizeUrl(once, tally)).toBe(once);
+    expect(tally.invalidHosts).toBe(1);
+  });
+
+  it("is a fixed point for a whole report: reading a written report back gives the same report", () => {
+    const text = [
+      "GET https://evil;SENTINELIDEM9.vendor.com/p failed",
+      String.raw`http:\\SENTINELIDEM10`,
+      "https://ok.vendor.com/v1/models;SENTINELIDEM11",
+    ].join(" | ");
+    const clean = sanitizeSavedReport(
+      { ...savedReport(), stopError: text, setup: { state: text }, limits: [text] },
+      HOME,
+    );
+    const written = serializeReport(clean, HOME);
+    const again = sanitizeSavedReport(JSON.parse(written), HOME);
+    expect(again).toEqual(clean);
+    expect(serializeReport(again, HOME)).toBe(written);
+    expect(written.toLowerCase()).not.toContain("sentinel");
+  });
+});
+
 describe("a request-log entry with an invalid host", () => {
   it("is dropped when the host text is not the placeholder, and kept and counted when it is", () => {
     const text = [

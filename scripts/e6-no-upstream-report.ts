@@ -332,10 +332,13 @@ export interface RedactionTally {
   invalidHosts: number;
 }
 
+const MASKED_URL = /^(?:https?|wss?):\/\/\[invalid-host\](?:[/?#].*)?$/iu;
+
 export function sanitizeUrl(url: string, tally?: RedactionTally): string {
   const cleaned = url.replace(/\\\//gu, "/");
   const protocol = /^(https?|wss?):/iu.exec(cleaned)?.[1]?.toLowerCase();
   if (protocol === undefined) return "[url]";
+  if (MASKED_URL.test(cleaned)) return `${protocol}://${INVALID_HOST}`;
   const target = redactTarget(cleaned);
   if (target === null) return "[url]";
   if (target.host === INVALID_HOST) {

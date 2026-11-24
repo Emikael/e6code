@@ -1,5 +1,5 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { authorityIsPlain, INVALID_HOST, safeHost } from "./request-host";
+import { authorityIsPlain, INVALID_HOST, isValidHost, safeHost } from "./request-host";
 
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
@@ -113,12 +113,20 @@ export interface NodeRequestParts {
 }
 
 const ABSOLUTE_FORM = /^[a-z][a-z0-9+.-]*:\/\//iu;
+const AUTHORITY_FORM = /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\]):\d{1,5}$/u;
+const INVALID_TARGET: RedactedTarget = { host: INVALID_HOST };
 
 function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
+  const method = parts.method.toUpperCase();
+  if (method === "CONNECT") {
+    return AUTHORITY_FORM.test(parts.path) && isValidHost(parts.path) ? { host: parts.path } : INVALID_TARGET;
+  }
   if (ABSOLUTE_FORM.test(parts.path)) return redactTarget(parts.path);
+  const isOriginForm = parts.path.startsWith("/");
+  const isAsterisk = parts.path === "*" && method === "OPTIONS";
+  if (!isOriginForm && !isAsterisk) return INVALID_TARGET;
   const base = redactTarget(`${parts.origin}/`);
-  if (base === null || base.host === INVALID_HOST) return base;
-  if (!parts.path.startsWith("/")) return { host: base.host };
+  if (base === null || base.host === INVALID_HOST || isAsterisk) return base;
   return redactTarget(`${parts.origin}${parts.path}`) ?? { host: base.host };
 }
 
