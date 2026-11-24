@@ -74,14 +74,32 @@ describe("the local account", () => {
     ["requestAuthorized", (m) => m.requestAuthorized("/v1/feedback/similar", { method: "POST" }, (value) => value)],
     ["downloadAuthorized", (m) => m.downloadAuthorized("/v1/skills/1/content")],
     ["downloadRemoteHostLogo", (m) => m.downloadRemoteHostLogo("host-1", "1")],
+    ["previewRemoteInvite", (m) => m.previewRemoteInvite("token")],
+    ["redeemHostedServerClaim", (m) => m.redeemHostedServerClaim("claim")],
+    ["createTeamAuthTicket", (m) => m.createTeamAuthTicket("server-1")],
+    ["startRemoteSession", (m) => m.startRemoteSession("host-1")],
+    ["issueRemoteSessionTicket", (m) => m.issueRemoteSessionTicket("session-1", "key")],
+    ["endRemoteSession", (m) => m.endRemoteSession("session-1")],
+    ["listRemoteInvites", (m) => m.listRemoteInvites("host-1")],
+    ["acceptRemoteInvite", (m) => m.acceptRemoteInvite("token")],
+    ["revokeRemoteInvite", (m) => m.revokeRemoteInvite("invite-1")],
+    ["listRemoteMembers", (m) => m.listRemoteMembers("host-1")],
   ];
 
   for (const [name, call] of probes) {
     it(`${name} fails locally with the local message and makes no request`, async () => {
       await expect(failureOf(call(manager))).resolves.toBe(LOCAL_MESSAGE);
       expect(fetchSpy).not.toHaveBeenCalled();
+      expect(manager.transportCalls).toBe(0);
     });
   }
+
+  it("redeemServerClaim keeps its issue shape, carries the local message and makes no transport call", async () => {
+    const issue = await Effect.runPromise(manager.redeemServerClaim("claim"));
+    expect(issue?.message).toBe(LOCAL_MESSAGE);
+    expect(manager.transportCalls).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 
   it("says in plain words that accounts and online services are not available", () => {
     expect(LOCAL_MESSAGE).toMatch(/not available/iu);

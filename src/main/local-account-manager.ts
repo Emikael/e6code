@@ -33,16 +33,27 @@ function fail(): Effect.Effect<never, CentralAuthOperationError> {
 }
 
 export class LocalAccountManager extends CentralAuthManager {
+  readonly #transport: { calls: number };
+
   constructor() {
+    const transport = { calls: 0 };
     super({
       apiUrl: UNROUTABLE_API_URL,
       storagePath: "",
       encrypt: refuse,
       decrypt: refuse,
       canPersist: () => false,
-      fetch: () => Promise.reject(new LocalOnlyError()),
+      fetch: () => {
+        transport.calls += 1;
+        return Promise.reject(new LocalOnlyError());
+      },
       localOnlyMessage: sourceText("error.auth.localOnly"),
     });
+    this.#transport = transport;
+  }
+
+  get transportCalls(): number {
+    return this.#transport.calls;
   }
 
   override getState(): CentralAuthState {
@@ -88,5 +99,11 @@ export class LocalAccountManager extends CentralAuthManager {
   override readonly createMobileConnectLink = (_host: unknown) => fail();
   override readonly revokeMobileConnectLink = (_host: unknown) => fail();
   override readonly listMobileConnectedDevices = (_host: unknown) => fail();
+  override readonly verifyRemoteSessionTicket = (_ticket: string) => fail();
+  override readonly previewRemoteInvite = (_token: string) => fail();
+  override readonly redeemTeamAuthTicket = (_ticket: string, _serverId: string) => fail();
+  override readonly redeemHostedServerClaim = (_claim: string) => fail();
+  override readonly redeemServerClaim = (_claim: string) =>
+    Effect.succeed({ code: "central_services_unavailable", message: sourceText("error.auth.localOnly") });
   override readonly updateAnalytics = (_enabled: boolean, _ageMs: number) => fail();
 }

@@ -45,6 +45,7 @@ import {
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
+import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { localeDirection } from "@openbot/i18n";
@@ -394,6 +395,7 @@ import { toProviderRuntimeFailure } from "./provider-runtime-effects";
 import { ProviderRuntimeManager, providerRuntimeRoot, runtimeTarget } from "./provider-runtime-manager";
 import { ProviderUseSettingsStore } from "./provider-use-settings-store";
 import { PushNotificationStore } from "./push-notification-store";
+import type { NotificationRelayRequest } from "./push-notifications";
 import { DESKTOP_USE_MS } from "./push-notifications";
 import { ReferralDesktopService } from "./referral-service";
 import { RelayedMessagingInstalls } from "./relayed-messaging-installs";
@@ -3137,8 +3139,10 @@ export async function createApplicationServices({
     Effect.runPromise(providerSignIns.close()),
   );
   const providerHostSignIns = process.platform === "linux" ? providerSignIns : undefined;
-  const pushNotificationStore = new PushNotificationStore(join(app.getPath("userData"), PUSH_NOTIFICATION_FILE));
-  await runCauseEffect(pushNotificationStore.load());
+  const pushNotificationStore = CENTRAL_SERVICES_AVAILABLE
+    ? new PushNotificationStore(join(app.getPath("userData"), PUSH_NOTIFICATION_FILE))
+    : undefined;
+  if (pushNotificationStore) await runCauseEffect(pushNotificationStore.load());
   let localServersForTeam: LocalServers | null = null;
   const availableLocalServers = () =>
     Effect.suspend(() =>
@@ -3384,9 +3388,15 @@ export async function createApplicationServices({
             centralAuth.applyTransferredOwnerSession(hostId, session).pipe(toRemoteWorkflowError),
         }
       : {}),
-    sendLiveActivityPush: (hostId, push) => centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
-    sendPushNotification: (hostId, push) => centralAuth.sendPushNotification(hostId, push).pipe(toRemoteWorkflowError),
-    pushNotificationStore,
+    ...(pushNotificationStore
+      ? {
+          sendLiveActivityPush: (hostId: string, push: LiveActivityRelayPush) =>
+            centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+          sendPushNotification: (hostId: string, request: NotificationRelayRequest) =>
+            centralAuth.sendPushNotification(hostId, request).pipe(toRemoteWorkflowError),
+          pushNotificationStore,
+        }
+      : {}),
     awayAfterMs,
     hostComputerInUse: (event) => {
       const window = windows.getMainWindow();
@@ -3660,7 +3670,7 @@ export async function createApplicationServices({
     },
     {
       allowLocalDevelopmentInvites: developmentRemoteRole !== null,
-      selfHostedApiOrigin: selfHostedApiOrigin(centralAuthApiUrl()),
+      selfHostedApiOrigin: CENTRAL_SERVICES_AVAILABLE ? selfHostedApiOrigin(centralAuthApiUrl()) : undefined,
       appVersion: app.getVersion(),
       connectTrace,
       localNotificationLevels: {

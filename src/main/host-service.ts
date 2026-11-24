@@ -393,7 +393,7 @@ export class HostService extends EventEmitter<HostEvents> {
         this.#lastBrowserViewInputAt = Date.now();
       },
     });
-    const sendLiveActivityPush = options.sendLiveActivityPush;
+    const sendLiveActivityPush = this.#centralServices ? options.sendLiveActivityPush : undefined;
     this.#liveActivityPush = sendLiveActivityPush
       ? new LiveActivityPushService({
           agents: options.agents,
@@ -417,8 +417,8 @@ export class HostService extends EventEmitter<HostEvents> {
           logger,
         })
       : undefined;
-    const sendPushNotification = options.sendPushNotification;
-    const pushNotificationStore = options.pushNotificationStore;
+    const sendPushNotification = this.#centralServices ? options.sendPushNotification : undefined;
+    const pushNotificationStore = this.#centralServices ? options.pushNotificationStore : undefined;
     this.#pushNotifications =
       sendPushNotification && pushNotificationStore
         ? new PushNotificationService({
@@ -874,7 +874,8 @@ export class HostService extends EventEmitter<HostEvents> {
       const optionalRegisterRemoteHost = this.#options.registerRemoteHost;
       const optionalUpdateRemoteHostLogo = this.#options.updateRemoteHostLogo;
       const optionalUpdateRemoteHostAppearance = this.#options.updateRemoteHostAppearance;
-      const passwordOwner = this.#options.passwordOwner === true;
+      const localOwner = !this.#centralServices;
+      const passwordOwner = this.#options.passwordOwner === true || localOwner;
       if (!passwordOwner)
         yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
       const identity = yield* this.#options.store.updateIdentity(input);
@@ -973,6 +974,7 @@ export class HostService extends EventEmitter<HostEvents> {
   );
 
   readonly register = Effect.fn("HostService.register")(function* (this: HostService) {
+    yield* this.#requireCentralServices();
     if (this.#boundAccountId !== this.#signedInAccountId()) return;
     if (!this.#options.store.configured) {
       yield* this.configure({ serverName: "E6 Code 2" }, true);
@@ -985,6 +987,7 @@ export class HostService extends EventEmitter<HostEvents> {
   }).bind(this);
 
   readonly refreshRegistration = Effect.fn("HostService.refreshRegistration")(function* (this: HostService) {
+    yield* this.#requireCentralServices();
     const register = this.#options.registerRemoteHost;
     if (!register) return;
     yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
@@ -1269,7 +1272,7 @@ export class HostService extends EventEmitter<HostEvents> {
       if (this.#status.phase === "unconfigured") return this.getStatus();
       const serverId = this.#options.store.getIdentity()?.serverId;
       this.#runtimeGeneration += 1;
-      if (persistPreference)
+      if (persistPreference && this.#centralServices)
         yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
       this.#setStatus({ phase: "stopping", message: sourceText("status.host.stopping") });
       yield* this.#stopRuntime();
@@ -1774,6 +1777,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly createInvite = Effect.fn("HostService.createInvite")(
     function* (this: HostService, input: CreateTeamInviteInput): Effect.fn.Return<InviteSummary, RemoteWorkflowError> {
+      yield* this.#requireCentralServices();
       const optionalCreateRemoteInvite = this.#options.createRemoteInvite;
       const optionalRevokeRemoteInvite = this.#options.revokeRemoteInvite;
       const identity = this.#options.store.getIdentity();
