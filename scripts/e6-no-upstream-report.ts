@@ -242,9 +242,22 @@ const UNATTRIBUTED_PEER = new Set([
   "main-process request, not matched to an address",
 ]);
 
-export function forbiddenHosts(hosts: readonly string[], options: { authApiPort: number }): string[] {
-  const authApi = new RegExp(`^(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):${options.authApiPort}$`, "u");
-  return hosts.filter((host) => SERVICE_HOST.test(host) || authApi.test(host));
+export function forbiddenHosts(hosts: readonly string[], options: { authApiPorts: readonly number[] }): string[] {
+  const authApi = new RegExp(`^(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):(?:${options.authApiPorts.join("|")})$`, "u");
+  return hosts.filter((host) => SERVICE_HOST.test(host) || (options.authApiPorts.length > 0 && authApi.test(host)));
+}
+
+export function recordedAuthApiPort(
+  records: readonly { supervisorPid: number; projectRoot: string; ports: readonly { name: string; port: number }[] }[],
+  options: { projectRoot: string; owns: (supervisorPid: number) => boolean },
+): number | null {
+  const ports = new Set(
+    records
+      .filter((record) => record.projectRoot === options.projectRoot && options.owns(record.supervisorPid))
+      .flatMap((record) => record.ports.filter((entry) => entry.name === "api").map((entry) => entry.port)),
+  );
+  const [only] = [...ports];
+  return ports.size === 1 && only !== undefined ? only : null;
 }
 
 export function peerGaps(peers: readonly PeerCrossCheck[]): PeerCrossCheck[] {

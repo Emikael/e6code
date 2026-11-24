@@ -15,6 +15,7 @@ import {
   peerGaps,
   type RunReport,
   reanalyze,
+  recordedAuthApiPort,
   safeOverrides,
   sanitizeSavedReport,
   sanitizeText,
@@ -798,7 +799,7 @@ describe("forbiddenHosts", () => {
       "raw.githubusercontent.com/nightly-labs",
       "127.0.0.1:3100",
     ];
-    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(hosts);
+    expect(forbiddenHosts(hosts, { authApiPorts: [3100] })).toEqual(hosts);
   });
 
   it("lets third-party vendors, other loopback ports and look-alike names through", () => {
@@ -812,7 +813,7 @@ describe("forbiddenHosts", () => {
           "notopenbot.run.example.com",
           "openbot.run.evil.example",
         ],
-        { authApiPort: 3100 },
+        { authApiPorts: [3100] },
       ),
     ).toEqual([]);
   });
@@ -849,13 +850,13 @@ describe("appListenersOffLoopback", () => {
 describe("forbiddenHosts follows the configured Auth API port", () => {
   it("catches the configured port on every loopback name and not the hard-coded 3100", () => {
     const hosts = ["127.0.0.1:4555", "localhost:4555", "[::1]:4555", "127.0.0.1:3100", "localhost:5173"];
-    expect(forbiddenHosts(hosts, { authApiPort: 4555 })).toEqual(["127.0.0.1:4555", "localhost:4555", "[::1]:4555"]);
-    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(["127.0.0.1:3100"]);
+    expect(forbiddenHosts(hosts, { authApiPorts: [4555] })).toEqual(["127.0.0.1:4555", "localhost:4555", "[::1]:4555"]);
+    expect(forbiddenHosts(hosts, { authApiPorts: [3100] })).toEqual(["127.0.0.1:3100"]);
   });
 
   it("catches OpenBot and nightly-labs hosts with any port", () => {
     const hosts = ["api.openbot.run:8443", "signal.openbot.run:443", "openbot.site:80", "github.com/nightly-labs:8080"];
-    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(hosts);
+    expect(forbiddenHosts(hosts, { authApiPorts: [3100] })).toEqual(hosts);
   });
 });
 
@@ -920,5 +921,46 @@ describe("appListenerVerdict", () => {
   it("fails closed when no socket of the app was seen at all", () => {
     const other: Listener = { pid: 9, command: "bun", address: "127.0.0.1", port: 3102, scope: "loopback" };
     expect(appListenerVerdict(ran, [other]).ok).toBe(false);
+  });
+});
+
+describe("the Auth API port that dev-services really bound", () => {
+  const record = (supervisorPid: number, apiPort: number | null, projectRoot = "/work/tree") => ({
+    supervisorPid,
+    projectRoot,
+    ports: [
+      ...(apiPort === null ? [] : [{ name: "api", port: apiPort }]),
+      { name: "signal", port: 3101 },
+      { name: "app-renderer", port: 5173 },
+    ],
+  });
+  const owns = (pid: number) => pid === 700 || pid === 701;
+
+  it("reads the api port of this run's stack, also when it moved off the preferred port", () => {
+    expect(recordedAuthApiPort([record(700, 3102)], { projectRoot: "/work/tree", owns })).toBe(3102);
+  });
+
+  it("ignores stacks of other worktrees and other runs", () => {
+    expect(
+      recordedAuthApiPort([record(900, 3100), record(700, 3103, "/other/tree"), record(701, 3104)], {
+        projectRoot: "/work/tree",
+        owns,
+      }),
+    ).toBe(3104);
+  });
+
+  it("is unknown when nothing was recorded, the record has no api port, or two stacks disagree", () => {
+    const options = { projectRoot: "/work/tree", owns };
+    expect(recordedAuthApiPort([], options)).toBeNull();
+    expect(recordedAuthApiPort([record(700, null)], options)).toBeNull();
+    expect(recordedAuthApiPort([record(700, 3100), record(701, 3105)], options)).toBeNull();
+  });
+
+  it("a request to the moved port is still caught once the recorded port is passed", () => {
+    const moved = recordedAuthApiPort([record(700, 3102)], { projectRoot: "/work/tree", owns });
+    expect(moved).toBe(3102);
+    const hosts = ["127.0.0.1:3102", "127.0.0.1:5173"];
+    expect(forbiddenHosts(hosts, { authApiPorts: [3100] })).toEqual([]);
+    expect(forbiddenHosts(hosts, { authApiPorts: [3100, moved ?? 0] })).toEqual(["127.0.0.1:3102"]);
   });
 });

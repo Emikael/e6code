@@ -10,6 +10,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { INVALID_HOST } from "../src/main/request-host";
 import { REQUEST_LOG_ENV } from "../src/main/request-log-config";
+import { readAllDevStackRecords } from "./dev-automation/stack-registry";
 import {
   bridge,
   connectWhenReady,
@@ -36,6 +37,7 @@ import {
   peerGaps,
   type RunReport,
   reanalyze,
+  recordedAuthApiPort,
   safeOverrides,
   sanitizeSavedReport,
   serializeReport,
@@ -307,9 +309,14 @@ async function main(): Promise<void> {
   }
 
   let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
+  let recordedApiPort: number | null = null;
   try {
     const instance = await waitForInstance(runnerPid, START_TIMEOUT_MS);
     const rows = processRows();
+    recordedApiPort = recordedAuthApiPort(readAllDevStackRecords(), {
+      projectRoot: PROJECT_ROOT,
+      owns: (pid) => isDescendant(pid, runnerPid, rows),
+    });
     const holder = (chainBelow(instance.pid, runnerPid, rows) ?? []).find((pid) => processEnvironmentHas(pid, runId));
     report.ownership.instancePid = instance.pid;
     report.ownership.descendantOfRunner = isDescendant(instance.pid, runnerPid, rows);
@@ -435,12 +442,19 @@ async function main(): Promise<void> {
       );
       const forbidden = forbiddenHosts(
         report.requestLog.hosts.map((entry) => entry.host),
-        { authApiPort: AUTH_API_PORT },
+        { authApiPorts: [AUTH_API_PORT, ...(recordedApiPort === null ? [] : [recordedApiPort])] },
+      );
+      step(
+        "auth-api-port",
+        recordedApiPort !== null,
+        recordedApiPort === null
+          ? "The port that dev-services bound for the Auth API could not be read, so a request to it could not be told apart."
+          : `The Auth API was bound on port ${recordedApiPort} (preferred ${AUTH_API_PORT}).`,
       );
       step(
         "no-central-contact",
-        forbidden.length === 0 && sink.requests.length === 0,
-        forbidden.length === 0 && sink.requests.length === 0
+        forbidden.length === 0 && sink.requests.length === 0 && recordedApiPort !== null,
+        forbidden.length === 0 && sink.requests.length === 0 && recordedApiPort !== null
           ? "No request to an OpenBot service, a nightly-labs path, the local Auth API or the analytics sink."
           : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
       );
@@ -456,6 +470,7 @@ async function main(): Promise<void> {
         "request-log",
         "lsof",
         "app-listeners",
+        "auth-api-port",
         "no-central-contact",
       ];
       report.passed =
