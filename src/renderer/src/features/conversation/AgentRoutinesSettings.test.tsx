@@ -92,14 +92,14 @@ const webhookRoutine: EventRoutine = {
   updatedAt: "2026-11-01T10:00:00.000Z",
 };
 
-function withRoutine(appInfo: AppInfo) {
+function withRoutine(appInfo: AppInfo, routine: EventRoutine = webhookRoutine) {
   const fake = port(true);
   const save = vi.fn(async (input: RoutineSaveInput) => ({
-    routine: { ...webhookRoutine, active: input.active },
+    routine: { ...routine, active: input.active },
     secret: null,
   }));
   const remove = vi.fn(async () => undefined);
-  const listed: RoutinesPort = { ...fake.port, list: async () => [webhookRoutine], save, remove };
+  const listed: RoutinesPort = { ...fake.port, list: async () => [routine], save, remove };
   render(() => (
     <PlatformProvider appInfo={appInfo}>
       <AgentRoutinesSettings port={listed} onCountChange={() => undefined} />
@@ -153,5 +153,43 @@ describe("a routine that already starts from a webhook, while central services a
     await screen.findByRole("heading", { name: /when to run/iu });
     expect(screen.getAllByText(/endpoint/iu).length).toBeGreaterThan(0);
     expect(screen.queryByText(/not available in this build/iu)).toBeNull();
+  });
+});
+
+describe("resuming a paused webhook routine, while central services are off", () => {
+  const paused: EventRoutine = { ...webhookRoutine, active: false };
+
+  it("is not possible from the routine list: its switch is off and disabled, and a click saves nothing", async () => {
+    const { save } = withRoutine(info({ centralServicesUnavailable: true }), paused);
+    const toggle = await screen.findByRole("switch", { name: /nightly hook/iu });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeDisabled();
+    fireEvent.click(toggle);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("is not possible from the editor: its active switch is disabled and nothing is saved", async () => {
+    const { save } = withRoutine(info({ centralServicesUnavailable: true }), paused);
+    fireEvent.click(await screen.findByRole("button", { name: /nightly hook/iu }));
+    await screen.findByRole("heading", { name: /when to run/iu });
+    const active = screen.getByRole("switch", { name: /paused/iu });
+    expect(active).toBeDisabled();
+    fireEvent.click(active);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("is still possible when central services are on", async () => {
+    const { save } = withRoutine(info({}), paused);
+    const toggle = await screen.findByRole("switch", { name: /nightly hook/iu });
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  });
+
+  it("leaves an active webhook routine free to be paused from the editor", async () => {
+    withRoutine(info({ centralServicesUnavailable: true }));
+    fireEvent.click(await screen.findByRole("button", { name: /nightly hook/iu }));
+    await screen.findByRole("heading", { name: /when to run/iu });
+    expect(screen.getByRole("switch", { name: /active/iu })).toBeEnabled();
   });
 });

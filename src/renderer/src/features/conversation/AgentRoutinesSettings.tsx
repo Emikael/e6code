@@ -151,6 +151,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   const text = useText();
   const { t, errorMessage } = text;
   const centralOff = useCentralServicesOff();
+  /** A paused webhook routine cannot be resumed while OpenBot's online services are off: its URL comes from them. */
+  const resumeBlocked = (routine: RoutineEditorRecord) =>
+    centralOff() && routineTriggerKind(routine) === "webhook" && !routine.active;
   /** A webhook routine needs a URL that OpenBot's online services provide, so it is not offered while they are off. */
   const routineEvents = () => (centralOff() ? undefined : props.port.events);
   const [routines, setRoutines] = createSignal<RoutineEditorRecord[]>([]);
@@ -524,6 +527,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   async function saveDraft(): Promise<void> {
     const current = draft();
     if (!current || !dirty() || saving()) return;
+    if (current.active && current.triggerKind === "webhook" && draftBase && resumeBlocked(draftBase)) return;
     if (!validDraft(current)) {
       setShowErrors(true);
       return;
@@ -648,7 +652,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   async function setRoutineActive(routine: RoutineEditorRecord, active: boolean): Promise<void> {
-    if (togglingIds().has(routine.id)) return;
+    if (togglingIds().has(routine.id) || (active && resumeBlocked(routine))) return;
     setTogglingIds((current) => new Set(current).add(routine.id));
     const schedule = routineScheduleOf(routine);
     const tracked = { triggerKind: routineTriggerKind(routine), schedule };
@@ -902,7 +906,11 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                             <Switch
                               aria-label={routine().name}
                               checked={routine().active}
-                              disabled={routineCompleted(routine()) || togglingIds().has(routine().id)}
+                              disabled={
+                                routineCompleted(routine()) ||
+                                togglingIds().has(routine().id) ||
+                                resumeBlocked(routine())
+                              }
                               onChange={(active) => void setRoutineActive(routine(), active)}
                             />
                           </div>
@@ -922,6 +930,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                   class="agent-routine-active-toggle"
                   label={current().active ? t("routine.settings.active") : t("routine.settings.paused")}
                   checked={current().active}
+                  disabled={draftBase !== null && resumeBlocked(draftBase)}
                   onChange={(active) => changeDraft((value) => ({ ...value, active }))}
                 />
                 <div class="agent-routine-action-buttons">
