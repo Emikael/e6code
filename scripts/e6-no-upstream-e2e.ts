@@ -179,6 +179,8 @@ async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: b
         if (!saved.ok || saved.value !== true) {
           throw new Error(`The first-run setup was not saved: ${saved.ok ? String(saved.value) : saved.text}`);
         }
+        // The window keeps its own copy of the setup state, which this call does not update: reload to read it again.
+        await page.reload({ waitUntil: "domcontentloaded" });
       }
       if (Date.now() > workspaceDeadline) throw new Error("The workspace did not appear after the name step.");
       await sleep(1_000);
@@ -186,7 +188,7 @@ async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: b
     seen.push("workspace");
     await shot(page, screens, "onboarding-4-workspace");
     const note = firstRunSeen
-      ? " The first-run provider step was completed through the app saveSetup call, not by clicking through it."
+      ? " The first-run provider step was completed through the app saveSetup call and a reload, not by clicking through it."
       : "";
     return { ok: true, detail: `A fresh unseeded profile showed ${seen.join(" -> ")}.${note}` };
   } catch (error) {
