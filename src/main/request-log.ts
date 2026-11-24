@@ -2,7 +2,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
-export type RequestInitiator = "main" | "renderer" | "worker";
+export type RequestInitiator = "main" | "renderer";
 export type RequestVia = "chromium" | "node-http" | "undici";
 
 export interface RequestLogEntry {
@@ -68,7 +68,6 @@ export function redactTarget(rawUrl: string): RedactedTarget | null {
 export interface ChromiumRequestDetails {
   url: string;
   method: string;
-  resourceType?: string;
   webContentsId?: number;
   webContents?: unknown;
   statusCode?: number;
@@ -76,14 +75,10 @@ export interface ChromiumRequestDetails {
   error?: string;
 }
 
-const WORKER_TYPES = new Set(["worker", "sharedWorker", "serviceWorker"]);
-
 export function classifyInitiator(
-  details: Pick<ChromiumRequestDetails, "resourceType" | "webContentsId" | "webContents">,
+  details: Pick<ChromiumRequestDetails, "webContentsId" | "webContents">,
 ): RequestInitiator {
-  if (details.resourceType !== undefined && WORKER_TYPES.has(details.resourceType)) return "worker";
-  if (details.webContents != null || details.webContentsId !== undefined) return "renderer";
-  return "main";
+  return details.webContents != null || details.webContentsId !== undefined ? "renderer" : "main";
 }
 
 const NOT_FAILURES = new Set(["net::OK", "net::ERR_WS_UPGRADE"]);

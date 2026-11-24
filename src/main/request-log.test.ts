@@ -75,12 +75,10 @@ describe("redactPath", () => {
 });
 
 describe("initiator and entries", () => {
-  it("tells the main process, a window and a worker apart", () => {
+  it("tells a request that belongs to a window from one that does not", () => {
     expect(classifyInitiator({})).toBe("main");
     expect(classifyInitiator({ webContentsId: 3 })).toBe("renderer");
     expect(classifyInitiator({ webContents: {} })).toBe("renderer");
-    expect(classifyInitiator({ resourceType: "serviceWorker" })).toBe("worker");
-    expect(classifyInitiator({ resourceType: "sharedWorker", webContentsId: 3 })).toBe("worker");
   });
 
   it("builds a Chromium entry with the remote address, the status and no query", () => {

@@ -26,6 +26,7 @@ import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-i
 import { ForkSampler, type OpenFileHit } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import {
+  countClasses,
   crossCheckPeers,
   type HostSummary,
   type Listener,
@@ -86,6 +87,7 @@ interface Report {
     emptySamples: number;
     failedSamples: number;
     peers: PeerCrossCheck[];
+    peerClasses: Record<string, number>;
     electronGaps: string[];
     openFilesUnderOpenBotRoots: OpenFileHit[];
     processes: Record<number, string>;
@@ -181,6 +183,7 @@ async function main(): Promise<void> {
       emptySamples: 0,
       failedSamples: 0,
       peers: [],
+      peerClasses: {},
       electronGaps: [],
       openFilesUnderOpenBotRoots: [],
       processes: {},
@@ -271,6 +274,7 @@ async function main(): Promise<void> {
       emptySamples: sampler.emptySamples,
       failedSamples: sampler.failedSamples,
       peers,
+      peerClasses: countClasses(peers),
       electronGaps: peers
         .filter((peer) => peer.classification === "gap: Electron peer with no log entry")
         .map((peer) => `${peer.host}:${peer.port}${peer.name ? ` (${peer.name})` : ""}`),
@@ -383,9 +387,8 @@ async function main(): Promise<void> {
         step("marketplace", false, errorText(error));
       }
 
-      const forkPids = processRows()
-        .filter((row) => isDescendant(row.pid, runnerPid, processRows()))
-        .map((row) => row.pid);
+      const allRows = processRows();
+      const forkPids = allRows.filter((row) => isDescendant(row.pid, runnerPid, allRows)).map((row) => row.pid);
       const listening = spawnSync(
         "lsof",
         ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", forkPids.join(","), "-F", "pcn"],

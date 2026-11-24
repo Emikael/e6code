@@ -10,7 +10,7 @@ export interface ParsedRequestLog {
 }
 
 function isInitiator(value: unknown): value is RequestLogEntry["initiator"] {
-  return value === "main" || value === "renderer" || value === "worker";
+  return value === "main" || value === "renderer";
 }
 
 function isVia(value: unknown): value is RequestLogEntry["via"] {
@@ -115,8 +115,8 @@ export interface PeerInput {
 
 export type PeerClass =
   | "in the request log"
-  | "in the request log, joined by a lookup of the logged host name"
-  | "main-process request, address not recorded"
+  | "consistent with a logged host (host-name lookup)"
+  | "main-process request, not matched to an address"
   | "DNS resolver traffic"
   | "gap: Electron peer with no log entry"
   | "child process, not in the log by design";
@@ -155,42 +155,31 @@ export function crossCheckPeers(
       hostsByResolvedIp.set(key, new Set([...(hostsByResolvedIp.get(key) ?? []), host]));
     }
   }
-  const nodeSideHosts = [
-    ...new Set(entries.filter((entry) => entry.via !== "chromium").map((entry) => entry.host)),
-  ].sort();
+  const nodeSideRequests = entries.some((entry) => entry.via !== "chromium");
   return peers.map((peer): PeerCrossCheck => {
-    const logged = [...(hostsByIp.get(normalizeAddress(peer.host)) ?? [])].sort();
     const electron = peer.commands.some((command) => ELECTRON_COMMAND.test(command));
-    const mainProcess = peer.commands.includes("Electron");
-    if (logged.length > 0) return { ...peer, classification: "in the request log", loggedHosts: logged };
-    const literal = entries.some((entry) => entry.host === `${peer.host}:${peer.port}` || entry.host === peer.host);
-    if (literal) {
+    if (!electron) return { ...peer, classification: "child process, not in the log by design", loggedHosts: [] };
+    const exact = [...(hostsByIp.get(normalizeAddress(peer.host)) ?? [])].sort();
+    if (exact.length > 0) return { ...peer, classification: "in the request log", loggedHosts: exact };
+    if (entries.some((entry) => entry.host === `${peer.host}:${peer.port}` || entry.host === peer.host)) {
       return { ...peer, classification: "in the request log", loggedHosts: [`${peer.host}:${peer.port}`] };
     }
+    if (peer.port === 53) return { ...peer, classification: "DNS resolver traffic", loggedHosts: [] };
     const byLookup = [...(hostsByResolvedIp.get(normalizeAddress(peer.host)) ?? [])].sort();
     if (byLookup.length > 0) {
-      return {
-        ...peer,
-        classification: "in the request log, joined by a lookup of the logged host name",
-        loggedHosts: byLookup,
-      };
+      return { ...peer, classification: "consistent with a logged host (host-name lookup)", loggedHosts: byLookup };
     }
-    if (peer.port === 53 && electron) {
-      return { ...peer, classification: "DNS resolver traffic", loggedHosts: [] };
+    if (peer.commands.includes("Electron") && nodeSideRequests) {
+      return { ...peer, classification: "main-process request, not matched to an address", loggedHosts: [] };
     }
-    if (mainProcess && nodeSideHosts.length > 0) {
-      return {
-        ...peer,
-        classification: "main-process request, address not recorded",
-        loggedHosts: nodeSideHosts,
-      };
-    }
-    return {
-      ...peer,
-      classification: electron ? "gap: Electron peer with no log entry" : "child process, not in the log by design",
-      loggedHosts: [],
-    };
+    return { ...peer, classification: "gap: Electron peer with no log entry", loggedHosts: [] };
   });
+}
+
+export function countClasses(peers: readonly PeerCrossCheck[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const peer of peers) counts[peer.classification] = (counts[peer.classification] ?? 0) + 1;
+  return counts;
 }
 
 export interface Listener {
@@ -245,7 +234,7 @@ export interface ReanalyzableReport {
     byVia: Record<string, number>;
     hosts: HostSummary[];
   };
-  lsof: { peers: PeerCrossCheck[]; electronGaps: string[] };
+  lsof: { peers: PeerCrossCheck[]; peerClasses: Record<string, number>; electronGaps: string[] };
 }
 
 function countBy(values: readonly string[]): Record<string, number> {
@@ -271,6 +260,7 @@ export function reanalyze<T extends ReanalyzableReport>(report: T, logText: stri
     lsof: {
       ...report.lsof,
       peers,
+      peerClasses: countClasses(peers),
       electronGaps: peers
         .filter((peer) => peer.classification === "gap: Electron peer with no log entry")
         .map((peer) => `${peer.host}:${peer.port}${peer.name ? ` (${peer.name})` : ""}`),

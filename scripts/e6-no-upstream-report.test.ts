@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RequestLogEntry } from "../src/main/request-log";
 import {
+  countClasses,
   crossCheckPeers,
   parseListeners,
   parseRequestLog,
@@ -72,9 +73,9 @@ describe("summarizeHosts", () => {
 });
 
 describe("crossCheckPeers", () => {
-  const peer = (host: string, commands: string[]) => ({ host, port: 443, pids: [1], commands, name: null });
+  const peer = (host: string, commands: string[], port = 443) => ({ host, port, pids: [1], commands, name: null });
 
-  it("joins an Electron peer to the log by remote address and flags the ones it cannot join", () => {
+  it("confirms an Electron peer by the remote address in the log and flags the ones it cannot join", () => {
     const result = crossCheckPeers(
       [peer("1.1.1.1", ["Electron"]), peer("2.2.2.2", ["Electron Helper"]), peer("3.3.3.3", ["claude"])],
       [entry("api.test", "/", { ip: "1.1.1.1" })],
@@ -87,53 +88,60 @@ describe("crossCheckPeers", () => {
     expect(result[0]?.loggedHosts).toEqual(["api.test"]);
   });
 
+  it("treats a mapped IPv4 address and a bracketed address as the same", () => {
+    const result = crossCheckPeers([peer("::ffff:1.1.1.1", ["Electron"])], [entry("a.test", "/", { ip: "1.1.1.1" })]);
+    expect(result[0]?.classification).toBe("in the request log");
+  });
+
   it("joins a peer to a logged literal address, including a failed request that has no remote address", () => {
     const result = crossCheckPeers(
-      [{ ...peer("192.168.0.147", ["Electron Helper"]), port: 3101 }],
+      [peer("192.168.0.147", ["Electron Helper"], 3101)],
       [entry("192.168.0.147:3101", "/v1/signal", { error: "net::ERR_FAILED" })],
     );
     expect(result[0]?.classification).toBe("in the request log");
   });
 
-  it("joins a peer through a lookup of a logged host name when a CDN answers from a sibling address", () => {
+  it("says only consistent with when a host-name lookup is what joins the peer", () => {
     const result = crossCheckPeers(
       [peer("104.18.25.234", ["Electron Helper"]), peer("5.5.5.5", ["Electron Helper"])],
-      [entry("app.example.test", "/", { via: "chromium" })],
+      [entry("app.example.test", "/")],
       { "app.example.test": ["104.18.24.234", "104.18.25.234"] },
     );
     expect(result.map((item) => item.classification)).toEqual([
-      "in the request log, joined by a lookup of the logged host name",
+      "consistent with a logged host (host-name lookup)",
       "gap: Electron peer with no log entry",
     ]);
     expect(result[0]?.loggedHosts).toEqual(["app.example.test"]);
   });
 
-  it("explains main-process peers by the Node-side hosts when the log has no address for them", () => {
-    const result = crossCheckPeers(
-      [peer("9.9.9.9", ["Electron"]), peer("8.8.8.8", ["Electron Helper"]), peer("7.7.7.7", ["Electron Helper"])],
-      [entry("registry.test", "/", { via: "undici" })],
-    );
-    expect(result.map((item) => item.classification)).toEqual([
-      "main-process request, address not recorded",
-      "gap: Electron peer with no log entry",
-      "gap: Electron peer with no log entry",
-    ]);
-    expect(result[0]?.loggedHosts).toEqual(["registry.test"]);
+  it("never marks a child process peer as logged, even when its address matches a logged host", () => {
+    const result = crossCheckPeers([peer("1.1.1.1", ["claude"])], [entry("a.test", "/", { ip: "1.1.1.1" })], {
+      "a.test": ["1.1.1.1"],
+    });
+    expect(result[0]?.classification).toBe("child process, not in the log by design");
+    expect(result[0]?.loggedHosts).toEqual([]);
   });
 
-  it("does not explain a main-process peer when the log has no Node-side request at all", () => {
-    const result = crossCheckPeers([peer("9.9.9.9", ["Electron"])], [entry("a.test", "/", { via: "chromium" })]);
-    expect(result[0]?.classification).toBe("gap: Electron peer with no log entry");
+  it("keeps an unmatched main-process peer apart when the log has Node-side requests, and a gap otherwise", () => {
+    const withNode = crossCheckPeers([peer("9.9.9.9", ["Electron"])], [entry("registry.test", "/", { via: "undici" })]);
+    expect(withNode[0]?.classification).toBe("main-process request, not matched to an address");
+    const helper = crossCheckPeers(
+      [peer("9.9.9.9", ["Electron Helper"])],
+      [entry("registry.test", "/", { via: "undici" })],
+    );
+    expect(helper[0]?.classification).toBe("gap: Electron peer with no log entry");
+    const withoutNode = crossCheckPeers([peer("9.9.9.9", ["Electron"])], [entry("a.test", "/", { via: "chromium" })]);
+    expect(withoutNode[0]?.classification).toBe("gap: Electron peer with no log entry");
   });
 
   it("calls port 53 traffic from Electron DNS resolver traffic", () => {
-    const result = crossCheckPeers([{ ...peer("8.8.8.8", ["Electron Helper"]), port: 53 }], []);
+    const result = crossCheckPeers([peer("8.8.8.8", ["Electron Helper"], 53)], []);
     expect(result[0]?.classification).toBe("DNS resolver traffic");
   });
 
-  it("treats a mapped IPv4 address and a bracketed address as the same", () => {
-    const result = crossCheckPeers([peer("::ffff:1.1.1.1", ["Electron"])], [entry("a.test", "/", { ip: "1.1.1.1" })]);
-    expect(result[0]?.classification).toBe("in the request log");
+  it("counts the classes", () => {
+    const result = crossCheckPeers([peer("1.1.1.1", ["claude"]), peer("2.2.2.2", ["claude"])], []);
+    expect(countClasses(result)).toEqual({ "child process, not in the log by design": 2 });
   });
 });
 
@@ -186,6 +194,7 @@ describe("reanalyze", () => {
             loggedHosts: [],
           },
         ],
+        peerClasses: {},
         electronGaps: ["1.2.3.4:443"],
       },
     };
@@ -197,7 +206,7 @@ describe("reanalyze", () => {
     expect(next.passed).toBe(true);
     expect(next.requestLog).toMatchObject({ headerSeen: true, entries: 1, byVia: { undici: 1 } });
     expect(next.requestLog.hosts.map((host) => host.host)).toEqual(["registry.test"]);
-    expect(next.lsof.peers[0]?.classification).toBe("main-process request, address not recorded");
+    expect(next.lsof.peers[0]?.classification).toBe("main-process request, not matched to an address");
     expect(next.lsof.electronGaps).toEqual([]);
   });
 });

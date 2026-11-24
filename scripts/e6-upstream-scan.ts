@@ -15,7 +15,12 @@ export interface Group {
 export const GROUPS: readonly Group[] = [
   { id: "api", label: "api.openbot.run", pattern: /\bapi\.openbot\.run\b/u, decision: "repoint to E6" },
   { id: "analytics", label: "analytics.openbot.run", pattern: /analytics\.openbot\.run/u, decision: "cut" },
-  { id: "signal", label: "signal.openbot.run", pattern: /signal\.openbot\.run/u, decision: "repoint to E6" },
+  {
+    id: "signal",
+    label: "signal.openbot.run and the regional homes (signal1, signal2, signal-us, signal-au, signal-sg)",
+    pattern: /signal[\w-]*\.openbot\.run/u,
+    decision: "repoint to E6",
+  },
   {
     id: "turn",
     label: "turn.openbot.run, turn2.openbot.run",
@@ -33,6 +38,12 @@ export const GROUPS: readonly Group[] = [
     decision: "repoint in the mobile phase",
   },
   { id: "routines", label: "routines.openbot.run", pattern: /routines\.openbot\.run/u, decision: "cut" },
+  {
+    id: "test-worker",
+    label: "openbot-auth-api-test.internal9671.workers.dev (OpenBot test deployment)",
+    pattern: /openbot-auth-api-test\.internal9671\.workers\.dev/u,
+    decision: "cut",
+  },
   { id: "hosted", label: "*.hosted.openbot.run", pattern: /hosted\.openbot\.run/u, decision: "repoint to E6" },
   {
     id: "wildcard",
@@ -113,7 +124,7 @@ export const GROUPS: readonly Group[] = [
 ];
 
 const EXCLUDED =
-  /(?:^|\/)(?:node_modules|\.git|plans|changelog\.d|LICENSES)\/|^build\/licenses\/|^marketplace\/|^docs\/e6\/|^scripts\/e6-(?:upstream-scan|no-upstream)[^/]*$|\.test\.|\.stories\.|\/stories\/|\/preview\/|\/messages\/|(?:^|\/)CHANGELOG\.md$|bun\.lock$|\.map$|\.(?:png|jpe?g|gif|ico|icns|webp|woff2?|ttf|mp3|mp4|wav|zip|gz|dmg|exe|pdf|wasm|sqlite|db)$/u;
+  /(?:^|\/)(?:node_modules|\.git|plans|changelog\.d|LICENSES)\/|^build\/licenses\/|^marketplace\/|^apps\/auth-api\/src\/lib\/plugin-catalog\.generated\.ts$|^apps\/auth-api\/src\/content\/(?:plugins|compare|guides)\/|^resources\/plugin-catalog\/|^docs\/e6\/|^scripts\/e6-(?:upstream-scan|no-upstream)[^/]*$|\.test\.|\.stories\.|\/stories\/|\/preview\/|\/messages\/|(?:^|\/)CHANGELOG\.md$|bun\.lock$|\.map$|\.(?:png|jpe?g|gif|ico|icns|webp|woff2?|ttf|mp3|mp4|wav|zip|gz|dmg|exe|pdf|wasm|sqlite|db)$/u;
 
 export function surfaceOf(path: string): Surface | null {
   if (EXCLUDED.test(path)) return null;
@@ -181,6 +192,42 @@ export function scanLines(
     }
   }
   return results;
+}
+
+const TEST_HOST =
+  /(?:^|\.)(?:example|test|invalid|localhost|local|internal)$|^(?:example\.[a-z]+|localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|host\.docker|www\.w3\.org|schemas\.|purl\.org|json-schema\.org|www\.sitemaps\.org|www\.apache\.org|www\.apple\.com\/DTDs)/u;
+
+export interface OtherHost {
+  host: string;
+  lines: number;
+  surfaces: Surface[];
+  first: string;
+}
+
+export function otherHosts(
+  files: readonly { path: string; text: string }[],
+  groups: readonly Group[] = GROUPS,
+): OtherHost[] {
+  const found = new Map<string, OtherHost>();
+  for (const file of files) {
+    const surface = surfaceOf(file.path);
+    if (surface === null || surface === "docs") continue;
+    for (const [index, line] of file.text.split("\n").entries()) {
+      if (line.length > 4000) continue;
+      for (const match of line.matchAll(/(?:https?|wss?):\/\/([A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9])/gu)) {
+        const host = (match[1] ?? "").toLowerCase();
+        if (host === "" || TEST_HOST.test(host) || groups.some((group) => group.pattern.test(match[0]))) continue;
+        const known = found.get(host);
+        if (known === undefined) {
+          found.set(host, { host, lines: 1, surfaces: [surface], first: `${file.path}:${index + 1}` });
+        } else {
+          known.lines += 1;
+          if (!known.surfaces.includes(surface)) known.surfaces.push(surface);
+        }
+      }
+    }
+  }
+  return [...found.values()].sort((left, right) => right.lines - left.lines || left.host.localeCompare(right.host));
 }
 
 export interface CatalogStats {
@@ -274,6 +321,12 @@ if (import.meta.main) {
         }
       }),
   );
+  if (process.argv.includes("--other")) {
+    for (const item of otherHosts(files)) {
+      process.stdout.write(`${item.lines}\t${item.surfaces.join(",")}\t${item.host}\t${item.first}\n`);
+    }
+    process.exit(0);
+  }
   process.stdout.write(
     process.argv.includes("--json")
       ? `${JSON.stringify({ results, catalog }, null, 2)}\n`
