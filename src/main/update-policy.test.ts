@@ -99,6 +99,58 @@ describe("the update switch", () => {
   });
 });
 
+describe("the host-managed state cannot change what Settings shows while updates are off", () => {
+  const NOT_YET = sourceText("error.update.notYet");
+
+  function service() {
+    return new UpdateService(spyAdapter().adapter, options());
+  }
+
+  function expectNotYet(status: ReturnType<UpdateService["getStatus"]>) {
+    expect(status).toMatchObject({ phase: "unsupported", errorCode: null, progress: null, availableVersion: null });
+    expect(status.message).toBe(NOT_YET);
+    expect(status.managedByHost).toBeUndefined();
+  }
+
+  it("keeps the message when the host takes over and gives control back", () => {
+    const updates = service();
+    updates.setManagedByHost(true);
+    expectNotYet(updates.getStatus());
+    updates.setManagedByHost(false);
+    expectNotYet(updates.getStatus());
+  });
+
+  it("ignores every host state, a failed install included", () => {
+    const updates = service();
+    updates.setManagedByHost(true);
+    for (const phase of ["idle", "downloading", "waiting", "stopping", "installing", "released"] as const) {
+      updates.setHostState({ phase, cycle: "c", version: "9.9.9", updatedAt: 1, error: null });
+      expectNotYet(updates.getStatus());
+    }
+    updates.setHostState({ phase: "failed", cycle: "c", version: "9.9.9", updatedAt: 2, error: "Install failed." });
+    expectNotYet(updates.getStatus());
+    updates.setHostState({ phase: "aborted", cycle: "c", version: null, updatedAt: 3, error: "Stopped." });
+    expectNotYet(updates.getStatus());
+  });
+
+  it("does not emit a status change for host events", () => {
+    const updates = service();
+    const seen: string[] = [];
+    updates.on("status", (status) => seen.push(status.phase));
+    updates.setManagedByHost(true);
+    updates.setHostState({ phase: "failed", cycle: "c", version: "9.9.9", updatedAt: 2, error: "Install failed." });
+    updates.setManagedByHost(false);
+    expect(seen).toEqual([]);
+  });
+
+  it("still follows the host when the test seam turns updates on", () => {
+    const updates = new UpdateService(spyAdapter().adapter, options({ updatesAvailable: true }));
+    updates.setManagedByHost(true);
+    updates.setHostState({ phase: "failed", cycle: "c", version: "9.9.9", updatedAt: 2, error: "Install failed." });
+    expect(updates.getStatus()).toMatchObject({ phase: "error", errorCode: "install_failed", managedByHost: true });
+  });
+});
+
 describe("no production code turns the update switch back on", () => {
   function sources(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

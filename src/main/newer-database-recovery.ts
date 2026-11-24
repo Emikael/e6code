@@ -34,6 +34,12 @@ interface NewerDatabaseRecoveryOptions {
 }
 
 export async function recoverFromNewerDatabase(options: NewerDatabaseRecoveryOptions): Promise<void> {
+  if (!UPDATES_AVAILABLE) {
+    logger.warn("An older E6 Code 2 started over newer data. Updates are not available yet in this build.");
+    await showUpdatesNotAvailable(options.translate);
+    app.quit();
+    return;
+  }
   const loopVersion =
     options.loopVersion && isNewerRelease(options.loopVersion, app.getVersion()) ? options.loopVersion : null;
   const updater = await createRecoveryUpdater(options.beforeInstall);
@@ -168,6 +174,17 @@ async function showUpdating(
   if (signal.aborted) return;
   quit.chosen = true;
   app.quit();
+}
+
+async function showUpdatesNotAvailable(translate: AppTranslate): Promise<void> {
+  await dialog.showMessageBox({
+    type: "warning",
+    message: translate("startup.newerDataNotYetTitle"),
+    detail: translate("startup.newerDataNotYetBody", { version: app.getVersion() }),
+    buttons: [translate("startup.newerDataQuit")],
+    defaultId: 0,
+    cancelId: 0,
+  });
 }
 
 async function showUpdateRequired(translate: AppTranslate): Promise<void> {

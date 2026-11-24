@@ -18,6 +18,9 @@ export const messages = {
   "startup.newerDataDownload": "下载 OpenBot",
   "startup.newerDataGuide": "打开指南",
   "startup.newerDataQuit": "退出",
+  "startup.newerDataNotYetTitle": "你的数据来自较新的版本",
+  "startup.newerDataNotYetBody":
+    "较新版本的 E6 Code 2 保存了你的数据，当前版本（{version}）无法打开。此版本暂不支持更新，因此这里没有可安装的内容。\n\n选择“退出”可在不更改任何内容的情况下关闭 E6 Code 2，然后打开较新的版本。你的本地数据没有被重置或覆盖。",
   "startup.newerDataLoopTitle": "最新版本的 OpenBot 未能打开",
   "startup.newerDataLoopBody":
     "较新版本的 OpenBot 保存了你的数据，此版本（{version}）无法打开这些数据。OpenBot {loopVersion} 连续多次在打开前停止，因此不会再次安装它。\n\n请在有比 {loopVersion} 更新的版本时安装它。如需帮助，请打开指南。\n\n你的本地数据未被重置或覆盖。",

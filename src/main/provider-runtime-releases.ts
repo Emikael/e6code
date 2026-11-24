@@ -7,8 +7,8 @@ import {
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import blocklistValue from "../../provider-runtime-blocklist.json";
 import type { AgentRuntimeLock } from "../../scripts/agent-runtime-lock";
+import { bundledBlocklistModules } from "./provider-runtime-blocklist-source";
 import {
   codexTag,
   cursorPackageUrl,
@@ -398,8 +398,16 @@ export const parseBlockedVersions = Effect.fn("ProviderRelease.parseBlockedVersi
   return blocked;
 });
 
+export function blockedVersionsFromModules(
+  modules: DynamicRecord,
+): Effect.Effect<BlockedVersions, ProviderRuntimeFailure> {
+  const [bundled] = Object.values(modules);
+  if (Object.keys(modules).length === 0) return Effect.succeed(new Map());
+  return parseBlockedVersions(bundled);
+}
+
 export function bundledBlockedVersions(): Effect.Effect<BlockedVersions, ProviderRuntimeFailure> {
-  return parseBlockedVersions(blocklistValue);
+  return blockedVersionsFromModules(bundledBlocklistModules());
 }
 
 export function isBlockedRuntimeVersion(blocked: BlockedVersions, runtime: ManagedRuntimeId, version: string): boolean {

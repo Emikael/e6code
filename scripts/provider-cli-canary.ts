@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { MANAGED_RUNTIME_PROVIDERS, type ManagedProviderId } from "@openbot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
 import lockValue from "../native-runtime.lock.json";
+import blocklistValue from "../provider-runtime-blocklist.json";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import { olderVersion } from "../src/backend/cli";
@@ -16,9 +17,9 @@ import { providerRuntimeDescriptor, type RuntimeTarget } from "../src/main/provi
 import { ProviderRuntimeManager, runtimeTarget } from "../src/main/provider-runtime-manager";
 import {
   type BlockedVersions,
-  bundledBlockedVersions,
   type LatestReleaseContext,
   latestRelease,
+  parseBlockedVersions,
 } from "../src/main/provider-runtime-releases";
 import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
@@ -199,7 +200,7 @@ async function expectedVersion(provider: ManagedProviderId): Promise<string> {
   if (!target) throw new Error(`No provider runtime exists for ${process.platform}-${process.arch}.`);
   const newest = await runCauseEffect(latestRelease(provider, { target, lock, fetch }));
   const blocked = await Effect.runPromise(
-    bundledBlockedVersions().pipe(Effect.catch(() => Effect.succeed<BlockedVersions>(new Map()))),
+    parseBlockedVersions(blocklistValue).pipe(Effect.catch(() => Effect.succeed<BlockedVersions>(new Map()))),
   );
   const pinned = providerRuntimeDescriptor(provider).spec(target, lock).version;
   return blocked.get(provider)?.has(newest.version) || !olderVersion(pinned, newest.version) ? pinned : newest.version;

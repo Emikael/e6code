@@ -198,6 +198,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #autoDownload: boolean;
   #downloadedVersion: string | null = null;
   #managedByHost = false;
+  readonly #updatesAvailable: boolean;
   #scheduledRestart: ScheduledUpdateRestart | null = null;
   #idleRestart: IdleRestart | null = null;
   #cancellationToken: UpdateCancellationToken | null = null;
@@ -217,6 +218,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   constructor(updater: UpdateAdapter, options: UpdateServiceOptions) {
     super();
     const updatesAvailable = options.updatesAvailable ?? UPDATES_AVAILABLE;
+    this.#updatesAvailable = updatesAvailable;
     this.#updater = updatesAvailable ? updater : createDisabledUpdateAdapter();
     this.#autoDownload = options.autoDownload;
     this.#options = {
@@ -361,7 +363,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   });
 
   setManagedByHost(managed: boolean): void {
-    if (this.#managedByHost === managed) return;
+    if (!this.#updatesAvailable || this.#managedByHost === managed) return;
     this.#managedByHost = managed;
     if (managed) {
       this.#checkGeneration += 1;
@@ -386,7 +388,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   }
 
   setHostState(state: HostUpdateState): void {
-    if (!this.#managedByHost) return;
+    if (!this.#updatesAvailable || !this.#managedByHost) return;
     const phases = {
       idle: "up-to-date",
       downloading: "downloading",

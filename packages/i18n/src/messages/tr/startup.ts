@@ -20,6 +20,9 @@ export const messages = {
   "startup.newerDataDownload": "OpenBot’u indir",
   "startup.newerDataGuide": "Kılavuzu aç",
   "startup.newerDataQuit": "Çık",
+  "startup.newerDataNotYetTitle": "Verileriniz daha yeni bir sürümden",
+  "startup.newerDataNotYetBody":
+    "E6 Code 2’nin daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. Güncellemeler bu sürümde henüz kullanılamıyor, bu yüzden buradan yüklenecek bir şey yok.\n\nHiçbir şeyi değiştirmeden E6 Code 2’yi kapatmak için Çık’ı seçin, ardından daha yeni sürümü açın. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.newerDataLoopTitle": "En son OpenBot açılmadı",
   "startup.newerDataLoopBody":
     "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. OpenBot {loopVersion} art arda birkaç kez açılmadan durdu, bu yüzden yeniden yüklenmiyor.\n\n{loopVersion} sürümünden daha yeni bir sürüm çıktığında onu yükleyin. Yardım almak için kılavuzu açın.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",

@@ -20,6 +20,9 @@ export const messages = {
   "startup.newerDataDownload": "Baixar OpenBot",
   "startup.newerDataGuide": "Abrir guia",
   "startup.newerDataQuit": "Sair",
+  "startup.newerDataNotYetTitle": "Os seus dados são de uma versão mais recente",
+  "startup.newerDataNotYetBody":
+    "Uma versão mais recente do E6 Code 2 guardou os seus dados e esta versão ({version}) não consegue abri-los. As atualizações ainda não estão disponíveis nesta versão, por isso não há nada para instalar a partir daqui.\n\nEscolha Sair para fechar o E6 Code 2 sem alterar nada e depois abra a versão mais recente. Os seus dados locais não foram repostos nem substituídos.",
   "startup.newerDataLoopTitle": "A versão mais recente do OpenBot não abriu",
   "startup.newerDataLoopBody":
     "Uma versão mais recente do OpenBot salvou seus dados, e esta versão ({version}) não consegue abri-los. O OpenBot {loopVersion} parou antes de abrir várias vezes seguidas, então ele não será instalado de novo.\n\nInstale uma versão mais recente que a {loopVersion} quando houver uma disponível. Para obter ajuda, abra o guia.\n\nSeus dados locais não foram redefinidos nem substituídos.",

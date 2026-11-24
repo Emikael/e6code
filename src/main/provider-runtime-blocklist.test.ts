@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { MANAGED_RUNTIME_PROVIDERS, type ManagedProviderId } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { bundledBlockedVersions, isBlockedRuntimeVersion, parseBlockedVersions } from "./provider-runtime-releases";
+import {
+  blockedVersionsFromModules,
+  bundledBlockedVersions,
+  isBlockedRuntimeVersion,
+  parseBlockedVersions,
+} from "./provider-runtime-releases";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const BlocklistFile = Schema.Struct({
@@ -56,6 +61,28 @@ describe("the blocklist of provider runtime versions", () => {
     );
     expect(blocked.get("opencode")).toEqual(new Set(["2.3.0", "2.3.1"]));
     expect([...blocked.keys()].every((provider) => MANAGED_RUNTIME_PROVIDERS.includes(provider))).toBe(true);
+  });
+});
+
+describe("the modules the build hands to the loader", () => {
+  it("gives the empty list when there is no module", async () => {
+    const blocked = await Effect.runPromise(blockedVersionsFromModules({}));
+    expect(blocked.size).toBe(0);
+  });
+
+  it("reads the one module that is there", async () => {
+    const blocked = await Effect.runPromise(
+      blockedVersionsFromModules({
+        "../../provider-runtime-blocklist.json": { schemaVersion: 1, blocked: { codex: ["1.0.0"] } },
+      }),
+    );
+    expect(blocked.get("codex")).toEqual(new Set(["1.0.0"]));
+  });
+
+  it("refuses a module of the wrong shape", async () => {
+    await expect(
+      Effect.runPromise(blockedVersionsFromModules({ "../../provider-runtime-blocklist.json": "nope" })),
+    ).rejects.toBeDefined();
   });
 });
 

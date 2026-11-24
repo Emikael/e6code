@@ -15,10 +15,12 @@ import {
   writeProtocolJson,
 } from "./host-update-files";
 import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
+import { UPDATES_AVAILABLE } from "./update-policy";
 import type { RestartReadiness } from "./update-readiness";
 
 interface HostUpdateCoordinatorOptions {
   platform?: NodeJS.Platform;
+  updatesAvailable?: boolean;
   directory?: string;
   hostUid?: number;
   uid: number;
@@ -41,11 +43,15 @@ export class HostUpdateCoordinator {
   #idleSince: number | null = null;
   #activityGeneration = restartActivityGeneration();
 
+  readonly #updatesAvailable: boolean;
+
   constructor(options: HostUpdateCoordinatorOptions) {
     this.#options = options;
+    this.#updatesAvailable = options.updatesAvailable ?? UPDATES_AVAILABLE;
   }
 
   start(): void {
+    if (!this.#updatesAvailable) return;
     if ((this.#options.platform ?? process.platform) !== "darwin") return;
     if (this.#timer) return;
     this.#timer = setInterval(() => {
@@ -64,10 +70,12 @@ export class HostUpdateCoordinator {
   }
 
   setStopHandler(handler: () => Promise<void>): void {
+    if (!this.#updatesAvailable) return;
     this.#stopHandler = handler;
   }
 
   readonly tick = Effect.fn("HostCoordinator.tick")(function* (this: HostUpdateCoordinator) {
+    if (!this.#updatesAvailable) return;
     if (this.#pending) return yield* Deferred.await(this.#pending);
     const pending = Deferred.makeUnsafe<void, RemoteWorkflowError>();
     this.#pending = pending;

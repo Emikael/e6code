@@ -10,6 +10,7 @@ import {
   writeProtocolJson,
 } from "../src/main/host-update-files";
 import { relaunchManagedTenant } from "../src/main/host-update-relaunch";
+import { startHostManagerLoop } from "./host-manager-loop";
 import {
   ensureHostDirectory,
   macHostOperations,
@@ -80,8 +81,7 @@ async function main(): Promise<void> {
       process.exit(1);
     });
   };
-  run();
-  setInterval(run, HOST_POLL_MS);
+  startHostManagerLoop({ run, intervalMs: HOST_POLL_MS });
 }
 
 void main().catch(() => {

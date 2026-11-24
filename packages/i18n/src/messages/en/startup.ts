@@ -19,6 +19,9 @@ export const messages = defineMessages("startup", {
   "startup.newerDataDownload": "Download OpenBot",
   "startup.newerDataGuide": "Open guide",
   "startup.newerDataQuit": "Quit",
+  "startup.newerDataNotYetTitle": "Your data is from a newer version",
+  "startup.newerDataNotYetBody":
+    "A newer version of E6 Code 2 saved your data, and this version ({version}) cannot open it. Updates are not available yet in this build, so there is nothing to install from here.\n\nChoose Quit to close E6 Code 2 without changing anything, then open the newer version. Your local data was not reset or overwritten.",
   "startup.newerDataLoopTitle": "The latest OpenBot did not open",
   "startup.newerDataLoopBody":
     "A newer version of OpenBot saved your data, and this version ({version}) cannot open it. OpenBot {loopVersion} stopped before it opened several times in a row, so it is not installed again.\n\nInstall a version newer than {loopVersion} when one is available. To get help, open the guide.\n\nYour local data was not reset or overwritten.",
