@@ -9,6 +9,7 @@ import {
   crossCheckPeers,
   forbiddenHosts,
   type Listener,
+  mountCallErrors,
   type PeerCrossCheck,
   parseListeners,
   parseRequestLog,
@@ -962,5 +963,21 @@ describe("the Auth API port that dev-services really bound", () => {
     const hosts = ["127.0.0.1:3102", "127.0.0.1:5173"];
     expect(forbiddenHosts(hosts, { authApiPorts: [3100] })).toEqual([]);
     expect(forbiddenHosts(hosts, { authApiPorts: [3100, moved ?? 0] })).toEqual(["127.0.0.1:3102"]);
+  });
+});
+
+describe("mountCallErrors", () => {
+  it("names each central call that failed in the main log", () => {
+    const log = [
+      "Error occurred in handler for 'hosted-servers:list': Error[ref:http/401/unauthorized]: nope",
+      "Error occurred in handler for 'credits:get-state': Error",
+      "Error occurred in handler for 'auth:list-owner-transfers': Error",
+      "Error occurred in handler for 'agent:list': Error",
+    ].join("\n");
+    expect(mountCallErrors(log)).toEqual(["hosted-servers:list", "credits:get-state", "auth:list-owner-transfers"]);
+  });
+
+  it("is empty for a log without them", () => {
+    expect(mountCallErrors("INFO [main] started\nError occurred in handler for 'agent:list'")).toEqual([]);
   });
 });

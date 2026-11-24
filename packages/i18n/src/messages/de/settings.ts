@@ -906,4 +906,6 @@ export const messages = {
   "settings.transfer.copy.open": "{server} öffnen",
   "settings.transfer.copy.loadFailed": "Die Agenten konnten nicht gelesen werden",
   "settings.transfer.copy.failed": "Das Kopieren wurde nicht abgeschlossen",
+  "settings.localProfile.nameDescription": "Wird bei Ihren Nachrichten angezeigt. Bleibt auf diesem Computer.",
+  "settings.localProfile.colorDescription": "Färbt Ihre Nachrichten ein. Bleibt auf diesem Computer.",
 } as const satisfies PartialTranslation<typeof source>;

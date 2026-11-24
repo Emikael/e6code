@@ -260,6 +260,12 @@ export function recordedAuthApiPort(
   return ports.size === 1 && only !== undefined ? only : null;
 }
 
+const MOUNT_CALLS = ["hosted-servers:list", "credits:get-state", "auth:list-owner-transfers"] as const;
+
+export function mountCallErrors(mainLog: string): string[] {
+  return MOUNT_CALLS.filter((channel) => mainLog.includes(`Error occurred in handler for '${channel}'`));
+}
+
 export function peerGaps(peers: readonly PeerCrossCheck[]): PeerCrossCheck[] {
   return peers.filter((peer) => UNATTRIBUTED_PEER.has(peer.classification));
 }

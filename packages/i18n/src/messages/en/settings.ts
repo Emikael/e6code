@@ -919,4 +919,6 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.open": "Open {server}",
   "settings.transfer.copy.loadFailed": "The agents could not be read",
   "settings.transfer.copy.failed": "The copy did not finish",
+  "settings.localProfile.nameDescription": "Shown on your messages. It stays on this computer.",
+  "settings.localProfile.colorDescription": "Tints your messages. It stays on this computer.",
 });

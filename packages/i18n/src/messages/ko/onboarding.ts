@@ -113,4 +113,7 @@ export const messages = {
   "onboarding.server.label": "이 서버의 AI 제공자 선택",
   "onboarding.server.hint": "로그인 정보는 서버에 보관돼요. 에이전트별 제공자는 나중에 바꿀 수 있어요.",
   "onboarding.server.continue": "계속",
+  "onboarding.profile.title": "어떻게 불러드릴까요?",
+  "onboarding.profile.description": "이름은 내 메시지에 표시됩니다. 이 컴퓨터에만 저장되며 설정에서 바꿀 수 있습니다.",
+  "onboarding.profile.continue": "계속",
 } as const satisfies PartialTranslation<typeof source>;

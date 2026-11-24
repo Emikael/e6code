@@ -112,4 +112,7 @@ export const messages = {
   "onboarding.server.label": "בחירת ספק הבינה המלאכותית של השרת הזה",
   "onboarding.server.hint": "ההתחברות נשארת בשרת. אפשר לשנות את הספק של כל סוכן בהמשך.",
   "onboarding.server.continue": "המשך",
+  "onboarding.profile.title": "איך לקרוא לך?",
+  "onboarding.profile.description": "השם שלך מופיע בהודעות שלך. הוא נשאר במחשב הזה, ואפשר לשנות אותו בהגדרות.",
+  "onboarding.profile.continue": "המשך",
 } as const satisfies PartialTranslation<typeof source>;

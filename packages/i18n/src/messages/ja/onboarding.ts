@@ -121,4 +121,8 @@ export const messages = {
   "onboarding.server.label": "このサーバーの AI プロバイダーを選択",
   "onboarding.server.hint": "サインイン情報はサーバーに保存されます。各エージェントのプロバイダーは後で変更できます。",
   "onboarding.server.continue": "続行",
+  "onboarding.profile.title": "お名前を教えてください",
+  "onboarding.profile.description":
+    "お名前はメッセージに表示されます。このコンピューターにのみ保存され、設定でいつでも変更できます。",
+  "onboarding.profile.continue": "続ける",
 } as const satisfies PartialTranslation<typeof source>;

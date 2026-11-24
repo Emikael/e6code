@@ -115,4 +115,8 @@ export const messages = {
   "onboarding.server.label": "Wybierz dostawcę AI dla tego serwera",
   "onboarding.server.hint": "Logowanie zostaje na serwerze. Później możesz zmienić dostawcę każdego agenta.",
   "onboarding.server.continue": "Kontynuuj",
+  "onboarding.profile.title": "Jak mamy się do Ciebie zwracać?",
+  "onboarding.profile.description":
+    "Twoje imię pojawia się przy Twoich wiadomościach. Zostaje na tym komputerze i możesz je zmienić w Ustawieniach.",
+  "onboarding.profile.continue": "Dalej",
 } as const satisfies PartialTranslation<typeof source>;

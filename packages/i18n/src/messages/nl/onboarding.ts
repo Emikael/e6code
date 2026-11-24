@@ -114,4 +114,8 @@ export const messages = {
   "onboarding.server.label": "Kies de AI-aanbieder van deze server",
   "onboarding.server.hint": "Het inloggen blijft op de server. Je kunt de aanbieder van elke agent later wijzigen.",
   "onboarding.server.continue": "Doorgaan",
+  "onboarding.profile.title": "Hoe mogen we je noemen?",
+  "onboarding.profile.description":
+    "Je naam staat bij je berichten. Hij blijft op deze computer en je kunt hem wijzigen in Instellingen.",
+  "onboarding.profile.continue": "Doorgaan",
 } as const satisfies PartialTranslation<typeof source>;

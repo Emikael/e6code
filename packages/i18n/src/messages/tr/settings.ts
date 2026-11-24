@@ -888,4 +888,6 @@ export const messages = {
   "settings.transfer.copy.open": "{server} sunucusunu aç",
   "settings.transfer.copy.loadFailed": "Ajanlar okunamadı",
   "settings.transfer.copy.failed": "Kopyalama tamamlanmadı",
+  "settings.localProfile.nameDescription": "Mesajlarınızda görünür. Bu bilgisayarda kalır.",
+  "settings.localProfile.colorDescription": "Mesajlarınızı renklendirir. Bu bilgisayarda kalır.",
 } as const satisfies PartialTranslation<typeof source>;

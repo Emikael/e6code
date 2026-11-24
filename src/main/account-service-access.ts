@@ -13,6 +13,7 @@ import {
 } from "./secret-storage-cipher";
 
 const CENTRAL_AUTH_FILE = "openbot-central-auth-v1.bin";
+const LOCAL_PROFILE_FILE = "e6-local-profile-v1.json";
 
 let userDataSecretStorage: SecretStorage | null = null;
 
@@ -55,7 +56,9 @@ export function createCentralAuthManager(options: {
   companySignInBrowser?: CompanySignInBrowser;
   confirmSessionAtStart: boolean;
 }): CentralAuthManager {
-  if (!CENTRAL_SERVICES_AVAILABLE) return new LocalAccountManager();
+  if (!CENTRAL_SERVICES_AVAILABLE) {
+    return new LocalAccountManager({ profilePath: join(app.getPath("userData"), LOCAL_PROFILE_FILE) });
+  }
   const apiUrl = centralAuthApiUrl();
   return new CentralAuthManager({
     apiUrl,

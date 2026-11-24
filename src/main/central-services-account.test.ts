@@ -97,7 +97,6 @@ describe("the account IPC while central services are off", () => {
   const rejected: ReadonlyArray<readonly [string, string | object | undefined]> = [
     ["requestEmailCode", "someone@example.com"],
     ["verifyEmailCode", { challengeId: "challenge", code: "123456" }],
-    ["updateName", "Someone"],
     ["logout", undefined],
     ["openCompanySignIn", undefined],
     ["listAccountSessions", undefined],
@@ -124,6 +123,13 @@ describe("the account IPC while central services are off", () => {
       expect(fetchCalls).toEqual([]);
     });
   }
+
+  it("saves a local name and colour without any request", async () => {
+    register();
+    await expect(invoke("updateName", "Ada Lovelace")).resolves.toMatchObject({ user: { name: "Ada Lovelace" } });
+    await expect(invoke("updateChatColor", "#3366cc")).resolves.toMatchObject({ user: { chatColor: "#3366cc" } });
+    expect(fetchCalls).toEqual([]);
+  });
 
   it("never configures or starts the host for mobile connect", async () => {
     const calls = register();

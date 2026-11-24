@@ -829,4 +829,6 @@ export const messages = {
   "settings.transfer.copy.open": "打开 {server}",
   "settings.transfer.copy.loadFailed": "无法读取助手",
   "settings.transfer.copy.failed": "复制未完成",
+  "settings.localProfile.nameDescription": "显示在你的消息上。只保存在这台电脑上。",
+  "settings.localProfile.colorDescription": "为你的消息着色。只保存在这台电脑上。",
 } as const satisfies PartialTranslation<typeof source>;

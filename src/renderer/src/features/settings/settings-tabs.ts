@@ -42,7 +42,17 @@ type SettingsRow = {
   macOS?: boolean;
 };
 
-export function settingsRowShown(row: { macOS?: boolean }, platform: AppInfo["platform"] | undefined): boolean {
+const ACCOUNT_ONLY_ROWS: ReadonlySet<AppTextKey> = new Set([
+  "settings.profile.email.title",
+  "settings.profile.sessions.title",
+]);
+
+export function settingsRowShown(
+  row: { macOS?: boolean; titleKey?: AppTextKey },
+  platform: AppInfo["platform"] | undefined,
+  centralServicesUnavailable = false,
+): boolean {
+  if (centralServicesUnavailable && row.titleKey !== undefined && ACCOUNT_ONLY_ROWS.has(row.titleKey)) return false;
   return row.macOS === undefined || row.macOS === (platform === "darwin");
 }
 
@@ -277,11 +287,18 @@ export function navItem(tab: SettingsTab): SettingsNavItem {
   return found;
 }
 
+const CENTRAL_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["billing", "referral", "mobile-connect"]);
+
 export function settingsTabShown(
   tab: SettingsTab,
-  window: { platform: AppInfo["platform"] | undefined; chatWindow: boolean },
+  window: {
+    platform: AppInfo["platform"] | undefined;
+    chatWindow: boolean;
+    centralServicesUnavailable?: boolean | undefined;
+  },
 ): boolean {
   if (tab === "hosted-servers") return false;
+  if (window.centralServicesUnavailable === true && CENTRAL_ONLY_TABS.has(tab)) return false;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;
   return true;

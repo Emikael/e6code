@@ -117,4 +117,8 @@ export const messages = {
   "onboarding.server.hint":
     "El inicio de sesión permanece en el servidor. Puedes cambiar el proveedor de cada agente más adelante.",
   "onboarding.server.continue": "Continuar",
+  "onboarding.profile.title": "¿Cómo quieres que te llamemos?",
+  "onboarding.profile.description":
+    "Tu nombre aparece en tus mensajes. Se queda en este equipo y puedes cambiarlo en Ajustes.",
+  "onboarding.profile.continue": "Continuar",
 } as const satisfies PartialTranslation<typeof source>;

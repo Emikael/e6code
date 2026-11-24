@@ -961,4 +961,6 @@ export const messages = {
   "settings.transfer.copy.open": "فتح {server}",
   "settings.transfer.copy.loadFailed": "تعذرت قراءة الوكلاء",
   "settings.transfer.copy.failed": "لم يكتمل النسخ",
+  "settings.localProfile.nameDescription": "يظهر على رسائلك. يبقى على هذا الكمبيوتر.",
+  "settings.localProfile.colorDescription": "يلوّن رسائلك. يبقى على هذا الكمبيوتر.",
 } as const satisfies PartialTranslation<typeof source>;

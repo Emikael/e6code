@@ -889,4 +889,6 @@ export const messages = {
   "settings.transfer.copy.open": "פתיחת {server}",
   "settings.transfer.copy.loadFailed": "לא ניתן היה לקרוא את הסוכנים",
   "settings.transfer.copy.failed": "ההעתקה לא הסתיימה",
+  "settings.localProfile.nameDescription": "מוצג בהודעות שלך. נשאר במחשב הזה.",
+  "settings.localProfile.colorDescription": "צובע את ההודעות שלך. נשאר במחשב הזה.",
 } as const satisfies PartialTranslation<typeof source>;

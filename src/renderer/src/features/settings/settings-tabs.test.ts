@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { navItems, settingsRowShown, settingsTabShown } from "./settings-tabs";
+
+const mac = { platform: "darwin", chatWindow: false } as const;
+const off = { ...mac, centralServicesUnavailable: true };
+
+describe("settings tabs while central services are off", () => {
+  for (const tab of ["billing", "referral", "mobile-connect"] as const) {
+    it(`hides ${tab}`, () => {
+      expect(settingsTabShown(tab, off)).toBe(false);
+      expect(settingsTabShown(tab, mac)).toBe(true);
+    });
+  }
+
+  it("keeps the profile tab, which becomes the local profile, and the rest", () => {
+    for (const tab of ["profile", "general", "appearance", "updates", "notifications"] as const) {
+      expect(settingsTabShown(tab, off)).toBe(true);
+    }
+  });
+
+  it("lists no account tab but the profile when off", () => {
+    const shown = navItems.filter(
+      (item) => settingsTabShown(item.value, off) && item.group === "settings.sections.group.account",
+    );
+    expect(shown.map((item) => item.value)).toEqual(["profile"]);
+  });
+
+  it("hides the email and sessions rows of the profile search", () => {
+    const profile = navItems.find((item) => item.value === "profile");
+    for (const row of profile?.rows ?? []) {
+      expect(settingsRowShown(row, "darwin", true)).toBe(false);
+      expect(settingsRowShown(row, "darwin", false)).toBe(true);
+    }
+  });
+});

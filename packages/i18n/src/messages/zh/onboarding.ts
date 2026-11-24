@@ -111,4 +111,7 @@ export const messages = {
   "onboarding.server.label": "选择该服务器的 AI 服务商",
   "onboarding.server.hint": "登录状态保存在服务器上。之后可以为每个助手单独更改服务商。",
   "onboarding.server.continue": "继续",
+  "onboarding.profile.title": "我们该怎么称呼你？",
+  "onboarding.profile.description": "你的名字会显示在你的消息上。它只保存在这台电脑上，你可以在设置中更改。",
+  "onboarding.profile.continue": "继续",
 } as const satisfies PartialTranslation<typeof source>;

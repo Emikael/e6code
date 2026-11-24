@@ -875,4 +875,6 @@ export const messages = {
   "settings.transfer.copy.open": "{server} を開く",
   "settings.transfer.copy.loadFailed": "エージェントを読み込めませんでした",
   "settings.transfer.copy.failed": "コピーが完了しませんでした",
+  "settings.localProfile.nameDescription": "メッセージに表示されます。このコンピューターにのみ保存されます。",
+  "settings.localProfile.colorDescription": "メッセージに色を付けます。このコンピューターにのみ保存されます。",
 } as const satisfies PartialTranslation<typeof source>;

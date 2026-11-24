@@ -119,4 +119,8 @@ export const messages = {
   "onboarding.server.hint":
     "Die Anmeldung bleibt auf dem Server. Du kannst den Anbieter später für jeden Agenten ändern.",
   "onboarding.server.continue": "Weiter",
+  "onboarding.profile.title": "Wie sollen wir Sie nennen?",
+  "onboarding.profile.description":
+    "Ihr Name erscheint bei Ihren Nachrichten. Er bleibt auf diesem Computer, und Sie können ihn in den Einstellungen ändern.",
+  "onboarding.profile.continue": "Weiter",
 } as const satisfies PartialTranslation<typeof source>;

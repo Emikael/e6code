@@ -45,6 +45,7 @@ import {
   SettingsNavGroupLabel,
   type SettingsPagePlacement,
 } from "@openbot/ui/features/settings/SettingsDialogShell";
+import { SettingsLocalProfileTab } from "@openbot/ui/features/settings/SettingsLocalProfileTab";
 import type { MobileInstallRequest } from "@openbot/ui/features/settings/SettingsMobileConnectTab";
 import { SettingsMobileConnectTab } from "@openbot/ui/features/settings/SettingsMobileConnectTab";
 import { SettingsProfileTab } from "@openbot/ui/features/settings/SettingsProfileTab";
@@ -192,12 +193,19 @@ export function SettingsModal(props: SettingsModalProps) {
     },
   );
   const agentDockShown = () =>
-    settingsTabShown("agent-dock", { platform: props.appInfo?.platform, chatWindow: props.chatWindow === true }) &&
-    props.agentDock !== undefined;
+    settingsTabShown("agent-dock", {
+      platform: props.appInfo?.platform,
+      chatWindow: props.chatWindow === true,
+      centralServicesUnavailable: props.appInfo?.centralServicesUnavailable,
+    }) && props.agentDock !== undefined;
   const visibleNavItems = () =>
     navItems.filter(
       (item) =>
-        settingsTabShown(item.value, { platform: props.appInfo?.platform, chatWindow: props.chatWindow === true }) &&
+        settingsTabShown(item.value, {
+          platform: props.appInfo?.platform,
+          chatWindow: props.chatWindow === true,
+          centralServicesUnavailable: props.appInfo?.centralServicesUnavailable,
+        }) &&
         (item.value !== "agent-dock" || props.agentDock !== undefined),
     );
 
@@ -306,6 +314,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
+            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -321,6 +330,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
+            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -336,6 +346,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
+            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -407,14 +418,26 @@ export function SettingsModal(props: SettingsModalProps) {
         </Tabs.Content>
 
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">
-          <SettingsProfileTab
-            store={profile}
-            account={props.account}
-            activity={profileActivity}
-            canListSessions={Boolean(props.onListAccountSessions)}
-            canRevokeSession={Boolean(props.onRevokeAccountSession)}
-            onSignOut={props.onSignOut}
-          />
+          <Show
+            when={props.appInfo?.centralServicesUnavailable !== true}
+            fallback={
+              <SettingsLocalProfileTab
+                account={props.account}
+                chatColor={props.account.chatColor ?? null}
+                onSaveName={props.onUpdateAccountName}
+                onSetChatColor={(color) => void props.onSetChatColor(color).catch(() => undefined)}
+              />
+            }
+          >
+            <SettingsProfileTab
+              store={profile}
+              account={props.account}
+              activity={profileActivity}
+              canListSessions={Boolean(props.onListAccountSessions)}
+              canRevokeSession={Boolean(props.onRevokeAccountSession)}
+              onSignOut={props.onSignOut}
+            />
+          </Show>
         </Tabs.Content>
 
         <Tabs.Content value="billing" class="settings-modal-tab-panel" data-tab="billing">

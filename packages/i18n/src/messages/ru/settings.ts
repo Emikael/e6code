@@ -928,4 +928,6 @@ export const messages = {
   "settings.transfer.copy.open": "Открыть {server}",
   "settings.transfer.copy.loadFailed": "Не удалось прочитать агентов",
   "settings.transfer.copy.failed": "Копирование не завершено",
+  "settings.localProfile.nameDescription": "Отображается в ваших сообщениях. Хранится только на этом компьютере.",
+  "settings.localProfile.colorDescription": "Окрашивает ваши сообщения. Хранится только на этом компьютере.",
 } as const satisfies PartialTranslation<typeof source>;

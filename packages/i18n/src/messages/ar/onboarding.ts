@@ -114,4 +114,7 @@ export const messages = {
   "onboarding.server.label": "اختر مزوّد الذكاء الاصطناعي لهذا الخادم",
   "onboarding.server.hint": "يبقى تسجيل الدخول على الخادم. يمكنك تغيير مزوّد كل وكيل لاحقًا.",
   "onboarding.server.continue": "متابعة",
+  "onboarding.profile.title": "بماذا نناديك؟",
+  "onboarding.profile.description": "يظهر اسمك على رسائلك. يبقى على هذا الكمبيوتر ويمكنك تغييره من الإعدادات.",
+  "onboarding.profile.continue": "متابعة",
 } as const satisfies PartialTranslation<typeof source>;

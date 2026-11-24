@@ -116,4 +116,8 @@ export const messages = {
   "onboarding.server.label": "Scegli il provider di IA di questo server",
   "onboarding.server.hint": "L'accesso resta sul server. Potrai cambiare il provider di ogni agente più tardi.",
   "onboarding.server.continue": "Continua",
+  "onboarding.profile.title": "Come dobbiamo chiamarti?",
+  "onboarding.profile.description":
+    "Il tuo nome compare sui tuoi messaggi. Resta su questo computer e puoi cambiarlo nelle Impostazioni.",
+  "onboarding.profile.continue": "Continua",
 } as const satisfies PartialTranslation<typeof source>;

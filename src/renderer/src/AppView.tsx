@@ -1,8 +1,10 @@
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
+import { LocalProfileStep } from "@openbot/ui/features/account/LocalProfileStep";
 import { UpdateRequiredScreen } from "@openbot/ui/features/updates/UpdateRequiredScreen";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
 import { appPort } from "./app-port";
+import { gateAccount, localProfileStepShown, splashWaitsForAccount, useCentralServicesOff } from "./central-services";
 import { useAuth } from "./features/account/account-context";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createLanguageStep } from "./features/onboarding/language-step";
@@ -40,6 +42,8 @@ export function AppAccessGate() {
   const platform = usePlatform();
   const i18n = useI18n();
   const auth = useAuth();
+  const centralOff = useCentralServicesOff();
+  const account = () => gateAccount(centralOff(), auth.signedInAccount(), auth.visibleSignedInAccount());
   const setup = useSetup();
   const scope = useServerScope();
   const setupProviders = useSetupProviderProps();
@@ -60,10 +64,11 @@ export function AppAccessGate() {
   const [splashOpen, setSplashOpen] = createSignal(false);
   const splashMoving = () => splashShown() && !splashOpen();
   const [workspaceReady, setWorkspaceReady] = createSignal(false);
-  const workspaceShown = () =>
-    !!auth.visibleSignedInAccount() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
+  const workspaceShown = () => !!account() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
   const splashReady = () =>
-    started() && auth.centralAuth().status !== "loading" && (!workspaceShown() || workspaceReady() || updateRequired());
+    started() &&
+    !splashWaitsForAccount(centralOff(), auth.centralAuth().status) &&
+    (!workspaceShown() || workspaceReady() || updateRequired());
   const languageStep = createLanguageStep();
   const languageStepShown = () =>
     !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out");
@@ -93,7 +98,7 @@ export function AppAccessGate() {
       </Show>
       <Show when={started() && !updateRequired()}>
         <Show
-          when={auth.visibleSignedInAccount()}
+          when={account()}
           fallback={
             <Loading fallback={<LoadingScreen />}>
               <Show
@@ -124,69 +129,89 @@ export function AppAccessGate() {
         >
           {(account) => (
             <Show
-              when={setup.setupState()?.completed}
+              when={
+                !localProfileStepShown({
+                  off: centralOff(),
+                  setupCompleted: setup.setupState()?.completed === true,
+                  name: account().name,
+                })
+              }
               fallback={
-                <Show
-                  when={scope.connection.hasContent}
-                  fallback={
-                    <WorkspaceShell
-                      account={account}
-                      behindSplash={splashMoving}
-                      onStartupReady={() => setWorkspaceReady(true)}
-                    />
-                  }
-                >
-                  <Show when={!setup.setupReadFailed()} fallback={<SetupReadError />}>
-                    <Show
-                      when={setup.pendingInviteUrl().trim()}
-                      fallback={
+                <LocalProfileStep
+                  variant={platform.appInfo()?.variant ?? "production"}
+                  onSave={auth.updateAccountName}
+                />
+              }
+            >
+              <Show
+                when={setup.setupState()?.completed}
+                fallback={
+                  <Show
+                    when={scope.connection.hasContent}
+                    fallback={
+                      <WorkspaceShell
+                        account={account}
+                        behindSplash={splashMoving}
+                        onStartupReady={() => setWorkspaceReady(true)}
+                      />
+                    }
+                  >
+                    <Show when={!setup.setupReadFailed()} fallback={<SetupReadError />}>
+                      <Show
+                        when={!centralOff() && setup.pendingInviteUrl().trim()}
+                        fallback={
+                          <Loading fallback={<LoadingScreen />}>
+                            <FirstRunFlow
+                              {...setupProviders}
+                              state={
+                                setup.setupState() ?? {
+                                  completed: false,
+                                  preferredProvider: null,
+                                  preferredModel: null,
+                                }
+                              }
+                              platform={platform.appInfo()?.platform ?? "darwin"}
+                              onSave={setup.saveSetup}
+                              onAnalyticsChoice={(enabled, chosen) =>
+                                settings.updateGeneralSettings(
+                                  { ...settings.generalSettings(), productAnalytics: enabled },
+                                  { analyticsChosen: chosen },
+                                )
+                              }
+                              onProviderStepShown={detection.scanOnce}
+                              logoVariant={platform.appInfo()?.variant ?? "production"}
+                              existingServers={centralOff() ? [] : accountServers()}
+                              onOpenServer={openServerDuringSetup}
+                            />
+                          </Loading>
+                        }
+                      >
                         <Loading fallback={<LoadingScreen />}>
-                          <FirstRunFlow
+                          <InitialSetup
                             {...setupProviders}
                             state={
                               setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
                             }
                             platform={platform.appInfo()?.platform ?? "darwin"}
+                            accountEmail={account().email}
+                            inviteUrl={setup.pendingInviteUrl()}
                             onSave={setup.saveSetup}
-                            onAnalyticsChoice={(enabled, chosen) =>
-                              settings.updateGeneralSettings(
-                                { ...settings.generalSettings(), productAnalytics: enabled },
-                                { analyticsChosen: chosen },
-                              )
-                            }
-                            onProviderStepShown={detection.scanOnce}
-                            logoVariant={platform.appInfo()?.variant ?? "production"}
-                            existingServers={accountServers()}
-                            onOpenServer={openServerDuringSetup}
+                            onPreviewInvite={setup.previewInvite}
+                            onJoinRemote={joinRemoteDuringSetup}
+                            {...(centralOff() ? {} : { onLogout: auth.logoutCentralAccount })}
                           />
                         </Loading>
-                      }
-                    >
-                      <Loading fallback={<LoadingScreen />}>
-                        <InitialSetup
-                          {...setupProviders}
-                          state={
-                            setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
-                          }
-                          platform={platform.appInfo()?.platform ?? "darwin"}
-                          accountEmail={account().email}
-                          inviteUrl={setup.pendingInviteUrl()}
-                          onSave={setup.saveSetup}
-                          onPreviewInvite={setup.previewInvite}
-                          onJoinRemote={joinRemoteDuringSetup}
-                          onLogout={auth.logoutCentralAccount}
-                        />
-                      </Loading>
+                      </Show>
                     </Show>
                   </Show>
-                </Show>
-              }
-            >
-              <WorkspaceShell
-                account={account}
-                behindSplash={splashMoving}
-                onStartupReady={() => setWorkspaceReady(true)}
-              />
+                }
+              >
+                <WorkspaceShell
+                  account={account}
+                  behindSplash={splashMoving}
+                  onStartupReady={() => setWorkspaceReady(true)}
+                />
+              </Show>
             </Show>
           )}
         </Show>
@@ -196,7 +221,7 @@ export function AppAccessGate() {
           !platform.chatWindow &&
           !updateRequired() &&
           !splashShown() &&
-          !!auth.visibleSignedInAccount() &&
+          !!account() &&
           (setup.setupState()?.completed === true || !scope.connection.hasContent)
         }
       />

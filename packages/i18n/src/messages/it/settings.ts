@@ -883,4 +883,6 @@ export const messages = {
   "settings.transfer.copy.open": "Apri {server}",
   "settings.transfer.copy.loadFailed": "Impossibile leggere gli agenti",
   "settings.transfer.copy.failed": "La copia non è terminata",
+  "settings.localProfile.nameDescription": "Compare sui tuoi messaggi. Resta su questo computer.",
+  "settings.localProfile.colorDescription": "Colora i tuoi messaggi. Resta su questo computer.",
 } as const satisfies PartialTranslation<typeof source>;

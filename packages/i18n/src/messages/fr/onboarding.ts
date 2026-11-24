@@ -118,4 +118,8 @@ export const messages = {
   "onboarding.server.hint":
     "La connexion reste sur le serveur. Vous pourrez changer le fournisseur de chaque agent plus tard.",
   "onboarding.server.continue": "Continuer",
+  "onboarding.profile.title": "Comment devons-nous vous appeler ?",
+  "onboarding.profile.description":
+    "Votre nom apparaît sur vos messages. Il reste sur cet ordinateur et vous pouvez le modifier dans les réglages.",
+  "onboarding.profile.continue": "Continuer",
 } as const satisfies PartialTranslation<typeof source>;

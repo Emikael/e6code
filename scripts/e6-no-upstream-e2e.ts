@@ -1,12 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { closeSync, openSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { INVALID_HOST } from "../src/main/request-host";
 import { REQUEST_LOG_ENV } from "../src/main/request-log-config";
@@ -32,6 +33,7 @@ import {
   countClasses,
   crossCheckPeers,
   forbiddenHosts,
+  mountCallErrors,
   parseListeners,
   parseRequestLog,
   peerGaps,
@@ -56,7 +58,23 @@ import {
 import { finishRun } from "./e6-run-finish";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
-const english = translateFor("en");
+
+async function uiTranslator(page: Page): Promise<{ t: ReturnType<typeof translateFor>; lang: string }> {
+  const answer = await bridge(page, "document.documentElement.lang");
+  const lang = answer.ok ? String(answer.value) : "";
+  const locale = TRANSLATED_LOCALES.find((candidate) => lang === candidate || lang.startsWith(`${candidate}-`));
+  return { t: translateFor(locale ?? "en"), lang };
+}
+
+async function shot(page: Page, directory: string, name: string): Promise<string> {
+  const path = join(directory, `${name}.png`);
+  await page.screenshot({ path });
+  return path;
+}
+
+async function clickLabel(page: Page, label: string): Promise<void> {
+  await page.getByText(label, { exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
+}
 
 const START_TIMEOUT_MS = 480_000;
 const CONNECT_TIMEOUT_MS = 180_000;
@@ -374,16 +392,28 @@ async function main(): Promise<void> {
         turn === null ? "No reply in time." : `Completed: ${turn.completed}.`,
       );
 
+      const ui = await uiTranslator(page);
+      const screens = join(runDirectory, "screens");
+      mkdirSync(screens, { mode: 0o700, recursive: true });
+      const shots: string[] = [];
       try {
-        const detail = await clickByName(page, english("app.rail.settings"));
+        shots.push(await shot(page, screens, "sidebar"));
+        const detail = await clickByName(page, ui.t("app.rail.settings"));
         await sleep(SETTLE_MS);
-        step("settings", true, detail);
+        shots.push(await shot(page, screens, "settings"));
+        await clickLabel(page, ui.t("settings.tab.profile.title"));
+        await sleep(SETTLE_MS / 4);
+        shots.push(await shot(page, screens, "settings-profile"));
+        await clickLabel(page, ui.t("settings.tab.updates.title"));
+        await sleep(SETTLE_MS / 4);
+        shots.push(await shot(page, screens, "settings-updates"));
+        step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
       } catch (error) {
-        step("settings", false, errorText(error));
+        step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
       }
       try {
-        const detail = await clickByName(page, english("app.rail.marketplace"));
-        await page.getByText(english("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
+        const detail = await clickByName(page, ui.t("app.rail.marketplace"));
+        await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
         await sleep(SETTLE_MS);
         step("marketplace", true, `${detail} The marketplace title is visible.`);
       } catch (error) {
@@ -440,6 +470,16 @@ async function main(): Promise<void> {
           gaps.length === 0,
         `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${gaps.length} not attributed to a log entry${gaps.length > 0 ? ` (${gaps.map((peer) => `${peer.host}:${peer.port}`).join(", ")})` : ""}.`,
       );
+      const mountErrors = mountCallErrors(existsSync(runnerLogPath) ? readFileSync(runnerLogPath, "utf8") : "");
+      step(
+        "no-central-ipc",
+        existsSync(runnerLogPath) && mountErrors.length === 0,
+        !existsSync(runnerLogPath)
+          ? "The dev log could not be read."
+          : mountErrors.length === 0
+            ? "The main log shows no failed hosted-servers:list, credits:get-state or auth:list-owner-transfers."
+            : `The main log shows failed mount calls: ${mountErrors.join(", ")}.`,
+      );
       const forbidden = forbiddenHosts(
         report.requestLog.hosts.map((entry) => entry.host),
         { authApiPorts: [AUTH_API_PORT, ...(recordedApiPort === null ? [] : [recordedApiPort])] },
@@ -471,6 +511,7 @@ async function main(): Promise<void> {
         "lsof",
         "app-listeners",
         "auth-api-port",
+        "no-central-ipc",
         "no-central-contact",
       ];
       report.passed =

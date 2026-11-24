@@ -118,4 +118,8 @@ export const messages = {
   "onboarding.server.label": "Bu sunucunun yapay zeka sağlayıcısını seçin",
   "onboarding.server.hint": "Oturum bilgileri sunucuda kalır. Her ajanın sağlayıcısını daha sonra değiştirebilirsiniz.",
   "onboarding.server.continue": "Devam et",
+  "onboarding.profile.title": "Size nasıl hitap edelim?",
+  "onboarding.profile.description":
+    "Adınız mesajlarınızda görünür. Bu bilgisayarda kalır ve Ayarlar'dan değiştirebilirsiniz.",
+  "onboarding.profile.continue": "Devam",
 } as const satisfies PartialTranslation<typeof source>;

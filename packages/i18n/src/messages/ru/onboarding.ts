@@ -116,4 +116,8 @@ export const messages = {
   "onboarding.server.label": "Выберите провайдера ИИ для этого сервера",
   "onboarding.server.hint": "Вход сохраняется на сервере. Позже можно изменить провайдера для каждого агента.",
   "onboarding.server.continue": "Продолжить",
+  "onboarding.profile.title": "Как к вам обращаться?",
+  "onboarding.profile.description":
+    "Ваше имя отображается в ваших сообщениях. Оно хранится только на этом компьютере, и его можно изменить в настройках.",
+  "onboarding.profile.continue": "Продолжить",
 } as const satisfies PartialTranslation<typeof source>;

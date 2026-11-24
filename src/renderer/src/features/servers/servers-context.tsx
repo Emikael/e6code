@@ -9,6 +9,7 @@ import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, flush, onSettled, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { FALLBACK_HOST_STATUS } from "../../app-defaults";
+import { useCentralServicesOff } from "../../central-services";
 import { createSimpleContext } from "../../simple-context";
 import { refreshEndedPlansOnFocus } from "./ServerPlanReminder";
 import {
@@ -33,6 +34,7 @@ function readLocalServerHidden(): boolean {
 const Servers = createSimpleContext({
   name: "Servers",
   init: () => {
+    const centralOff = useCentralServicesOff();
     const [serversLoaded, setServersLoaded] = createSignal(false);
     const [serversLoadFailed, setServersLoadFailed] = createSignal(false);
     const [servers, setServers] = createSignal<ServerSummary[]>([]);
@@ -274,6 +276,7 @@ const Servers = createSimpleContext({
 
     let hostedListRequest = 0;
     async function refreshHostedServersAvailable(): Promise<boolean> {
+      if (centralOff()) return false;
       const request = ++hostedListRequest;
       const list = await serversPort()
         .hostedServers.list()

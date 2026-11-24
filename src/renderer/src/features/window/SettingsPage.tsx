@@ -113,11 +113,17 @@ export function SettingsPage(props: { kind: SettingsKind }) {
     props.kind === "personal" ? setPersonalQuery(value) : windowPage.setServerSettingsQuery(value);
   onCleanup(() => windowPage.setServerSettingsQuery(""));
   const tabShown = (tab: SettingsTab) =>
-    settingsTabShown(tab, { platform: platform.appInfo()?.platform, chatWindow: platform.chatWindow !== null });
+    settingsTabShown(tab, {
+      platform: platform.appInfo()?.platform,
+      chatWindow: platform.chatWindow !== null,
+      centralServicesUnavailable: platform.appInfo()?.centralServicesUnavailable,
+    });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();
     const personal = SEARCH_ROWS.filter(
-      (row) => tabShown(row.tab) && settingsRowShown(row, platform.appInfo()?.platform),
+      (row) =>
+        tabShown(row.tab) &&
+        settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.centralServicesUnavailable === true),
     );
     if (!server) return personal;
     return [

@@ -27,6 +27,7 @@ import { createEffect, createMemo, createSignal, Loading, onCleanup, Show, untra
 import { actionToast } from "./action-toast";
 import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
+import { useCentralServicesOff } from "./central-services";
 import { useAuth } from "./features/account/account-context";
 import { useAgents } from "./features/agents/agents-context";
 import { desktopBrowserProfileCalls } from "./features/browser/browser-profiles-port";
@@ -99,6 +100,7 @@ interface AccountProps {
 }
 
 export function WorkspaceOverlays(props: AccountProps) {
+  const centralOff = useCentralServicesOff();
   const { skillsMarketplaceOpen } = useSettings();
   const connectors = useConnectors();
   createEffect(skillsMarketplaceOpen, (open) => {
@@ -108,20 +110,28 @@ export function WorkspaceOverlays(props: AccountProps) {
   return (
     <>
       <SharedAgentInstall />
-      <JoinServer account={props.account} />
-      <AddServer />
+      <Show when={!centralOff()}>
+        <JoinServer account={props.account} />
+        <AddServer />
+      </Show>
       <CreateLocalServer />
-      <InstallServer />
-      <HostedUpsell account={props.account} />
-      <PlanReminder />
-      <LeaveServer />
-      <RestartServer />
+      <Show when={!centralOff()}>
+        <InstallServer />
+        <HostedUpsell account={props.account} />
+        <PlanReminder />
+        <LeaveServer />
+        <RestartServer />
+      </Show>
       <ServerSettings />
       <AppSettings account={props.account} />
       <GlobalMessageSearch />
-      <RemoteDesktop />
+      <Show when={!centralOff()}>
+        <RemoteDesktop />
+      </Show>
       <ChannelCreateOverlay />
-      <OwnerTransfers />
+      <Show when={!centralOff()}>
+        <OwnerTransfers />
+      </Show>
     </>
   );
 }

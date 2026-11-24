@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +65,6 @@ describe("the local account", () => {
     ["verifyEmailCode", (m) => m.verifyEmailCode("challenge", "123456")],
     ["openCompanySignIn", (m) => m.openCompanySignIn()],
     ["logout", (m) => m.logout()],
-    ["updateName", (m) => m.updateName("Someone")],
     ["updateAnalytics", (m) => m.updateAnalytics(true, 0)],
     ["listAccountSessions", (m) => m.listAccountSessions()],
     ["listRemoteHosts", (m) => m.listRemoteHosts()],
@@ -104,5 +106,69 @@ describe("the local account", () => {
   it("says in plain words that accounts and online services are not available", () => {
     expect(LOCAL_MESSAGE).toMatch(/not available/iu);
     expect(LOCAL_MESSAGE).not.toMatch(/sign in/iu);
+  });
+});
+
+describe("the local profile", () => {
+  let directory = "";
+  let path = "";
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(realpathSync(tmpdir()), "e6-local-profile-"));
+    path = join(directory, "local-profile.json");
+  });
+
+  afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+  it("starts without a name or colour", () => {
+    const user = new LocalAccountManager({ profilePath: path }).getSignedInUser();
+    expect(user).toMatchObject({ id: "local-owner", email: "", name: null, chatColor: null });
+  });
+
+  it("saves a name and a colour, tells listeners, and keeps them for the next launch", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("The network must not be used."));
+    const first = new LocalAccountManager({ profilePath: path });
+    const seen: string[] = [];
+    first.on("changed", (state) => seen.push(state.status === "signed_in" ? String(state.user.name) : state.status));
+    const named = await Effect.runPromise(first.updateName("Ada Lovelace"));
+    expect(named).toMatchObject({ status: "signed_in", user: { name: "Ada Lovelace" } });
+    await Effect.runPromise(first.updateChatColor("#3366cc"));
+    expect(seen).toEqual(["Ada Lovelace", "Ada Lovelace"]);
+    const second = new LocalAccountManager({ profilePath: path });
+    expect(second.getSignedInUser()).toMatchObject({ name: "Ada Lovelace", chatColor: "#3366cc", email: "" });
+    expect(first.transportCalls).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("clears the colour with null", async () => {
+    const manager = new LocalAccountManager({ profilePath: path });
+    await Effect.runPromise(manager.updateChatColor("#3366cc"));
+    await Effect.runPromise(manager.updateChatColor(null));
+    expect(manager.getSignedInUser().chatColor).toBeNull();
+  });
+
+  it("refuses a name that is too short or unsafe and writes nothing", async () => {
+    const manager = new LocalAccountManager({ profilePath: path });
+    await expect(Effect.runPromise(manager.updateName("ab"))).rejects.toBeDefined();
+    await expect(Effect.runPromise(manager.updateName("   "))).rejects.toBeDefined();
+    expect(manager.getSignedInUser().name).toBeNull();
+    expect(() => readFileSync(path, "utf8")).toThrow();
+  });
+
+  it("ignores a damaged or hand-edited file", () => {
+    writeFileSync(path, JSON.stringify({ name: "x", chatColor: "red" }));
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser()).toMatchObject({
+      name: null,
+      chatColor: null,
+    });
+    writeFileSync(path, "{ not json");
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser().name).toBeNull();
+  });
+
+  it("keeps the file private to the user", async () => {
+    await Effect.runPromise(new LocalAccountManager({ profilePath: path }).updateName("Ada Lovelace"));
+    const { statSync } = await import("node:fs");
+    expect(statSync(path).mode & 0o077).toBe(0);
   });
 });

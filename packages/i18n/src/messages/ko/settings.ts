@@ -864,4 +864,6 @@ export const messages = {
   "settings.transfer.copy.open": "{server} 열기",
   "settings.transfer.copy.loadFailed": "에이전트를 읽지 못했어요",
   "settings.transfer.copy.failed": "복사를 완료하지 못했어요",
+  "settings.localProfile.nameDescription": "내 메시지에 표시됩니다. 이 컴퓨터에만 저장됩니다.",
+  "settings.localProfile.colorDescription": "내 메시지에 색을 입힙니다. 이 컴퓨터에만 저장됩니다.",
 } as const satisfies PartialTranslation<typeof source>;

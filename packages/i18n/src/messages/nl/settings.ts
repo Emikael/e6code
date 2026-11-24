@@ -881,4 +881,6 @@ export const messages = {
   "settings.transfer.copy.open": "Open {server}",
   "settings.transfer.copy.loadFailed": "De agents konden niet worden gelezen",
   "settings.transfer.copy.failed": "Het kopiëren is niet voltooid",
+  "settings.localProfile.nameDescription": "Staat bij je berichten. Blijft op deze computer.",
+  "settings.localProfile.colorDescription": "Kleurt je berichten. Blijft op deze computer.",
 } as const satisfies PartialTranslation<typeof source>;

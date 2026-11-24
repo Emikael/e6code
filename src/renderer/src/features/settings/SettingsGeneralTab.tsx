@@ -64,6 +64,7 @@ interface SettingsGeneralTabProps {
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
   onUpdateSettings: (patch: Partial<GeneralSettingsValue>) => void;
   chatColor: AvatarColor | null;
+  chatColorShown?: boolean;
   onSetChatColor: (color: AvatarColor | null) => Promise<void>;
 }
 
@@ -305,15 +306,17 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
             </ItemContent>
             <LogoColorPicker value={logoColor.color()} onChange={logoColor.changeColor} />
           </Item>
-          <Item data-settings-row="settings.chatColor.title" class="settings-modal-row">
-            <ItemContent>
-              <ItemTitle>{i18n.t("settings.chatColor.title")}</ItemTitle>
-              <ItemDescription>{i18n.t("settings.chatColor.description")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <OwnChatColorTrigger value={props.chatColor} onChange={saveChatColor} />
-            </ItemActions>
-          </Item>
+          <Show when={props.chatColorShown !== false}>
+            <Item data-settings-row="settings.chatColor.title" class="settings-modal-row">
+              <ItemContent>
+                <ItemTitle>{i18n.t("settings.chatColor.title")}</ItemTitle>
+                <ItemDescription>{i18n.t("settings.chatColor.description")}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <OwnChatColorTrigger value={props.chatColor} onChange={saveChatColor} />
+              </ItemActions>
+            </Item>
+          </Show>
           <Item data-settings-row="settings.bubbleStyle.title" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{i18n.t("settings.bubbleStyle.title")}</ItemTitle>

@@ -2,6 +2,7 @@ import { type CreditsMenu, createCreditsSummary } from "@openbot/ui/features/cre
 import type { SettingsPageBack, SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { appPort } from "../../app-port";
+import { useCentralServicesOff } from "../../central-services";
 import { createSimpleContext } from "../../simple-context";
 import { useAuth } from "../account/account-context";
 import { useServerSettings } from "../servers/server-settings";
@@ -46,9 +47,10 @@ const context = createSimpleContext({
     const usage = useUsage();
     const { activeServerId, hostStatus } = useServers();
     const { signedInAccount } = useAuth();
+    const centralOff = useCentralServicesOff();
     const credits = createCreditsSummary(
       () => appPort().credits,
-      () => signedInAccount()?.id ?? null,
+      () => (centralOff() ? null : (signedInAccount()?.id ?? null)),
     );
     const [settingsMounts, setSettingsMounts] = createSignal<SettingsPagePlacement | undefined>();
     const [serverSettingsQuery, setServerSettingsQuery] = createSignal("");

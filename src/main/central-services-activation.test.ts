@@ -180,7 +180,7 @@ describe("the sites in the application that start central activity", () => {
 
   it("builds the local account manager and nothing else while central services are off", () => {
     const source = read("account-service-access.ts");
-    expect(source).toMatch(/if \(!CENTRAL_SERVICES_AVAILABLE\) return new LocalAccountManager\(\)/u);
+    expect(source).toMatch(/if \(!CENTRAL_SERVICES_AVAILABLE\) \{\s+return new LocalAccountManager\(/u);
   });
 
   it("never asks the local account for the API address while the application starts", () => {
