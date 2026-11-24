@@ -4,6 +4,7 @@ import { SIDEBAR_CHAT_ORDERS, type SidebarChatOrder } from "@openbot/ui/features
 import { PAGE_RAIL_PINNABLE_PAGES, type PageRailPinnablePage } from "@openbot/ui/features/window/PageRail";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { z } from "zod";
+import { centralServicesOff } from "./central-services";
 import { readPanelWidth } from "./components/panel-width-storage";
 import {
   CONVERSATION_MIN_WIDTH,
@@ -99,7 +100,7 @@ const Layout = createSimpleContext({
     const serverRailVisible = createMemo(
       () =>
         platform.appInfo() !== null &&
-        platform.appInfo()?.centralServicesUnavailable !== true &&
+        !centralServicesOff(platform.appInfo()) &&
         platform.chatWindow === null &&
         serverView() === "rail",
     );

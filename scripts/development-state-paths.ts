@@ -20,3 +20,6 @@ export function resolveDevelopmentAppDataRoot(
 
   return environment.XDG_CONFIG_HOME?.trim() || posix.join(homeDirectory, ".config");
 }
+
+/** Set to "1" to open a new development profile without seeding it, so first-run onboarding can be tested. */
+export const SKIP_SEED_ENV = "OPENBOT_DEV_SKIP_SEED";

@@ -9,6 +9,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { formatMessageTime } from "./app-message-projection";
 import { appPort } from "./app-port";
+import { centralServicesOff } from "./central-services";
 import { useAgents } from "./features/agents/agents-context";
 import { useChannels } from "./features/channels/channels-context";
 import { globalSearchChannels } from "./features/channels/global-search-channels";
@@ -114,7 +115,7 @@ export function useGlobalSearchSources(open: () => boolean) {
       const settingsWindow = {
         platform: platform.appInfo()?.platform,
         chatWindow: platform.chatWindow !== null,
-        centralServicesUnavailable: platform.appInfo()?.centralServicesUnavailable,
+        centralServicesUnavailable: centralServicesOff(platform.appInfo()),
       };
       const list: GlobalSearchAction[] = [
         {
@@ -174,7 +175,7 @@ export function useGlobalSearchSources(open: () => boolean) {
             icon: Server,
             run: () => openServerSettings(server.id, globalSearchOpener(), "general"),
           },
-          ...(platform.appInfo()?.centralServicesUnavailable === true
+          ...(centralServicesOff(platform.appInfo())
             ? []
             : [
                 {

@@ -172,6 +172,25 @@ describe("the local profile", () => {
     expect(statSync(path).mode & 0o077).toBe(0);
   });
 
+  it("ignores a profile file over the size cap, even when its name and colour are valid", () => {
+    const padded = { name: "Ada Lovelace", chatColor: null, padding: "x".repeat(1024 * 1024) };
+    writeFileSync(path, JSON.stringify(padded));
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser().name).toBeNull();
+    const big = JSON.stringify({ name: "Ada Lovelace", chatColor: null }).padEnd(17 * 1024, " ");
+    writeFileSync(path, big);
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser().name).toBeNull();
+  });
+
+  it("ignores a profile file with a key other than name and chatColor", () => {
+    writeFileSync(path, JSON.stringify({ name: "Ada Lovelace", chatColor: null, extra: true }));
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser().name).toBeNull();
+  });
+
+  it("still reads a normal file of a few bytes", () => {
+    writeFileSync(path, JSON.stringify({ name: "Ada Lovelace", chatColor: null }));
+    expect(new LocalAccountManager({ profilePath: path }).getSignedInUser().name).toBe("Ada Lovelace");
+  });
+
   it("makes an existing, more open file private on the next save", async () => {
     const { chmodSync, statSync } = await import("node:fs");
     writeFileSync(path, JSON.stringify({ name: "Old Name", chatColor: null }));

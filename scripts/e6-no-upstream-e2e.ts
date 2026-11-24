@@ -11,6 +11,7 @@ import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { ipcCallLogFile, REQUEST_LOG_ENV } from "../src/main/request-log-config";
 import { readAllDevStackRecords } from "./dev-automation/stack-registry";
+import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import {
   bridge,
   connectWhenReady,
@@ -24,6 +25,7 @@ import {
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
+import { type FreshProfile, freshProfile, removeFreshProfile } from "./e6-fresh-profile";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -76,6 +78,7 @@ async function clickLabel(page: Page, label: string): Promise<void> {
   await page.getByText(label, { exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
 }
 
+const FRESH_PROFILE = process.argv.includes("--fresh-profile");
 const START_TIMEOUT_MS = 480_000;
 const CONNECT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
@@ -135,6 +138,38 @@ async function clickByName(page: Page, name: string): Promise<string> {
   return `Clicked the "${name}" button.`;
 }
 
+async function walkFreshOnboarding(page: Page, screens: string): Promise<{ ok: boolean; detail: string }> {
+  const seen: string[] = [];
+  try {
+    const first = await uiTranslator(page);
+    await page
+      .getByRole("button", { name: first.t("account.language.continue"), exact: true })
+      .first()
+      .click({ timeout: START_TIMEOUT_MS });
+    seen.push("language");
+    await shot(page, screens, "onboarding-1-language");
+    const ui = await uiTranslator(page);
+    const field = page.getByRole("textbox").first();
+    await field.waitFor({ timeout: UI_TIMEOUT_MS });
+    await shot(page, screens, "onboarding-2-name");
+    await field.fill("E6 Test");
+    await page
+      .getByRole("button", { name: ui.t("onboarding.profile.continue"), exact: true })
+      .first()
+      .click({ timeout: UI_TIMEOUT_MS });
+    seen.push("name");
+    await page
+      .getByRole("button", { name: ui.t("app.rail.settings"), exact: true })
+      .first()
+      .waitFor({ timeout: UI_TIMEOUT_MS });
+    seen.push("workspace");
+    await shot(page, screens, "onboarding-3-workspace");
+    return { ok: true, detail: `A fresh unseeded profile showed ${seen.join(" -> ")}.` };
+  } catch (error) {
+    return { ok: false, detail: `Reached ${seen.join(" -> ") || "nothing"}; ${errorText(error)}` };
+  }
+}
+
 async function main(): Promise<void> {
   const home = homedir();
   const runId = randomUUID();
@@ -145,7 +180,11 @@ async function main(): Promise<void> {
   const ipcLogPath = ipcCallLogFile(requestLogPath);
   writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
+  const fresh: FreshProfile | null = FRESH_PROFILE
+    ? freshProfile(PROJECT_ROOT, runId, resolveDevelopmentAppDataRoot())
+    : null;
   const overrides = {
+    ...(fresh?.env ?? {}),
     OPENBOT_API_PORT: String(AUTH_API_PORT),
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
@@ -364,12 +403,21 @@ async function main(): Promise<void> {
     const session = await connectWhenReady(instance, CONNECT_TIMEOUT_MS);
     try {
       const page = session.page;
+      if (fresh !== null) {
+        const screens = join(runDirectory, "screens");
+        mkdirSync(screens, { mode: 0o700, recursive: true });
+        const walk = await walkFreshOnboarding(page, screens);
+        step("fresh-onboarding", walk.ok, walk.detail);
+        if (!walk.ok) throw new Error(walk.detail);
+      }
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
       report.setup.state = setup.ok ? String(setup.value) : setup.text;
       step(
         "onboarding",
         setup.ok,
-        setup.ok ? `Setup state (seeded, nothing signed in): ${String(setup.value)}.` : setup.text,
+        setup.ok
+          ? `Setup state (${fresh === null ? "seeded profile" : "fresh unseeded profile"}, nothing signed in): ${String(setup.value)}.`
+          : setup.text,
       );
 
       const agent = await bridge(
@@ -456,6 +504,10 @@ async function main(): Promise<void> {
   } finally {
     finished = await lifecycle.finish();
     report.stopError = finished.stop.error;
+    if (fresh !== null) {
+      const cleanup = removeFreshProfile(fresh, resolveDevelopmentAppDataRoot());
+      step("fresh-profile-cleanup", cleanup.removed, cleanup.detail);
+    }
   }
 
   await sleep(2_000);
@@ -503,6 +555,7 @@ async function main(): Promise<void> {
           : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
       );
       const required = [
+        ...(fresh === null ? [] : ["fresh-onboarding", "fresh-profile-cleanup"]),
         "start",
         "instance",
         "onboarding",

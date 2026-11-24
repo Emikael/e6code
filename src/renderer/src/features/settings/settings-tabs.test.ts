@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navItems, settingsRowShown, settingsTabShown } from "./settings-tabs";
+import { navItems, settingsNavGroup, settingsRowShown, settingsTabShown } from "./settings-tabs";
 
 const mac = { platform: "darwin", chatWindow: false } as const;
 const off = { ...mac, centralServicesUnavailable: true };
@@ -31,5 +31,22 @@ describe("settings tabs while central services are off", () => {
       expect(settingsRowShown(row, "darwin", true)).toBe(false);
       expect(settingsRowShown(row, "darwin", false)).toBe(true);
     }
+  });
+});
+
+describe("the group heading above the profile tab", () => {
+  const profile = navItems.find((item) => item.value === "profile");
+
+  it("is Account when central services are on", () => {
+    expect(profile && settingsNavGroup(profile, false)).toBe("settings.sections.group.account");
+  });
+
+  it("is This computer when they are off, because nothing is an account then", () => {
+    expect(profile && settingsNavGroup(profile, true)).toBe("settings.sections.group.thisComputer");
+  });
+
+  it("leaves other tabs' groups alone", () => {
+    const updates = navItems.find((item) => item.value === "updates");
+    expect(updates && settingsNavGroup(updates, true)).toBe(updates?.group);
   });
 });

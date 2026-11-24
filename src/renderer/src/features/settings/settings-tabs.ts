@@ -57,7 +57,7 @@ export function settingsRowShown(
   return row.macOS === undefined || row.macOS === (platform === "darwin");
 }
 
-type SettingsNavItem = {
+export type SettingsNavItem = {
   value: SettingsTab;
   titleKey: AppTextKey;
   descriptionKey: AppTextKey;
@@ -281,6 +281,13 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     rows: [],
   },
 ];
+
+export function settingsNavGroup(item: SettingsNavItem, centralServicesUnavailable: boolean): AppTextKey | undefined {
+  if (centralServicesUnavailable && item.group === "settings.sections.group.account") {
+    return "settings.sections.group.thisComputer";
+  }
+  return item.group;
+}
 
 export function navItem(tab: SettingsTab): SettingsNavItem {
   const found = navItems.find((item) => item.value === tab);

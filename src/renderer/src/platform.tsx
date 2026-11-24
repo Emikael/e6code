@@ -32,6 +32,7 @@ const Platform = createSimpleContext({
               version: "unavailable",
               platform: "darwin",
               variant: "production",
+              centralServicesUnavailable: true,
             }),
           );
       return () => {

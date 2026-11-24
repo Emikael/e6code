@@ -4,8 +4,11 @@ import {
   centralServicesOff,
   gateAccount,
   LOCAL_ACCOUNT_FALLBACK,
+  localOnboardingStep,
   localProfileStepShown,
+  splashReady,
   splashWaitsForAccount,
+  workspaceShown,
 } from "./central-services";
 
 const appInfo = (extra: { centralServicesUnavailable?: boolean }): AppInfo => ({
@@ -22,7 +25,6 @@ describe("centralServicesOff", () => {
   it("is on only when the app says central services are unavailable", () => {
     expect(centralServicesOff(appInfo({ centralServicesUnavailable: true }))).toBe(true);
     expect(centralServicesOff(appInfo({}))).toBe(false);
-    expect(centralServicesOff(null)).toBe(false);
   });
 });
 
@@ -67,5 +69,68 @@ describe("localProfileStepShown", () => {
     expect(localProfileStepShown({ ...base, name: "Ada" })).toBe(false);
     expect(localProfileStepShown({ ...base, setupCompleted: true })).toBe(false);
     expect(localProfileStepShown({ ...base, off: false })).toBe(false);
+  });
+});
+
+describe("localOnboardingStep", () => {
+  const base = { off: true, setupCompleted: false, languageDone: false, name: null };
+
+  it("shows the language step first, then the name step, then nothing", () => {
+    expect(localOnboardingStep(base)).toBe("language");
+    expect(localOnboardingStep({ ...base, languageDone: true })).toBe("name");
+    expect(localOnboardingStep({ ...base, languageDone: true, name: "Ada" })).toBeNull();
+  });
+
+  it("skips both for a profile whose setup is done, and when central services are on", () => {
+    expect(localOnboardingStep({ ...base, setupCompleted: true })).toBeNull();
+    expect(localOnboardingStep({ ...base, off: false })).toBeNull();
+  });
+
+  it("asks for the language even when a name is already saved, because the language was never chosen", () => {
+    expect(localOnboardingStep({ ...base, name: "Ada" })).toBe("language");
+  });
+});
+
+describe("workspaceShown", () => {
+  const base = { account: true, onboarding: null, setupCompleted: false, hasContent: false } as const;
+
+  it("does not count the workspace as shown while onboarding is on screen, so the splash does not wait for it", () => {
+    expect(workspaceShown({ ...base, onboarding: "language" })).toBe(false);
+    expect(workspaceShown({ ...base, onboarding: "name" })).toBe(false);
+    expect(workspaceShown(base)).toBe(true);
+  });
+
+  it("keeps the old rule once onboarding is over", () => {
+    expect(workspaceShown({ ...base, hasContent: true })).toBe(false);
+    expect(workspaceShown({ ...base, hasContent: true, setupCompleted: true })).toBe(true);
+    expect(workspaceShown({ ...base, account: false })).toBe(false);
+  });
+});
+
+describe("splashReady", () => {
+  const base = {
+    started: true,
+    waitsForAccount: false,
+    workspaceShown: false,
+    workspaceReady: false,
+    updateRequired: false,
+  };
+
+  it("is ready on a fresh profile that is still in onboarding, with no workspace mounted", () => {
+    expect(splashReady(base)).toBe(true);
+  });
+
+  it("still waits for a workspace that should be on screen", () => {
+    expect(splashReady({ ...base, workspaceShown: true })).toBe(false);
+    expect(splashReady({ ...base, workspaceShown: true, workspaceReady: true })).toBe(true);
+    expect(splashReady({ ...base, workspaceShown: true, updateRequired: true })).toBe(true);
+    expect(splashReady({ ...base, started: false })).toBe(false);
+    expect(splashReady({ ...base, waitsForAccount: true })).toBe(false);
+  });
+});
+
+describe("central services before the app info is known", () => {
+  it("count as off, so nothing central is fetched while the answer is unknown", () => {
+    expect(centralServicesOff(null)).toBe(true);
   });
 });

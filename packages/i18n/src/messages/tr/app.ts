@@ -105,6 +105,7 @@ export const messages = {
   "app.rail.mediaCreditsWindow": "{quota} ekip kredisinden {credits}",
   "app.settingsPage.title": "Ayarlarınız",
   "app.settingsPage.serverSettings": "{server} sunucu ayarları",
+  "app.settingsPage.localServerSettings": "Bu bilgisayarın sunucu ayarları",
   "app.settingsPage.search": "Ayarlarda ara",
   "app.settingsPage.searchPlaceholder": "Ayarlarda ara…",
   "app.settingsPage.results": "Ayar arama sonuçları",

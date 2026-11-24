@@ -6,7 +6,7 @@ const read = (file: string) => readFileSync(join(import.meta.dirname, file), "ut
 
 describe("entries that are hidden while central services are off", () => {
   it("the server rail", () => {
-    expect(read("layout.tsx")).toMatch(/platform\.appInfo\(\)\?\.centralServicesUnavailable !== true &&/u);
+    expect(read("layout.tsx")).toMatch(/!centralServicesOff\(platform\.appInfo\(\)\) &&/u);
   });
 
   it("the server menu, credits button, mobile card and upgrade card of the sidebar and rail", () => {
@@ -44,6 +44,6 @@ describe("entries that are hidden while central services are off", () => {
   });
 
   it("the people entry of the command palette", () => {
-    expect(read("global-search-sources.ts")).toMatch(/centralServicesUnavailable === true\s+\? \[\]/u);
+    expect(read("global-search-sources.ts")).toMatch(/\.\.\.\(centralServicesOff\(platform\.appInfo\(\)\)\s+\? \[\]/u);
   });
 });

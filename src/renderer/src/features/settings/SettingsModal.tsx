@@ -55,6 +55,7 @@ import { createSettingsMobileConnectStore } from "@openbot/ui/features/settings/
 import { createSettingsProfileStore } from "@openbot/ui/features/settings/stores/profile-store";
 import { createSettingsUpdatesStore } from "@openbot/ui/features/settings/stores/updates-store";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { centralServicesOff } from "../../central-services";
 import { useI18n } from "../../i18n-context";
 import { ComputerUseSetup } from "../computer-use/ComputerUseSetup";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
@@ -69,7 +70,14 @@ import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
 import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
 import { SettingsVoiceTab } from "./SettingsVoiceTab";
-import { dynamicIslandSettingsShown, navItem, navItems, type SettingsTab, settingsTabShown } from "./settings-tabs";
+import {
+  dynamicIslandSettingsShown,
+  navItem,
+  navItems,
+  type SettingsTab,
+  settingsNavGroup,
+  settingsTabShown,
+} from "./settings-tabs";
 import { createSettingsVoiceStore } from "./settings-voice-store";
 
 export interface SettingsModalProps {
@@ -196,7 +204,7 @@ export function SettingsModal(props: SettingsModalProps) {
     settingsTabShown("agent-dock", {
       platform: props.appInfo?.platform,
       chatWindow: props.chatWindow === true,
-      centralServicesUnavailable: props.appInfo?.centralServicesUnavailable,
+      centralServicesUnavailable: centralServicesOff(props.appInfo),
     }) && props.agentDock !== undefined;
   const visibleNavItems = () =>
     navItems.filter(
@@ -204,7 +212,7 @@ export function SettingsModal(props: SettingsModalProps) {
         settingsTabShown(item.value, {
           platform: props.appInfo?.platform,
           chatWindow: props.chatWindow === true,
-          centralServicesUnavailable: props.appInfo?.centralServicesUnavailable,
+          centralServicesUnavailable: centralServicesOff(props.appInfo),
         }) &&
         (item.value !== "agent-dock" || props.agentDock !== undefined),
     );
@@ -285,7 +293,10 @@ export function SettingsModal(props: SettingsModalProps) {
           <Tabs.List class="settings-modal-nav" aria-label={i18n.t("settings.sections.label")}>
             {visibleNavItems().map((item, index, items) => {
               const NavIcon = item.icon;
-              const group = item.group !== items[index - 1]?.group ? item.group : undefined;
+              const off = centralServicesOff(props.appInfo);
+              const previous = items[index - 1];
+              const own = settingsNavGroup(item, off);
+              const group = previous === undefined || own !== settingsNavGroup(previous, off) ? own : undefined;
               return (
                 <>
                   {group ? <SettingsNavGroupLabel label={i18n.t(group)} /> : null}
@@ -314,7 +325,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={!centralServicesOff(props.appInfo)}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -330,7 +341,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={!centralServicesOff(props.appInfo)}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -346,7 +357,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={!centralServicesOff(props.appInfo)}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -419,7 +430,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">
           <Show
-            when={props.appInfo?.centralServicesUnavailable !== true}
+            when={!centralServicesOff(props.appInfo)}
             fallback={
               <SettingsLocalProfileTab
                 account={props.account}

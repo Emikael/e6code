@@ -4,7 +4,7 @@ import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-ca
 import type { ConnectorId } from "@openbot/ui/features/connectors/connectors";
 import { waitForSettingRow } from "@openbot/ui/features/conversation/agent-setting-links";
 import { createEffect, createSignal, For, flush, onCleanup, Show } from "solid-js";
-import { useCentralServicesOff } from "../../central-services";
+import { centralServicesOff, useCentralServicesOff } from "../../central-services";
 import { useI18n } from "../../i18n-context";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
@@ -118,14 +118,14 @@ export function SettingsPage(props: { kind: SettingsKind }) {
     settingsTabShown(tab, {
       platform: platform.appInfo()?.platform,
       chatWindow: platform.chatWindow !== null,
-      centralServicesUnavailable: platform.appInfo()?.centralServicesUnavailable,
+      centralServicesUnavailable: centralServicesOff(platform.appInfo()),
     });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();
     const personal = SEARCH_ROWS.filter(
       (row) =>
         tabShown(row.tab) &&
-        settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.centralServicesUnavailable === true),
+        settingsRowShown(row, platform.appInfo()?.platform, centralServicesOff(platform.appInfo())),
     );
     if (!server) return personal;
     return [
@@ -239,6 +239,7 @@ export function SettingsPage(props: { kind: SettingsKind }) {
             {(server) => (
               <ServerSettingsLink
                 server={server()}
+                thisComputer={centralOff()}
                 onOpen={() => serverSettings.openServerSettings(server().id, settings.appSettingsRestoreTarget())}
               />
             )}

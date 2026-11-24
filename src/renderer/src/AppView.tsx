@@ -1,12 +1,19 @@
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
-import { LocalProfileStep } from "@openbot/ui/features/account/LocalProfileStep";
 import { UpdateRequiredScreen } from "@openbot/ui/features/updates/UpdateRequiredScreen";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
 import { appPort } from "./app-port";
-import { gateAccount, localProfileStepShown, splashWaitsForAccount, useCentralServicesOff } from "./central-services";
+import {
+  gateAccount,
+  localOnboardingStep,
+  splashReady as splashIsReady,
+  splashWaitsForAccount,
+  useCentralServicesOff,
+  workspaceShown as workspaceIsShown,
+} from "./central-services";
 import { useAuth } from "./features/account/account-context";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
+import { LocalOnboardingGate } from "./features/onboarding/LocalOnboardingGate";
 import { createLanguageStep } from "./features/onboarding/language-step";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { SetupReadError } from "./features/onboarding/SetupReadError";
@@ -64,16 +71,33 @@ export function AppAccessGate() {
   const [splashOpen, setSplashOpen] = createSignal(false);
   const splashMoving = () => splashShown() && !splashOpen();
   const [workspaceReady, setWorkspaceReady] = createSignal(false);
-  const workspaceShown = () => !!account() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
-  const splashReady = () =>
-    started() &&
-    !splashWaitsForAccount(centralOff(), auth.centralAuth().status) &&
-    (!workspaceShown() || workspaceReady() || updateRequired());
   const languageStep = createLanguageStep();
+  const onboarding = () =>
+    localOnboardingStep({
+      off: centralOff(),
+      setupCompleted: setup.setupState()?.completed === true,
+      languageDone: languageStep.done(),
+      name: account()?.name ?? null,
+    });
+  const workspaceShown = () =>
+    workspaceIsShown({
+      account: !!account(),
+      onboarding: onboarding(),
+      setupCompleted: setup.setupState()?.completed === true,
+      hasContent: scope.connection.hasContent,
+    });
+  const splashReady = () =>
+    splashIsReady({
+      started: started(),
+      waitsForAccount: splashWaitsForAccount(centralOff(), auth.centralAuth().status),
+      workspaceShown: workspaceShown(),
+      workspaceReady: workspaceReady(),
+      updateRequired: updateRequired(),
+    });
   const languageStepShown = () =>
     !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out");
   createEffect(
-    () => auth.centralAuth().status === "signed_in",
+    () => auth.centralAuth().status === "signed_in" && !centralOff(),
     (signedIn) => {
       if (signedIn && !languageStep.done()) languageStep.complete();
     },
@@ -128,20 +152,14 @@ export function AppAccessGate() {
           }
         >
           {(account) => (
-            <Show
-              when={
-                !localProfileStepShown({
-                  off: centralOff(),
-                  setupCompleted: setup.setupState()?.completed === true,
-                  name: account().name,
-                })
-              }
-              fallback={
-                <LocalProfileStep
-                  variant={platform.appInfo()?.variant ?? "production"}
-                  onSave={auth.updateAccountName}
-                />
-              }
+            <LocalOnboardingGate
+              off={centralOff()}
+              setupCompleted={setup.setupState()?.completed === true}
+              name={account().name}
+              languageDone={languageStep.done()}
+              variant={platform.appInfo()?.variant ?? "production"}
+              onLanguageDone={languageStep.complete}
+              onSaveName={auth.updateAccountName}
             >
               <Show
                 when={setup.setupState()?.completed}
@@ -212,19 +230,11 @@ export function AppAccessGate() {
                   onStartupReady={() => setWorkspaceReady(true)}
                 />
               </Show>
-            </Show>
+            </LocalOnboardingGate>
           )}
         </Show>
       </Show>
-      <WhatsNewOverlay
-        ready={
-          !platform.chatWindow &&
-          !updateRequired() &&
-          !splashShown() &&
-          !!account() &&
-          (setup.setupState()?.completed === true || !scope.connection.hasContent)
-        }
-      />
+      <WhatsNewOverlay ready={!platform.chatWindow && !updateRequired() && !splashShown() && workspaceShown()} />
       <QuitShortcutHint />
       <Show when={splashShown()}>
         <AppLoadingScreen

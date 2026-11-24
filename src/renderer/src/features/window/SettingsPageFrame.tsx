@@ -105,7 +105,7 @@ export function ServerSettingsPageTitle(props: { server: ServerSummary }) {
   );
 }
 
-export function ServerSettingsLink(props: { server: ServerSummary; onOpen: () => void }) {
+export function ServerSettingsLink(props: { server: ServerSummary; thisComputer?: boolean; onOpen: () => void }) {
   const { t } = useText();
   return (
     <Button
@@ -118,7 +118,9 @@ export function ServerSettingsLink(props: { server: ServerSummary; onOpen: () =>
         <ServerMark server={props.server} />
       </span>
       <span class="settings-page-switch-label">
-        {t("app.settingsPage.serverSettings", { server: props.server.name })}
+        {props.thisComputer === true
+          ? t("app.settingsPage.localServerSettings")
+          : t("app.settingsPage.serverSettings", { server: props.server.name })}
       </span>
       <ChevronRight class="settings-page-switch-chevron" aria-hidden="true" />
     </Button>

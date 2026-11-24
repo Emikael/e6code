@@ -108,6 +108,7 @@ export const messages = {
   "app.rail.mediaCreditsWindow": "{credits} sur {quota} crédits d’équipe",
   "app.settingsPage.title": "Vos réglages",
   "app.settingsPage.serverSettings": "Réglages du serveur {server}",
+  "app.settingsPage.localServerSettings": "Réglages du serveur de cet ordinateur",
   "app.settingsPage.search": "Rechercher dans les réglages",
   "app.settingsPage.searchPlaceholder": "Rechercher dans les réglages…",
   "app.settingsPage.results": "Résultats de recherche des réglages",

@@ -36,7 +36,7 @@ import {
   loadSharedDevelopmentEnvironment,
   requireDevelopmentValues,
 } from "./development-environment";
-import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
+import { resolveDevelopmentAppDataRoot, SKIP_SEED_ENV } from "./development-state-paths";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 import { resolvePackageBin } from "./package-bin";
 import { prepareDevelopmentEnvironment } from "./prepare-dev-environment";
@@ -178,7 +178,7 @@ export function developmentProfileToSeed(
   profileExists: (path: string) => boolean = existsSync,
 ): { profile: string; env: NodeJS.ProcessEnv } | null {
   const app = specs.find((spec) => spec.name === "app");
-  if (!app) return null;
+  if (!app || app.env[SKIP_SEED_ENV] === "1") return null;
   const instanceId = readDevelopmentInstanceId(app.env.OPENBOT_DEV_INSTANCE_ID);
   const profile = resolve(
     resolveDevelopmentAppDataRoot(process.platform, app.env),

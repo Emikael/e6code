@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { type AvatarColor, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -27,12 +27,16 @@ function localUser(profile: LocalProfile): CentralAuthUser {
   };
 }
 
+const MAX_PROFILE_BYTES = 16 * 1024;
+const PROFILE_KEYS = new Set(["name", "chatColor"]);
+
 function readLocalProfile(path: string | undefined): LocalProfile {
   const empty: LocalProfile = { name: null, chatColor: null };
   if (path === undefined) return empty;
   try {
+    if (statSync(path).size > MAX_PROFILE_BYTES) return empty;
     const value = JSON.parse(readFileSync(path, "utf8"));
-    if (!isDynamicRecord(value)) return empty;
+    if (!isDynamicRecord(value) || Object.keys(value).some((key) => !PROFILE_KEYS.has(key))) return empty;
     const name = isString(value.name) && validateProfileName(value.name).error === null ? value.name : null;
     const chatColor = isAvatarColor(value.chatColor) ? value.chatColor : null;
     return { name, chatColor };
