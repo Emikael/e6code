@@ -2,7 +2,12 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export type Decision = "repoint to E6" | "cut" | "keep as third-party vendor" | "repoint in the mobile phase";
+export type Decision =
+  | "repoint to E6"
+  | "cut"
+  | "keep as third-party vendor"
+  | "repoint in the mobile phase"
+  | "already E6's own";
 export type Surface = "app" | "tooling" | "services" | "mobile" | "docs";
 
 export interface Group {
@@ -194,42 +199,6 @@ export function scanLines(
   return results;
 }
 
-const TEST_HOST =
-  /(?:^|\.)(?:example|test|invalid|localhost|local|internal)$|^(?:example\.[a-z]+|localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|host\.docker|www\.w3\.org|schemas\.|purl\.org|json-schema\.org|www\.sitemaps\.org|www\.apache\.org|www\.apple\.com\/DTDs)/u;
-
-export interface OtherHost {
-  host: string;
-  lines: number;
-  surfaces: Surface[];
-  first: string;
-}
-
-export function otherHosts(
-  files: readonly { path: string; text: string }[],
-  groups: readonly Group[] = GROUPS,
-): OtherHost[] {
-  const found = new Map<string, OtherHost>();
-  for (const file of files) {
-    const surface = surfaceOf(file.path);
-    if (surface === null || surface === "docs") continue;
-    for (const [index, line] of file.text.split("\n").entries()) {
-      if (line.length > 4000) continue;
-      for (const match of line.matchAll(/(?:https?|wss?):\/\/([A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9])/gu)) {
-        const host = (match[1] ?? "").toLowerCase();
-        if (host === "" || TEST_HOST.test(host) || groups.some((group) => group.pattern.test(match[0]))) continue;
-        const known = found.get(host);
-        if (known === undefined) {
-          found.set(host, { host, lines: 1, surfaces: [surface], first: `${file.path}:${index + 1}` });
-        } else {
-          known.lines += 1;
-          if (!known.surfaces.includes(surface)) known.surfaces.push(surface);
-        }
-      }
-    }
-  }
-  return [...found.values()].sort((left, right) => right.lines - left.lines || left.host.localeCompare(right.host));
-}
-
 export interface CatalogStats {
   plugins: number;
   mcpEndpoints: number;
@@ -321,12 +290,6 @@ if (import.meta.main) {
         }
       }),
   );
-  if (process.argv.includes("--other")) {
-    for (const item of otherHosts(files)) {
-      process.stdout.write(`${item.lines}\t${item.surfaces.join(",")}\t${item.host}\t${item.first}\n`);
-    }
-    process.exit(0);
-  }
   process.stdout.write(
     process.argv.includes("--json")
       ? `${JSON.stringify({ results, catalog }, null, 2)}\n`

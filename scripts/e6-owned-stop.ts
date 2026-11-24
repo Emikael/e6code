@@ -67,3 +67,17 @@ export async function stopOwnedApp(runnerPid: number, deps: StopDeps, waitMs = 1
   }
   return { ok, detail: notes.join(" "), signalled };
 }
+
+export async function findSurvivors(
+  pids: readonly number[],
+  deps: Pick<StopDeps, "isAlive" | "sleep" | "now">,
+  timeoutMs = 20_000,
+): Promise<number[]> {
+  const deadline = deps.now() + timeoutMs;
+  let remaining = pids.filter((pid) => deps.isAlive(pid));
+  while (remaining.length > 0 && deps.now() < deadline) {
+    await deps.sleep(POLL_MS);
+    remaining = remaining.filter((pid) => deps.isAlive(pid));
+  }
+  return remaining;
+}

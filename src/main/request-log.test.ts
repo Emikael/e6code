@@ -12,7 +12,6 @@ import {
   partsFromUndiciMessage,
   REQUEST_LOG_MODULE_MARKER,
   type RequestLogEntry,
-  redactPath,
   redactTarget,
   subscribeChromiumRequests,
   subscribeNodeRequests,
@@ -21,10 +20,9 @@ import {
 const NOW = new Date("2026-11-24T10:00:00.000Z");
 
 describe("redactTarget", () => {
-  it("keeps method-free host and path and drops the query, the fragment and the user info", () => {
+  it("keeps only the host: no query, no fragment, no user info", () => {
     expect(redactTarget("https://user:pass@API.Example.com/v1/me?token=abc&x=1#frag")).toEqual({
       host: "api.example.com",
-      path: "/v1/me",
     });
   });
 
@@ -46,32 +44,61 @@ describe("redactTarget", () => {
       expect(redactTarget(url)).toBeNull();
     }
   });
+
+  it("records a path only for an allowlisted fixed route, and the query never counts", () => {
+    expect(redactTarget("https://a.test/health/live")).toEqual({ host: "a.test", path: "/health/live" });
+    expect(redactTarget("https://a.test/v1/models?key=secret")).toEqual({ host: "a.test", path: "/v1/models" });
+    expect(redactTarget("wss://a.test/v1/signal?ticket=secret")).toEqual({ host: "a.test", path: "/v1/signal" });
+  });
+
+  it("records nothing for a route that is not an exact allowlisted shape", () => {
+    for (const path of [
+      "/health/live/extra",
+      "/health/live/",
+      "/V1/models",
+      "/v1/models/gpt-5",
+      "/",
+      "/anything/else",
+    ]) {
+      expect(redactTarget(`https://a.test${path}`)).toEqual({ host: "a.test" });
+    }
+  });
 });
 
-describe("redactPath", () => {
-  it("masks tokens that sit in the path, not only in the query", () => {
-    expect(redactPath("/bot123456789:AAFh7sKq3LmN0pQrStUvWxYz12345678/sendMessage")).toBe("/bot:redacted/sendMessage");
-    expect(redactPath("/services/T0123ABCD/B0456EFGH/xJ3kLmN9pQrStUvWxYz1234")).toBe(
-      "/services/:redacted/:redacted/:redacted",
-    );
-    expect(redactPath("/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdef")).toBe(
-      "/api/webhooks/:id/:redacted",
-    );
-    expect(redactPath("/v1/webhooks/0f3c9d2e-4b1a-4c55-9a87-2f6d1e0b7c34")).toBe("/v1/webhooks/:id");
-    expect(redactPath("/wf/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")).toBe("/wf/:redacted");
-    expect(redactPath("/oauth/callback/AbCdEfGhIjKlMnOpQrStUvWx")).toBe("/oauth/callback/:redacted");
-  });
+describe("the written line leaves no trace of a path secret", () => {
+  const secrets: [string, string][] = [
+    ["a token-like segment", "/bot123456789:AAFh7sKq3LmN0pQrStUvWxYz12345678/sendMessage"],
+    ["a Slack webhook", "/services/T0123ABCD/B0456EFGH/xJ3kLmN9pQrStUvWxYz1234"],
+    ["a Discord webhook", "/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdef"],
+    ["a file name", "/download/OpenBot-0.76.1-secret-arm64.dmg"],
+    ["a short id", "/u/1086321"],
+    ["a short token", "/invite/k3x9"],
+    ["a UUID", "/v1/webhooks/0f3c9d2e-4b1a-4c55-9a87-2f6d1e0b7c34"],
+    ["an unknown path", "/some/unknown/route"],
+    ["a hex digest", "/wf/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
+  ];
 
-  it("keeps ordinary words, versions and file names", () => {
-    expect(redactPath("/repos/example/openbot/releases/latest")).toBe("/repos/example/openbot/releases/latest");
-    expect(redactPath("/download/OpenBot-0.76.1-arm64.dmg")).toBe("/download/OpenBot-0.76.1-arm64.dmg");
-    expect(redactPath("/resolve/main/ggml-large-v3-turbo-q5_0.bin")).toBe("/resolve/main/ggml-large-v3-turbo-q5_0.bin");
-    expect(redactPath("/")).toBe("/");
-  });
-
-  it("caps a very long path", () => {
-    expect(redactPath(`/${"a".repeat(500)}`).length).toBeLessThanOrEqual(201);
-  });
+  for (const [name, path] of secrets) {
+    it(`for ${name}`, () => {
+      const url = `https://host.test${path}?token=queryvalue#fragment`;
+      const chromium = entryFromChromium({ url, method: "GET", webContentsId: 1, statusCode: 200 }, NOW);
+      const node = entryFromNode(
+        { method: "GET", origin: "https://host.test", path: `${path}?token=queryvalue` },
+        "undici",
+        NOW,
+      );
+      for (const entry of [chromium, node]) {
+        expect(entry).not.toBeNull();
+        if (entry === null) continue;
+        const line = formatEntry(entry);
+        expect(entry).not.toHaveProperty("path");
+        expect(line).toContain("host.test");
+        for (const piece of path.split("/").filter((segment) => segment.length >= 4)) expect(line).not.toContain(piece);
+        expect(line).not.toContain("queryvalue");
+        expect(line).not.toContain("fragment");
+      }
+    });
+  }
 });
 
 describe("initiator and entries", () => {
@@ -97,7 +124,6 @@ describe("initiator and entries", () => {
       at: NOW.toISOString(),
       method: "GET",
       host: "api.github.com",
-      path: "/repos/a/b",
       initiator: "renderer",
       via: "chromium",
       ip: "140.82.1.1",
@@ -208,8 +234,8 @@ describe("Node-side messages", () => {
       await new Promise((done) => server.close(done));
     }
     expect(entries.map((entry) => [entry.via, entry.host, entry.path])).toEqual([
-      ["undici", `127.0.0.1:${port}`, "/fetched/:redacted"],
-      ["node-http", `127.0.0.1:${port}`, "/plain"],
+      ["undici", `127.0.0.1:${port}`, undefined],
+      ["node-http", `127.0.0.1:${port}`, undefined],
     ]);
     expect(JSON.stringify(entries)).not.toContain("secret");
   });

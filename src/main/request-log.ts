@@ -9,7 +9,7 @@ export interface RequestLogEntry {
   at: string;
   method: string;
   host: string;
-  path: string;
+  path?: string;
   initiator: RequestInitiator;
   via: RequestVia;
   ip?: string;
@@ -19,38 +19,33 @@ export interface RequestLogEntry {
 
 const LOGGED_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 const DEFAULT_PORTS = new Set(["80", "443", ""]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-const FILE_NAME =
-  /\.(?:dmg|zip|exe|yml|yaml|json|blockmap|png|jpe?g|gif|webp|svg|js|mjs|css|html|wasm|gguf|bin|tgz|gz|appimage|deb|rpm|ico|woff2?|ttf|map|txt|md)$/iu;
-const SECRET_CHARACTERS = /^[A-Za-z0-9_~.=+%-]+$/u;
-const MAX_PATH_LENGTH = 200;
+export const ALLOWED_ROUTES: ReadonlySet<string> = new Set([
+  "/health/live",
+  "/health/ready",
+  "/v1/models",
+  "/v1/signal",
+  "/v1/feedback",
+  "/v1/feedback/similar",
+  "/v1/marketplace/agents/",
+  "/v2/hosting/servers/",
+  "/track",
+  "/api/track",
+  "/cli/stable",
+  "/cli/current/manifest.json",
+  "/muse-code/channels/muse-stable",
+  "/lookaside/muse/download/",
+  "/agentclientprotocol/registry/main/cursor/agent.json",
+  "/nightly-labs/openbot/main/provider-runtime-blocklist.json",
+  "/registry/v1/latest/registry.json",
+]);
 
-function redactSegment(segment: string): string {
-  if (segment === "") return segment;
-  if (UUID.test(segment)) return ":id";
-  if (/^bot\d+(?::|%3a)/iu.test(segment)) return "bot:redacted";
-  if (/^\d{12,}$/u.test(segment)) return ":id";
-  if (FILE_NAME.test(segment)) return segment;
-  if (segment.length >= 20 && SECRET_CHARACTERS.test(segment)) {
-    const hasDigit = /\d/u.test(segment);
-    const mixedCase = /[a-z]/u.test(segment) && /[A-Z]/u.test(segment);
-    if (hasDigit || (mixedCase && segment.length >= 24)) return ":redacted";
-  }
-  return segment;
-}
-
-export function redactPath(pathname: string): string {
-  const segments = pathname.split("/").map(redactSegment);
-  if (segments[1] === "services") {
-    for (let index = 2; index < segments.length; index += 1) segments[index] = ":redacted";
-  }
-  const joined = segments.join("/");
-  return joined.length > MAX_PATH_LENGTH ? `${joined.slice(0, MAX_PATH_LENGTH)}…` : joined;
+export function allowedRoute(pathname: string): string | undefined {
+  return ALLOWED_ROUTES.has(pathname) ? pathname : undefined;
 }
 
 export interface RedactedTarget {
   host: string;
-  path: string;
+  path?: string;
 }
 
 export function redactTarget(rawUrl: string): RedactedTarget | null {
@@ -62,7 +57,8 @@ export function redactTarget(rawUrl: string): RedactedTarget | null {
   }
   if (!LOGGED_PROTOCOLS.has(url.protocol)) return null;
   const port = DEFAULT_PORTS.has(url.port) ? "" : `:${url.port}`;
-  return { host: `${url.hostname.toLowerCase()}${port}`, path: redactPath(url.pathname) || "/" };
+  const path = allowedRoute(url.pathname);
+  return { host: `${url.hostname.toLowerCase()}${port}`, ...(path === undefined ? {} : { path }) };
 }
 
 export interface ChromiumRequestDetails {
@@ -97,7 +93,7 @@ export function entryFromChromium(details: ChromiumRequestDetails, now: Date): R
     at: now.toISOString(),
     method: details.method.toUpperCase(),
     host: target.host,
-    path: target.path,
+    ...(target.path === undefined ? {} : { path: target.path }),
     initiator: classifyInitiator(details),
     via: "chromium",
     ...(details.ip ? { ip: details.ip } : {}),
@@ -124,7 +120,7 @@ export function entryFromNode(parts: NodeRequestParts, via: "node-http" | "undic
     at: now.toISOString(),
     method: parts.method.toUpperCase(),
     host: target.host,
-    path: target.path,
+    ...(target.path === undefined ? {} : { path: target.path }),
     initiator: "main",
     via,
   };

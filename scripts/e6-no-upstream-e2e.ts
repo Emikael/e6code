@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -36,7 +36,16 @@ import {
   reanalyze,
   summarizeHosts,
 } from "./e6-no-upstream-report";
-import { stopOwnedApp } from "./e6-owned-stop";
+import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
+import {
+  createRunDirectory,
+  REPORT_FILE,
+  REQUEST_LOG_FILE,
+  RUNNER_LOG_FILE,
+  resolveRunInput,
+  writeExclusive,
+  writeNewFile,
+} from "./e6-run-files";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
 const english = translateFor("en");
@@ -59,6 +68,7 @@ interface Report {
   startedAt: string;
   finishedAt: string | null;
   runId: string;
+  runDirectory: string;
   worktree: string;
   outcome: "passed" | "failed" | "interrupted";
   passed: boolean;
@@ -96,6 +106,7 @@ interface Report {
   analytics: { sink: string; requests: number };
   environment: { overrides: Record<string, string>; freeKbBefore: number; freeKbAfter: number };
   stopError: string | null;
+  survivors: { checked: number; pids: number[] };
   limits: string[];
 }
 
@@ -145,11 +156,11 @@ async function clickByName(page: Page, name: string): Promise<string> {
 async function main(): Promise<void> {
   const home = homedir();
   const runId = randomUUID();
-  const stamp = Date.now();
-  mkdirSync(REPORT_ROOT, { recursive: true });
-  const requestLogPath = join(REPORT_ROOT, `requests-${stamp}.jsonl`);
-  const reportPath = join(REPORT_ROOT, `report-${stamp}.json`);
-  const runnerLogPath = join(REPORT_ROOT, `dev-${stamp}.log`);
+  const runDirectory = createRunDirectory(REPORT_ROOT, runId);
+  const requestLogPath = join(runDirectory, REQUEST_LOG_FILE);
+  const reportPath = join(runDirectory, REPORT_FILE);
+  const runnerLogPath = join(runDirectory, RUNNER_LOG_FILE);
+  writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
   const overrides = {
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
@@ -167,8 +178,9 @@ async function main(): Promise<void> {
     steps: [],
     ownership: { runnerPid: null, instancePid: null, descendantOfRunner: false, tokenSeenInPid: null },
     setup: { state: "not read" },
+    runDirectory,
     requestLog: {
-      path: requestLogPath,
+      path: REQUEST_LOG_FILE,
       headerSeen: false,
       entries: 0,
       skippedLines: 0,
@@ -192,8 +204,9 @@ async function main(): Promise<void> {
     analytics: { sink: sink.url, requests: 0 },
     environment: { overrides, freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
     stopError: null,
+    survivors: { checked: 0, pids: [] },
     limits: [
-      "The request log lists what the main process and the app windows ask for through Chromium, fetch, node:http and ws. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
+      "The request log lists the host of what the main process and the app windows ask for through Chromium, fetch, node:http and ws, with the path only for a short list of fixed routes; every other path is left out. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
       "Requests from child processes (claude, codex, opencode, cursor-agent, git, ssh, uv, python) never appear in the request log; they show up only in the lsof peers, with their command names.",
       "lsof samples every 1.5 s, so a connection that opens and closes between two samples is missed.",
       "This run reports only. No host is judged here.",
@@ -211,12 +224,13 @@ async function main(): Promise<void> {
       `Only ${Math.round(report.environment.freeKbBefore / 1024 / 1024)} GiB free; at least 5 GiB are needed.`,
     );
     report.finishedAt = new Date().toISOString();
-    writeFileSync(reportPath, withRedaction(report, home));
+    writeExclusive(reportPath, withRedaction(report, home));
     await sink.close();
     process.exitCode = 1;
     return;
   }
 
+  writeExclusive(runnerLogPath, "");
   const logFile = openSync(runnerLogPath, "a");
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
@@ -245,10 +259,9 @@ async function main(): Promise<void> {
   const collect = async () => {
     await sampler.stop();
     await sampler.resolveNames();
-    const text = existsSync(requestLogPath) ? readFileSync(requestLogPath, "utf8") : "";
-    const parsed = parseRequestLog(text);
+    const parsed = parseRequestLog(readFileSync(requestLogPath, "utf8"));
     report.requestLog = {
-      path: requestLogPath,
+      path: REQUEST_LOG_FILE,
       headerSeen: parsed.header !== null,
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
@@ -287,6 +300,19 @@ async function main(): Promise<void> {
     report.environment.freeKbAfter = freeKilobytes(home);
   };
 
+  const confirmStop = async (stop: { ok: boolean; detail: string }) => {
+    report.survivors.checked = sampler.pids.length;
+    report.survivors.pids = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
+    const clear = report.survivors.pids.length === 0;
+    step(
+      "stop",
+      stop.ok && clear,
+      clear
+        ? `${stop.detail} All ${report.survivors.checked} sampled fork processes are gone.`
+        : `${stop.detail} ${report.survivors.pids.length} of ${report.survivors.checked} sampled fork processes still run: ${report.survivors.pids.join(", ")}.`,
+    );
+  };
+
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
       void lifecycle.interrupt(
@@ -296,21 +322,22 @@ async function main(): Promise<void> {
           report.outcome = "interrupted";
           report.stopError = interrupted.stop.error;
           step("interrupted", false, `Received ${interrupted.signal}; the run was stopped.`);
-          step("stop", interrupted.stop.ok, interrupted.stop.detail);
           try {
             await collect();
           } catch (error) {
             step("collect", false, errorText(error));
           }
+          await confirmStop(interrupted.stop);
           report.finishedAt = new Date().toISOString();
-          writeFileSync(reportPath, withRedaction(report, home));
-          logger.info(`INTERRUPTED. Report: ${reportPath}`);
+          const written = writeNewFile(runDirectory, "report-interrupted", withRedaction(report, home));
+          logger.info(`INTERRUPTED. Report: ${written}`);
         },
         (code) => process.exit(code),
       );
     });
   }
 
+  let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
   try {
     const instance = await waitForInstance(runnerPid, START_TIMEOUT_MS);
     const rows = processRows();
@@ -407,13 +434,13 @@ async function main(): Promise<void> {
   } catch (error) {
     step("run", false, errorText(error));
   } finally {
-    const finished = await lifecycle.finish();
+    finished = await lifecycle.finish();
     report.stopError = finished.stop.error;
-    step("stop", finished.stop.ok, finished.stop.detail);
   }
 
   await sleep(2_000);
   await collect();
+  await confirmStop(finished?.stop ?? { ok: false, detail: "The stop did not run." });
   await sink.close();
   step(
     "request-log",
@@ -441,7 +468,7 @@ async function main(): Promise<void> {
   report.passed = required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
   report.outcome = report.passed ? "passed" : "failed";
   report.finishedAt = new Date().toISOString();
-  writeFileSync(reportPath, withRedaction(report, home));
+  writeExclusive(reportPath, withRedaction(report, home));
   logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
   process.exitCode = report.passed ? 0 : 1;
 }
@@ -466,18 +493,15 @@ async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<stri
   return Object.fromEntries(answers.filter(([, addresses]) => addresses.length > 0));
 }
 
-async function reanalyzeReport(reportFile: string): Promise<void> {
-  const stored: Report = JSON.parse(readFileSync(reportFile, "utf8"));
-  const logPath = stored.requestLog.path.startsWith("~/")
-    ? join(homedir(), stored.requestLog.path.slice(2))
-    : stored.requestLog.path;
-  if (!existsSync(logPath)) throw new Error(`The request log ${logPath} of this report is missing.`);
-  const logText = readFileSync(logPath, "utf8");
+async function reanalyzeReport(input: string): Promise<void> {
+  const found = resolveRunInput(REPORT_ROOT, input);
+  const stored: Report = JSON.parse(readFileSync(found.reportPath, "utf8"));
+  const logText = readFileSync(found.requestLogPath, "utf8");
   const resolved = await resolveLoggedHosts(parseRequestLog(logText).entries.map((entry) => entry.host));
-  const next = reanalyze(stored, logText, resolved);
-  const target = reportFile.replace(/\.json$/u, "-reanalyzed.json");
-  writeFileSync(target, withRedaction(next, homedir()));
-  logger.info(`Reanalyzed ${reportFile} without starting the app. Report: ${target}`);
+  const analysed = reanalyze(stored, logText, resolved);
+  const next: Report = { ...analysed, requestLog: { ...analysed.requestLog, path: REQUEST_LOG_FILE } };
+  const written = writeNewFile(found.runDirectory, "report-reanalyzed", withRedaction(next, homedir()));
+  logger.info(`Reanalyzed ${found.reportPath} without starting the app. Report: ${written}`);
 }
 
 const reanalyzeIndex = process.argv.indexOf("--reanalyze");

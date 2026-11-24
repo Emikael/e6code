@@ -24,7 +24,7 @@ describe("parseRequestLog", () => {
   it("reads the header and the entries, and counts the lines it cannot use", () => {
     const text = [
       JSON.stringify({ type: "request-log", marker: "m", startedAt: "2026-11-24T10:00:00.000Z", pid: 7 }),
-      JSON.stringify(entry("a.test", "/x", { ip: "1.2.3.4", status: 200 })),
+      JSON.stringify(entry("a.test", "/v1/models", { ip: "1.2.3.4", status: 200 })),
       "not json",
       JSON.stringify({ host: "missing-fields" }),
       JSON.stringify({ ...entry("b.test", "/y"), initiator: "bogus" }),
@@ -32,8 +32,21 @@ describe("parseRequestLog", () => {
     ].join("\n");
     const parsed = parseRequestLog(text);
     expect(parsed.header).toEqual({ marker: "m", startedAt: "2026-11-24T10:00:00.000Z", pid: 7 });
-    expect(parsed.entries).toEqual([entry("a.test", "/x", { ip: "1.2.3.4", status: 200 })]);
+    expect(parsed.entries).toEqual([entry("a.test", "/v1/models", { ip: "1.2.3.4", status: 200 })]);
     expect(parsed.skippedLines).toBe(3);
+  });
+});
+
+describe("parseRequestLog and the path policy", () => {
+  it("drops a path that an older log wrote and the policy does not allow", () => {
+    const text = [
+      JSON.stringify(entry("a.test", "/bot123456789:AAFh7sKq3LmN0pQrStUvWxYz12345678/send")),
+      JSON.stringify(entry("a.test", "/v1/models")),
+      JSON.stringify({ ...entry("b.test", "/x"), path: undefined }),
+    ].join("\n");
+    const parsed = parseRequestLog(text);
+    expect(parsed.entries.map((item) => item.path)).toEqual([undefined, "/v1/models", undefined]);
+    expect(JSON.stringify(parsed.entries)).not.toContain("AAFh7sKq");
   });
 });
 

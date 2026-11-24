@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type StopDeps, stopOwnedApp } from "./e6-owned-stop";
+import { findSurvivors, type StopDeps, stopOwnedApp } from "./e6-owned-stop";
 
 function setup(options: {
   aliveFor?: number;
@@ -78,5 +78,58 @@ describe("stopOwnedApp", () => {
     const result = await stopOwnedApp(100, deps, 1_000);
     expect(result).toMatchObject({ ok: true, signalled: true });
     expect(log).toEqual(["signal 100 SIGTERM"]);
+  });
+});
+
+describe("findSurvivors", () => {
+  function clock(alive: Map<number, number>) {
+    let now = 0;
+    return {
+      isAlive: (pid: number) => {
+        const diesAt = alive.get(pid);
+        return diesAt !== undefined && now < diesAt;
+      },
+      sleep: async (milliseconds: number) => {
+        now += milliseconds;
+      },
+      now: () => now,
+    };
+  }
+
+  it("reports no survivor when every sampled process is gone, even though only the runner was asked to stop", async () => {
+    const deps = clock(
+      new Map([
+        [10, 0],
+        [11, 0],
+        [12, 0],
+      ]),
+    );
+    expect(await findSurvivors([10, 11, 12], deps)).toEqual([]);
+  });
+
+  it("waits for a process that is about to exit", async () => {
+    const deps = clock(
+      new Map([
+        [10, 0],
+        [11, 1_000],
+      ]),
+    );
+    expect(await findSurvivors([10, 11], deps, 5_000)).toEqual([]);
+  });
+
+  it("returns the descendants that still run after the timeout, and only those", async () => {
+    const deps = clock(
+      new Map([
+        [10, 0],
+        [11, Number.POSITIVE_INFINITY],
+        [12, 2_000],
+        [13, Number.POSITIVE_INFINITY],
+      ]),
+    );
+    expect(await findSurvivors([10, 11, 12, 13], deps, 3_000)).toEqual([11, 13]);
+  });
+
+  it("returns an empty list for an empty sample", async () => {
+    expect(await findSurvivors([], clock(new Map()))).toEqual([]);
   });
 });

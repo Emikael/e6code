@@ -1,5 +1,5 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import type { RequestLogEntry } from "../src/main/request-log";
+import { allowedRoute, type RequestLogEntry } from "../src/main/request-log";
 
 const BENIGN_ERRORS = new Set(["net::OK", "net::ERR_WS_UPGRADE"]);
 
@@ -44,7 +44,6 @@ export function parseRequestLog(text: string): ParsedRequestLog {
       typeof value.at === "string" &&
       typeof value.method === "string" &&
       typeof value.host === "string" &&
-      typeof value.path === "string" &&
       isInitiator(value.initiator) &&
       isVia(value.via)
     ) {
@@ -52,7 +51,7 @@ export function parseRequestLog(text: string): ParsedRequestLog {
         at: value.at,
         method: value.method,
         host: value.host,
-        path: value.path,
+        ...(typeof value.path === "string" && allowedRoute(value.path) !== undefined ? { path: value.path } : {}),
         initiator: value.initiator,
         via: value.via,
         ...(typeof value.ip === "string" ? { ip: value.ip } : {}),
@@ -86,7 +85,9 @@ export function summarizeHosts(entries: readonly RequestLogEntry[]): HostSummary
   return [...groups.entries()]
     .map(([host, items]) => {
       const pathCounts = new Map<string, number>();
-      for (const item of items) pathCounts.set(item.path, (pathCounts.get(item.path) ?? 0) + 1);
+      for (const item of items) {
+        if (item.path !== undefined) pathCounts.set(item.path, (pathCounts.get(item.path) ?? 0) + 1);
+      }
       const samplePaths = [...pathCounts.entries()]
         .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
         .slice(0, SAMPLE_PATHS)
