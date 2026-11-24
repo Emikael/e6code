@@ -27,12 +27,13 @@ import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-i
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import {
-  appListenersOffLoopback,
+  appListenerVerdict,
   countClasses,
   crossCheckPeers,
   forbiddenHosts,
   parseListeners,
   parseRequestLog,
+  peerGaps,
   type RunReport,
   reanalyze,
   safeOverrides,
@@ -60,6 +61,12 @@ const CONNECT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
 const UI_TIMEOUT_MS = 20_000;
 const SETTLE_MS = 8_000;
+const DEFAULT_AUTH_API_PORT = 3_100;
+const CONFIGURED_AUTH_API_PORT = Number(process.env.OPENBOT_API_PORT);
+const AUTH_API_PORT =
+  Number.isInteger(CONFIGURED_AUTH_API_PORT) && CONFIGURED_AUTH_API_PORT > 0
+    ? CONFIGURED_AUTH_API_PORT
+    : DEFAULT_AUTH_API_PORT;
 const MIN_FREE_KB = 5 * 1024 * 1024;
 
 function freeKilobytes(path: string): number {
@@ -118,6 +125,7 @@ async function main(): Promise<void> {
   writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
   const overrides = {
+    OPENBOT_API_PORT: String(AUTH_API_PORT),
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
     [REQUEST_LOG_ENV]: requestLogPath,
@@ -389,14 +397,11 @@ async function main(): Promise<void> {
         true,
         `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces.`,
       );
-      const offLoopback = appListenersOffLoopback(listeners);
-      step(
-        "app-listeners",
-        offLoopback.length === 0,
-        offLoopback.length === 0
-          ? "Every listening socket of the app itself is on loopback. Sockets of the dev services are listed in the report."
-          : `The app listens off loopback: ${offLoopback.map((item) => `${item.command} ${item.address}:${item.port}`).join(", ")}.`,
+      const listenerVerdict = appListenerVerdict(
+        { status: listening.status, failed: listening.error !== undefined, output: listening.stdout },
+        listeners,
       );
+      step("app-listeners", listenerVerdict.ok, listenerVerdict.detail);
     } finally {
       await session.close();
     }
@@ -418,12 +423,20 @@ async function main(): Promise<void> {
         report.requestLog.headerSeen && report.requestLog.entries > 0,
         `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines, ${report.requestLog.droppedEntries} entries dropped, ${report.requestLog.invalidHosts} with an invalid host.`,
       );
+      const gaps = peerGaps(report.lsof.peers);
       step(
         "lsof",
-        report.lsof.forkProcesses > 0 && report.lsof.emptySamples === 0 && report.lsof.failedSamples === 0,
-        `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.electronGaps.length} Electron peers without a log entry.`,
+        report.lsof.forkProcesses > 0 &&
+          report.lsof.samples > 0 &&
+          report.lsof.emptySamples === 0 &&
+          report.lsof.failedSamples === 0 &&
+          gaps.length === 0,
+        `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${gaps.length} not attributed to a log entry${gaps.length > 0 ? ` (${gaps.map((peer) => `${peer.host}:${peer.port}`).join(", ")})` : ""}.`,
       );
-      const forbidden = forbiddenHosts(report.requestLog.hosts.map((entry) => entry.host));
+      const forbidden = forbiddenHosts(
+        report.requestLog.hosts.map((entry) => entry.host),
+        { authApiPort: AUTH_API_PORT },
+      );
       step(
         "no-central-contact",
         forbidden.length === 0 && sink.requests.length === 0,

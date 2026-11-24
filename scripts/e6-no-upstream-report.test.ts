@@ -4,12 +4,15 @@ import { INVALID_HOST } from "../src/main/request-host";
 import type { RequestLogEntry } from "../src/main/request-log";
 import {
   appListenersOffLoopback,
+  appListenerVerdict,
   countClasses,
   crossCheckPeers,
   forbiddenHosts,
   type Listener,
+  type PeerCrossCheck,
   parseListeners,
   parseRequestLog,
+  peerGaps,
   type RunReport,
   reanalyze,
   safeOverrides,
@@ -795,19 +798,22 @@ describe("forbiddenHosts", () => {
       "raw.githubusercontent.com/nightly-labs",
       "127.0.0.1:3100",
     ];
-    expect(forbiddenHosts(hosts)).toEqual(hosts);
+    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(hosts);
   });
 
   it("lets third-party vendors, other loopback ports and look-alike names through", () => {
     expect(
-      forbiddenHosts([
-        "registry.npmjs.org",
-        "api.github.com",
-        "raw.githubusercontent.com",
-        "127.0.0.1:5173",
-        "notopenbot.run.example.com",
-        "openbot.run.evil.example",
-      ]),
+      forbiddenHosts(
+        [
+          "registry.npmjs.org",
+          "api.github.com",
+          "raw.githubusercontent.com",
+          "127.0.0.1:5173",
+          "notopenbot.run.example.com",
+          "openbot.run.evil.example",
+        ],
+        { authApiPort: 3100 },
+      ),
     ).toEqual([]);
   });
 });
@@ -837,5 +843,82 @@ describe("appListenersOffLoopback", () => {
 
   it("is empty when every app socket is on loopback", () => {
     expect(appListenersOffLoopback([listener("Electron", "loopback"), listener("E6 Code 2", "loopback")])).toEqual([]);
+  });
+});
+
+describe("forbiddenHosts follows the configured Auth API port", () => {
+  it("catches the configured port on every loopback name and not the hard-coded 3100", () => {
+    const hosts = ["127.0.0.1:4555", "localhost:4555", "[::1]:4555", "127.0.0.1:3100", "localhost:5173"];
+    expect(forbiddenHosts(hosts, { authApiPort: 4555 })).toEqual(["127.0.0.1:4555", "localhost:4555", "[::1]:4555"]);
+    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(["127.0.0.1:3100"]);
+  });
+
+  it("catches OpenBot and nightly-labs hosts with any port", () => {
+    const hosts = ["api.openbot.run:8443", "signal.openbot.run:443", "openbot.site:80", "github.com/nightly-labs:8080"];
+    expect(forbiddenHosts(hosts, { authApiPort: 3100 })).toEqual(hosts);
+  });
+});
+
+describe("peerGaps", () => {
+  const peer = (classification: PeerCrossCheck["classification"]): PeerCrossCheck => ({
+    host: "203.0.113.5",
+    port: 443,
+    pids: [1],
+    commands: ["Electron"],
+    name: null,
+    classification,
+    loggedHosts: [],
+  });
+
+  it("returns the peers that are not attributed to a log entry", () => {
+    const gaps = peerGaps([
+      peer("in the request log"),
+      peer("gap: Electron peer with no log entry"),
+      peer("main-process request, not matched to an address"),
+      peer("child process, not in the log by design"),
+      peer("consistent with a logged host (host-name lookup)"),
+    ]);
+    expect(gaps.map((item) => item.classification)).toEqual([
+      "gap: Electron peer with no log entry",
+      "main-process request, not matched to an address",
+    ]);
+  });
+
+  it("returns nothing when every peer is attributed", () => {
+    expect(peerGaps([peer("in the request log")])).toEqual([]);
+  });
+});
+
+describe("appListenerVerdict", () => {
+  const app = (scope: Listener["scope"]): Listener => ({
+    pid: 7,
+    command: "Electron",
+    address: scope === "loopback" ? "127.0.0.1" : "*",
+    port: 9333,
+    scope,
+  });
+  const ran = { status: 0, failed: false, output: "p7\ncElectron\nn127.0.0.1:9333\n" };
+
+  it("passes with app sockets that are all on loopback", () => {
+    expect(appListenerVerdict(ran, [app("loopback")]).ok).toBe(true);
+  });
+
+  it("fails on an app socket off loopback", () => {
+    expect(appListenerVerdict(ran, [app("loopback"), app("all interfaces")]).ok).toBe(false);
+  });
+
+  it("fails closed on empty output", () => {
+    expect(appListenerVerdict({ status: 1, failed: false, output: "" }, []).ok).toBe(false);
+    expect(appListenerVerdict({ status: 0, failed: false, output: "   \n" }, []).ok).toBe(false);
+  });
+
+  it("fails closed when lsof failed to run or exited with an error", () => {
+    expect(appListenerVerdict({ status: null, failed: true, output: "" }, []).ok).toBe(false);
+    expect(appListenerVerdict({ status: 2, failed: false, output: "p7\n" }, [app("loopback")]).ok).toBe(false);
+  });
+
+  it("fails closed when no socket of the app was seen at all", () => {
+    const other: Listener = { pid: 9, command: "bun", address: "127.0.0.1", port: 3102, scope: "loopback" };
+    expect(appListenerVerdict(ran, [other]).ok).toBe(false);
   });
 });

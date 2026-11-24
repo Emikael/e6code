@@ -235,11 +235,46 @@ export interface Listener {
   scope: "all interfaces" | "loopback" | "other address";
 }
 
-const FORBIDDEN_HOST = /(?:^|\.)openbot\.(?:run|site)$|nightly-labs|^127\.0\.0\.1:3100$/u;
+const SERVICE_HOST = /(?:^|\.)openbot\.(?:run|site)(?::\d+)?$|nightly-labs/u;
 const APP_COMMAND = /^(?:electron|e6 code 2)/iu;
+const UNATTRIBUTED_PEER = new Set([
+  "gap: Electron peer with no log entry",
+  "main-process request, not matched to an address",
+]);
 
-export function forbiddenHosts(hosts: readonly string[]): string[] {
-  return hosts.filter((host) => FORBIDDEN_HOST.test(host));
+export function forbiddenHosts(hosts: readonly string[], options: { authApiPort: number }): string[] {
+  const authApi = new RegExp(`^(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):${options.authApiPort}$`, "u");
+  return hosts.filter((host) => SERVICE_HOST.test(host) || authApi.test(host));
+}
+
+export function peerGaps(peers: readonly PeerCrossCheck[]): PeerCrossCheck[] {
+  return peers.filter((peer) => UNATTRIBUTED_PEER.has(peer.classification));
+}
+
+export function appListenerVerdict(
+  lsof: { status: number | null; failed: boolean; output: string },
+  listeners: readonly Listener[],
+): { ok: boolean; detail: string } {
+  if (lsof.failed || lsof.status === null)
+    return { ok: false, detail: "lsof did not run, so the app's listeners are unknown." };
+  if (lsof.output.trim() === "")
+    return { ok: false, detail: "lsof printed nothing, so the app's listeners are unknown." };
+  if (lsof.status !== 0)
+    return { ok: false, detail: `lsof exited with ${lsof.status}, so the listing may be partial.` };
+  const mine = listeners.filter((item) => APP_COMMAND.test(item.command));
+  if (mine.length === 0)
+    return { ok: false, detail: "lsof showed no listening socket of the app itself, so nothing was checked." };
+  const off = appListenersOffLoopback(listeners);
+  if (off.length > 0) {
+    return {
+      ok: false,
+      detail: `The app listens off loopback: ${off.map((item) => `${item.command} ${item.address}:${item.port}`).join(", ")}.`,
+    };
+  }
+  return {
+    ok: true,
+    detail: `Every one of the ${mine.length} listening sockets of the app itself is on loopback. Sockets of the dev services are listed in the report.`,
+  };
 }
 
 export function appListenersOffLoopback(listeners: readonly Listener[]): Listener[] {
