@@ -1,0 +1,19 @@
+import { isAbsolute } from "node:path";
+import { isInstalledOpenBotPathSync } from "../backend/app-home-folder";
+
+export const REQUEST_LOG_ENV = "E6_REQUEST_LOG";
+
+export interface RequestLogSwitch {
+  buildEnabled: boolean;
+  packaged: boolean;
+  env: Readonly<Record<string, string | undefined>>;
+  isProtected?: (path: string) => boolean;
+}
+
+export function resolveRequestLogFile(input: RequestLogSwitch): string | null {
+  if (!input.buildEnabled || input.packaged) return null;
+  const value = input.env[REQUEST_LOG_ENV];
+  if (value === undefined || value.trim() === "" || !isAbsolute(value)) return null;
+  const isProtected = input.isProtected ?? isInstalledOpenBotPathSync;
+  return isProtected(value) ? null : value;
+}

@@ -1,6 +1,7 @@
 import { resolveLocale, translateFor } from "@openbot/i18n";
 import { app, dialog, shell } from "electron";
 import { DOWNLOAD_URL } from "./download-url";
+import { startRequestLogInDevelopment } from "./request-log-gate";
 
 function isDamagedInstallation(error: unknown): boolean {
   if (!app.isPackaged || !(error instanceof Error)) return false;
@@ -36,6 +37,8 @@ if (__OPENBOT_PERF_PROBES__ && !app.isPackaged && process.env.OPENBOT_PERF_PROBE
   const { installPerfProbes } = await import("./perf-probes-install");
   installPerfProbes();
 }
+
+await startRequestLogInDevelopment();
 
 try {
   await import("./index");

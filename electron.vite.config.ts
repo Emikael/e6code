@@ -22,9 +22,9 @@ const benchRendererOutput = {
     chunk.name === SIGNALS_CHUNK ? "assets/signals/dist/[name]-[hash].js" : "assets/[name]-[hash].js",
 };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   main: {
-    define: perfProbesDefine,
+    define: { ...perfProbesDefine, __E6_REQUEST_LOG__: JSON.stringify(command === "serve") },
     plugins: [
       benchBuildMarker(),
       externalizeDepsPlugin({
@@ -106,7 +106,7 @@ export default defineConfig({
       ...(benchBuild ? { minify: false } : {}),
     },
   },
-});
+}));
 
 function benchBuildMarker(): Plugin {
   return {
