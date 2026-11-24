@@ -1,5 +1,8 @@
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { allowedRoute, type RequestLogEntry } from "../src/main/request-log";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
+import type { OpenFileHit } from "./e6-isolation-sampler";
+import { redactDiagnostic } from "./e6-isolation-verdicts";
+import { isRunId } from "./e6-run-files";
 
 const BENIGN_ERRORS = new Set(["net::OK", "net::ERR_WS_UPGRADE"]);
 
@@ -225,7 +228,29 @@ export function parseListeners(lsofOutput: string): Listener[] {
   });
 }
 
-export interface ReanalyzableReport {
+export interface RunStep {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface RunReport {
+  startedAt: string | null;
+  finishedAt: string | null;
+  runId: string;
+  runDirectory: string;
+  worktree: string;
+  outcome: "passed" | "failed" | "interrupted";
+  passed: boolean;
+  interrupted: { signal: string } | null;
+  steps: RunStep[];
+  ownership: {
+    runnerPid: number | null;
+    instancePid: number | null;
+    descendantOfRunner: boolean;
+    tokenSeenInPid: number | null;
+  };
+  setup: { state: string };
   requestLog: {
     path: string;
     headerSeen: boolean;
@@ -235,22 +260,249 @@ export interface ReanalyzableReport {
     byVia: Record<string, number>;
     hosts: HostSummary[];
   };
-  lsof: { peers: PeerCrossCheck[]; peerClasses: Record<string, number>; electronGaps: string[] };
+  lsof: {
+    forkProcesses: number;
+    samples: number;
+    pathsChecked: number;
+    emptySamples: number;
+    failedSamples: number;
+    peers: PeerCrossCheck[];
+    peerClasses: Record<string, number>;
+    electronGaps: string[];
+    openFilesUnderOpenBotRoots: OpenFileHit[];
+    processes: Record<number, string>;
+  };
+  listeners: { all: Listener[]; allInterfaces: Listener[] };
+  analytics: { sink: string; requests: number };
+  environment: { overrides: Record<string, string>; freeKbBefore: number; freeKbAfter: number };
+  stopError: string | null;
+  collectError: string | null;
+  survivors: { checked: number; pids: number[] };
+  limits: string[];
 }
 
-function countBy(values: readonly string[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
-  return counts;
+const URL_IN_TEXT = /(?:https?|wss?):\/\/[^\s"'`<>)\]}\\,;]+/giu;
+
+export function sanitizeUrl(url: string): string {
+  const target = redactTarget(url);
+  if (target === null) return "[url]";
+  return `${new URL(url).protocol}//${target.host}${target.path ?? ""}`;
 }
 
-export function reanalyze<T extends ReanalyzableReport>(report: T, logText: string, resolved: ResolvedHosts = {}): T {
+export function sanitizeText(value: string, home: string, limit = 400): string {
+  return redactDiagnostic(
+    value.replace(URL_IN_TEXT, (match) => sanitizeUrl(match)),
+    home,
+    limit,
+  );
+}
+
+export function serializeReport(report: RunReport, home: string): string {
+  return `${JSON.stringify(report, (_key, value: unknown) => (typeof value === "string" ? sanitizeText(value, home) : value), 2)}\n`;
+}
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+const HOST_NAME = /^(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:]+\])(?::\d{1,5})?$/iu;
+const ADDRESS = /^[0-9a-f:.]{2,45}$/iu;
+const STEP_NAME = /^[a-z][a-z0-9-]{0,39}$/u;
+const ENV_NAME = /^[A-Z][A-Z0-9_]{2,63}$/u;
+const METHOD = /^[A-Z]{3,10}$/u;
+const SIGNALS = new Set(["SIGINT", "SIGTERM"]);
+
+function rawObject(value: unknown): DynamicRecord {
+  return isDynamicRecord(value) ? value : {};
+}
+
+function rawArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function pidOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) ? value : null;
+}
+
+function isoOrNull(value: unknown): string | null {
+  return typeof value === "string" && ISO_TIME.test(value) ? value : null;
+}
+
+function readScope(value: unknown): Listener["scope"] | null {
+  return value === "all interfaces" || value === "loopback" || value === "other address" ? value : null;
+}
+
+function readOutcome(value: unknown): RunReport["outcome"] {
+  return value === "passed" || value === "interrupted" ? value : "failed";
+}
+
+function counts(value: unknown, home: string): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(rawObject(value)).flatMap(([key, amount]) =>
+      typeof amount === "number" && Number.isFinite(amount) ? [[sanitizeText(key, home, 80), amount]] : [],
+    ),
+  );
+}
+
+export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
+  const input = rawObject(raw);
+  const text = (value: unknown, limit = 400): string =>
+    typeof value === "string" ? sanitizeText(value, home, limit) : "";
+  const textOrNull = (value: unknown): string | null => (typeof value === "string" ? sanitizeText(value, home) : null);
+  const ownership = rawObject(input.ownership);
+  const requestLog = rawObject(input.requestLog);
+  const lsof = rawObject(input.lsof);
+  const listeners = rawObject(input.listeners);
+  const analytics = rawObject(input.analytics);
+  const environment = rawObject(input.environment);
+  const survivors = rawObject(input.survivors);
+  const interrupted = rawObject(input.interrupted);
+  const readListener = (value: unknown): Listener[] => {
+    const item = rawObject(value);
+    const scope = readScope(item.scope);
+    if (
+      typeof item.address !== "string" ||
+      !ADDRESS.test(item.address.replace(/^\[|\]$|^\*$/gu, "0")) ||
+      scope === null
+    )
+      return [];
+    const port = pidOrNull(item.port);
+    const pid = pidOrNull(item.pid);
+    if (port === null || pid === null) return [];
+    return [{ pid, command: text(item.command, 80), address: item.address, port, scope }];
+  };
+  return {
+    startedAt: isoOrNull(input.startedAt),
+    finishedAt: isoOrNull(input.finishedAt),
+    runId: typeof input.runId === "string" && isRunId(input.runId) ? input.runId : "unknown",
+    runDirectory: text(input.runDirectory),
+    worktree: text(input.worktree),
+    outcome: readOutcome(input.outcome),
+    passed: input.passed === true,
+    interrupted:
+      typeof interrupted.signal === "string" && SIGNALS.has(interrupted.signal) ? { signal: interrupted.signal } : null,
+    steps: rawArray(input.steps).flatMap((value) => {
+      const item = rawObject(value);
+      return typeof item.name === "string" && STEP_NAME.test(item.name)
+        ? [{ name: item.name, ok: item.ok === true, detail: text(item.detail) }]
+        : [];
+    }),
+    ownership: {
+      runnerPid: pidOrNull(ownership.runnerPid),
+      instancePid: pidOrNull(ownership.instancePid),
+      descendantOfRunner: ownership.descendantOfRunner === true,
+      tokenSeenInPid: pidOrNull(ownership.tokenSeenInPid),
+    },
+    setup: { state: text(rawObject(input.setup).state) },
+    requestLog: {
+      path: "requests.jsonl",
+      headerSeen: requestLog.headerSeen === true,
+      entries: count(requestLog.entries),
+      skippedLines: count(requestLog.skippedLines),
+      byInitiator: counts(requestLog.byInitiator, home),
+      byVia: counts(requestLog.byVia, home),
+      hosts: rawArray(requestLog.hosts).flatMap((value): HostSummary[] => {
+        const item = rawObject(value);
+        if (typeof item.host !== "string" || !HOST_NAME.test(item.host)) return [];
+        const strings = (list: unknown, accept: (entry: string) => boolean) =>
+          rawArray(list).flatMap((entry) => (typeof entry === "string" && accept(entry) ? [entry] : []));
+        return [
+          {
+            host: item.host.toLowerCase(),
+            requests: count(item.requests),
+            failed: count(item.failed),
+            methods: strings(item.methods, (entry) => METHOD.test(entry)),
+            initiators: strings(item.initiators, (entry) => entry === "main" || entry === "renderer"),
+            via: strings(item.via, (entry) => ["chromium", "node-http", "undici"].includes(entry)),
+            ips: strings(item.ips, (entry) => ADDRESS.test(entry)),
+            samplePaths: strings(item.samplePaths, (entry) => allowedRoute(entry) !== undefined),
+          },
+        ];
+      }),
+    },
+    lsof: {
+      forkProcesses: count(lsof.forkProcesses),
+      samples: count(lsof.samples),
+      pathsChecked: count(lsof.pathsChecked),
+      emptySamples: count(lsof.emptySamples),
+      failedSamples: count(lsof.failedSamples),
+      peers: rawArray(lsof.peers).flatMap((value): PeerCrossCheck[] => {
+        const item = rawObject(value);
+        const port = pidOrNull(item.port);
+        if (typeof item.host !== "string" || !ADDRESS.test(item.host) || port === null) return [];
+        return [
+          {
+            host: item.host,
+            port,
+            pids: rawArray(item.pids).flatMap((pid) => (pidOrNull(pid) === null ? [] : [Number(pid)])),
+            commands: rawArray(item.commands).flatMap((command) =>
+              typeof command === "string" ? [text(command, 80)] : [],
+            ),
+            name: typeof item.name === "string" && HOST_NAME.test(item.name) ? item.name : null,
+            classification: "child process, not in the log by design",
+            loggedHosts: [],
+          },
+        ];
+      }),
+      peerClasses: counts(lsof.peerClasses, home),
+      electronGaps: rawArray(lsof.electronGaps).flatMap((entry) =>
+        typeof entry === "string" ? [text(entry, 120)] : [],
+      ),
+      openFilesUnderOpenBotRoots: rawArray(lsof.openFilesUnderOpenBotRoots).flatMap((value): OpenFileHit[] => {
+        const item = rawObject(value);
+        const pid = pidOrNull(item.pid);
+        return typeof item.path === "string" && pid !== null
+          ? [
+              {
+                path: text(item.path),
+                pid,
+                command: text(item.command, 120),
+                firstSeen: isoOrNull(item.firstSeen) ?? "",
+              },
+            ]
+          : [];
+      }),
+      processes: Object.fromEntries(
+        Object.entries(rawObject(lsof.processes)).flatMap(([pid, command]) =>
+          /^\d+$/u.test(pid) && typeof command === "string" ? [[Number(pid), text(command, 120)]] : [],
+        ),
+      ),
+    },
+    listeners: {
+      all: rawArray(listeners.all).flatMap(readListener),
+      allInterfaces: rawArray(listeners.allInterfaces).flatMap(readListener),
+    },
+    analytics: { sink: text(analytics.sink, 120), requests: count(analytics.requests) },
+    environment: {
+      overrides: Object.fromEntries(
+        Object.entries(rawObject(environment.overrides)).flatMap(([key, value]) =>
+          ENV_NAME.test(key) && typeof value === "string" ? [[key, text(value)]] : [],
+        ),
+      ),
+      freeKbBefore: count(environment.freeKbBefore),
+      freeKbAfter: count(environment.freeKbAfter),
+    },
+    stopError: textOrNull(input.stopError),
+    collectError: textOrNull(input.collectError),
+    survivors: {
+      checked: count(survivors.checked),
+      pids: rawArray(survivors.pids).flatMap((pid) => (pidOrNull(pid) === null ? [] : [Number(pid)])),
+    },
+    limits: rawArray(input.limits)
+      .flatMap((entry) => (typeof entry === "string" ? [text(entry, 600)] : []))
+      .slice(0, 20),
+  };
+}
+
+export function reanalyze(report: RunReport, logText: string, resolved: ResolvedHosts = {}): RunReport {
   const parsed = parseRequestLog(logText);
   const peers = crossCheckPeers(report.lsof.peers, parsed.entries, resolved);
   return {
     ...report,
     requestLog: {
       ...report.requestLog,
+      path: "requests.jsonl",
       headerSeen: parsed.header !== null,
       entries: parsed.entries.length,
       skippedLines: parsed.skippedLines,
@@ -267,4 +519,10 @@ export function reanalyze<T extends ReanalyzableReport>(report: T, logText: stri
         .map((peer) => `${peer.host}:${peer.port}${peer.name ? ` (${peer.name})` : ""}`),
     },
   };
+}
+
+function countBy(values: readonly string[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const value of values) result[value] = (result[value] ?? 0) + 1;
+  return result;
 }

@@ -6,6 +6,7 @@ import {
   type ExtraSite,
   hostKeysOf,
   hostSurface,
+  literalHostKeys,
   type NamedReference,
   readSources,
   resolveReferences,
@@ -37,6 +38,35 @@ describe("hostKeysOf", () => {
     expect(hostKeysOf("https://github.com/openai/codex")).toEqual(["github.com"]);
     expect(hostKeysOf("image: ghcr.io/nightly-labs/openbot:latest")).toEqual(["ghcr.io/nightly-labs"]);
     expect(hostKeysOf("owner: nightly-labs")).toEqual(["github.com/nightly-labs"]);
+  });
+});
+
+describe("hostname string literals", () => {
+  it("finds a host that the code builds from a plain string", () => {
+    expect(literalHostKeys('const CDN_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);')).toEqual([
+      "cdn.discordapp.com",
+      "media.discordapp.net",
+    ]);
+    expect(literalHostKeys("const host = 'mmg.whatsapp.net:443';")).toEqual(["mmg.whatsapp.net"]);
+    expect(hostKeysOf('const a = "cdn.discordapp.com/attachments";', { literals: true })).toEqual([
+      "cdn.discordapp.com",
+    ]);
+  });
+
+  it("is off unless asked, and skips placeholders, reverse-domain ids, message keys and file names", () => {
+    expect(hostKeysOf('const a = "cdn.discordapp.com";')).toEqual([]);
+    for (const line of [
+      'const id = "com.e6tools.e6code2.dev";',
+      'const key = "mobile.server.routines.today";',
+      'const key = "agent.error.run";',
+      'const file = "install.sh";',
+      'const file = "icon.png";',
+      'const host = "example.com";',
+      'const text = "Visit cdn.discordapp.com today";',
+      "const version = '1.2.3';",
+    ]) {
+      expect(literalHostKeys(line)).toEqual([]);
+    }
   });
 });
 
@@ -103,6 +133,11 @@ describe("scanHosts and the appendix", () => {
     file("src/main/b.ts", 'await fetch("https://api.vendor-a.com/y");'),
     file("src/renderer/stories/S.stories.tsx", "staging.openbot.run"),
     file("src/main/installer.ts", "const url = fileUrl(target);\nawait downloadArchive({});"),
+    file(
+      "src/backend/driver.ts",
+      'const CDN = new Set(["cdn.vendor-d.com", "media.vendor-d.net"]);\nawait fetch(url);',
+    ),
+    file("docs-note.md", 'prose with "cdn.vendor-e.com" in quotes'),
   ];
   const extra: ExtraSite[] = [{ host: "vendor-c.com", file: "src/main/installer.ts", pattern: /downloadArchive/u }];
 
@@ -122,6 +157,12 @@ describe("scanHosts and the appendix", () => {
       examples: ["src/renderer/stories/S.stories.tsx:1"],
     });
     expect(hosts.find((host) => host.host === "vendor-c.com")?.examples).toEqual(["src/main/installer.ts:2"]);
+    expect(hosts.find((host) => host.host === "cdn.vendor-d.com")).toMatchObject({
+      classes: ["request made by the app"],
+      examples: ["src/backend/driver.ts:1"],
+    });
+    expect(hosts.find((host) => host.host === "media.vendor-d.net")?.examples).toEqual(["src/backend/driver.ts:1"]);
+    expect(hosts.find((host) => host.host === "cdn.vendor-e.com")).toBeUndefined();
     for (const host of hosts) expect(host.examples.length).toBeGreaterThan(0);
   });
 
@@ -152,6 +193,13 @@ describe("this repository's appendix", () => {
     expect(hosts.length).toBeGreaterThan(500);
     expect(hosts.every((host) => host.examples.length > 0 && host.sites > 0)).toBe(true);
     expect(() => appendixMarkdown(hosts, resolveReferences(sources))).not.toThrow();
+  });
+
+  it("lists both Discord CDN hosts as requests made by the app, with their call sites", () => {
+    for (const host of ["cdn.discordapp.com", "media.discordapp.net"]) {
+      expect(row(host)?.classes).toContain("request made by the app");
+      expect(row(host)?.examples.join(" ")).toContain("src/backend/messaging/discord/discord-driver.ts");
+    }
   });
 
   it("records Proton as a download, the Google quota host, the story reference, the catalog copy and Firebase", () => {

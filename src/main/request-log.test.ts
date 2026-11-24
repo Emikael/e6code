@@ -65,6 +65,42 @@ describe("redactTarget", () => {
   });
 });
 
+describe("an allowlisted route with a suffix records no path and leaves no trace of the suffix", () => {
+  const cases: [string, string][] = [
+    ["/v2/hosting/servers/abc", "abc"],
+    ["/v1/marketplace/agents/x/y", "x/y"],
+    ["/lookaside/muse/download/file.zip", "file.zip"],
+    ["/v1/signal/ticket-9f8e7d", "ticket-9f8e7d"],
+    ["/health/live.json", "live.json"],
+    ["/track/user-4711", "user-4711"],
+    ["/v1/models;jsessionid=ZZTOP", "ZZTOP"],
+    ["/v1/models%2Fsecret-part", "secret-part"],
+  ];
+
+  for (const [path, suffix] of cases) {
+    it(`for ${path}`, () => {
+      expect(redactTarget(`https://host.test${path}`)).toEqual({ host: "host.test" });
+      const chromium = entryFromChromium({ url: `https://host.test${path}`, method: "GET", statusCode: 200 }, NOW);
+      const node = entryFromNode({ method: "GET", origin: "https://host.test", path }, "undici", NOW);
+      for (const entry of [chromium, node]) {
+        expect(entry).not.toBeNull();
+        if (entry === null) continue;
+        expect(entry).not.toHaveProperty("path");
+        expect(formatEntry(entry)).not.toContain(suffix);
+      }
+    });
+  }
+
+  it("still records the exact route, with or without a query", () => {
+    const entry = entryFromNode(
+      { method: "GET", origin: "https://host.test", path: "/v2/hosting/servers/?page=2" },
+      "undici",
+      NOW,
+    );
+    expect(entry).toMatchObject({ host: "host.test", path: "/v2/hosting/servers/" });
+  });
+});
+
 describe("the written line leaves no trace of a path secret", () => {
   const secrets: [string, string][] = [
     ["a token-like segment", "/bot123456789:AAFh7sKq3LmN0pQrStUvWxYz12345678/sendMessage"],

@@ -23,17 +23,17 @@ import {
   waitForInstance,
 } from "./e6-app-driver";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
-import { ForkSampler, type OpenFileHit } from "./e6-isolation-sampler";
+import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import {
   countClasses,
   crossCheckPeers,
-  type HostSummary,
-  type Listener,
-  type PeerCrossCheck,
   parseListeners,
   parseRequestLog,
+  type RunReport,
   reanalyze,
+  sanitizeSavedReport,
+  serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
 import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
@@ -46,69 +46,17 @@ import {
   writeExclusive,
   writeNewFile,
 } from "./e6-run-files";
+import { finishRun } from "./e6-run-finish";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
 const english = translateFor("en");
 
-const REPORT_ROOT = join(PROJECT_ROOT, ".openbot-build", "e6-no-upstream");
 const START_TIMEOUT_MS = 480_000;
 const CONNECT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
 const UI_TIMEOUT_MS = 20_000;
 const SETTLE_MS = 8_000;
 const MIN_FREE_KB = 5 * 1024 * 1024;
-
-interface Step {
-  name: string;
-  ok: boolean;
-  detail: string;
-}
-
-interface Report {
-  startedAt: string;
-  finishedAt: string | null;
-  runId: string;
-  runDirectory: string;
-  worktree: string;
-  outcome: "passed" | "failed" | "interrupted";
-  passed: boolean;
-  interrupted: { signal: string } | null;
-  steps: Step[];
-  ownership: {
-    runnerPid: number | null;
-    instancePid: number | null;
-    descendantOfRunner: boolean;
-    tokenSeenInPid: number | null;
-  };
-  setup: { state: string };
-  requestLog: {
-    path: string;
-    headerSeen: boolean;
-    entries: number;
-    skippedLines: number;
-    byInitiator: Record<string, number>;
-    byVia: Record<string, number>;
-    hosts: HostSummary[];
-  };
-  lsof: {
-    forkProcesses: number;
-    samples: number;
-    pathsChecked: number;
-    emptySamples: number;
-    failedSamples: number;
-    peers: PeerCrossCheck[];
-    peerClasses: Record<string, number>;
-    electronGaps: string[];
-    openFilesUnderOpenBotRoots: OpenFileHit[];
-    processes: Record<number, string>;
-  };
-  listeners: { all: Listener[]; allInterfaces: Listener[] };
-  analytics: { sink: string; requests: number };
-  environment: { overrides: Record<string, string>; freeKbBefore: number; freeKbAfter: number };
-  stopError: string | null;
-  survivors: { checked: number; pids: number[] };
-  limits: string[];
-}
 
 function freeKilobytes(path: string): number {
   const result = spawnSync("df", ["-k", path], { encoding: "utf8" });
@@ -133,14 +81,6 @@ async function startAnalyticsSink(): Promise<{ url: string; requests: string[]; 
   };
 }
 
-function withRedaction(report: Report, home: string): string {
-  return `${JSON.stringify(
-    report,
-    (_key, value: unknown) => (typeof value === "string" ? redactDiagnostic(value, home, 400) : value),
-    2,
-  )}\n`;
-}
-
 function count(values: readonly string[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const value of values) counts[value] = (counts[value] ?? 0) + 1;
@@ -156,7 +96,7 @@ async function clickByName(page: Page, name: string): Promise<string> {
 async function main(): Promise<void> {
   const home = homedir();
   const runId = randomUUID();
-  const runDirectory = createRunDirectory(REPORT_ROOT, runId);
+  const runDirectory = createRunDirectory(PROJECT_ROOT, runId);
   const requestLogPath = join(runDirectory, REQUEST_LOG_FILE);
   const reportPath = join(runDirectory, REPORT_FILE);
   const runnerLogPath = join(runDirectory, RUNNER_LOG_FILE);
@@ -167,7 +107,7 @@ async function main(): Promise<void> {
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
     [REQUEST_LOG_ENV]: requestLogPath,
   };
-  const report: Report = {
+  const report: RunReport = {
     startedAt: new Date().toISOString(),
     finishedAt: null,
     runId,
@@ -204,6 +144,7 @@ async function main(): Promise<void> {
     analytics: { sink: sink.url, requests: 0 },
     environment: { overrides, freeKbBefore: freeKilobytes(home), freeKbAfter: 0 },
     stopError: null,
+    collectError: null,
     survivors: { checked: 0, pids: [] },
     limits: [
       "The request log lists the host of what the main process and the app windows ask for through Chromium, fetch, node:http and ws, with the path only for a short list of fixed routes; every other path is left out. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
@@ -224,7 +165,7 @@ async function main(): Promise<void> {
       `Only ${Math.round(report.environment.freeKbBefore / 1024 / 1024)} GiB free; at least 5 GiB are needed.`,
     );
     report.finishedAt = new Date().toISOString();
-    writeExclusive(reportPath, withRedaction(report, home));
+    writeExclusive(reportPath, serializeReport(report, home));
     await sink.close();
     process.exitCode = 1;
     return;
@@ -329,7 +270,7 @@ async function main(): Promise<void> {
           }
           await confirmStop(interrupted.stop);
           report.finishedAt = new Date().toISOString();
-          const written = writeNewFile(runDirectory, "report-interrupted", withRedaction(report, home));
+          const written = writeNewFile(runDirectory, "report-interrupted", serializeReport(report, home));
           logger.info(`INTERRUPTED. Report: ${written}`);
         },
         (code) => process.exit(code),
@@ -439,38 +380,49 @@ async function main(): Promise<void> {
   }
 
   await sleep(2_000);
-  await collect();
-  await confirmStop(finished?.stop ?? { ok: false, detail: "The stop did not run." });
-  await sink.close();
-  step(
-    "request-log",
-    report.requestLog.headerSeen && report.requestLog.entries > 0,
-    `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines.`,
-  );
-  step(
-    "lsof",
-    report.lsof.forkProcesses > 0 && report.lsof.emptySamples === 0 && report.lsof.failedSamples === 0,
-    `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.electronGaps.length} Electron peers without a log entry.`,
-  );
-
-  const required = [
-    "start",
-    "instance",
-    "onboarding",
-    "create-agent",
-    "claude-turn",
-    "settings",
-    "marketplace",
-    "stop",
-    "request-log",
-    "lsof",
-  ];
-  report.passed = required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
-  report.outcome = report.passed ? "passed" : "failed";
-  report.finishedAt = new Date().toISOString();
-  writeExclusive(reportPath, withRedaction(report, home));
-  logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
-  process.exitCode = report.passed ? 0 : 1;
+  await finishRun({
+    collect,
+    confirmStop: () => confirmStop(finished?.stop ?? { ok: false, detail: "The stop did not run." }),
+    closeSink: () => sink.close(),
+    summarize: () => {
+      step(
+        "request-log",
+        report.requestLog.headerSeen && report.requestLog.entries > 0,
+        `${report.requestLog.entries} requests to ${report.requestLog.hosts.length} hosts; ${report.requestLog.skippedLines} unreadable lines.`,
+      );
+      step(
+        "lsof",
+        report.lsof.forkProcesses > 0 && report.lsof.emptySamples === 0 && report.lsof.failedSamples === 0,
+        `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.electronGaps.length} Electron peers without a log entry.`,
+      );
+      const required = [
+        "start",
+        "instance",
+        "onboarding",
+        "create-agent",
+        "claude-turn",
+        "settings",
+        "marketplace",
+        "stop",
+        "request-log",
+        "lsof",
+      ];
+      report.passed =
+        report.collectError === null &&
+        required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
+      report.outcome = report.passed ? "passed" : "failed";
+    },
+    writeReport: () => {
+      report.finishedAt = new Date().toISOString();
+      writeExclusive(reportPath, serializeReport(report, home));
+      logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
+      process.exitCode = report.passed ? 0 : 1;
+    },
+    fail: (stage, message) => {
+      if (stage === "collect") report.collectError = redactDiagnostic(message, home, 400);
+      step(stage === "summary" ? "summary" : stage, false, message);
+    },
+  });
 }
 
 async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<string, string[]>> {
@@ -494,13 +446,13 @@ async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<stri
 }
 
 async function reanalyzeReport(input: string): Promise<void> {
-  const found = resolveRunInput(REPORT_ROOT, input);
-  const stored: Report = JSON.parse(readFileSync(found.reportPath, "utf8"));
+  const home = homedir();
+  const found = resolveRunInput(PROJECT_ROOT, input);
+  const stored = sanitizeSavedReport(JSON.parse(readFileSync(found.reportPath, "utf8")), home);
   const logText = readFileSync(found.requestLogPath, "utf8");
   const resolved = await resolveLoggedHosts(parseRequestLog(logText).entries.map((entry) => entry.host));
-  const analysed = reanalyze(stored, logText, resolved);
-  const next: Report = { ...analysed, requestLog: { ...analysed.requestLog, path: REQUEST_LOG_FILE } };
-  const written = writeNewFile(found.runDirectory, "report-reanalyzed", withRedaction(next, homedir()));
+  const next = reanalyze(stored, logText, resolved);
+  const written = writeNewFile(found.runDirectory, "report-reanalyzed", serializeReport(next, home));
   logger.info(`Reanalyzed ${found.reportPath} without starting the app. Report: ${written}`);
 }
 

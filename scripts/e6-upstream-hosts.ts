@@ -103,8 +103,28 @@ const BARE_OPENBOT = /(?<![\w-])((?:[a-z0-9-]+\.)*openbot\.(?:run|site))(?![\w-]
 const PLACEHOLDER_HOST =
   /(?:^|\.)(?:example|test|invalid|localhost|local|internal|helper|usehttppath)$|^(?:example\.[a-z]+|localhost|host|server|user|site|fixture|www\.example\.[a-z]+)$|^www\.w3\.org$|^schemas\.|^purl\.org$|^json-schema\.org$|^www\.sitemaps\.org$|^www\.apache\.org$/u;
 
-export function hostKeysOf(line: string): string[] {
+const KNOWN_TLD = "com|net|org|io|ai|dev|co|cloud|gg|tv|xyz|me|site";
+const REVERSE_DOMAIN_START = new Set(["com", "net", "org", "io", "co", "dev", "ai"]);
+const LITERAL_HOST = new RegExp(
+  `(["'\`])((?:[a-z0-9][a-z0-9-]*\\.)+(?:${KNOWN_TLD}))(?::\\d{1,5})?(?:/[^"'\`\\s]*)?\\1`,
+  "gu",
+);
+const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|json|jsonc|ya?ml|toml|swift|kt|plist)$/u;
+export function literalHostKeys(line: string): string[] {
+  const keys: string[] = [];
+  for (const match of line.matchAll(LITERAL_HOST)) {
+    const host = match[2] ?? "";
+    const labels = host.split(".");
+    const reverseId = labels.length >= 3 && REVERSE_DOMAIN_START.has(labels[0] ?? "");
+    if (host === "" || PLACEHOLDER_HOST.test(host) || reverseId) continue;
+    keys.push(host);
+  }
+  return keys;
+}
+
+export function hostKeysOf(line: string, options: { literals?: boolean } = {}): string[] {
   const keys = new Set<string>();
+  if (options.literals === true) for (const key of literalHostKeys(line)) keys.add(key);
   for (const match of line.matchAll(URL_PATTERN)) {
     const host = (match[1] ?? "").toLowerCase();
     const path = match[2] ?? "";
@@ -186,7 +206,7 @@ export function scanHosts(files: readonly SourceFile[], extra: readonly ExtraSit
     if (surface === null) continue;
     for (const [index, line] of file.text.split("\n").entries()) {
       if (line.length > 4000) continue;
-      const keys = hostKeysOf(line);
+      const keys = hostKeysOf(line, { literals: CODE_FILE.test(file.path) });
       if (keys.length === 0) continue;
       const klass = classifyLine(file.path, surface, line, file.text, keys);
       for (const key of keys) add(key, file.path, index + 1, klass);
@@ -297,7 +317,7 @@ export function appendixMarkdown(
     "",
     "## How a row is made",
     "",
-    "- **Hosts** come from `http`, `https`, `ws` and `wss` URLs in every tracked text file, and from the bare names `openbot.run` and `openbot.site` (with their subdomains). Placeholder and test names (`example`, `.test`, `.invalid`, `localhost`, addresses) are left out, and so are translations, plans, changelogs, licenses and this generator.",
+    "- **Hosts** come from `http`, `https`, `ws` and `wss` URLs in every tracked text file, from the bare names `openbot.run` and `openbot.site` (with their subdomains), and, in code and configuration files, from string literals that are a hostname with a known ending (`.com`, `.net`, `.org`, `.io`, `.ai`, `.dev`, `.co`, `.cloud`, `.gg`, `.tv`, `.xyz`, `.me`, `.site`), such as the Discord CDN hosts that `discord-driver.ts` keeps in a set (reverse-domain ids like `com.example.app` are skipped). Placeholder and test names (`example`, `.test`, `.invalid`, `localhost`, addresses) are left out, and so are translations, plans, changelogs, licenses and this generator.",
     "- **A line that holds `nightly-labs`** is listed under `<host>/nightly-labs` (for example `github.com/nightly-labs`), apart from the same host without it.",
     "- **Class.** *test*: a test, story, preview, fixture, end-to-end or bench file. *mobile*: `apps/mobile`. *documentation*: Markdown, `docs`, `package.json` metadata and the website content under `apps/auth-api/src/content`. *tooling or service*: `scripts`, `.github`, `docker`, `nix`, `remote` and the other `apps` (not the shipped app). In the shipped app (`src`, `packages`, `resources`, `build`, `marketplace`, the lock files and `electron-builder.yml`): *request made by the app* when the line is a plugin icon or MCP endpoint, a host of the known service groups (API, analytics, Signal, runtimes, GitHub, model providers, messaging, Stripe, voice models), a line of `native-runtime.lock.json`, `provider-runtime-blocklist.json` or `electron-builder.yml`, or a line of a file that makes network calls (`fetch`, `net`, WebSocket, `downloadArchive`); otherwise *link the user clicks* (opened in the browser). The class is a rule, not a proof: open the call site to confirm.",
     '- **Decision.** From the service groups in `scripts/e6-upstream-scan.ts`; a host that belongs to OpenBot and is in no group is "repoint to E6"; every other host is "keep as third-party vendor"; a host seen only in `apps/mobile` that would be repointed is "repoint in the mobile phase"; `e6code.com` is "already E6\u0027s own".',
