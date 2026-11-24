@@ -12,6 +12,7 @@ import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { appPort } from "../../app-port";
+import { useCentralServicesOff } from "../../central-services";
 import { type ChatHistoryEntry, chatHistoryKeys } from "../../chat-history";
 import { useLayout } from "../../layout";
 import { DirectConversation } from "../../lazy-views";
@@ -50,6 +51,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const { t } = useText();
   const layout = useLayout();
   const platform = usePlatform();
+  const centralOff = useCentralServicesOff();
   const channels = useChannels();
   const windowPage = useWindowPage();
   const serverScope = useServerScope();
@@ -229,7 +231,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         })()}
         topbarDetail={<DevWorktreeLabel />}
         serverMenu={
-          platform.appInfo()
+          platform.appInfo() && !centralOff()
             ? {
                 servers: serverActions.orderedServers(),
                 view: layout.serverView(),
@@ -319,7 +321,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
               members={teamPresence().members}
               onOpenStorage={(serverId) => openServerSettings(serverId, null, "storage")}
             />
-            <Show when={!platform.landingPreview && !alertCards.shown() && !mobileAppDismissed()}>
+            <Show when={!centralOff() && !platform.landingPreview && !alertCards.shown() && !mobileAppDismissed()}>
               <SidebarMobileAppCard
                 agents={mobileAppCrew()}
                 onInstall={(phone) => openMobileInstall(phone)}
@@ -331,7 +333,10 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             </Show>
             <Show
               when={
-                !platform.landingPreview && !alertCards.shown() && mobileAppDismissed() && !communityCard.dismissed()
+                !platform.landingPreview &&
+                !alertCards.shown() &&
+                (centralOff() || mobileAppDismissed()) &&
+                !communityCard.dismissed()
               }
             >
               <SidebarCommunityCard
@@ -360,13 +365,15 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             : undefined
         }
       />
-      <ServerUpgradeOffer
-        billing={appPort().billing}
-        card={alertCards.storageCard.card()}
-        server={activeServer()}
-        blocked={serverSettingsOpen()}
-        onFreeUpSpace={(serverId) => openServerSettings(serverId, null, "storage")}
-      />
+      <Show when={!centralOff()}>
+        <ServerUpgradeOffer
+          billing={appPort().billing}
+          card={alertCards.storageCard.card()}
+          server={activeServer()}
+          blocked={serverSettingsOpen()}
+          onFreeUpSpace={(serverId) => openServerSettings(serverId, null, "storage")}
+        />
+      </Show>
     </>
   );
 }

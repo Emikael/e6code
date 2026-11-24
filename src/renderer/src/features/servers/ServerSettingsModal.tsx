@@ -109,6 +109,7 @@ export interface ServerSettingsModalProps {
   open: boolean;
   platform: "darwin" | "win32" | "linux";
   remoteDesktopSupported?: boolean;
+  centralServicesUnavailable?: boolean;
   server: ServerSummary;
   hostStatus?: HostStatus | null;
   members: TeamPresenceMember[];
@@ -281,6 +282,15 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "experimental", icon: FlaskConical, group: "server.settings.group.server" },
 ];
 
+const CENTRAL_ONLY_SECTIONS: ReadonlySet<Section> = new Set([
+  "members",
+  "roles",
+  "audit",
+  "desktop",
+  "sites",
+  "transfer",
+]);
+
 export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const { t, errorMessage } = useText();
   const [section, setSection] = createSignal<Section>("general");
@@ -405,6 +415,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const memory = createServerMemorySection(host);
 
   const sectionSupported = (value: Section): boolean => {
+    if (props.centralServicesUnavailable === true && CENTRAL_ONLY_SECTIONS.has(value)) return false;
     switch (value) {
       case "general":
       case "members":

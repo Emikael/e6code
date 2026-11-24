@@ -480,6 +480,7 @@ function RestartServer() {
 }
 
 function ServerSettings() {
+  const centralOff = useCentralServicesOff();
   const windowPage = useWindowPage();
   const usageRows = usePlanLimitRows();
   const platform = usePlatform();
@@ -853,6 +854,7 @@ function ServerSettings() {
     <Show when={serverSettingsTarget()}>
       {(server) => (
         <ServerSettingsOverlay
+          centralServicesUnavailable={centralOff()}
           open={serverSettingsOpen() && windowPage.settingsPlacement("server") !== undefined}
           page={windowPage.settingsPlacement("server")}
           sectionQuery={windowPage.serverSettingsQuery()}

@@ -64,7 +64,7 @@ interface SettingsGeneralTabProps {
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
   onUpdateSettings: (patch: Partial<GeneralSettingsValue>) => void;
   chatColor: AvatarColor | null;
-  chatColorShown?: boolean;
+  accountSettingsShown?: boolean;
   onSetChatColor: (color: AvatarColor | null) => Promise<void>;
 }
 
@@ -174,13 +174,15 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               label={i18n.t("settings.restoreWorkspace.title")}
               description={i18n.t("settings.restoreWorkspace.description")}
             />
-            <SwitchField
-              data-settings-row="settings.keepRemoteSessions.title"
-              checked={props.value.keepRemoteSessions}
-              onChange={(checked) => props.onUpdateSetting("keepRemoteSessions", checked)}
-              label={i18n.t("settings.keepRemoteSessions.title")}
-              description={i18n.t("settings.keepRemoteSessions.description")}
-            />
+            <Show when={props.accountSettingsShown !== false}>
+              <SwitchField
+                data-settings-row="settings.keepRemoteSessions.title"
+                checked={props.value.keepRemoteSessions}
+                onChange={(checked) => props.onUpdateSetting("keepRemoteSessions", checked)}
+                label={i18n.t("settings.keepRemoteSessions.title")}
+                description={i18n.t("settings.keepRemoteSessions.description")}
+              />
+            </Show>
             <Show when={props.value.quitGuard}>
               {(quitGuard) => (
                 <Item data-settings-row="settings.quitGuard.title" class="settings-modal-row">
@@ -306,7 +308,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
             </ItemContent>
             <LogoColorPicker value={logoColor.color()} onChange={logoColor.changeColor} />
           </Item>
-          <Show when={props.chatColorShown !== false}>
+          <Show when={props.accountSettingsShown !== false}>
             <Item data-settings-row="settings.chatColor.title" class="settings-modal-row">
               <ItemContent>
                 <ItemTitle>{i18n.t("settings.chatColor.title")}</ItemTitle>

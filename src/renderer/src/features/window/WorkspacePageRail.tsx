@@ -6,6 +6,7 @@ import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRai
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { appPort } from "../../app-port";
+import { useCentralServicesOff } from "../../central-services";
 import { useLayout } from "../../layout";
 import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
@@ -39,6 +40,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const whatsNew = useWhatsNew();
   const { activeServer } = useServers();
   const platform = usePlatform();
+  const centralOff = useCentralServicesOff();
   const serverActions = useServerActions();
   const { openServerSettings, serverSettingsTarget, serverSettingsShownSection } = useServerSettings();
   const logo = () => {
@@ -112,7 +114,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
-      onCredits={creditsRailAction()}
+      onCredits={centralOff() ? undefined : creditsRailAction()}
       creditBalance={windowPage.creditsMenu().state?.balance}
       onMarketplace={() => {
         windowPage.leavePricing();
@@ -122,7 +124,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       settingsNotice={updateNotice()}
       logo={logo()}
       server={
-        <Show when={platform.appInfo()}>
+        <Show when={platform.appInfo() && !centralOff()}>
           <ServerMenu
             rail
             serverName={activeServer()?.name ?? text.t("sidebar.topbar.localServer")}

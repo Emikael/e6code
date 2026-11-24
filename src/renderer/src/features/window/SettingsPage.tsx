@@ -4,6 +4,7 @@ import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-ca
 import type { ConnectorId } from "@openbot/ui/features/connectors/connectors";
 import { waitForSettingRow } from "@openbot/ui/features/conversation/agent-setting-links";
 import { createEffect, createSignal, For, flush, onCleanup, Show } from "solid-js";
+import { useCentralServicesOff } from "../../central-services";
 import { useI18n } from "../../i18n-context";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
@@ -104,6 +105,7 @@ export function SettingsPage(props: { kind: SettingsKind }) {
   const settings = useSettings();
   const serverSettings = useServerSettings();
   const platform = usePlatform();
+  const centralOff = useCentralServicesOff();
   const connectors = useConnectors();
   const { activeServer } = useServers();
   const { signedInAccount } = useAuth();
@@ -225,10 +227,12 @@ export function SettingsPage(props: { kind: SettingsKind }) {
         <Show
           when={props.kind === "personal"}
           fallback={
-            <PersonalSettingsLink
-              account={signedInAccount()}
-              onOpen={() => settings.openAppSettings(serverSettings.serverSettingsRestoreTarget())}
-            />
+            <Show when={!centralOff()}>
+              <PersonalSettingsLink
+                account={signedInAccount()}
+                onOpen={() => settings.openAppSettings(serverSettings.serverSettingsRestoreTarget())}
+              />
+            </Show>
           }
         >
           <Show when={activeServer()}>

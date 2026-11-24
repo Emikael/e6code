@@ -314,7 +314,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -330,7 +330,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -346,7 +346,7 @@ export function SettingsModal(props: SettingsModalProps) {
             onUpdateSettings={updateSettings}
             selectMount={modalElement}
             chatColor={props.account.chatColor ?? null}
-            chatColorShown={props.appInfo?.centralServicesUnavailable !== true}
+            accountSettingsShown={props.appInfo?.centralServicesUnavailable !== true}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>

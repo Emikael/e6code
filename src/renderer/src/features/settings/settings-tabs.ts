@@ -45,6 +45,7 @@ type SettingsRow = {
 const ACCOUNT_ONLY_ROWS: ReadonlySet<AppTextKey> = new Set([
   "settings.profile.email.title",
   "settings.profile.sessions.title",
+  "settings.keepRemoteSessions.title",
 ]);
 
 export function settingsRowShown(

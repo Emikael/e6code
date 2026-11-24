@@ -174,14 +174,18 @@ export function useGlobalSearchSources(open: () => boolean) {
             icon: Server,
             run: () => openServerSettings(server.id, globalSearchOpener(), "general"),
           },
-          {
-            id: "server:members",
-            label: t("server.settings.membersTitle"),
-            detail: server.name,
-            group: "settings",
-            icon: UsersRound,
-            run: () => openServerSettings(server.id, globalSearchOpener(), "members"),
-          },
+          ...(platform.appInfo()?.centralServicesUnavailable === true
+            ? []
+            : [
+                {
+                  id: "server:members",
+                  label: t("server.settings.membersTitle"),
+                  detail: server.name,
+                  group: "settings" as const,
+                  icon: UsersRound,
+                  run: () => openServerSettings(server.id, globalSearchOpener(), "members"),
+                },
+              ]),
         );
         if (
           serverCanAdminister(server, "agent-memory-limit-v1") &&

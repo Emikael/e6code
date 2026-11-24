@@ -15,6 +15,7 @@ import { ThreadHeader } from "@openbot/ui/features/conversation/threads/ThreadHe
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Show } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { useCentralServicesOff } from "../../central-services";
 import { useConversationViewScope } from "./conversation-scope";
 
 const loadAgentSettingsPanel = () => import("./AgentSettingsPanel");
@@ -30,6 +31,7 @@ import { useText } from "@openbot/ui/text";
 
 export function ConversationHeader() {
   const { t } = useText();
+  const centralOff = useCentralServicesOff();
   const {
     actingBrowserControl,
     agentActivity,
@@ -165,7 +167,7 @@ export function ConversationHeader() {
         onFastModeChange: fastModeChange(),
       }}
       remoteControl={
-        props.remoteDesktopEnabled !== false && props.server?.kind === "remote"
+        !centralOff() && props.remoteDesktopEnabled !== false && props.server?.kind === "remote"
           ? {
               enabled: Boolean(props.remoteDesktopSessionActive || props.server.state === "online"),
               active: Boolean(props.remoteDesktopSessionActive),
