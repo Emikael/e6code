@@ -343,6 +343,125 @@ describe("a Node request target is checked as the Node request gave it, before a
   });
 });
 
+describe("a Node origin must be an origin and nothing else", () => {
+  const badAuthorities = [
+    "good.example/v1/models",
+    "good.example?x",
+    "good.example#x",
+    "u@good.example",
+    "good.example/",
+    "good.example/v1/models;x",
+    "good.example\\path",
+    "good.example /v1/models",
+    "good.example:8443/v1/models",
+    "GOOD\u212A.example",
+    "good%2Eexample",
+    "",
+  ];
+  const shapes: [string, string][] = [
+    ["OPTIONS", "*"],
+    ["GET", "/v1/models"],
+    ["GET", "/health/live"],
+    ["POST", "/x"],
+  ];
+
+  function expectBlocked(entry: ReturnType<typeof entryFromNode>) {
+    expect(entry).not.toBeNull();
+    if (entry === null) return;
+    expect(entry.host).toBe(INVALID_HOST);
+    expect(entry).not.toHaveProperty("path");
+    const line = formatEntry(entry);
+    expect(line).not.toContain("good");
+    expect(line).not.toContain("/v1/models");
+    expect(line).not.toContain("/health/live");
+  }
+
+  for (const header of badAuthorities) {
+    for (const [method, path] of shapes) {
+      it(`blocks the Host header ${JSON.stringify(header)} with ${method} ${path}`, () => {
+        const parts = partsFromHttpMessage({
+          request: { protocol: "https:", host: "ignored.example", method, path, getHeader: () => header || undefined },
+        });
+        if (header === "") {
+          expect(parts?.origin).toBe("https://ignored.example");
+          return;
+        }
+        expect(parts).not.toBeNull();
+        if (parts === null) return;
+        expectBlocked(entryFromNode(parts, "node-http", NOW));
+      });
+    }
+  }
+
+  for (const authority of badAuthorities.filter((value) => value !== "")) {
+    for (const [method, path] of shapes) {
+      it(`blocks the undici origin ${JSON.stringify(`https://${authority}`)} with ${method} ${path}`, () => {
+        const parts = partsFromUndiciMessage({ request: { origin: `https://${authority}`, method, path } });
+        expect(parts).not.toBeNull();
+        if (parts === null) return;
+        expectBlocked(entryFromNode(parts, "undici", NOW));
+      });
+    }
+  }
+
+  it("blocks a bad origin that is given straight to the entry builder, whatever follows", () => {
+    for (const origin of [
+      "https://good.example/v1/models",
+      "https://good.example?x",
+      "https://u@good.example",
+      "https://good.example/",
+    ]) {
+      expectBlocked(entryFromNode({ method: "OPTIONS", origin, path: "*" }, "undici", NOW));
+      expectBlocked(entryFromNode({ method: "GET", origin, path: "/v1/models" }, "undici", NOW));
+    }
+  });
+
+  function httpEntry(header: string, method: string, path: string) {
+    const parts = partsFromHttpMessage({
+      request: { protocol: "https:", host: "x", method, path, getHeader: () => header },
+    });
+    if (parts === null) throw new Error("The Host header was not read.");
+    return entryFromNode(parts, "node-http", NOW);
+  }
+
+  it("still gives the host only for OPTIONS * and the host plus route for an origin-form path, for a valid Host header", () => {
+    for (const header of [
+      "good.example",
+      "good.example:8443",
+      "Good.Example",
+      "[2001:db8::1]:8443",
+      "127.0.0.1:3100",
+    ]) {
+      const host = header.toLowerCase();
+      const star = httpEntry(header, "OPTIONS", "*");
+      expect(star).toMatchObject({ host, method: "OPTIONS" });
+      expect(star).not.toHaveProperty("path");
+      expect(httpEntry(header, "GET", "/v1/models?q=1")).toMatchObject({ host, path: "/v1/models" });
+    }
+  });
+
+  it("gives the same answers for a valid undici origin", () => {
+    for (const origin of ["https://good.example", "https://good.example:8443", "http://127.0.0.1:3100"]) {
+      const host = origin.replace(/^https?:\/\//u, "");
+      const star = entryFromNode({ method: "OPTIONS", origin, path: "*" }, "undici", NOW);
+      expect(star).toMatchObject({ host });
+      expect(star).not.toHaveProperty("path");
+      expect(entryFromNode({ method: "GET", origin, path: "/v1/models" }, "undici", NOW)).toMatchObject({
+        host,
+        path: "/v1/models",
+      });
+    }
+  });
+
+  it("drops the default port of the scheme for a valid origin and leaves an unsupported scheme unlogged", () => {
+    expect(
+      entryFromNode({ method: "OPTIONS", origin: "https://good.example:443", path: "*" }, "undici", NOW)?.host,
+    ).toBe("good.example");
+    expect(entryFromNode({ method: "GET", origin: "ftp://good.example", path: "/x" }, "undici", NOW)).toBeNull();
+    expect(entryFromNode({ method: "GET", origin: "garbage", path: "/x" }, "undici", NOW)).toBeNull();
+  });
+});
+
 describe("only the default port of the actual scheme is dropped", () => {
   it("keeps :443 on http and :80 on https, and drops each scheme's own default", () => {
     expect(redactTarget("http://host.vendor.com:443/x")?.host).toBe("host.vendor.com:443");

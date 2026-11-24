@@ -116,6 +116,15 @@ const ABSOLUTE_FORM = /^[a-z][a-z0-9+.-]*:\/\//iu;
 const AUTHORITY_FORM = /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\]):\d{1,5}$/u;
 const INVALID_TARGET: RedactedTarget = { host: INVALID_HOST };
 
+const ORIGIN_ONLY = /^(https?|wss?):\/\/([^/?#@\s\\]+)$/iu;
+
+function checkedOrigin(origin: string): string | null {
+  const match = ORIGIN_ONLY.exec(origin);
+  if (match === null) return null;
+  const authority = (match[2] ?? "").replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+  return isValidHost(authority) ? `${(match[1] ?? "").toLowerCase()}://${authority}` : null;
+}
+
 function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
   const method = parts.method.toUpperCase();
   if (method === "CONNECT") {
@@ -125,9 +134,13 @@ function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
   const isOriginForm = parts.path.startsWith("/");
   const isAsterisk = parts.path === "*" && method === "OPTIONS";
   if (!isOriginForm && !isAsterisk) return INVALID_TARGET;
-  const base = redactTarget(`${parts.origin}/`);
-  if (base === null || base.host === INVALID_HOST || isAsterisk) return base;
-  return redactTarget(`${parts.origin}${parts.path}`) ?? { host: base.host };
+  if (!NETWORK_URL.test(parts.origin)) return null;
+  const origin = checkedOrigin(parts.origin);
+  if (origin === null) return INVALID_TARGET;
+  const base = redactTarget(`${origin}/`);
+  if (base === null || base.host === INVALID_HOST) return base;
+  if (isAsterisk) return { host: base.host };
+  return redactTarget(`${origin}${parts.path}`) ?? { host: base.host };
 }
 
 export function entryFromNode(parts: NodeRequestParts, via: "node-http" | "undici", now: Date): RequestLogEntry | null {
