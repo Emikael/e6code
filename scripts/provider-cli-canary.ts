@@ -6,22 +6,16 @@ import { join, resolve } from "node:path";
 import { MANAGED_RUNTIME_PROVIDERS, type ManagedProviderId } from "@openbot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
 import lockValue from "../native-runtime.lock.json";
-import blocklistValue from "../provider-runtime-blocklist.json";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
-import { olderVersion } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { decodeModelListResponse } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { providerRuntimeDescriptor, type RuntimeTarget } from "../src/main/provider-runtime-descriptors";
 import { ProviderRuntimeManager, runtimeTarget } from "../src/main/provider-runtime-manager";
-import {
-  type BlockedVersions,
-  type LatestReleaseContext,
-  latestRelease,
-  parseBlockedVersions,
-} from "../src/main/provider-runtime-releases";
+import { type LatestReleaseContext, latestRelease } from "../src/main/provider-runtime-releases";
 import { parseAgentRuntimeLock } from "./agent-runtime-lock";
+import { canaryManagerOptions, expectedRuntimeVersion, loadCanaryBlockedVersions } from "./provider-cli-canary-manager";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-cli-canary");
@@ -199,11 +193,9 @@ async function expectedVersion(provider: ManagedProviderId): Promise<string> {
   const target = runtimeTarget(process.platform, process.arch);
   if (!target) throw new Error(`No provider runtime exists for ${process.platform}-${process.arch}.`);
   const newest = await runCauseEffect(latestRelease(provider, { target, lock, fetch }));
-  const blocked = await Effect.runPromise(
-    parseBlockedVersions(blocklistValue).pipe(Effect.catch(() => Effect.succeed<BlockedVersions>(new Map()))),
-  );
+  const blocked = await Effect.runPromise(loadCanaryBlockedVersions());
   const pinned = providerRuntimeDescriptor(provider).spec(target, lock).version;
-  return blocked.get(provider)?.has(newest.version) || !olderVersion(pinned, newest.version) ? pinned : newest.version;
+  return expectedRuntimeVersion(blocked, provider, pinned, newest.version);
 }
 
 async function canary(manager: ProviderRuntimeManager, provider: ManagedProviderId): Promise<CanaryResult> {
@@ -282,7 +274,7 @@ async function canary(manager: ProviderRuntimeManager, provider: ManagedProvider
   };
 }
 
-const manager = new ProviderRuntimeManager({ root: join(root, "runtimes") });
+const manager = new ProviderRuntimeManager(await Effect.runPromise(canaryManagerOptions(join(root, "runtimes"))));
 try {
   await mkdir(home, { recursive: true });
   await runCauseEffect(manager.initialize());

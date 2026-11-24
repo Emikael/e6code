@@ -161,11 +161,25 @@ export class HostUpdateCoordinator {
   });
 }
 
-export const hostAllowsTenantLaunch = Effect.fn("HostCoordinator.allowsLaunch")(function* () {
-  if (process.platform !== "darwin") return true;
-  const config = yield* readHostConfig().pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+interface HostLaunchOptions {
+  platform?: NodeJS.Platform;
+  directory?: string;
+  hostUid?: number;
+  updatesAvailable?: boolean;
+}
+
+export const hostAllowsTenantLaunch = Effect.fn("HostCoordinator.allowsLaunch")(function* (
+  options: HostLaunchOptions = {},
+) {
+  if (!(options.updatesAvailable ?? UPDATES_AVAILABLE)) return true;
+  if ((options.platform ?? process.platform) !== "darwin") return true;
+  const directory = options.directory ?? HOST_MANAGER_DIRECTORY;
+  const hostUid = options.hostUid ?? 0;
+  const config = yield* readHostConfig(directory, hostUid).pipe(
+    Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
+  );
   if (!config?.managed) return true;
-  const state = yield* readOwnedJson(join(HOST_MANAGER_DIRECTORY, "state.json"), 0, hostStateSchema).pipe(
+  const state = yield* readOwnedJson(join(directory, "state.json"), hostUid, hostStateSchema).pipe(
     Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
   );
   return !["stopping", "installing", "failed"].includes(state.phase);

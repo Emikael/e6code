@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { HOST_MANAGER_DIRECTORY, hostStateSchema, readHostConfig, readOwnedJson } from "./host-update-files";
 import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
+import { UPDATES_AVAILABLE } from "./update-policy";
 
 interface RelaunchOperations {
   runningTenants: () => Promise<Array<{ uid: number; pid: number }>>;
@@ -13,7 +14,9 @@ export const relaunchManagedTenant = Effect.fn("HostUpdate.relaunchTenant")(func
   operations: RelaunchOperations,
   directory = HOST_MANAGER_DIRECTORY,
   hostUid = 0,
+  updatesAvailable = UPDATES_AVAILABLE,
 ) {
+  if (!updatesAvailable) return;
   const config = yield* readHostConfig(directory, hostUid).pipe(
     Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
   );
