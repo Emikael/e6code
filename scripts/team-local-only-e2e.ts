@@ -6,6 +6,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   TEAM_APP_VERSION_HEADER,
   TEAM_CAPABILITIES_HEADER,
+  TEAM_PROTOCOL_V1_WEBSOCKET,
   TEAM_PROTOCOL_V7,
   TEAM_PROTOCOL_V7_CAPABILITIES,
   TEAM_PROTOCOL_VERSION_HEADER,
@@ -20,12 +21,29 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
-import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import type { TeamApiBrowser, TeamApiRemoteScreen } from "../src/main/team-api/dependencies";
 
 const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const LOCAL_MESSAGE = sourceText("error.auth.localOnly");
 const root = await mkdtemp(join(tmpdir(), "openbot-team-local-only-"));
+
+const sentinelCalls: string[] = [];
+
+function remoteScreenSentinel(): TeamApiRemoteScreen {
+  const counting: ProxyHandler<object> = {
+    get:
+      (_target, property) =>
+      (...args: URL[]) => {
+        sentinelCalls.push(String(property));
+        if (property === "handlesUpgrade" || property === "handlesHttp") {
+          return /^\/v1\/remote-screen\//u.test(args[0]?.pathname ?? "");
+        }
+        return undefined;
+      },
+  };
+  return Object.create(new Proxy({}, counting));
+}
 
 async function startHost(): Promise<{ port: number; stop: () => Promise<void> }> {
   plugin({
@@ -124,6 +142,7 @@ async function startHost(): Promise<{ port: number; stop: () => Promise<void> }>
     browser: teamBrowser,
     sidebarLayout: sidebar,
     appVersion: HOST_VERSION,
+    remoteScreen: remoteScreenSentinel(),
   });
   const port = await Effect.runPromise(server.start());
   return {
@@ -158,7 +177,7 @@ async function call(
   return { status: response.status, text: await response.text() };
 }
 
-async function upgradeStatus(port: number, path: string, token?: string): Promise<string> {
+async function upgradeStatus(port: number, path: string, protocols: readonly string[] = []): Promise<string> {
   const answer = Promise.withResolvers<string>();
   const socket = await Bun.connect({
     hostname: "127.0.0.1",
@@ -176,7 +195,7 @@ async function upgradeStatus(port: number, path: string, token?: string): Promis
     },
   });
   socket.write(
-    `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n${token ? `Authorization: Bearer ${token}\r\n` : ""}Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
+    `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n${protocols.length > 0 ? `Sec-WebSocket-Protocol: ${protocols.join(", ")}\r\n` : ""}Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
   );
   const status = await answer.promise;
   socket.end();
@@ -225,13 +244,31 @@ try {
   assert.equal(remoteSession.status, 401, "A remote session token is not accepted.");
   checks.push("a remote session token is not accepted");
 
-  const anonymous = await upgradeStatus(host.port, TEAM_API_ROUTES.remoteDesktopUpgrade);
-  assert.ok(!/101/u.test(anonymous), `The remote desktop socket opened without a session: ${anonymous}.`);
-  const signedIn = await upgradeStatus(host.port, TEAM_API_ROUTES.remoteDesktopUpgrade, token);
-  assert.ok(!/101/u.test(signedIn), `The remote desktop socket opened for the local owner: ${signedIn}.`);
-  const events = await upgradeStatus(host.port, TEAM_API_ROUTES.events);
-  assert.ok(!/101/u.test(events), `The event socket opened without a session: ${events}.`);
-  checks.push("the remote desktop upgrade and an unauthenticated event socket are refused");
+  const bearer = [`openbot-token.${token}`];
+  const handshake = [TEAM_PROTOCOL_V1_WEBSOCKET];
+  const control = await upgradeStatus(host.port, TEAM_API_ROUTES.events, [...handshake, ...bearer]);
+  assert.match(control, /101/u, `A valid owner token should open the Team event socket, got: ${control}.`);
+  const badToken = await upgradeStatus(host.port, TEAM_API_ROUTES.events, [...handshake, "openbot-token.not-a-token"]);
+  assert.match(badToken, /401/u, `A bad token should get 401, got: ${badToken}.`);
+  const noToken = await upgradeStatus(host.port, TEAM_API_ROUTES.events, handshake);
+  assert.match(noToken, /401/u, `A missing token should get 401, got: ${noToken}.`);
+  checks.push("the Team event handshake opens for the owner (101) and answers 401 for a bad or missing token");
+
+  for (const path of [TEAM_API_ROUTES.remoteDesktopUpgrade, "/v1/remote-screen/sessions/abc-123/stream"]) {
+    for (const protocols of [[], [...handshake, ...bearer]]) {
+      const answer = await upgradeStatus(host.port, path, protocols);
+      assert.ok(!/101/u.test(answer), `${path} opened a socket: ${answer}.`);
+    }
+  }
+  for (const [method, path] of [
+    ["GET", "/v1/remote-screen/capabilities"],
+    ["POST", "/v1/remote-screen/sessions"],
+  ] as const) {
+    const answer = await call(host.port, method, path, { token, ...(method === "POST" ? { body: {} } : {}) });
+    assert.ok(answer.status >= 400, `${method} ${path} returned ${answer.status}, not a refusal.`);
+  }
+  assert.deepEqual(sentinelCalls, [], `The remote screen gateway was called: ${sentinelCalls.join(", ")}.`);
+  checks.push("the remote desktop and remote screen routes open no socket and make 0 gateway calls");
   process.stdout.write(`Local-only Team API contract passed:\n- ${checks.join("\n- ")}\n`);
 } finally {
   await host.stop();
