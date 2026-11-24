@@ -1,7 +1,13 @@
-import { MANAGED_RUNTIME_PROVIDERS, type ManagedProviderId } from "@openbot/contracts/ipc";
+import {
+  isManagedToolRuntime,
+  MANAGED_RUNTIME_PROVIDERS,
+  type ManagedProviderId,
+  type ManagedRuntimeId,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import blocklistValue from "../../provider-runtime-blocklist.json";
 import type { AgentRuntimeLock } from "../../scripts/agent-runtime-lock";
 import {
   codexTag,
@@ -21,9 +27,6 @@ export interface LatestReleaseContext {
   lock: AgentRuntimeLock;
   fetch: Fetch;
 }
-
-const BLOCKED_VERSIONS_URL =
-  "https://raw.githubusercontent.com/nightly-labs/openbot/main/provider-runtime-blocklist.json";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_METADATA_BYTES = 4 * 1024 * 1024;
@@ -381,11 +384,10 @@ export function latestRelease(
 ): Effect.Effect<RuntimeSpec, ProviderRuntimeFailure> {
   return LATEST_RELEASES[provider](context);
 }
-export const fetchBlockedVersions = Effect.fn("ProviderRelease.fetchBlockedVersions")(function* (
-  fetch: Fetch,
+export const parseBlockedVersions = Effect.fn("ProviderRelease.parseBlockedVersions")(function* (
+  value: unknown,
 ): Effect.fn.Return<BlockedVersions, ProviderRuntimeFailure> {
-  const value = yield* fetchJsonEffect(fetch, BLOCKED_VERSIONS_URL);
-  if (!(value.schemaVersion === 1 && isDynamicRecord(value.blocked))) {
+  if (!(isDynamicRecord(value) && value.schemaVersion === 1 && isDynamicRecord(value.blocked))) {
     return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.blockedListShape")) });
   }
   const blocked = new Map<ManagedProviderId, ReadonlySet<string>>();
@@ -395,6 +397,14 @@ export const fetchBlockedVersions = Effect.fn("ProviderRelease.fetchBlockedVersi
   }
   return blocked;
 });
+
+export function bundledBlockedVersions(): Effect.Effect<BlockedVersions, ProviderRuntimeFailure> {
+  return parseBlockedVersions(blocklistValue);
+}
+
+export function isBlockedRuntimeVersion(blocked: BlockedVersions, runtime: ManagedRuntimeId, version: string): boolean {
+  return !isManagedToolRuntime(runtime) && (blocked.get(runtime)?.has(version) ?? false);
+}
 
 const npmArtifactEffect = Effect.fn("ProviderRelease.npmArtifact")(function* (
   fetch: Fetch,

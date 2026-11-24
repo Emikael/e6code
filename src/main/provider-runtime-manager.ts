@@ -72,7 +72,8 @@ import {
 import { ProviderRuntimeFailure, runtimeIO, runtimeSync } from "./provider-runtime-effects";
 import {
   type BlockedVersions,
-  fetchBlockedVersions,
+  bundledBlockedVersions,
+  isBlockedRuntimeVersion,
   latestRelease,
   readLimitedBody,
 } from "./provider-runtime-releases";
@@ -110,6 +111,7 @@ export interface ProviderRuntimeManagerOptions {
   platform?: NodeJS.Platform;
   architecture?: string;
   fetchImpl?: Fetch;
+  blockedVersions?: BlockedVersions;
   lock?: AgentRuntimeLock;
   availableDiskBytes?: () => Promise<number>;
   heldStageWaitMs?: number;
@@ -160,6 +162,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     onWait: () => void,
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
   #blocked: BlockedVersions = new Map();
+  readonly #blockedSource: BlockedVersions | null;
   #check: Deferred.Deferred<void, ProviderRuntimeFailure> | null = null;
   readonly #scope = Scope.makeUnsafe();
   #checkTimer: NodeJS.Timeout | null = null;
@@ -179,6 +182,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     this.#updateRuntime = options.updateRuntime ?? ((_runtime, install) => install().pipe(Effect.asVoid));
     this.#target = runtimeTarget(options.platform ?? process.platform, options.architecture ?? process.arch);
     this.#fetch = options.fetchImpl ?? fetch;
+    this.#blockedSource = options.blockedVersions ?? null;
     this.#lock = options.lock ?? parseAgentRuntimeLock(lockValue);
     this.#availableDiskBytes =
       options.availableDiskBytes ??
@@ -399,7 +403,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, ProviderRuntimeFailure> {
       const [blocked, releases] = yield* Effect.all(
         [
-          Effect.result(fetchBlockedVersions(this.#fetch)),
+          Effect.result(this.#blockedVersions()),
           Effect.forEach(
             PROVIDERS,
             (provider) =>
@@ -476,7 +480,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
 
   #isBlocked(runtime: ManagedRuntimeId, version: string): boolean {
-    return !isManagedToolRuntime(runtime) && (this.#blocked.get(runtime)?.has(version) ?? false);
+    return isBlockedRuntimeVersion(this.#blocked, runtime, version);
+  }
+
+  #blockedVersions(): Effect.Effect<BlockedVersions, ProviderRuntimeFailure> {
+    return this.#blockedSource ? Effect.succeed(this.#blockedSource) : bundledBlockedVersions();
   }
 
   #removeBlockedCopiesEffect(runtime: ManagedRuntimeId, target: RuntimeTarget): Effect.Effect<void> {
@@ -682,7 +690,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
   #findLatestRelease(provider: ManagedProviderId, target: RuntimeTarget): Effect.Effect<void> {
     const lookups = [
-      fetchBlockedVersions(this.#fetch).pipe(
+      this.#blockedVersions().pipe(
         Effect.tap((blocked) =>
           Effect.sync(() => {
             this.#blocked = blocked;

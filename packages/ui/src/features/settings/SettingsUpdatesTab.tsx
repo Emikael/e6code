@@ -184,7 +184,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
         <Item class="settings-modal-row settings-modal-update-row">
           <ItemContent>
             <ItemTitle>{t("settings.updates.version", { version: props.store.installedVersion() })}</ItemTitle>
-            <Show when={!managed()}>
+            <Show when={!managed() && props.store.presentation().supported}>
               <ItemDescription>{t("settings.updates.followsStable")}</ItemDescription>
             </Show>
             <ItemDescription class={props.store.messageClass()}>{props.store.message()}</ItemDescription>

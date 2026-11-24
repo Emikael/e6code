@@ -3,6 +3,7 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "仅已安装的桌面版本支持更新。",
+  "error.update.notYet": "此版本的 E6 Code 2 暂不支持更新。",
   "error.update.notReady": "更新尚未准备好安装。",
   "error.update.restartFailed": "OpenBot 无法重启以安装更新。",
   "error.update.downloadStalled": "更新下载停止响应，请重试。",

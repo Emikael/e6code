@@ -3,6 +3,7 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "עדכונים זמינים בגרסאות שולחן עבודה מותקנות.",
+  "error.update.notYet": "עדכונים עדיין אינם זמינים בגרסה זו של E6 Code 2.",
   "error.update.notReady": "עדכון אינו מוכן להתקנה.",
   "error.update.restartFailed": "OpenBot לא הצליח להפעיל את עצמו מחדש כדי להתקין את העדכון.",
   "error.update.downloadStalled": "הורדת העדכון הפסיקה להגיב. יש לנסות שוב.",

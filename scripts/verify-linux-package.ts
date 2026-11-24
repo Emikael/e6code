@@ -168,9 +168,9 @@ await assertElfMachine(executablePath);
 
 const appImages = existsSync("dist") ? await findAppImages() : [];
 for (const appImage of appImages) {
-  if (!appImage.startsWith(`E6 Code 2-${packageJson.version}-`)) {
+  if (!appImage.startsWith(`E6-Code-2-${packageJson.version}-`)) {
     throw new Error(
-      `Unexpected AppImage name: ${appImage} (expected E6 Code 2-${packageJson.version}-<arch>.AppImage)`,
+      `Unexpected AppImage name: ${appImage} (expected E6-Code-2-${packageJson.version}-<arch>.AppImage)`,
     );
   }
 }

@@ -9,6 +9,7 @@ import { app, type BrowserWindow, dialog, shell } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { DOWNLOAD_URL, RELEASES_URL } from "./download-url";
 import { UPDATE_HANDOVER_FILE } from "./update-install-guard";
+import { UPDATES_AVAILABLE } from "./update-policy";
 import { readUpdatePreference, UPDATE_PREFERENCE_FILE } from "./update-preference-store";
 import {
   electronUpdaterCacheDirectory,
@@ -61,6 +62,7 @@ async function createRecoveryUpdater(
 ): Promise<UpdateService | null> {
   const currentVersion = app.getVersion();
   if (
+    !UPDATES_AVAILABLE ||
     !app.isPackaged ||
     isNixStoreInstall() ||
     !supportsInstalledUpdates(process.platform) ||

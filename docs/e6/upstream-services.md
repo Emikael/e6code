@@ -127,10 +127,10 @@ The 19 lines in the app. The table lists each purpose; five more lines are guida
 
 | Purpose | Call site |
 | --- | --- |
-| Update feed of the packaged app (electron-updater reads the `publish` block when the app is built) | `electron-builder.yml:22` to `:25` |
-| Host manager release check, `releases/latest/download/latest*.yml` | `src/main/host-release-service.ts:20`, `:25`, `:30`, `:125` |
+| Update feed of the packaged app. Removed in T6: `publish: null` in `electron-builder.yml:22`, so the package has no `app-update.yml` | `electron-builder.yml:22` |
+| Host manager release check, `releases/latest/download/latest*.yml`. Switched off in T6; the URL stays in the code and is unreachable | `src/main/host-release-service.ts:129` |
 | Download page | `src/main/download-url.ts:2` |
-| Blocklist of provider runtime versions, read from `main` | `src/main/provider-runtime-releases.ts:26` |
+| Blocklist of provider runtime versions. Since T6 read from the bundled `provider-runtime-blocklist.json`, no fetch | `src/main/provider-runtime-releases.ts:10` |
 | Remote desktop runtime assets, a release of the repository | `native-runtime.lock.json:388` |
 | Help and project links | `src/main/ipc/app-handlers.ts:71`, `:82`; `src/main/newer-database-recovery.ts:26` |
 | Feedback issues (the repository and the issue form) | `packages/contracts/src/feedback.ts:5`, `:7` |
@@ -140,7 +140,9 @@ The 19 lines in the app. The table lists each purpose; five more lines are guida
 
 Tooling and CI hold 55 more lines (HostManager downloads in `scripts/host-manager-macos.ts:157`, `:170`, the hosting pool `scripts/hosting/leaseweb-pool.ts:1131` to `:1152`, the Docker image `ghcr.io/nightly-labs/openbot`, the Umbrel files under `docker/umbrel`, and the CI guards `github.repository == 'nightly-labs/openbot'`). `nightly-labs/openbot-laser-flow` is a second repository that CI and `apps/auth-api` check out (`.github/workflows/ci.yml:1435`, `:1531`); decide in the services phase whether E6 needs it.
 
-In a development run the app read `raw.githubusercontent.com/nightly-labs/openbot/main/provider-runtime-blocklist.json` once. It was the only nightly-labs contact in the run.
+Before T6, a development run read `raw.githubusercontent.com/nightly-labs/openbot/main/provider-runtime-blocklist.json` once. It was the only nightly-labs contact in the run.
+
+**Updates are off since T6 (ENG-349).** One constant, `UPDATES_AVAILABLE = false` in `src/main/update-policy.ts`, stops every update check, download and install in packaged and development builds (the app updater, the Linux server release check and the recovery updater). Settings shows that updates are not available yet in this build. Installer files are named `E6-Code-2-<version>-<arch>.<ext>` (and `E6-Code-2-<version>-x86_64.AppImage`, `E6-Code-2-<version>-x64.exe`). Still open: the server install script, the Nix sources, the hosted update service and the release workflow keep `OpenBot-` names and the nightly-labs release URL (T7 and the release phase); the minimum-version check (`RequiredUpdate`) still asks the central API.
 
 ## Telemetry and error reports
 
@@ -179,7 +181,7 @@ The app downloads each provider's command-line tool on demand. Hosts and lines i
 | Copilot | GitHub release assets (6 URLs, github/copilot-cli) | 1951 |
 | Mistral | GitHub release assets (6 URLs, mistralai/mistral-vibe) | 2008 |
 
-Code: `src/main/provider-runtime-manager.ts`, `src/main/provider-runtime-releases.ts:60`, `:83`, `:203`, `:348`. Decision: keep as third-party vendor, with two exceptions that repoint to E6: the remote desktop assets (`:388`) and the blocklist (`provider-runtime-releases.ts:26`). Other tool installers: Bitwarden CLI `src/main/bitwarden-cli-installer.ts:45`, 1Password CLI `src/main/onepassword-cli-installer.ts:48`, yt-dlp `src/main/video-reader.ts:552`, Hermes `src/main/hermes-installer.ts:21`, voice models from huggingface.co (`src/main/voice-model-service.ts:50`, `:82`, `:108`; `packages/contracts/src/speech-models.ts:9`). All keep as third-party vendor.
+Code: `src/main/provider-runtime-manager.ts`, `src/main/provider-runtime-releases.ts:60`, `:83`, `:203`, `:348`. Decision: keep as third-party vendor, with one exception that repoints to E6: the remote desktop assets (`:388`). The blocklist is bundled since T6 and is no longer fetched. Other tool installers: Bitwarden CLI `src/main/bitwarden-cli-installer.ts:45`, 1Password CLI `src/main/onepassword-cli-installer.ts:48`, yt-dlp `src/main/video-reader.ts:552`, Hermes `src/main/hermes-installer.ts:21`, voice models from huggingface.co (`src/main/voice-model-service.ts:50`, `:82`, `:108`; `packages/contracts/src/speech-models.ts:9`). All keep as third-party vendor.
 
 ## Third-party vendors the app calls on purpose — keep
 
@@ -284,4 +286,4 @@ The Settings click has no check that a page opened; the Marketplace click checks
 3. **MCP sign-in relay.** Without an E6 page at `/oauth/mcp-callback` and `/oauth/mcp-client.json`, MCP sign-ins keep using OpenBot's website.
 4. **Marketplace icons.** Opening the marketplace sends the user's address to about 36 vendor hosts.
 5. **Development stack on the LAN.** The Auth API and Signal service listen on all interfaces in development.
-6. **GitHub organization.** Every `nightly-labs/openbot` reference needs the new owner and repository before the first E6 release; the update feed (`electron-builder.yml:22`) decides where installed apps look for updates.
+6. **GitHub organization.** Every `nightly-labs/openbot` reference needs the new owner and repository before the first E6 release; when updates are switched on again, the feed (`publish` in `electron-builder.yml`) decides where installed apps look for updates.

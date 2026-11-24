@@ -3,6 +3,7 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "Обновления доступны в установленных сборках для компьютера.",
+  "error.update.notYet": "Обновления пока недоступны в этой сборке E6 Code 2.",
   "error.update.notReady": "Обновление не готово к установке.",
   "error.update.restartFailed": "OpenBot не смог перезапуститься для установки обновления.",
   "error.update.downloadStalled": "Загрузка обновления перестала отвечать. Повторите попытку.",

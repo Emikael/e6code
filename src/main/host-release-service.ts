@@ -3,6 +3,7 @@ import type { HostReleaseStatus, UpdateStatus } from "@openbot/contracts/ipc";
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
 import { Deferred, Effect, Exit, Schema } from "effect";
 import { parse } from "yaml";
+import { UPDATES_AVAILABLE } from "./update-policy";
 
 class ReleaseCheckFailed extends Schema.TaggedError<ReleaseCheckFailed>()("ReleaseCheckFailed", {}) {}
 
@@ -18,17 +19,17 @@ function releaseTarget(platform: NodeJS.Platform, arch: string): ReleaseTarget |
   if (platform === "linux")
     return {
       feed: arch === "arm64" ? "latest-linux-arm64.yml" : "latest-linux.yml",
-      asset: (version) => `OpenBot-${version}-${arch === "x64" ? "x86_64" : "arm64"}.AppImage`,
+      asset: (version) => `E6-Code-2-${version}-${arch === "x64" ? "x86_64" : "arm64"}.AppImage`,
     };
   if (platform === "darwin")
     return {
       feed: "latest-mac.yml",
-      asset: (version) => `OpenBot-${version}-${arch}.zip`,
+      asset: (version) => `E6-Code-2-${version}-${arch}.zip`,
     };
   if (platform === "win32" && arch === "x64")
     return {
       feed: "latest.yml",
-      asset: (version) => `OpenBot-${version}-x64.exe`,
+      asset: (version) => `E6-Code-2-${version}-x64.exe`,
     };
   return null;
 }
@@ -42,6 +43,7 @@ interface HostReleaseOptions {
   updateStatus: () => Pick<UpdateStatus, "phase" | "managedByHost">;
   installationMode: string | null;
   fetch?: typeof fetch;
+  updatesAvailable?: boolean;
 }
 
 export const readInstallationMode = Effect.fn("HostRelease.readInstallationMode")(function* () {
@@ -64,7 +66,9 @@ export class HostReleaseService {
   constructor(options: HostReleaseOptions) {
     this.#options = options;
     this.#target =
-      options.packaged && isValidSemver(options.currentVersion) ? releaseTarget(options.platform, options.arch) : null;
+      (options.updatesAvailable ?? UPDATES_AVAILABLE) && options.packaged && isValidSemver(options.currentVersion)
+        ? releaseTarget(options.platform, options.arch)
+        : null;
   }
 
   snapshot(): HostReleaseStatus {
@@ -151,6 +155,7 @@ async function fetchLatestRelease(target: ReleaseTarget, request: typeof fetch, 
 }
 
 export function fetchLatestLinuxRelease(arch: string, request: typeof fetch, signal: AbortSignal): Promise<string> {
+  if (!UPDATES_AVAILABLE) return Promise.reject(new Error("Updates are not available yet."));
   const target = releaseTarget("linux", arch);
   if (!target) return Promise.reject(new Error("No release for this machine"));
   return fetchLatestRelease(target, request, signal);

@@ -2,6 +2,7 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.update", {
   "error.update.unsupported": "Updates are available in installed desktop builds.",
+  "error.update.notYet": "Updates are not available yet in this build of E6 Code 2.",
   "error.update.notReady": "An update is not ready to install.",
   "error.update.restartFailed": "OpenBot could not restart to install the update.",
   "error.update.downloadStalled": "The update download stopped responding. Try again.",

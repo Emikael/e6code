@@ -3,6 +3,7 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "Las actualizaciones están disponibles en las versiones de escritorio instaladas.",
+  "error.update.notYet": "Las actualizaciones aún no están disponibles en esta versión de E6 Code 2.",
   "error.update.notReady": "No hay ninguna actualización lista para instalar.",
   "error.update.restartFailed": "OpenBot no pudo reiniciarse para instalar la actualización.",
   "error.update.downloadStalled": "La descarga de la actualización dejó de responder. Inténtalo de nuevo.",

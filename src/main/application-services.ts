@@ -462,6 +462,7 @@ import {
   UPDATE_HANDOVER_FILE,
   UPDATE_INSTALL_RECORD_FILE,
 } from "./update-install-guard";
+import { UPDATES_AVAILABLE } from "./update-policy";
 import { readUpdatePreference, UPDATE_PREFERENCE_FILE, writeUpdatePreference } from "./update-preference-store";
 import { checkRestartReadiness, type RestartReadiness } from "./update-readiness";
 import {
@@ -3980,6 +3981,7 @@ export async function createApplicationServices({
       (process.env.OPENBOT_HOSTED_SERVER === "1" || (serverModeEnvironment !== null && installationMode === "self")) &&
       existsSync(HOSTED_UPDATE_TRIGGER));
   const updatesEnabled =
+    UPDATES_AVAILABLE &&
     !localServerChild &&
     app.isPackaged &&
     !isNixStoreInstall() &&

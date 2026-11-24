@@ -290,10 +290,10 @@ export const NAMED_REFERENCES: readonly NamedReference[] = [
     pattern: /codeSigningCertificate/u,
   },
   {
-    label: "Electron update feed (owner and repository)",
+    label: "Server release feed URL (updates are switched off in this build)",
     decision: "repoint to E6",
-    file: "electron-builder.yml",
-    pattern: /owner: nightly-labs|repo: openbot/u,
+    file: "src/main/host-release-service.ts",
+    pattern: /nightly-labs\/openbot\/releases/u,
   },
 ];
 

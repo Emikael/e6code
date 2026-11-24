@@ -7,7 +7,7 @@ protocols:
     schemes:
       - e6code2
 asar: true
-artifactName: ${productName}-${version}-${arch}.${ext}
+artifactName: E6-Code-2-${version}-${arch}.${ext}
 electronUpdaterCompatibility: ">=2.16"
 electronFuses:
   resetAdHocDarwinSignature: true
@@ -19,10 +19,7 @@ electronFuses:
   onlyLoadAppFromAsar: true
   loadBrowserProcessSpecificV8Snapshot: false
   grantFileProtocolExtraPrivileges: false
-publish:
-  provider: github
-  owner: nightly-labs
-  repo: openbot
+publish: null
 files:
   - out/**/*
   - package.json

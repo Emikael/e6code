@@ -19,6 +19,7 @@ import type { ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
 import { writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
+import { UPDATES_AVAILABLE } from "./update-policy";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature";
 
@@ -64,6 +65,7 @@ export function createDisabledUpdateAdapter(): UpdateAdapter {
 }
 
 export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
+  if (!UPDATES_AVAILABLE) return null;
   try {
     const updaterModule = await import("electron-updater");
     const adapter = updaterModule.autoUpdater ?? updaterModule.default?.autoUpdater ?? updaterModule.default;
@@ -100,6 +102,7 @@ interface UpdateServiceEvents {
 interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
+  updatesAvailable?: boolean;
   autoDownload: boolean;
   beforeInstall: () => Promise<void>;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
@@ -151,7 +154,8 @@ export function isNixStoreInstall(executablePath: string = process.execPath): bo
   return executablePath.startsWith("/nix/store/");
 }
 
-function unsupportedMessage(): string {
+function unsupportedMessage(updatesAvailable: boolean): string {
+  if (!updatesAvailable) return sourceText("error.update.notYet");
   return sourceText(isNixStoreInstall() ? "error.update.managedByNix" : "error.update.unsupported");
 }
 
@@ -212,10 +216,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
   constructor(updater: UpdateAdapter, options: UpdateServiceOptions) {
     super();
-    this.#updater = updater;
+    const updatesAvailable = options.updatesAvailable ?? UPDATES_AVAILABLE;
+    this.#updater = updatesAvailable ? updater : createDisabledUpdateAdapter();
     this.#autoDownload = options.autoDownload;
     this.#options = {
       ...options,
+      enabled: options.enabled && updatesAvailable,
       platform: options.platform ?? process.platform,
       initialCheckDelayMs: options.initialCheckDelayMs ?? 12_000,
       checkIntervalMs: options.checkIntervalMs ?? DEFAULT_CHECK_INTERVAL,
@@ -228,12 +234,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (options.notInstalledVersion)
       logger.warn(`The last update restart did not install OpenBot ${options.notInstalledVersion}.`);
     this.#status = {
-      phase: options.enabled ? "idle" : "unsupported",
+      phase: this.#options.enabled ? "idle" : "unsupported",
       currentVersion: options.currentVersion,
       availableVersion: null,
       progress: null,
       checkedAt: null,
-      message: options.enabled ? null : unsupportedMessage(),
+      message: this.#options.enabled ? null : unsupportedMessage(updatesAvailable),
       errorCode: null,
     };
     this.on("diagnostic", (event) => {
