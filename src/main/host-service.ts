@@ -79,6 +79,7 @@ import {
   type RemoteHostTicketHome,
   type VerifiedRemoteSessionTicket,
 } from "./central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { LiveActivityPushService, LiveActivitySendFailure } from "./live-activity-push";
 import type { PushNotificationStore } from "./push-notification-store";
 import {
@@ -180,6 +181,7 @@ interface HostServiceOptions {
   chat?: TeamChatStore;
   localDevelopmentHost?: boolean;
   passwordOwner?: boolean;
+  centralServicesAvailable?: boolean;
   logDirectory?: string;
   removeLegacyRemoteDesktopCredential?: () => Effect.Effect<void, RemoteWorkflowError>;
   getSignedInUser: () => CentralAuthUser;
@@ -298,6 +300,7 @@ class HostApiRuntime extends Context.Service<
 export class HostService extends EventEmitter<HostEvents> {
   readonly #options: Required<Pick<HostServiceOptions, "localDevelopmentHost">> &
     Omit<HostServiceOptions, "localDevelopmentHost">;
+  readonly #centralServices: boolean;
   readonly #api: TeamApiServer;
   readonly #runtime: ManagedRuntime.ManagedRuntime<HostApiRuntime, never>;
   readonly #operations = new Set<Deferred.Deferred<void>>();
@@ -328,6 +331,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...options,
       localDevelopmentHost: options.localDevelopmentHost ?? false,
     };
+    this.#centralServices = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
     this.#status = initialHostStatus(options.store.getIdentity(), options.unattended ?? false);
     const logDirectory = options.logDirectory;
     this.#remoteScreen = new RemoteScreenGateway({
@@ -740,6 +744,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly applySignedInAccount = Effect.fn("HostService.applySignedInAccount")(
     function* (this: HostService, user: CentralAuthUser | null): Effect.fn.Return<void, RemoteWorkflowError> {
+      if (!this.#centralServices) return;
       const nextAccountId = user?.id ?? null;
       const stillBound = this.#options.store.configured || nextAccountId === null;
       if (this.#boundAccountId === nextAccountId && stillBound) {
@@ -807,6 +812,7 @@ export class HostService extends EventEmitter<HostEvents> {
       input: ConfigureHostInput,
       background = false,
     ): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
+      yield* this.#requireCentralServices();
       const optionalRegisterRemoteHost = this.#options.registerRemoteHost;
       const optionalUpdateRemoteHostLogo = this.#options.updateRemoteHostLogo;
       const account = yield* remoteDecode(() => this.#options.getSignedInUser());
@@ -1006,7 +1012,15 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#options.store.getIdentity()?.serverId === serverId;
   }
 
+  readonly #requireCentralServices = Effect.fn("HostService.requireCentralServices")(function* (
+    this: HostService,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    if (!this.#centralServices)
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.auth.localOnly")) });
+  }).bind(this);
+
   readonly start = Effect.fn("HostService.start")(function* (this: HostService, automatic = false) {
+    yield* this.#requireCentralServices();
     if (this.#startOperation) {
       const joined = yield* Fiber.join(this.#startOperation);
       if (automatic || joined.message !== sourceText("status.host.removed")) return joined;
@@ -1155,6 +1169,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly publishLocalServer = Effect.fn("HostService.publishLocalServer")(
     function* (this: HostService): Effect.fn.Return<void, RemoteWorkflowError> {
+      yield* this.#requireCentralServices();
       const gateway = this.#webrtcGateway;
       const issueTicket = this.#options.issueRemoteHostTicket;
       const identity = this.#options.store.getIdentity();

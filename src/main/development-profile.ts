@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 
 export type DevelopmentProfile = "app" | "test-client";
 
@@ -60,11 +61,17 @@ export function developmentUserDataName(profile: DevelopmentProfile, instanceId:
 }
 
 export function shouldAutoStartHost(input: {
+  centralServicesAvailable?: boolean;
   configured: boolean;
   enabledOnLaunch: boolean;
   remoteRole?: "host" | "client" | null;
 }): boolean {
-  return input.remoteRole !== "client" && input.configured && input.enabledOnLaunch;
+  return (
+    (input.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE) &&
+    input.remoteRole !== "client" &&
+    input.configured &&
+    input.enabledOnLaunch
+  );
 }
 
 export function shouldShowDevelopmentWindow(input: {

@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { INVALID_HOST } from "../src/main/request-host";
 import type { RequestLogEntry } from "../src/main/request-log";
 import {
+  appListenersOffLoopback,
   countClasses,
   crossCheckPeers,
+  forbiddenHosts,
+  type Listener,
   parseListeners,
   parseRequestLog,
   type RunReport,
@@ -775,5 +778,64 @@ describe("a request-log entry with an invalid host", () => {
     const next = reanalyze(sanitizeSavedReport(savedReport(), HOME), text);
     expect(next.requestLog).toMatchObject({ droppedEntries: 3, invalidHosts: 2 });
     expect(serializeReport(next, HOME).toLowerCase()).not.toContain("sentinel");
+  });
+});
+
+describe("forbiddenHosts", () => {
+  it("names every OpenBot service host, the nightly-labs paths and the local Auth API", () => {
+    const hosts = [
+      "api.openbot.run",
+      "signal2.openbot.run",
+      "turn.openbot.run",
+      "hooks.openbot.run",
+      "analytics.openbot.run",
+      "openbot.site",
+      "my-site.openbot.site",
+      "github.com/nightly-labs",
+      "raw.githubusercontent.com/nightly-labs",
+      "127.0.0.1:3100",
+    ];
+    expect(forbiddenHosts(hosts)).toEqual(hosts);
+  });
+
+  it("lets third-party vendors, other loopback ports and look-alike names through", () => {
+    expect(
+      forbiddenHosts([
+        "registry.npmjs.org",
+        "api.github.com",
+        "raw.githubusercontent.com",
+        "127.0.0.1:5173",
+        "notopenbot.run.example.com",
+        "openbot.run.evil.example",
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("appListenersOffLoopback", () => {
+  const listener = (command: string, scope: Listener["scope"]): Listener => ({
+    pid: 1,
+    command,
+    address: scope === "loopback" ? "127.0.0.1" : "*",
+    port: 4000,
+    scope,
+  });
+
+  it("flags the app's own sockets that are not on loopback and ignores the dev services", () => {
+    const found = appListenersOffLoopback([
+      listener("Electron", "loopback"),
+      listener("Electron", "all interfaces"),
+      listener("E6 Code 2 Helper", "other address"),
+      listener("bun", "all interfaces"),
+      listener("node", "all interfaces"),
+    ]);
+    expect(found.map((item) => [item.command, item.scope])).toEqual([
+      ["Electron", "all interfaces"],
+      ["E6 Code 2 Helper", "other address"],
+    ]);
+  });
+
+  it("is empty when every app socket is on loopback", () => {
+    expect(appListenersOffLoopback([listener("Electron", "loopback"), listener("E6 Code 2", "loopback")])).toEqual([]);
   });
 });

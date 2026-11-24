@@ -201,6 +201,7 @@ import {
   createCacheExpiryCompactionPreferenceStore,
 } from "./cache-expiry-compaction-preference-store";
 import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
@@ -1167,7 +1168,7 @@ export async function createApplicationServices({
   let profileRefreshing = false;
   let profileRefreshAgain = false;
   const refreshAccountProfile = async () => {
-    if (!profileRefreshActive) return;
+    if (!(CENTRAL_SERVICES_AVAILABLE && profileRefreshActive)) return;
     if (profileRefreshing) {
       profileRefreshAgain = true;
       return;
@@ -1189,6 +1190,7 @@ export async function createApplicationServices({
   };
   const startProfileTimer = () => {
     stopProfileTimer();
+    if (!CENTRAL_SERVICES_AVAILABLE) return;
     profileTimer = setInterval(() => void refreshAccountProfile(), REMOTE_ACCOUNT_CHECK_INTERVAL_MS);
     profileTimer.unref();
   };
@@ -1752,7 +1754,7 @@ export async function createApplicationServices({
     app: githubAppConfig(),
     store: new GitHubConnectorStore(join(app.getPath("userData"), GITHUB_CONNECTOR_FILE), secretCipher),
     toolDirectory: join(app.getPath("userData"), "provider-state", "github"),
-    apiUrl: centralAuthApiUrl(),
+    apiUrl: CENTRAL_SERVICES_AVAILABLE ? centralAuthApiUrl() : null,
     openExternal: openLink,
   });
   await runCauseEffect(githubConnector.load());
@@ -3403,7 +3405,7 @@ export async function createApplicationServices({
     },
     verifyRemoteSessionTicket: (ticket) => centralAuth.verifyRemoteSessionTicket(ticket).pipe(toRemoteWorkflowError),
     endRemoteSession: (sessionId) => centralAuth.endRemoteSession(sessionId).pipe(toRemoteWorkflowError),
-    remoteControlPlaneUrl: centralAuth.resolveApiUrl("/"),
+    ...(CENTRAL_SERVICES_AVAILABLE ? { remoteControlPlaneUrl: centralAuth.resolveApiUrl("/") } : {}),
     createRemoteInvite: (hostId, input) => centralAuth.createRemoteInvite(hostId, input).pipe(toRemoteWorkflowError),
     listRemoteInvites: (hostId) => centralAuth.listRemoteInvites(hostId).pipe(toRemoteWorkflowError),
     revokeRemoteInvite: (inviteId) => centralAuth.revokeRemoteInvite(inviteId).pipe(toRemoteWorkflowError),
@@ -3502,7 +3504,8 @@ export async function createApplicationServices({
     throw new Error(`Unsupported analytics platform: ${analyticsPlatform}`);
   }
   performance.mark("openbot:services.remote-desktop");
-  const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
+  const analyticsEnabled =
+    CENTRAL_SERVICES_AVAILABLE && ((app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null);
   const analyticsInstallId = analyticsEnabled
     ? await Effect.runPromise(
         readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),
@@ -3544,7 +3547,7 @@ export async function createApplicationServices({
     ...(failureReports ? { reports: failureReports } : {}),
     enabled: analyticsEnabled,
     ...(analyticsCaptureUrl ? { apiUrl: analyticsCaptureUrl } : {}),
-    trackingEnabled: analyticsPreference.enabled,
+    trackingEnabled: CENTRAL_SERVICES_AVAILABLE && analyticsPreference.enabled,
     installId: analyticsInstallId,
     appVersion: app.getVersion(),
     platform: analyticsPlatform,
@@ -3712,7 +3715,7 @@ export async function createApplicationServices({
         removeMember: (hostId, membershipId) => centralAuth.removeRemoteMember(hostId, membershipId),
         removeOwnedHost: (hostId) => centralAuth.removeOwnedRemoteHost(hostId),
         getPrincipalId: () => centralAuth.getSignedInUser().id,
-        controlPlaneUrl: centralAuth.resolveApiUrl("/"),
+        controlPlaneUrl: CENTRAL_SERVICES_AVAILABLE ? centralAuth.resolveApiUrl("/") : "",
         downloadHostLogo: (hostId, version) => centralAuth.downloadRemoteHostLogo(hostId, version),
         transferDirectory: join(app.getPath("userData"), "remote-transfers"),
         connectTrace,
@@ -3769,7 +3772,7 @@ export async function createApplicationServices({
                 Effect.catch((error) => (isHostNotOnAccount(error.cause) ? Effect.void : Effect.fail(error))),
                 toRemoteWorkflowError,
               ),
-            apiOrigin: new URL(centralAuth.resolveApiUrl("/")).origin,
+            apiOrigin: CENTRAL_SERVICES_AVAILABLE ? new URL(centralAuth.resolveApiUrl("/")).origin : "",
             requestAuthorized: (path, init) =>
               centralAuth.requestAuthorized(path, init, (value) => value).pipe(toRemoteWorkflowError),
             downloadAuthorized: (path) => centralAuth.downloadAuthorized(path).pipe(toRemoteWorkflowError),
@@ -4143,7 +4146,7 @@ export async function createApplicationServices({
   });
   teardown.push(TEARDOWN_ORDER.idleRestart, "the restart when idle", () => idleRestart.dispose());
   const requiredUpdate =
-    app.isPackaged && !localServerChild
+    CENTRAL_SERVICES_AVAILABLE && app.isPackaged && !localServerChild
       ? new RequiredUpdate({
           surface: hostedServer || serverModeEnvironment ? "host" : "desktop",
           currentVersion,
@@ -4248,7 +4251,9 @@ export async function createApplicationServices({
     serverStartRetry.start();
     const setupPagePort = serverModeEnvironment?.setupPagePort ?? null;
     let setupPage: ServerSetupPage | null = null;
-    if (setupPagePort !== null && installationMode !== "container") {
+    if (setupPagePort !== null && !CENTRAL_SERVICES_AVAILABLE) {
+      logger.warn("The server setup page is not available in this build. It did not start.");
+    } else if (setupPagePort !== null && installationMode !== "container") {
       logger.warn("OPENBOT_SETUP_PAGE_PORT works only in the OpenBot container. The setup page did not start.");
     } else if (setupPagePort !== null) {
       const page = new ServerSetupPage({

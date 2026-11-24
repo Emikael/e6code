@@ -10,6 +10,7 @@ export const messages = {
     "Bu ağdaki bir güvenlik duvarı veya proxy, OpenBot'un {host} adresine ulaşmasını engelledi. Ağ yöneticinizden {host} adresine izin vermesini isteyin, ardından tekrar deneyin.",
   "error.auth.signInFirst": "Önce OpenBot'ta oturum açın.",
   "error.auth.signInRequired": "Oturum açılması gerekiyor.",
+  "error.auth.localOnly": "Hesaplar ve çevrimiçi hizmetler, E6 Code 2'nin bu sürümünde kullanılamıyor.",
   "error.auth.chatColorUnavailable": "Hesap hizmeti henüz sohbet renklerini desteklemiyor. Daha sonra yeniden deneyin.",
   "error.auth.accountChangedDuringRegister": "Bu sunucu kaydedilirken oturum açmış olan hesap değişti.",
   "error.auth.hostCredentialUnavailable":

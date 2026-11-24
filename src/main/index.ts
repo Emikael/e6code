@@ -51,6 +51,7 @@ import {
   createApplicationServices,
 } from "./application-services";
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
 import { guardConsoleOutput } from "./console-output";
 import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
@@ -264,6 +265,7 @@ try {
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
 const developmentRemoteRole =
+  CENTRAL_SERVICES_AVAILABLE &&
   !app.isPackaged &&
   (process.env.OPENBOT_DEV_REMOTE_ROLE === "host" || process.env.OPENBOT_DEV_REMOTE_ROLE === "client")
     ? process.env.OPENBOT_DEV_REMOTE_ROLE
@@ -275,6 +277,10 @@ const hostedServer = takeHostedServerEnvironment(process.env, app.isPackaged, pr
 if (hostedServer) setDiskRestoreProbe(hostedDiskRestoreProbe());
 const hostingDeveloperKey = takeHostingDeveloperKey(process.env, app.isPackaged);
 const serverMode = takeServerModeEnvironment(process.env, app.isPackaged, process.platform);
+if (!CENTRAL_SERVICES_AVAILABLE && (hostedServer || serverMode)) {
+  logger.error("Hosted and server modes are not available in this build of E6 Code 2.");
+  process.exit(1);
+}
 const localServerChildEnvironment = takeLocalServerChildEnvironment(process.env, commandLineUserDataDirectory);
 const localServerChild = serverMode || hostedServer ? null : localServerChildEnvironment;
 const forcedStartFailure = takeForcedStartFailure(process.env, app.isPackaged);
@@ -295,7 +301,10 @@ const inviteLinkOptions = {
 const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
-const analyticsCaptureUrl = !app.isPackaged ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
+const analyticsCaptureUrl =
+  CENTRAL_SERVICES_AVAILABLE && !app.isPackaged
+    ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL)
+    : null;
 app.commandLine.appendSwitch("disable-features", "FedCm");
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
@@ -1652,7 +1661,9 @@ if (!hasSingleInstanceLock) {
         built.centralAuthInitialization.pipe(
           Effect.flatMap(() =>
             Effect.sync(() => {
-              if (built.centralAuth.getState().status === "signed_in") remoteServers.connectActiveServer();
+              if (CENTRAL_SERVICES_AVAILABLE && built.centralAuth.getState().status === "signed_in") {
+                remoteServers.connectActiveServer();
+              }
             }),
           ),
           Effect.catch(() => Effect.void),
@@ -1672,10 +1683,12 @@ if (!hasSingleInstanceLock) {
         app.quit();
       });
       registerIpcHandlers(built);
-      const renewHostSignal = () =>
+      const renewHostSignal = () => {
+        if (!CENTRAL_SERVICES_AVAILABLE) return;
         void runCauseEffect(built.teamWebRtcBridge.renewHostSignal()).catch((error) =>
           logger.warn("Unable to renew the host Signal connection after sleep:", toLogValue(error)),
         );
+      };
       if (localServerChild) {
         const childRoutineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
@@ -1689,6 +1702,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       const publishOnLaunch = () => {
+        if (!CENTRAL_SERVICES_AVAILABLE) return;
         const teamIdentity = teamStore.getIdentity();
         if (built.serverMode) {
           const serverModeControl = built.serverMode;
@@ -1846,7 +1860,13 @@ if (!hasSingleInstanceLock) {
         return remoteAccountGate
           .withPermit(
             Effect.gen(function* () {
-              if (generation !== centralAuthGeneration || built.centralAuth.getState().status !== "signed_in") return;
+              if (
+                !CENTRAL_SERVICES_AVAILABLE ||
+                generation !== centralAuthGeneration ||
+                built.centralAuth.getState().status !== "signed_in"
+              ) {
+                return;
+              }
               yield* remoteServers.syncRemoteHosts();
             }),
           )
@@ -1876,7 +1896,9 @@ if (!hasSingleInstanceLock) {
         stopDirectoryWatch();
         stopDirectoryWatch = watchRemoteHostDirectory({
           isActive: () =>
-            isAppWindow(BrowserWindow.getFocusedWindow()) && built.centralAuth.getState().status === "signed_in",
+            CENTRAL_SERVICES_AVAILABLE &&
+            isAppWindow(BrowserWindow.getFocusedWindow()) &&
+            built.centralAuth.getState().status === "signed_in",
           refresh: () => directoryRefresh.refresh(),
         });
       };

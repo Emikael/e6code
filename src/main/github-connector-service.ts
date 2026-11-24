@@ -64,7 +64,7 @@ export interface GitHubConnectorServiceOptions {
   app: GitHubAppConfig | null;
   store: GitHubConnectorStore;
   toolDirectory: string;
-  apiUrl: string;
+  apiUrl: string | null;
   openExternal: (url: string) => Promise<void>;
   fetch?: GitHubFetch;
   now?: () => number;

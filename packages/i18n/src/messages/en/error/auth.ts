@@ -8,6 +8,7 @@ export const messages = defineMessages("error.auth", {
     "A firewall or proxy on this network blocked OpenBot from reaching {host}. Ask your network administrator to allow {host}, then try again.",
   "error.auth.signInFirst": "Sign in to OpenBot first.",
   "error.auth.signInRequired": "Sign in is required.",
+  "error.auth.localOnly": "Accounts and online services are not available in this build of E6 Code 2.",
   "error.auth.chatColorUnavailable": "The account service does not support chat colors yet. Try again later.",
   "error.auth.accountChangedDuringRegister": "The signed-in account changed while this server was being registered.",
   "error.auth.hostCredentialUnavailable": "The remote host credential is unavailable. Register the host again.",

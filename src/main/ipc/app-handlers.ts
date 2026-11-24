@@ -27,6 +27,7 @@ import type { AppBehaviorService } from "../app-behavior-service";
 import type { AppearanceService } from "../appearance-service";
 import type { ApprovalAutomation } from "../approval-automation-store";
 import type { BusyMessageModePreferenceStore } from "../busy-message-mode-preference-store";
+import { CENTRAL_SERVICES_AVAILABLE } from "../central-services-policy";
 import type { ExternalLinkOpener, ExternalLinkPreferenceStore } from "../external-link-opener";
 import { feedbackFacts } from "../feedback";
 import { showOpenDialogGuarded } from "../guarded-dialog";
@@ -204,6 +205,7 @@ export function appIpcHandlers({
           ...(hourCycle ? { hourCycle } : {}),
           ...(aboveAppsSupport ? { aboveAppsSupport } : {}),
           ...(dynamicIslandAvailable ? {} : { dynamicIslandUnavailable: true }),
+          ...(CENTRAL_SERVICES_AVAILABLE ? {} : { centralServicesUnavailable: true }),
         };
       }),
       getSetupState: handler(() => runCauseEffect(readSetupState(setupFile))),

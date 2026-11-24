@@ -3,6 +3,7 @@ import { LOCAL_SERVER_ID, type TestCompanySignInInput } from "@openbot/contracts
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CentralAuthManager } from "../central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "../central-services-policy";
 import type { HostService } from "../host-service";
 import { createHostedMobileConnect, createHostedMobileConnectLink } from "../mobile-connect-host";
 import { parseChatColor, parseEmailCodeVerification, parseProfileName } from "./app-inputs";
@@ -44,10 +45,16 @@ export function accountIpcHandlers({
       updateChatColor: payloadHandler(parseChatColor, (chatColor) =>
         runCauseEffect(centralAuth.updateChatColor(chatColor)),
       ),
-      createMobileConnect: handler(() => runCauseEffect(createHostedMobileConnect({ centralAuth, host }))),
+      createMobileConnect: handler(() => {
+        requireCentralServices();
+        return runCauseEffect(createHostedMobileConnect({ centralAuth, host }));
+      }),
       cancelMobileConnect: handler(() => runCauseEffect(centralAuth.cancelMobileConnect(host.getMobileConnectHost()))),
       getMobileConnectLink: handler(() => centralAuth.getMobileConnectLink(host.getMobileConnectHost())),
-      createMobileConnectLink: handler(() => runCauseEffect(createHostedMobileConnectLink({ centralAuth, host }))),
+      createMobileConnectLink: handler(() => {
+        requireCentralServices();
+        return runCauseEffect(createHostedMobileConnectLink({ centralAuth, host }));
+      }),
       revokeMobileConnectLink: handler(() =>
         runCauseEffect(centralAuth.revokeMobileConnectLink(host.getMobileConnectHost())),
       ),
@@ -93,6 +100,10 @@ export function accountIpcHandlers({
       ),
     },
   };
+}
+
+function requireCentralServices(): void {
+  if (!CENTRAL_SERVICES_AVAILABLE) throw new Error(sourceText("error.auth.localOnly"));
 }
 
 const COMPANY_SIGN_IN_FIELD = 1_024;

@@ -15,6 +15,7 @@ import type { AgentFeedback, FeedbackSendResult, FeedbackWithdrawResult } from "
 import { type ToolOperationFailed, toToolOperationFailed } from "../backend/agent/tool-operation";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import { authApiErrorCode, authApiRateLimit } from "./central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 
 const logger = createOpenBotLogger("feedback");
 
@@ -55,10 +56,11 @@ function similarIssues(value: unknown): SimilarFeedbackIssue[] {
 }
 
 export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
+  const online = () => CENTRAL_SERVICES_AVAILABLE && auth.getState().status === "signed_in";
   return {
-    signedIn: () => auth.getState().status === "signed_in",
+    signedIn: online,
     similar: (title) =>
-      auth.getState().status !== "signed_in"
+      !online()
         ? Effect.succeed([])
         : auth
             .requestAuthorized(
@@ -76,7 +78,7 @@ export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
             ),
     send: (feedback) =>
       Effect.suspend((): Effect.Effect<FeedbackSendResult, ToolOperationFailed> => {
-        if (auth.getState().status !== "signed_in") return Effect.succeed({ status: "signedOut" } as const);
+        if (!online()) return Effect.succeed({ status: "signedOut" } as const);
         return auth
           .requestAuthorized(
             "/v1/feedback",
@@ -110,7 +112,7 @@ export function feedbackSender(auth: FeedbackAuth): AgentFeedback {
       }),
     withdraw: (number) =>
       Effect.suspend((): Effect.Effect<FeedbackWithdrawResult, ToolOperationFailed> => {
-        if (auth.getState().status !== "signed_in") return Effect.succeed({ status: "signedOut" } as const);
+        if (!online()) return Effect.succeed({ status: "signedOut" } as const);
         return auth
           .requestAuthorized(
             "/v1/feedback/withdraw",

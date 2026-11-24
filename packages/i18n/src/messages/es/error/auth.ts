@@ -9,6 +9,7 @@ export const messages = {
     "Un cortafuegos o proxy de esta red impidió que OpenBot accediera a {host}. Pide al administrador de la red que permita {host} e inténtalo de nuevo.",
   "error.auth.signInFirst": "Primero inicia sesión en OpenBot.",
   "error.auth.signInRequired": "Es necesario iniciar sesión.",
+  "error.auth.localOnly": "Las cuentas y los servicios en línea no están disponibles en esta versión de E6 Code 2.",
   "error.auth.chatColorUnavailable":
     "El servicio de cuentas todavía no admite colores de chat. Inténtalo de nuevo más tarde.",
   "error.auth.accountChangedDuringRegister":

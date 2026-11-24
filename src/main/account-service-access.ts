@@ -2,7 +2,9 @@ import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { app, net } from "electron";
 import { CentralAuthManager, readCentralAuthApiUrl, readMobileConnectApiUrl } from "./central-auth-manager";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import type { CompanySignInBrowser } from "./company-sign-in-browser";
+import { LocalAccountManager } from "./local-account-manager";
 import {
   createSecretStorage,
   SECRET_STORAGE_KEY_FILE,
@@ -53,6 +55,7 @@ export function createCentralAuthManager(options: {
   companySignInBrowser?: CompanySignInBrowser;
   confirmSessionAtStart: boolean;
 }): CentralAuthManager {
+  if (!CENTRAL_SERVICES_AVAILABLE) return new LocalAccountManager();
   const apiUrl = centralAuthApiUrl();
   return new CentralAuthManager({
     apiUrl,

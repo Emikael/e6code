@@ -235,6 +235,17 @@ export interface Listener {
   scope: "all interfaces" | "loopback" | "other address";
 }
 
+const FORBIDDEN_HOST = /(?:^|\.)openbot\.(?:run|site)$|nightly-labs|^127\.0\.0\.1:3100$/u;
+const APP_COMMAND = /^(?:electron|e6 code 2)/iu;
+
+export function forbiddenHosts(hosts: readonly string[]): string[] {
+  return hosts.filter((host) => FORBIDDEN_HOST.test(host));
+}
+
+export function appListenersOffLoopback(listeners: readonly Listener[]): Listener[] {
+  return listeners.filter((item) => APP_COMMAND.test(item.command) && item.scope !== "loopback");
+}
+
 export function parseListeners(lsofOutput: string): Listener[] {
   const found: Listener[] = [];
   let pid = 0;

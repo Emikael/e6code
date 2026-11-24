@@ -27,8 +27,10 @@ import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-i
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import {
+  appListenersOffLoopback,
   countClasses,
   crossCheckPeers,
+  forbiddenHosts,
   parseListeners,
   parseRequestLog,
   type RunReport,
@@ -89,9 +91,20 @@ function count(values: readonly string[]): Record<string, number> {
   return counts;
 }
 
+const SCREEN_PROBE = `JSON.stringify({
+  buttons: [...document.querySelectorAll("button")].slice(0, 40).map((item) => item.getAttribute("aria-label") || item.textContent.trim().slice(0, 30)),
+  dialogs: document.querySelectorAll('[role="dialog"], [aria-modal="true"]').length,
+  text: document.body.innerText.replace(/\\s+/g, " ").slice(0, 160),
+})`;
+
 async function clickByName(page: Page, name: string): Promise<string> {
   const button = page.getByRole("button", { name, exact: true }).first();
-  await button.click({ timeout: UI_TIMEOUT_MS });
+  try {
+    await button.click({ timeout: UI_TIMEOUT_MS });
+  } catch (error) {
+    const screen = await bridge(page, SCREEN_PROBE);
+    throw new Error(`${errorText(error)} On screen: ${screen.ok ? String(screen.value) : screen.text}`);
+  }
   return `Clicked the "${name}" button.`;
 }
 
@@ -376,6 +389,14 @@ async function main(): Promise<void> {
         true,
         `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces.`,
       );
+      const offLoopback = appListenersOffLoopback(listeners);
+      step(
+        "app-listeners",
+        offLoopback.length === 0,
+        offLoopback.length === 0
+          ? "Every listening socket of the app itself is on loopback. Sockets of the dev services are listed in the report."
+          : `The app listens off loopback: ${offLoopback.map((item) => `${item.command} ${item.address}:${item.port}`).join(", ")}.`,
+      );
     } finally {
       await session.close();
     }
@@ -402,6 +423,14 @@ async function main(): Promise<void> {
         report.lsof.forkProcesses > 0 && report.lsof.emptySamples === 0 && report.lsof.failedSamples === 0,
         `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.electronGaps.length} Electron peers without a log entry.`,
       );
+      const forbidden = forbiddenHosts(report.requestLog.hosts.map((entry) => entry.host));
+      step(
+        "no-central-contact",
+        forbidden.length === 0 && sink.requests.length === 0,
+        forbidden.length === 0 && sink.requests.length === 0
+          ? "No request to an OpenBot service, a nightly-labs path, the local Auth API or the analytics sink."
+          : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
+      );
       const required = [
         "start",
         "instance",
@@ -413,6 +442,8 @@ async function main(): Promise<void> {
         "stop",
         "request-log",
         "lsof",
+        "app-listeners",
+        "no-central-contact",
       ];
       report.passed =
         report.collectError === null &&

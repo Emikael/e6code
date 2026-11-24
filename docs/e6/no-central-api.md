@@ -1,9 +1,18 @@
 # ADR (draft): running E6 Code 2 without a central API
 
-Status: draft for the maintainer. Task: ENG-351 (T7), stage A (investigation only, no product code).
+Status: Accepted provisionally by the Manager on 2026-11-24, under the maintainer's Phase 1 authorization; the maintainer can override. Task: ENG-351 (T7).
 Decisions behind it: REL-1 (release 1 has no accounts, server joining, invitations or remote access), SVC-1 (no request to OpenBot services, loopback listeners only).
 
 How to read the evidence: every `file:line` is relative to the repository root, at `e6-next` = `c468c58f`. Lines marked ✔ I read myself. The rest come from a static read by a helper and were not re-checked one by one; the Stage 1 spike (below) re-checks them before code. Nothing was run.
+
+## Decisions
+
+- Option A (section 3): one compile-time capability `CENTRAL_SERVICES_AVAILABLE = false` and an in-process `LocalAccountManager`.
+- All 8 product questions (section 6) take the recommended default.
+- Ownership: analytics UI, consent, links and the MCP OAuth relay (including its saved and bundled app registrations and metadata fallbacks, `src/backend/mcp-oauth-provider.ts:64-70,1183`) go to T8, loopback OAuth stays. Chat-bridge connectors (Slack, Discord, Telegram, WhatsApp) and the hosted-sites UI go to T14. Billing, credits and referral removal go to T9; stage 2 only hides their tabs. T7 stage 1 still guarantees that the Signal ingress and the analytics transport never send a request, because SVC-1 is T7's done-when.
+- The local profile is a presentation and local-settings identity only. Central credentials, URL resolution, authorized and unauthorized requests and downloads all fail closed, and central-only services reject on their own, whatever the UI shows.
+- The local host is provisioned separately and starts with `startLoopbackOnly`; `passwordOwner` is not a startup policy. No real account is activated, so the local data stays claimable by a later release.
+- With the policy off, the hosted and server modes are refused at startup and the dev-remote role is ignored.
 
 ## 1. Context
 
@@ -19,7 +28,7 @@ The default API URL is `https://api.openbot.run` when packaged and `http://127.0
 | Every focused-window interval | `GET /v1/me` (profile refresh) | `application-services.ts:1171-1205` |
 | 15 s after start, then every 6 h (packaged, not a child server) | `GET /v1/app/minimum-version` (`RequiredUpdate`, not behind `UPDATES_AVAILABLE`) | `src/main/required-update.ts:9-10,49`, built at `application-services.ts:4145-4155` ✔, started at `src/main/index.ts:1669` |
 | Signed in | `GET /v2/remote/hosts/` (remote directory sync), `connectActiveServer()` | `src/main/remote-server-manager.ts:2630-2665`, `index.ts:1652-1656` |
-| Signed in, shell mount | hosted-server list, credits summary, owner-transfer list | `src/renderer/src/features/servers/servers-context.tsx:248,276`, `window-page-context.tsx:49`, `WorkspaceOverlays.tsx:131-162` |
+| Shell mount, before the auth check | hosted-server list (runs on mount; a signed-out call fails locally with no request), then credits summary and owner-transfer list when signed in | `src/renderer/src/features/servers/servers-context.tsx:248,276`, `window-page-context.tsx:49`, `WorkspaceOverlays.tsx:131-162` |
 | Only when a holder exists | Signal route tickets (Slack, Discord, Telegram, webhook, GitHub) and the Signal socket | `src/main/signal-ingress.ts:82-106,437-453`, `central-auth-manager.ts:739-935` |
 | Only when the host is enabled | host register, ticket, WebRTC gateway (auto-start on launch, or by mobile connect) | `index.ts:1692-1712`, `src/main/host-service.ts:1026-1130`, `mobile-connect-host.ts:63-70` |
 | Never as a literal | `signal*`, `turn*`: the URLs arrive inside `/v2/remote/hosts/:id/ticket` and Signal messages. `hooks.openbot.run` appears only in preview mock data (`src/renderer/src/preview/mock-workflows.ts:41`) | — |
@@ -41,15 +50,15 @@ Not in the T7 host list, but also an OpenBot-owned contact: `analytics.openbot.r
 | TeamStore | The host record is keyed by owner account id. A host without an owner account is supported (hosts that predate accounts, and child servers); a later sign-in claims it | `src/main/team-store.ts:229-230,289-291,305-321,396` ✔ |
 | HostService | A `passwordOwner` mode already skips the account checks and the central registration. It is on only for child servers (`localServerChild !== null`) | `application-services.ts:3422` ✔, `host-service.ts:870-883,1663,2017` |
 | Team API auth for local clients | A local token checked by the store (`store.authenticate(token)`), not a central ticket. Central tickets matter only for remote hosts | `src/main/team-api-server.ts:666,719,845` ✔ |
-| Database | `owner_id` and `member_id` columns hold local team member ids, not account ids. No migration reads an account | `src/backend/migrations/0008-baseline.ts:216,249` |
+| Database | `member_id` and `sender_member_id` columns hold local team member ids, not account ids; `owner_id` at `0008-baseline.ts:216` is a polymorphic attachment owner, not a team-member foreign key. No migration reads an account | `src/backend/migrations/0008-baseline.ts:216,249` |
 | Agent ownership, migrations | No account id found in agent or thread tables (the `account_id` hits are provider accounts for model providers) | `src/backend/agent/provider-accounts.ts` and others |
-| Analytics | The analytics preference is stored on the account | `application-services.ts:3685-3695` |
+| Analytics | The analytics answer follows the account (`accountAnswer`, `followAccount`, and it is sent to the account) | `src/main/analytics-preference-service.ts:45-47,80-95`; the transport gate is `application-services.ts:3505-3511` |
 
 So the local data does not depend on central accounts. The dependence is in the renderer's `account` prop and in `HostService` / `TeamStore`.
 
 ### 1.4 What the app listens on
 
-The app's own servers (Team API, automation, remote viewer proxy, loopback callback, routine feed, MCP bridges) all bind `127.0.0.1` through `listenLoopback` (`src/main/listen-loopback.ts:19` ✔, `team-api-server.ts:642`, `automation-server.ts:148`, `remote-viewer-proxy.ts:140`). Server mode uses a unix socket (`src/main/server-mode.ts:125`). One exception: the server setup page binds `0.0.0.0`, only in the OpenBot container install mode with `OPENBOT_SETUP_PAGE_PORT` (`application-services.ts:4256` ✔). The dev services bind `0.0.0.0`: `scripts/dev-services.ts:587,598` (✔ read) and `remote/api/src/config.ts:139` (✔ default).
+The app's own servers (Team API, automation, remote viewer proxy, loopback callback, routine feed, MCP bridges) all bind `127.0.0.1` through `listenLoopback`. The Team API is loopback-only in effect only once the remote entry points of its store are off: it also accepts in-memory remote sessions, and HTTP redeems tickets, invitations and passwords (`src/main/team-api-server.ts:1051-1120`, `src/main/team-store.ts:971,1283`). Stage 1b removes them from the local-only wiring (`src/main/listen-loopback.ts:19` ✔, `team-api-server.ts:642`, `automation-server.ts:148`, `remote-viewer-proxy.ts:140`). Server mode uses a unix socket (`src/main/server-mode.ts:125`). One exception: the server setup page binds `0.0.0.0`, only in the OpenBot container install mode with `OPENBOT_SETUP_PAGE_PORT` (`application-services.ts:4256` ✔). The dev services bind `0.0.0.0`: `scripts/dev-services.ts:587,598` (✔ read) and `remote/api/src/config.ts:139` (✔ default).
 
 ## 2. Feature map
 

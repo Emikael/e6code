@@ -40,6 +40,7 @@ import {
   TelegramCallError,
   type TelegramGateway,
 } from "../backend/messaging/messaging-types";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import type { IngressQueueKey } from "./ingress-queue-key";
 import { type RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 import { downloadTelegramFile, signalHttpOrigin, uploadTelegramFile } from "./telegram-files";
@@ -74,6 +75,7 @@ const TELEGRAM_READY_TIMEOUT_MS = 10_000;
 const TELEGRAM_CALL_TIMEOUT_MS = 20_000;
 
 export interface SignalIngressOptions {
+  centralServicesAvailable?: boolean;
   hostId(): string | null;
   signedIn(): boolean;
   issueTicket(hostId: string): Effect.Effect<{ ticket: string; signalUrl: string }, RemoteWorkflowError>;
@@ -202,10 +204,17 @@ export class SignalIngress implements MessagingIngress {
 
   readonly #loadQueueKey: Effect.Effect<IngressQueueKey | null>;
 
+  readonly #available: boolean;
+
   constructor(options: SignalIngressOptions) {
     this.#options = options;
+    this.#available = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
     this.#loadQueueKey = Effect.runSync(Effect.cached(options.queueKey?.() ?? Effect.succeed(null)));
     this.#runtime = ManagedRuntime.make(SignalIngressAccount.layer(options));
+  }
+
+  #start(): void {
+    if (this.#available) this.#run(this.#open());
   }
 
   queueReady(): boolean {
@@ -215,7 +224,7 @@ export class SignalIngress implements MessagingIngress {
   acquire(platform: MessagingPlatform): () => void {
     const before = this.#holders.get(platform) ?? 0;
     this.#holders.set(platform, before + 1);
-    if (this.#held() === 1 && this.#webhookHolders === 0 && this.#githubHolders === 0) this.#run(this.#open());
+    if (this.#held() === 1 && this.#webhookHolders === 0 && this.#githubHolders === 0) this.#start();
     else if (before === 0) this.reconnect();
     let released = false;
     return () => {
@@ -228,7 +237,7 @@ export class SignalIngress implements MessagingIngress {
 
   acquireWebhooks(): () => void {
     this.#webhookHolders += 1;
-    if (this.#held() === 0 && this.#webhookHolders === 1 && this.#githubHolders === 0) this.#run(this.#open());
+    if (this.#held() === 0 && this.#webhookHolders === 1 && this.#githubHolders === 0) this.#start();
     else if (this.#webhookHolders === 1) this.reconnect();
     let released = false;
     return () => {
@@ -241,7 +250,7 @@ export class SignalIngress implements MessagingIngress {
 
   acquireGitHub(): () => void {
     this.#githubHolders += 1;
-    if (this.#held() === 0 && this.#webhookHolders === 0 && this.#githubHolders === 1) this.#run(this.#open());
+    if (this.#held() === 0 && this.#webhookHolders === 0 && this.#githubHolders === 1) this.#start();
     else if (this.#githubHolders === 1) this.reconnect();
     let released = false;
     return () => {
@@ -317,7 +326,7 @@ export class SignalIngress implements MessagingIngress {
   reconnect(): void {
     if (this.#unheld()) return;
     this.#close();
-    this.#run(this.#open());
+    this.#start();
   }
 
   readonly discord = Effect.fn("SignalIngress.discord")(function* <A>(
@@ -745,7 +754,7 @@ export class SignalIngress implements MessagingIngress {
     this.#backoffMs = Math.min(this.#backoffMs * 2, BACKOFF_LIMIT_MS);
     this.#retry = setTimeout(() => {
       this.#retry = null;
-      this.#run(this.#open());
+      this.#start();
     }, delay);
   }
 

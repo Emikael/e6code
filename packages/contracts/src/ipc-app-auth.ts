@@ -21,6 +21,7 @@ export interface AppInfo {
   hourCycle?: HourCycle;
   aboveAppsSupport?: AboveAppsSupport;
   dynamicIslandUnavailable?: boolean;
+  centralServicesUnavailable?: boolean;
 }
 
 export const UPDATE_PHASES = [

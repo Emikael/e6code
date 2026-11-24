@@ -9,6 +9,8 @@ export const messages = {
     "Un pare-feu ou un proxy de ce réseau a empêché OpenBot de joindre {host}. Demandez à votre administrateur réseau d’autoriser {host}, puis réessayez.",
   "error.auth.signInFirst": "Connectez-vous d’abord à OpenBot.",
   "error.auth.signInRequired": "Une connexion est requise.",
+  "error.auth.localOnly":
+    "Les comptes et les services en ligne ne sont pas disponibles dans cette version de E6 Code 2.",
   "error.auth.chatColorUnavailable":
     "Le service de compte ne prend pas encore en charge les couleurs de discussion. Réessayez plus tard.",
   "error.auth.accountChangedDuringRegister": "Le compte connecté a changé pendant l’enregistrement de ce serveur.",

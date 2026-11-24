@@ -125,6 +125,7 @@ import {
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { Deferred, Effect, Exit, Layer, Result, Scope, Semaphore } from "effect";
 import type { CentralAuthOperationError } from "./central-auth-effects";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { ComputerActivityReport } from "./computer-activity-report";
 import { contentDispositionFileName } from "./content-disposition";
 import type { HostedServerDesktopService } from "./hosted-server-service";
@@ -233,6 +234,7 @@ interface CentralAccountSession {
 }
 
 interface RemoteServerManagerOptions {
+  remoteAccessAvailable?: boolean;
   allowLocalDevelopmentInvites?: boolean;
   selfHostedApiOrigin?: string | undefined;
   appVersion?: string;
@@ -311,6 +313,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #duplicateIds = retryOperationIds(randomUUID);
   readonly #hostRestartAway = new Map<string, number>();
   readonly #webrtcTransport: TeamWebRtcClientTransport | null;
+  readonly #remoteAccess: boolean;
   readonly #getLocalHostId: () => string | null;
   #localMemberLimit: number | null = null;
   #keyChangedAt = new Map<string, number>();
@@ -359,7 +362,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       allowLocalDevelopmentApiUrl: this.#allowLocalDevelopmentInvites,
       selfHostedApiOrigin: options.selfHostedApiOrigin,
     };
-    this.#webrtcTransport = options.webrtcTransport ?? null;
+    this.#remoteAccess = options.remoteAccessAvailable ?? CENTRAL_SERVICES_AVAILABLE;
+    this.#webrtcTransport = this.#remoteAccess ? (options.webrtcTransport ?? null) : null;
     this.#getLocalHostId = options.getLocalHostId ?? (() => null);
     this.#hostedServers = options.hostedServers ?? null;
     this.#connectTrace = options.connectTrace ?? null;
@@ -629,6 +633,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly #requireRemoteAccess = Effect.fn("RemoteManager.requireRemoteAccess")(function* (
+    this: RemoteServerManager,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    if (!this.#remoteAccess)
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.auth.localOnly")) });
+  }).bind(this);
+
   readonly awaitHostDirectory = Effect.fn("RemoteManager.awaitHostDirectory")(function* (this: RemoteServerManager) {
     yield* Deferred.await(this.#initialDirectory);
   }).bind(this);
@@ -800,6 +811,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }).bind(this);
 
   readonly wake = Effect.fn("RemoteManager.wake")(function* (this: RemoteServerManager) {
+    if (!this.#remoteAccess) return;
     yield* this.#events.wake();
   }).bind(this);
 
@@ -866,6 +878,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly startEventConnections = Effect.fn("RemoteManager.startEventConnections")(function* (
     this: RemoteServerManager,
   ) {
+    if (!this.#remoteAccess) return;
     this.#computerActivity?.start();
     yield* this.#events.start();
   }).bind(this);
@@ -881,6 +894,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   readonly #selectEffect = Effect.fn("RemoteManager.select")(function* (this: RemoteServerManager, serverId: string) {
+    if (serverId !== LOCAL_SERVER_ID) yield* this.#requireRemoteAccess();
     if (serverId !== LOCAL_SERVER_ID && !this.#store.has(serverId))
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) });
     const previousSelection = this.#store.selection;
@@ -977,6 +991,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       input: JoinServerInput,
     ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      yield* this.#requireRemoteAccess();
       const transport = this.#webrtcTransport;
 
       const invite = yield* remoteDecode(() => this.#parseInvite(input.inviteUrl));
@@ -1088,6 +1103,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       input: DevelopmentRemoteServerConnection,
     ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      yield* this.#requireRemoteAccess();
       const adopted = this.#store.find(input.serverId);
       if (adopted?.transport === "webrtc-v2")
         return yield* remoteDecode(() => requiredServerSummary(this.list(), input.serverId));
@@ -1214,6 +1230,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       input: JoinServerInput,
     ): Effect.fn.Return<InvitePreview, RemoteWorkflowError, RemoteRequest> {
+      yield* this.#requireRemoteAccess();
       const transport = this.#webrtcTransport;
 
       const invite = yield* remoteDecode(() => this.#parseInvite(input.inviteUrl));
@@ -1268,6 +1285,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       input: LoginServerInput,
     ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      yield* this.#requireRemoteAccess();
       const server = yield* remoteDecode(() => this.#store.require(input.serverId));
       this.#connections.setState(server.id, "connecting");
       this.#emitChanged();
@@ -1323,6 +1341,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       serverId: string,
     ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      yield* this.#requireRemoteAccess();
       const transport = this.#webrtcTransport;
 
       const server = yield* remoteDecode(() => this.#store.require(serverId));

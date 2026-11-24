@@ -1,3 +1,4 @@
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -28,13 +29,13 @@ export interface GitHubBotToken {
 }
 
 export interface GitHubBotTokensOptions {
-  apiUrl: string;
+  apiUrl: string | null;
   fetch: GitHubFetch;
   now: () => number;
 }
 
 export class GitHubBotTokens {
-  readonly #apiUrl: string;
+  readonly #apiUrl: string | null;
   readonly #fetch: GitHubFetch;
   readonly #now: () => number;
   #byRepository = new Map<string, GitHubBotToken>();
@@ -79,11 +80,14 @@ export class GitHubBotTokens {
     userToken: string,
     signal?: AbortSignal,
   ): Effect.fn.Return<boolean, GitHubOperationError> {
+    const apiUrl = this.#apiUrl;
+    if (apiUrl === null)
+      return yield* new GitHubOperationError({ cause: new Error(sourceText("error.auth.localOnly")) });
     const epoch = this.#epoch;
     let refused = false;
     yield* Effect.gen({ self: this }, function* () {
       const response = yield* githubCall((fiberSignal) =>
-        this.#fetch(new URL("/v1/github/installation-tokens", this.#apiUrl).toString(), {
+        this.#fetch(new URL("/v1/github/installation-tokens", apiUrl).toString(), {
           method: "POST",
           headers: { Authorization: `Bearer ${userToken}`, Accept: "application/json" },
           signal: signal

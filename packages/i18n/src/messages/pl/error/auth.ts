@@ -10,6 +10,7 @@ export const messages = {
     "Zapora lub serwer proxy w tej sieci blokuje połączenie OpenBot z {host}. Poproś administratora sieci o zezwolenie na {host} i spróbuj ponownie.",
   "error.auth.signInFirst": "Najpierw zaloguj się do OpenBot.",
   "error.auth.signInRequired": "Wymagane jest zalogowanie.",
+  "error.auth.localOnly": "Konta i usługi online nie są dostępne w tej wersji E6 Code 2.",
   "error.auth.chatColorUnavailable": "Usługa kont nie obsługuje jeszcze kolorów czatu. Spróbuj ponownie później.",
   "error.auth.accountChangedDuringRegister": "Zalogowane konto zmieniło się podczas rejestrowania tego serwera.",
   "error.auth.hostCredentialUnavailable": "Poświadczenie zdalnego hosta jest niedostępne. Zarejestruj hosta ponownie.",

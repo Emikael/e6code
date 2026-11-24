@@ -106,6 +106,7 @@ interface CentralAuthManagerOptions {
   canPersist?: () => boolean;
   keyringChanged?: () => boolean;
   fetch?: AuthFetcher;
+  localOnlyMessage?: string | null;
   startupRetryWindowMs?: number;
   startupRequestTimeoutMs?: number;
   startupRetryDelaysMs?: readonly number[];
@@ -225,6 +226,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       canPersist: options.canPersist ?? (() => true),
       keyringChanged: options.keyringChanged ?? (() => false),
       fetch: fetcher,
+      localOnlyMessage: options.localOnlyMessage ?? null,
       startupRetryWindowMs: options.startupRetryWindowMs ?? STARTUP_RETRY_WINDOW_MS,
       startupRequestTimeoutMs: options.startupRequestTimeoutMs ?? STARTUP_REQUEST_TIMEOUT_MS,
       startupRetryDelaysMs: options.startupRetryDelaysMs ?? STARTUP_RETRY_DELAYS_MS,
@@ -260,6 +262,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         ),
       );
     });
+  }
+
+  #signInRequiredMessage(): string {
+    return this.#options.localOnlyMessage ?? sourceText("error.auth.signInRequired");
   }
 
   getState(): CentralAuthState {
@@ -348,7 +354,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     ): Effect.fn.Return<Uint8Array, CentralAuthOperationError, CentralAuthTransport> {
       if (!this.#sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const response = yield* CentralAuthTransport.use((transport) =>
         transport.fetch(new URL(path, this.#options.apiUrl), {
@@ -707,7 +713,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     const machineToken = this.#teamHostTokens.get(hostId.toLowerCase());
     if (!machineToken)
       return yield* new CentralAuthOperationError({
-        cause: new Error(sourceText("error.auth.hostCredentialUnavailable")),
+        cause: new Error(this.#options.localOnlyMessage ?? sourceText("error.auth.hostCredentialUnavailable")),
       });
     return machineToken;
   });
@@ -1421,7 +1427,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     ): Effect.fn.Return<{ bytes: Uint8Array; mimeType: string }, CentralAuthOperationError, CentralAuthTransport> {
       if (!this.#sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const url = new URL(`/v2/remote/hosts/${encodeURIComponent(hostId)}/logo`, this.#options.apiUrl);
       url.searchParams.set("v", version);
@@ -2173,7 +2179,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const sessionToken = this.#sessionToken;
       if (!sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const user = image
         ? yield* this.#authorizedRequestEffect(
@@ -2210,7 +2216,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const sessionToken = this.#sessionToken;
       if (!sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const user = yield* this.#authorizedRequestEffect(
         "/v1/me/profile",
@@ -2239,7 +2245,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const sessionToken = this.#sessionToken;
       if (!sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const user = yield* this.#authorizedRequestEffect(
         "/v1/me/analytics",
@@ -2267,7 +2273,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       const sessionToken = this.#sessionToken;
       if (!sessionToken)
         return yield* new CentralAuthOperationError({
-          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+          cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
         });
       const user = yield* this.#authorizedRequestEffect(
         "/v1/me/chat-color",
@@ -2371,7 +2377,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   ): Effect.fn.Return<T, CentralAuthOperationError, CentralAuthTransport> {
     if (!this.#sessionToken)
       return yield* new CentralAuthOperationError({
-        cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+        cause: new AuthApiError(401, "unauthorized", this.#signInRequiredMessage()),
       });
     const sessionToken = this.#sessionToken;
     const headers = new Headers(init.headers);
