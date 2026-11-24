@@ -86,8 +86,10 @@ export function classifyInitiator(
   return "main";
 }
 
+const NOT_FAILURES = new Set(["net::OK", "net::ERR_WS_UPGRADE"]);
+
 function netErrorCode(error: string | undefined): string | undefined {
-  if (error === undefined) return undefined;
+  if (error === undefined || NOT_FAILURES.has(error)) return undefined;
   const match = /^net::[A-Z0-9_]+/u.exec(error);
   return match === null ? "error" : match[0];
 }

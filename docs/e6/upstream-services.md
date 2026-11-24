@@ -1,0 +1,256 @@
+# Upstream services of E6 Code 2
+
+Ticket: ENG-343 (T5). This task only reports. It changes no service behavior; T6 to T9 do that.
+
+E6 Code 2 is a fork of OpenBot. The code still calls OpenBot's services and several third-party services. This page lists each host the app or its scripts call, the decision for it, and where the call is.
+
+## How to read this page
+
+- **Decision.** "repoint to E6" means E6 runs its own service or domain in its place. "cut" means the call goes away. "keep as third-party vendor" means the host belongs to a vendor the user chooses or the app needs (a model provider, GitHub, a CDN), so the call stays. "repoint in the mobile phase" means the call is in the mobile app and moves when that phase starts.
+- **Counts.** One count is one source line that names the host. The table comes from `bun scripts/e6-upstream-scan.ts`, so you can run it again. It reads files tracked by git and leaves out tests, stories, preview data, translations, plans, changelogs, licenses, the plugin catalog data (counted in its own section) and this page.
+- **Columns.** App is `src`, `packages`, `resources`, `build`, `electron-builder.yml` and the lock files. Tooling and CI is `scripts`, `tools`, `docker`, `nix` and `.github`. Services is `apps` (except mobile) and `remote`. Mobile is `apps/mobile`. Docs is the Markdown files.
+- **Evidence from a run.** The section "What the app contacted in a run" comes from one development run of `scripts/e6-no-upstream-e2e.ts`, report `report-1795484627918.json`. A development build differs from a packaged one: an unpackaged app talks to the local Auth API (`src/main/account-service-access.ts:48`), so `api.openbot.run` does not show up in the run, but a packaged app calls it.
+
+## Summary table
+
+| Host | Decision | App | Tooling and CI | Services | Mobile | Docs | First call sites in the app |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| api.openbot.run | repoint to E6 | 3 | 6 | 11 | 0 | 9 | `packages/contracts/src/invite-links.ts:5`<br>`packages/team-client/src/remote-directory.ts:493`<br>`src/main/account-service-access.ts:48` |
+| analytics.openbot.run | cut | 4 | 2 | 5 | 2 | 3 | `packages/telemetry/src/transport.ts:13`<br>`src/main/analytics.ts:52`<br>`src/main/content-security-policy.ts:21` |
+| signal.openbot.run | repoint to E6 | 0 | 2 | 30 | 0 | 25 | none in the app |
+| turn.openbot.run, turn2.openbot.run | repoint to E6 | 0 | 0 | 4 | 0 | 11 | none in the app |
+| hooks.openbot.run | repoint to E6 | 0 | 0 | 0 | 0 | 0 | none in the app |
+| discord.openbot.run | cut | 2 | 0 | 1 | 1 | 0 | `src/main/ipc/app-handlers.ts:81`<br>`src/renderer/src/features/web-client/web-provider-admin.ts:153` |
+| staging.openbot.run | cut | 0 | 0 | 0 | 0 | 0 | none in the app |
+| status.openbot.run | cut | 0 | 5 | 3 | 0 | 6 | none in the app |
+| updates.openbot.run | repoint in the mobile phase | 0 | 1 | 3 | 2 | 1 | none in the app |
+| routines.openbot.run | cut | 1 | 0 | 0 | 0 | 0 | `src/main/routine-feed-ics.ts:32` |
+| *.hosted.openbot.run | repoint to E6 | 0 | 0 | 0 | 0 | 0 | none in the app |
+| *.openbot.run (CSP and allow lists) | repoint to E6 | 2 | 0 | 0 | 0 | 1 | `src/main/content-security-policy.ts:21`<br>`src/main/content-security-policy.ts:23` |
+| openbot.run (website, downloads, OAuth client metadata and relay, plugin pages) | repoint to E6 | 301 | 43 | 36 | 20 | 72 | `build/entitlements.mac.plist:7`<br>`packages/contracts/src/agent-template-links.ts:1`<br>`packages/contracts/src/invite-links.ts:3` |
+| @openbot.run (mail address and social handles) | repoint to E6 | 6 | 2 | 33 | 0 | 11 | `packages/contracts/src/hosted-servers.ts:110`<br>`packages/ui/src/features/social-follow/social-networks.ts:15`<br>`packages/ui/src/features/social-follow/social-networks.ts:18` |
+| openbot.site and *.openbot.site (hosted sites) | repoint to E6 | 5 | 1 | 13 | 0 | 1 | `packages/contracts/src/ipc-conversation-events.ts:218`<br>`packages/contracts/src/ipc-conversation-events.ts:243`<br>`src/backend/agent/hosted-site-coordinator.ts:249` |
+| github.com/nightly-labs (releases, update feed, HostManager, blocklist, issues, ghcr.io) | repoint to E6 | 19 | 55 | 27 | 2 | 48 | `electron-builder.yml:24`<br>`native-runtime.lock.json:388`<br>`package.json:13` |
+| provider runtime downloads (native-runtime.lock.json hosts) | keep as third-party vendor | 50 | 23 | 6 | 0 | 25 | `native-runtime.lock.json:4`<br>`native-runtime.lock.json:48`<br>`native-runtime.lock.json:107` |
+| huggingface.co (voice model downloads) | keep as third-party vendor | 19 | 0 | 8 | 4 | 5 | `packages/contracts/src/speech-models.ts:9`<br>`packages/contracts/src/speech-models.ts:41`<br>`packages/contracts/src/speech-models.ts:73` |
+| api.github.com, raw.githubusercontent.com, github.com sign-in and apps | keep as third-party vendor | 20 | 15 | 5 | 0 | 19 | `native-runtime.lock.json:508`<br>`packages/contracts/src/hosted-servers.ts:491`<br>`packages/whatsapp/vendor/baileys/src/Utils/generics.ts:240` |
+| model providers and their sign-in (Anthropic, OpenAI, Google, xAI, Mistral, Kimi, Cursor, Copilot, Cline, Groq, OpenRouter) | keep as third-party vendor | 29 | 25 | 38 | 0 | 42 | `packages/contracts/src/ipc-mcp-servers.ts:13`<br>`src/backend/acp-sign-in.ts:270`<br>`src/backend/agent/codex-model-source.ts:53` |
+| messaging services (Telegram, Discord, Slack, WhatsApp) | keep as third-party vendor | 13 | 11 | 9 | 1 | 3 | `packages/contracts/src/ipc-messaging.ts:147`<br>`packages/ui/src/features/marketplace/MarketplaceAppPage.tsx:588`<br>`packages/whatsapp/vendor/baileys/src/Defaults/index.ts:10` |
+| Stripe | keep as third-party vendor | 3 | 10 | 6 | 0 | 4 | `packages/contracts/src/billing.ts:347`<br>`packages/ui/src/features/crm/crm-model.ts:182`<br>`src/backend/crm/crm-stripe.ts:114` |
+| Apple and Google push and Firebase | repoint in the mobile phase | 0 | 0 | 5 | 4 | 0 | none in the app |
+
+The `openbot.run` row counts 301 app lines because `src/renderer/src/features/settings/marketplace-plugin-catalog.ts` holds 256 links of the form `openbot.run/plugins/<name>`. Without that file the app has about 45 lines. Rows for hosts that only appear in tooling, services or docs have no call site in the app.
+
+## OpenBot-owned hosts
+
+### api.openbot.run (central API) — repoint to E6
+
+The control plane for sign-in, accounts, hosted servers, the agent marketplace, feedback, billing and invites.
+
+- Default API in a packaged app: `src/main/account-service-access.ts:48`. An unpackaged app uses `http://127.0.0.1:3100`. `OPENBOT_AUTH_API_URL` overrides both.
+- Origin that invite links must come from: `packages/contracts/src/invite-links.ts:5` and `:156`; `packages/team-client/src/remote-directory.ts:475` and `:493`.
+- Agent marketplace through the API (`/v1/marketplace/agents`): `src/main/agent-marketplace-service.ts:112`, `:122`, `:135`, `:147`, `:194`, `:334`.
+- Feedback (`/v1/feedback`): `src/main/feedback.ts:65`, `:82`.
+- Tooling: `scripts/publish-production-catalog.ts:16`, `scripts/hosting/setup-account-server.ts:19`, `scripts/hosting/leaseweb-pool.ts:73`. Service source: `apps/auth-api`.
+
+### analytics.openbot.run (OpenPanel) — cut
+
+Product analytics. The main process, the windows and the telemetry package send events here.
+
+- `src/main/analytics.ts:52` (client at `:490`), `src/renderer/src/analytics.ts:37` (clients at `:852`, `:887`), `packages/telemetry/src/transport.ts:13`.
+- Allowed by the window policy: `src/main/content-security-policy.ts:21`.
+- Development builds send to a local sink when `OPENBOT_ANALYTICS_CAPTURE_URL` is set (`src/main/index.ts:298`). The run below did that: 45 requests went to the local sink and none to `analytics.openbot.run`.
+- Mobile: `apps/mobile/src/features/analytics/mobile-analytics.ts:59` (mobile phase). Services: `apps/auth-api/src/lib/analytics.ts:35`, `apps/auth-api/src/server/account-analytics.ts:32`, `apps/auth-api/src/server/sales-analytics-delivery.ts:13`.
+- Why "cut": E6 has no collector yet, so the safe state is no telemetry. If E6 wants analytics later, that is a new decision, not a repoint.
+
+### signal.openbot.run, turn.openbot.run, turn2.openbot.run (Remote and team connections) — repoint to E6
+
+WebRTC signaling and TURN relays for remote desktop, remote sessions and team peers.
+
+- The app does not hard-code the signal host. It reads `signalUrl` from the API bootstrap (`src/main/signal-ingress.ts:509`) and the window policy allows `wss://*.openbot.run` (`src/main/content-security-policy.ts:21`, `:23`). In development it comes from `REMOTE_SIGNAL_URL` (`scripts/dev-services.ts:591`).
+- Source and deploy files: `remote/README.md:176`, `remote/.env.example:3`, `scripts/team-webrtc-live-smoke.mjs:7`, `scripts/github-app/manifest.json:6`, `apps/slack-app/*/manifest.json`.
+- Why "repoint": remote and team features depend on a relay. The alternative is to cut those features, which is a product decision for the Manager.
+
+### hooks.openbot.run (routine webhooks) — repoint to E6
+
+Only preview data names it in the app (`src/renderer/src/preview/mock-workflows.ts:41`, a mock). Real webhook URLs come from the API. Repoint with the API.
+
+### discord.openbot.run, status.openbot.run, staging.openbot.run — cut
+
+- `discord.openbot.run` is a link that opens in the browser: `src/main/ipc/app-handlers.ts:81`, `src/renderer/src/features/web-client/web-provider-admin.ts:153`; mobile `apps/mobile/src/features/settings/screens/support-settings-screen.tsx:18`. It is OpenBot's community.
+- `status.openbot.run` is OpenBot's status page (CI and docs only: `.github/workflows/status-page.yml`, `apps/auth-api/src/lib/landing-links.ts:48`).
+- `staging.openbot.run` appears only in story text; no code calls it.
+
+### updates.openbot.run (mobile app updates) — repoint in the mobile phase
+
+`apps/mobile/app.json:260` (Expo update manifest) and `.github/workflows/mobile-updates-deploy.yml:74`. The signing certificate for those updates is `apps/mobile/certs/certificate.pem`; it moves together with this host.
+
+### routines.openbot.run — cut
+
+Not a request. It is the domain part of an iCalendar UID: `src/main/routine-feed-ics.ts:32`. Rename it when the domain changes so calendars do not mix the two products.
+
+### openbot.run website pages, mail address and social handles — repoint to E6
+
+The website supplies the download page, privacy and terms, the changelog, guides, plugin pages, join links, the web app and the OAuth client metadata.
+
+- Download and release links: `src/main/download-url.ts:1`.
+- Opened in the browser: `src/main/ipc/app-handlers.ts:64`, `:79`, `:80`; `src/renderer/src/features/onboarding/FirstRunFlow.tsx:33`, `:34`; `src/renderer/src/features/servers/AddServerOverlay.tsx:52`, `:53`; `src/renderer/src/features/server-setup/ServerSetupScreen.tsx:18`; `src/renderer/src/features/updates/WhatsNewOverlay.tsx:29`.
+- Link origins used to parse deep links: `packages/contracts/src/marketplace-links.ts:1`, `agent-template-links.ts:1`, `plugin-links.ts:1`, `invite-links.ts:3`; `build/entitlements.mac.plist:7` (`applinks:openbot.run`).
+- Plugin detail links, 256 of them: `src/renderer/src/features/settings/marketplace-plugin-catalog.ts`.
+- Contact mail address `hello@openbot.run`: `packages/contracts/src/hosted-servers.ts:110`. The Threads and Instagram handles `@openbot.run` (profile links in the follow prompt): `packages/ui/src/features/social-follow/social-networks.ts:15`, `:18`; `src/main/ipc/app-handlers.ts:85`.
+
+### MCP sign-in client metadata and relay (openbot.run/oauth) — repoint to E6
+
+This one is functional, not a link. When a user signs in to an MCP server, the app presents `https://openbot.run/oauth/mcp-client.json` as its client ID and sends the provider's redirect through `https://openbot.run/oauth/mcp-callback`.
+
+- `src/backend/mcp-oauth-provider.ts:51` (client metadata), `:55` (relay), `:69` (the built-in client's redirect URL), `:810` and `:811` (`client_uri`, `logo_uri`).
+- If this is not repointed, MCP sign-ins by E6 users depend on OpenBot's website.
+
+### openbot.site and *.openbot.site (hosted sites) — repoint to E6
+
+Agents publish small public sites here through the API.
+
+- Host check and parsing: `packages/contracts/src/ipc-conversation-events.ts:218`, `:243`; `src/backend/agent/hosted-site-events.ts:60`; approval texts at `src/backend/agent/hosted-site-coordinator.ts:249`, `:264`. Service source: `apps/site-router`.
+
+### *.hosted.openbot.run (hosted servers) — repoint to E6
+
+Hosted OpenBot servers use `<id>.hosted.openbot.run`. No app line hard-codes it (story and preview data only); the names come from the API. Repoint with `api.openbot.run`.
+
+## GitHub: nightly-labs and the update feed — repoint to E6
+
+The 19 lines in the app. The table lists each purpose; five more lines are guidance text for the feedback tool (`src/backend/agent/openbot-tool-router.ts:1375`, `:1538`, `:1542`, `:1546`; `src/backend/agent/tool-guidance.ts:176`). Each is an owner and repository name that must change when E6 has its own GitHub organization.
+
+| Purpose | Call site |
+| --- | --- |
+| Update feed of the packaged app (electron-updater reads the `publish` block when the app is built) | `electron-builder.yml:22` to `:25` |
+| Host manager release check, `releases/latest/download/latest*.yml` | `src/main/host-release-service.ts:20`, `:25`, `:30`, `:125` |
+| Download page | `src/main/download-url.ts:2` |
+| Blocklist of provider runtime versions, read from `main` | `src/main/provider-runtime-releases.ts:26` |
+| Remote desktop runtime assets, a release of the repository | `native-runtime.lock.json:388` |
+| Help and project links | `src/main/ipc/app-handlers.ts:71`, `:82`; `src/main/newer-database-recovery.ts:26` |
+| Feedback issues (the repository and the issue form) | `packages/contracts/src/feedback.ts:5`, `:7` |
+| Server install script | `packages/contracts/src/hosted-servers.ts:491` |
+| Hermes import skill id | `packages/contracts/src/ipc-agent-import.ts:11` |
+| Package metadata | `package.json:13`, `:16` |
+
+Tooling and CI hold 55 more lines (HostManager downloads in `scripts/host-manager-macos.ts:157`, `:170`, the hosting pool `scripts/hosting/leaseweb-pool.ts:1131` to `:1152`, the Docker image `ghcr.io/nightly-labs/openbot`, the Umbrel files under `docker/umbrel`, and the CI guards `github.repository == 'nightly-labs/openbot'`). `nightly-labs/openbot-laser-flow` is a second repository that CI and `apps/auth-api` check out (`.github/workflows/ci.yml:1435`, `:1531`); decide in the services phase whether E6 needs it.
+
+In a development run the app read `raw.githubusercontent.com/nightly-labs/openbot/main/provider-runtime-blocklist.json` once. It was the only nightly-labs contact in the run.
+
+## Telemetry and error reports
+
+- Product analytics: see `analytics.openbot.run` above (OpenPanel, `@openpanel/web` in the window, `packages/telemetry`).
+- Error reports: sent through the same transport, and only from the hosted web client (`src/renderer/src/error-reports.ts:112` needs the origin `https://openbot.run`). The desktop app does not send them.
+- No other telemetry SDK is a dependency of the desktop app or its packages (no Sentry, PostHog or Datadog client). Those names in the catalog data are vendor links.
+
+## Marketplace and plugin catalogs
+
+- **Agents and skills marketplace.** Listings, installs and submissions go through `api.openbot.run` (`src/main/agent-marketplace-service.ts`, see above). Decision: repoint to E6. Skills can also come from public GitHub repositories (`src/main/github-skill-source.ts:31`, `:32`): keep as third-party vendor.
+- **Plugin (MCP app) catalog.** Bundled in the app as `resources/plugin-catalog` (256 plugins, `electron-builder.yml` copies it to `plugin-catalog`) with its source in `marketplace/plugin-catalog`. It holds 248 MCP endpoint URLs on 248 hosts, 512 icon URLs on 178 hosts (most from `cdn.prod.website-files.com` 54, `is1-ssl.mzstatic.com` 48, `avatars.githubusercontent.com` 46, `framerusercontent.com` 14) and 782 vendor links (website, privacy, terms, docs). Decision: keep as third-party vendor. The user chooses to add an MCP app, and the icon and website hosts belong to each vendor. The 256 `openbot.run/plugins/<name>` pages are OpenBot's pages about them: repoint to E6.
+- **Opening the marketplace loads vendor icons.** In the run, opening the marketplace made the window request 35 icon and favicon hosts (41 requests). That is a privacy point for the Manager: each of those vendors sees an IP address when the marketplace opens. Options for a later task: cache the icons in the catalog, or load them on demand.
+- **ACP registry.** The list of agent connectors: `src/main/acp-registry-catalog.ts:5` (`cdn.agentclientprotocol.com`), and `raw.githubusercontent.com/agentclientprotocol/registry` in `native-runtime.lock.json:508`. Keep as third-party vendor.
+
+## Provider runtime downloads (`native-runtime.lock.json`)
+
+The app downloads each provider's command-line tool on demand. Hosts and lines in `native-runtime.lock.json`:
+
+| Provider | Source | Line |
+| --- | --- | --- |
+| Codex | github.com/openai/codex releases | 3 |
+| Claude | registry.npmjs.org | 47 |
+| OpenCode | registry.npmjs.org, github.com/anomalyco/opencode | 106 |
+| Grok | github.com/xai-org/grok-build, x.ai/cli | 169 |
+| cloudflared | github.com/cloudflare/cloudflared | 220 |
+| cua driver | github.com/trycua/cua | 242 |
+| Remote desktop | GitHub release assets (6 URLs); the release is nightly-labs/openbot | 299 (the nightly-labs release is line 388) |
+| Bun | registry.npmjs.org, github.com/oven-sh/bun | 395 |
+| Antigravity | GitHub release assets (5 URLs); the license page is on antigravity.google | 450 |
+| Cursor | downloads.cursor.com, raw.githubusercontent.com/agentclientprotocol | 507 |
+| Cline | registry.npmjs.org, github.com/cline/cline | 587 |
+| Pi | GitHub release assets (6 URLs, earendil-works/pi) | 646 |
+| Muse (Meta) | lookaside.facebook.com/lookaside/muse/download | 1768 (downloads at 1774, 1784, 1794) |
+| Kimi | github.com/MoonshotAI/kimi-cli | 1825 |
+| Devin | static.devin.ai | 1894 |
+| Copilot | GitHub release assets (6 URLs, github/copilot-cli) | 1951 |
+| Mistral | GitHub release assets (6 URLs, mistralai/mistral-vibe) | 2008 |
+
+Code: `src/main/provider-runtime-manager.ts`, `src/main/provider-runtime-releases.ts:60`, `:83`, `:203`, `:348`. Decision: keep as third-party vendor, with two exceptions that repoint to E6: the remote desktop assets (`:388`) and the blocklist (`provider-runtime-releases.ts:26`). Other tool installers: Bitwarden CLI `src/main/bitwarden-cli-installer.ts:45`, 1Password CLI `src/main/onepassword-cli-installer.ts:48`, yt-dlp `src/main/video-reader.ts:552`, Hermes `src/main/hermes-installer.ts:21`, voice models from huggingface.co (`src/main/voice-model-service.ts:50`, `:82`, `:108`; `packages/contracts/src/speech-models.ts:9`). All keep as third-party vendor.
+
+## Third-party vendors the app calls on purpose — keep
+
+- **Model providers and their sign-in.** Anthropic, OpenAI and ChatGPT, Google, xAI, Mistral, Kimi, Cursor, Copilot, Cline, Groq, OpenRouter. For example `src/backend/acp-sign-in.ts:270`, `src/backend/agent/codex-model-source.ts:53`, `src/backend/cursor-usage.ts`, `src/backend/kimi-usage.ts`, `src/backend/opencode-usage.ts`.
+- **GitHub.** Connector and device sign-in (`src/main/github-connector-service.ts:534` to `:584`, `src/main/github-device-flow.ts:6`, `:7`), REST (`src/main/github-rest.ts:29`), skill sources.
+- **Messaging.** Telegram (`src/main/telegram-files.ts`), Discord (`src/backend/messaging/discord/discord-driver.ts`), Slack (`src/backend/messaging/slack/slack-web-api.ts`), WhatsApp (`packages/whatsapp/vendor/baileys`).
+- **Stripe** for the CRM (`src/backend/crm/crm-stripe.ts:114`) and billing links (`packages/contracts/src/billing.ts:347`). Development builds can point it at another base with `OPENBOT_DEV_STRIPE_API_BASE` (`src/main/application-services.ts:2493`); the run below used a closed local port.
+- **MCP servers the user adds, and sites the embedded browser visits.** User choices, not upstream services. The request log never records the embedded browser's pages.
+
+## Mobile app (`apps/mobile`) — repoint in the mobile phase
+
+- `apps/mobile/google-services.json`: the Firebase project `openbot-a3328` (project number `1006722609038`) for the Android package `run.openbot.mobile`. Push messages and Firebase calls use it. Repoint in the mobile phase.
+- `apps/mobile/certs/certificate.pem`: the certificate for signed mobile updates from `updates.openbot.run` (`apps/mobile/app.json:259`, `:260`). Repoint in the mobile phase.
+- Other mobile hosts: `api.openbot.run`, `analytics.openbot.run`, `discord.openbot.run`, Apple push (`api.push.apple.com`, `api.sandbox.push.apple.com`), `fcm.googleapis.com`.
+
+## Tooling, CI and services that are not in the app
+
+These run on maintainers' machines or on OpenBot's servers. They matter when E6 copies the whole repository:
+
+- `.github/workflows`: CI health checks against `api.openbot.run` (`ci.yml:1778`), status page, release health, provider canaries, mobile update deploy.
+- `scripts/hosting/*`: hosting pool on Leaseweb (`api.leaseweb.com`), Boat templates, `api.openbot.run`.
+- `apps/auth-api` (Cloudflare Workers, D1, R2), `apps/site-router`, `apps/status`, `apps/slack-app`, `apps/discord-app`, `apps/telegram-app`, `apps/mobile-updates`: OpenBot's own cloud services and their manifests, with the hosts above and Stripe, Resend, Slack, Discord, Telegram, GitHub App and Cloudflare.
+- `remote/`: the Signal and TURN service (`remote/api`, `remote/coturn`, `remote/nginx`).
+- Docs only: `README.md`, `PRIVACY.md`, `SECURITY.md` and `docs/` name `openbot.run` and `nightly-labs`; edit them with the rename.
+
+## What the app contacted in a run
+
+Run: `scripts/e6-no-upstream-e2e.ts`, development build at the tip of this branch, one Claude turn, Settings opened, the marketplace opened, nothing signed in. Report: `.openbot-build/e6-no-upstream/report-1795484627918.json` (the file `-reanalyzed.json` next to it adds the host-name lookups below).
+
+- The request log holds 2,360 requests to 48 hosts: 91 from the main process and 2,269 from the windows. 2,225 of the window requests go to `localhost:5173`, the development web server. The rest:
+  - Local services: `127.0.0.1:3100` (the local Auth API, 20 requests), `127.0.0.1:57399` (the local analytics sink, 45 `POST /track`), `192.168.0.147:3101` (the local Signal service on this Mac's LAN address, 4 requests, 3 failed with `net::ERR_FAILED`).
+  - Main process: `registry.npmjs.org` (8, Claude runtime), `api.github.com` (6, runtime release checks), `api2.cursor.sh` (2, usage), `raw.githubusercontent.com` (2: ACP registry and the nightly-labs blocklist), `static.devin.ai` (2), `x.ai` (2), `downloads.cursor.com` (1), `api.meta.ai` (1) and `lookaside.facebook.com` (1, Muse).
+  - Windows, after the marketplace opened: 35 icon and favicon hosts of plugin vendors (41 requests).
+- No request went to `openbot.run`, `api.openbot.run`, `analytics.openbot.run`, `signal.openbot.run` or `openbot.site`. The only OpenBot-owned contact is the nightly-labs blocklist on `raw.githubusercontent.com`.
+- The first run of the same app (Phase 0, `report-1795477480097.json`) saw the peers below. This table explains them by the request log of this run, by host-name lookups of the logged hosts (made on 2026-11-24, so a CDN that rotates addresses can differ), and by the command lines in the reports.
+
+| Peer in the Phase 0 report | What it is | How we know |
+| --- | --- | --- |
+| `edge-star-shv-01-gru1.facebook.com`, `xx-fbcdn-shv-01-mia3.fbcdn.net` | The Muse runtime: `api.meta.ai/muse-code/channels/muse-stable` and `lookaside.facebook.com/lookaside/muse/download/` | Logged in the main process in this run; `native-runtime.lock.json:1774` to `:1794`. Kept as third-party vendor |
+| `cdn-185-199-108-133.github.com` | GitHub's CDN: `raw.githubusercontent.com` (ACP registry, blocklist) and `avatars.githubusercontent.com` (plugin icons) | Logged; the address resolves to both hosts |
+| Cloudflare (`104.16.x`, `104.18.x`, `172.64.x`) | `registry.npmjs.org`, `x.ai`, `downloads.cursor.com`, `opencode.ai`, `chatgpt.com` and many plugin vendors' icon hosts | Logged, or resolved from logged hosts |
+| Azure address range (`4.228.31.x`) | GitHub: `api.github.com` (main process) and `github.com` (`git-remote-https`) | Both names resolve to these addresses |
+| `ec2-*.compute-1.amazonaws.com` | `api2.cursor.sh` (the `cursor-agent` process) and `app.posthog.com` (a plugin icon) | Command line and resolved |
+| `192.168.0.147:3101` | The development Signal service on this Mac's own LAN address (`ifconfig` shows the address on this machine) | Request log and listeners, see below |
+| `160.79.104.10`, `34.149.66.165` | Anthropic's API, from the `claude` process | `api.anthropic.com` resolves to the first; the second is a Google-hosted address, not attributed |
+| `104.192.142.24:22` | An `ssh` process started with `GIT_PROTOCOL` (a git clone over ssh); `bitbucket.org` resolves to this address. At the same time the `claude` process cloned plugin repositories over https (`claude-plugins-official.git`), so this is probably another of the user's plugin repositories | By address and command line; the parent process and the repository are not known, so this is unverified |
+| `151.101.x.223` (`uv`), `178.254.37.131` (`python`, `1blu.de`) | `uvx` fetching packages from PyPI, and a `python` process running an MCP server named `serena` | Command lines `uv tool uvx` and `python serena start-mcp-server`; the `1blu.de` address is not attributed |
+
+  These peers come from the `claude` provider process and its children (`git-remote-https claude-plugins-official.git`, `caveman.git`, `crit.git`, `taste-skill.git`, `uv`, `python serena start-mcp-server`). They look like plugin repositories and an MCP server from the user's own Claude configuration (probably `~/.claude`; not checked), not like E6 Code 2's own upstream. Which user setting started each one is not verified.
+
+- **Does the development Signal service listen on all interfaces? Yes.** In the run, `lsof` shows `bun *:3101` (Signal) and `node *:3100` (the local Auth API) on all interfaces. Everything else listens on loopback: the Signal health port `127.0.0.1:3102`, Vite `127.0.0.1:5173`, the debugging port `127.0.0.1:9333` and the workers. The code agrees: `scripts/dev-services.ts:587` sets `REMOTE_SIGNAL_HOST ??= "0.0.0.0"`, `remote/api/src/config.ts:139` defaults to `0.0.0.0`, and `scripts/dev-services.ts:598` sets `OPENBOT_API_HOST ??= "0.0.0.0"` when a mobile client is part of the stack. The address the app announces is this Mac's private LAN address (`scripts/dev-services.ts:591`, chosen by `selectMobileConnectLanAddress` at `:602`), so a phone on the same network can connect. The health port is loopback only (`remote/api/src/config.ts:141`). Anyone on the same network can reach these two ports while the development stack runs, unless the Mac's firewall blocks them. Decision for later: bind to `127.0.0.1` unless a mobile client is being tested.
+
+## The development request log
+
+`src/main/request-log.ts` and the files around it write one JSON line per request to the file named in `E6_REQUEST_LOG` (an absolute path). A line has the time, method, host, path (the path has no query string), the initiator (`main`, `renderer` or `worker`), the channel (`chromium`, `undici` for `fetch`, or `node-http` for `node:http`; in the run one WebSocket upgrade to the Signal service appeared on this channel), and where known the remote address, the status and the network error code.
+
+- **What it sees.** Chromium requests of the default session (the app windows and `net.fetch`), through the two observer events `onCompleted` and `onErrorOccurred`; and Node requests of the main process, through the `undici:request:create` and `http.client.request.start` diagnostics channels. Both are read-only. The app already uses `webRequest.onHeadersReceived` on the default session (`src/main/session-configuration.ts:30`) and Electron keeps one listener per event, so the log uses other events and does not replace it.
+- **What it does not see.** The embedded browser, which uses its own sessions (`persist:openbot-browser` and private partitions, `src/backend/browser-host.ts:620`, `:977`) and is never hooked; the utility processes (database and voice hosts); and requests of child processes (the provider tools, `git`, `ssh`, `uv`). Those show up only as `lsof` peers in the e2e report. Node requests carry no remote address.
+- **Redaction.** `redactTarget` drops the query string, the fragment and the user info. It also masks secrets that sit in the path: Telegram `/bot<id>:<token>`, Slack `/services/...`, Discord webhook ids and tokens, UUIDs, 12-digit ids, and any long token-like segment. File names stay readable. Only `http`, `https`, `ws` and `wss` URLs are logged. Tests: `src/main/request-log.test.ts`.
+- **Dev-only switch, checked three times.**
+  1. Build time: `electron.vite.config.ts` defines `__E6_REQUEST_LOG__` as true only for `electron-vite dev` (command `serve`). In `electron-vite build`, which makes packaged apps, it is false, so the bundler drops the whole branch in `src/main/request-log-gate.ts`, and the log modules are not in the output. `src/main/request-log-gate.test.ts` builds the gate with Vite both ways and checks the output. A real production build of this branch (`electron-vite build`) held none of the strings `e6-request-log-module`, `E6_REQUEST_LOG`, `undici:request:create` or `http.client.request.start`; the development output holds them.
+  2. Run time: the gate also needs `!app.isPackaged`.
+  3. Setting: `resolveRequestLogFile` (`src/main/request-log-config.ts`) returns nothing unless the build flag is on, the app is unpackaged, `E6_REQUEST_LOG` is an absolute path, and the path is not inside the installed OpenBot's folders. Tests: `src/main/request-log-config.test.ts`.
+- **Start-up.** The log subscribes to the Node channels at once and attaches the Chromium hooks when the app is ready, without waiting (`src/main/request-log-install.ts`). `src/main/request-log-install.test.ts` holds that guarantee: waiting would delay the app's own start-up code, which sets the debugging port before the app is ready.
+
+## The e2e script
+
+`bun scripts/e6-no-upstream-e2e.ts` starts the dev stack with the same overrides as the Phase 0 run (Stripe on a closed port, analytics to a local sink, nothing signed in) plus `E6_REQUEST_LOG`. It reuses the isolation ownership gate and lifecycle (`scripts/e6-isolation-control.ts`), so it drives and stops only the app it started. It reads the seeded setup, creates one agent, runs one short Claude turn, opens Settings and the marketplace by clicking the rail buttons, records the listening sockets, stops the app, and writes `.openbot-build/e6-no-upstream/report-<time>.json`. The report holds the hosts from the request log, the `lsof` peers with a class for each, the listening sockets and a list of limits. `--reanalyze <report.json>` rebuilds those tables from the saved request log without starting the app.
+
+The script does not judge hosts. It fails only when the app, the turn, the two screens, the stop or the evidence itself fails. Its stop follows `scripts/e6-owned-stop.ts`: it checks ownership before it signals, and a runner that exits by itself after `dev:stop` counts as stopped. This overlaps ENG-365, which repairs the same race in the isolation script.
+
+## Open points for the Manager
+
+1. **Telemetry.** "Cut" removes OpenPanel from the app. If E6 wants usage numbers, it needs a collector first.
+2. **Remote and team features.** They need Signal and TURN. Repoint means E6 runs them; the other option is to hide those features.
+3. **MCP sign-in relay.** Without an E6 page at `/oauth/mcp-callback` and `/oauth/mcp-client.json`, MCP sign-ins keep using OpenBot's website.
+4. **Marketplace icons.** Opening the marketplace sends the user's address to about 36 vendor hosts.
+5. **Development stack on the LAN.** The Auth API and Signal service listen on all interfaces in development.
+6. **GitHub organization.** Every `nightly-labs/openbot` reference needs the new owner and repository before the first E6 release; the update feed (`electron-builder.yml:22`) decides where installed apps look for updates.

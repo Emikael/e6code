@@ -118,6 +118,14 @@ describe("initiator and entries", () => {
     ).toBe("error");
   });
 
+  it("does not call a finished request or a WebSocket upgrade a failure", () => {
+    for (const error of ["net::OK", "net::ERR_WS_UPGRADE"]) {
+      const entry = entryFromChromium({ url: "https://a.test/x", method: "GET", error, statusCode: 200 }, NOW);
+      expect(entry).not.toBeNull();
+      expect(entry).not.toHaveProperty("error");
+    }
+  });
+
   it("skips non-network URLs", () => {
     expect(entryFromChromium({ url: "file:///a", method: "GET" }, NOW)).toBeNull();
   });

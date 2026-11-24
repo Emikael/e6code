@@ -46,7 +46,12 @@ export const GROUPS: readonly Group[] = [
     pattern: /(?<![\w.@-])openbot\.run\b/u,
     decision: "repoint to E6",
   },
-  { id: "email", label: "@openbot.run mail addresses", pattern: /@openbot\.run\b/u, decision: "repoint to E6" },
+  {
+    id: "email",
+    label: "@openbot.run (mail address and social handles)",
+    pattern: /@openbot\.run\b/u,
+    decision: "repoint to E6",
+  },
   {
     id: "site",
     label: "openbot.site and *.openbot.site (hosted sites)",
@@ -108,7 +113,7 @@ export const GROUPS: readonly Group[] = [
 ];
 
 const EXCLUDED =
-  /(?:^|\/)(?:node_modules|\.git|plans|changelog\.d|LICENSES)\/|^build\/licenses\/|\.test\.|\.stories\.|\/stories\/|\/preview\/|\/messages\/|(?:^|\/)CHANGELOG\.md$|bun\.lock$|\.map$|\.(?:png|jpe?g|gif|ico|icns|webp|woff2?|ttf|mp3|mp4|wav|zip|gz|dmg|exe|pdf|wasm|sqlite|db)$/u;
+  /(?:^|\/)(?:node_modules|\.git|plans|changelog\.d|LICENSES)\/|^build\/licenses\/|^marketplace\/|^docs\/e6\/|^scripts\/e6-(?:upstream-scan|no-upstream)[^/]*$|\.test\.|\.stories\.|\/stories\/|\/preview\/|\/messages\/|(?:^|\/)CHANGELOG\.md$|bun\.lock$|\.map$|\.(?:png|jpe?g|gif|ico|icns|webp|woff2?|ttf|mp3|mp4|wav|zip|gz|dmg|exe|pdf|wasm|sqlite|db)$/u;
 
 export function surfaceOf(path: string): Surface | null {
   if (EXCLUDED.test(path)) return null;
@@ -130,7 +135,6 @@ export function surfaceOf(path: string): Surface | null {
     path.startsWith("packages/") ||
     path.startsWith("resources/") ||
     path.startsWith("build/") ||
-    path.startsWith("marketplace/") ||
     path === "electron-builder.yml" ||
     path === "native-runtime.lock.json" ||
     path === "provider-runtime-blocklist.json" ||

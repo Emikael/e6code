@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { RequestLogEntry } from "../src/main/request-log";
-import { crossCheckPeers, parseListeners, parseRequestLog, summarizeHosts } from "./e6-no-upstream-report";
+import {
+  crossCheckPeers,
+  parseListeners,
+  parseRequestLog,
+  type ReanalyzableReport,
+  reanalyze,
+  summarizeHosts,
+} from "./e6-no-upstream-report";
 
 const entry = (host: string, path: string, extra: Partial<RequestLogEntry> = {}): RequestLogEntry => ({
   at: "2026-11-24T10:00:00.000Z",
@@ -26,6 +33,19 @@ describe("parseRequestLog", () => {
     expect(parsed.header).toEqual({ marker: "m", startedAt: "2026-11-24T10:00:00.000Z", pid: 7 });
     expect(parsed.entries).toEqual([entry("a.test", "/x", { ip: "1.2.3.4", status: 200 })]);
     expect(parsed.skippedLines).toBe(3);
+  });
+});
+
+describe("parseRequestLog and benign Chromium results", () => {
+  it("does not read net::OK or a WebSocket upgrade from an older log as a failure", () => {
+    const text = [
+      JSON.stringify(entry("a.test", "/", { error: "net::OK", status: 200 })),
+      JSON.stringify(entry("a.test", "/ws", { error: "net::ERR_WS_UPGRADE", status: 101 })),
+      JSON.stringify(entry("a.test", "/bad", { error: "net::ERR_FAILED" })),
+    ].join("\n");
+    const parsed = parseRequestLog(text);
+    expect(parsed.entries.map((item) => item.error)).toEqual([undefined, undefined, "net::ERR_FAILED"]);
+    expect(summarizeHosts(parsed.entries)[0]?.failed).toBe(1);
   });
 });
 
@@ -67,6 +87,50 @@ describe("crossCheckPeers", () => {
     expect(result[0]?.loggedHosts).toEqual(["api.test"]);
   });
 
+  it("joins a peer to a logged literal address, including a failed request that has no remote address", () => {
+    const result = crossCheckPeers(
+      [{ ...peer("192.168.0.147", ["Electron Helper"]), port: 3101 }],
+      [entry("192.168.0.147:3101", "/v1/signal", { error: "net::ERR_FAILED" })],
+    );
+    expect(result[0]?.classification).toBe("in the request log");
+  });
+
+  it("joins a peer through a lookup of a logged host name when a CDN answers from a sibling address", () => {
+    const result = crossCheckPeers(
+      [peer("104.18.25.234", ["Electron Helper"]), peer("5.5.5.5", ["Electron Helper"])],
+      [entry("app.example.test", "/", { via: "chromium" })],
+      { "app.example.test": ["104.18.24.234", "104.18.25.234"] },
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "in the request log, joined by a lookup of the logged host name",
+      "gap: Electron peer with no log entry",
+    ]);
+    expect(result[0]?.loggedHosts).toEqual(["app.example.test"]);
+  });
+
+  it("explains main-process peers by the Node-side hosts when the log has no address for them", () => {
+    const result = crossCheckPeers(
+      [peer("9.9.9.9", ["Electron"]), peer("8.8.8.8", ["Electron Helper"]), peer("7.7.7.7", ["Electron Helper"])],
+      [entry("registry.test", "/", { via: "undici" })],
+    );
+    expect(result.map((item) => item.classification)).toEqual([
+      "main-process request, address not recorded",
+      "gap: Electron peer with no log entry",
+      "gap: Electron peer with no log entry",
+    ]);
+    expect(result[0]?.loggedHosts).toEqual(["registry.test"]);
+  });
+
+  it("does not explain a main-process peer when the log has no Node-side request at all", () => {
+    const result = crossCheckPeers([peer("9.9.9.9", ["Electron"])], [entry("a.test", "/", { via: "chromium" })]);
+    expect(result[0]?.classification).toBe("gap: Electron peer with no log entry");
+  });
+
+  it("calls port 53 traffic from Electron DNS resolver traffic", () => {
+    const result = crossCheckPeers([{ ...peer("8.8.8.8", ["Electron Helper"]), port: 53 }], []);
+    expect(result[0]?.classification).toBe("DNS resolver traffic");
+  });
+
   it("treats a mapped IPv4 address and a bracketed address as the same", () => {
     const result = crossCheckPeers([peer("::ffff:1.1.1.1", ["Electron"])], [entry("a.test", "/", { ip: "1.1.1.1" })]);
     expect(result[0]?.classification).toBe("in the request log");
@@ -94,5 +158,46 @@ describe("parseListeners", () => {
       { pid: 100, command: "Electron", address: "192.168.0.147", port: 4000, scope: "other address" },
       { pid: 200, command: "node", address: "[::]", port: 8080, scope: "all interfaces" },
     ]);
+  });
+});
+
+describe("reanalyze", () => {
+  it("rebuilds the host table and the peer classes from a request log without touching the rest", () => {
+    const report: ReanalyzableReport & { passed: boolean } = {
+      passed: true,
+      requestLog: {
+        path: "/x",
+        headerSeen: false,
+        entries: 0,
+        skippedLines: 0,
+        byInitiator: {},
+        byVia: {},
+        hosts: [],
+      },
+      lsof: {
+        peers: [
+          {
+            host: "1.2.3.4",
+            port: 443,
+            pids: [1],
+            commands: ["Electron"],
+            name: null,
+            classification: "gap: Electron peer with no log entry",
+            loggedHosts: [],
+          },
+        ],
+        electronGaps: ["1.2.3.4:443"],
+      },
+    };
+    const text = [
+      JSON.stringify({ type: "request-log", marker: "m", startedAt: "2026-11-24T10:00:00.000Z", pid: 1 }),
+      JSON.stringify(entry("registry.test", "/pkg", { via: "undici" })),
+    ].join("\n");
+    const next = reanalyze(report, text);
+    expect(next.passed).toBe(true);
+    expect(next.requestLog).toMatchObject({ headerSeen: true, entries: 1, byVia: { undici: 1 } });
+    expect(next.requestLog.hosts.map((host) => host.host)).toEqual(["registry.test"]);
+    expect(next.lsof.peers[0]?.classification).toBe("main-process request, address not recorded");
+    expect(next.lsof.electronGaps).toEqual([]);
   });
 });

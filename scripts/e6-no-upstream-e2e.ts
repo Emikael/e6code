@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -31,6 +32,7 @@ import {
   type PeerCrossCheck,
   parseListeners,
   parseRequestLog,
+  reanalyze,
   summarizeHosts,
 } from "./e6-no-upstream-report";
 import { stopOwnedApp } from "./e6-owned-stop";
@@ -260,6 +262,7 @@ async function main(): Promise<void> {
         name: peer.name,
       })),
       parsed.entries,
+      await resolveLoggedHosts(parsed.entries.map((entry) => entry.host)),
     );
     report.lsof = {
       forkProcesses: sampler.pids.length,
@@ -440,7 +443,48 @@ async function main(): Promise<void> {
   process.exitCode = report.passed ? 0 : 1;
 }
 
-main().catch((error: unknown) => {
-  logger.error(toLogValue(error));
-  process.exitCode = 1;
-});
+async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<string, string[]>> {
+  const names = [...new Set(hosts.map((host) => host.replace(/:\d+$/u, "")))].filter(
+    (name) => name !== "localhost" && !/^[\d.]+$/u.test(name) && !name.includes(":"),
+  );
+  const answers = await Promise.all(
+    names.map(async (name) => {
+      try {
+        const found = await Promise.race([
+          lookup(name, { all: true }),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4_000)),
+        ]);
+        return [name, found.map((item) => item.address)] as const;
+      } catch {
+        return [name, []] as const;
+      }
+    }),
+  );
+  return Object.fromEntries(answers.filter(([, addresses]) => addresses.length > 0));
+}
+
+async function reanalyzeReport(reportFile: string): Promise<void> {
+  const stored: Report = JSON.parse(readFileSync(reportFile, "utf8"));
+  const logPath = stored.requestLog.path.startsWith("~/")
+    ? join(homedir(), stored.requestLog.path.slice(2))
+    : stored.requestLog.path;
+  if (!existsSync(logPath)) throw new Error(`The request log ${logPath} of this report is missing.`);
+  const logText = readFileSync(logPath, "utf8");
+  const resolved = await resolveLoggedHosts(parseRequestLog(logText).entries.map((entry) => entry.host));
+  const next = reanalyze(stored, logText, resolved);
+  const target = reportFile.replace(/\.json$/u, "-reanalyzed.json");
+  writeFileSync(target, withRedaction(next, homedir()));
+  logger.info(`Reanalyzed ${reportFile} without starting the app. Report: ${target}`);
+}
+
+const reanalyzeIndex = process.argv.indexOf("--reanalyze");
+if (reanalyzeIndex >= 0) {
+  const target = process.argv[reanalyzeIndex + 1];
+  if (target === undefined) throw new Error("--reanalyze needs a report file.");
+  await reanalyzeReport(target);
+} else {
+  main().catch((error: unknown) => {
+    logger.error(toLogValue(error));
+    process.exitCode = 1;
+  });
+}
