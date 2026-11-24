@@ -14,7 +14,10 @@ describe("entries that are hidden while central services are off", () => {
     expect(rail).toMatch(/<Show when=\{platform\.appInfo\(\) && !centralOff\(\)\}>\s+<ServerMenu/u);
     expect(rail).toMatch(/onCredits=\{centralOff\(\) \? undefined : creditsRailAction\(\)\}/u);
     const sidebar = read("features/sidebar/WorkspaceSidebar.tsx");
-    expect(sidebar).toMatch(/platform\.appInfo\(\) && !centralOff\(\)\s+\? \{\s+servers:/u);
+    expect(sidebar).toMatch(
+      /platform\.appInfo\(\) && centralOff\(\)\s+\? serverActions\.localMenu\(\)\s+: platform\.appInfo\(\)\s+\? \{\s+servers:/u,
+    );
+    expect(rail).toMatch(/when=\{platform\.appInfo\(\) && centralOff\(\)\}[\s\S]*serverActions\.localMenu\(\)/u);
     expect(sidebar).toMatch(
       /!centralOff\(\) &&\s+!platform\.landingPreview &&\s+!alertCards\.shown\(\) &&\s+!mobileAppDismissed\(\)/u,
     );

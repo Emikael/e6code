@@ -66,6 +66,7 @@ export interface ServerMenuProps extends ServerActionCallbacks {
   hiddenLocal?: HiddenLocalServer | undefined;
   compact?: boolean;
   rail?: boolean;
+  hideLayout?: boolean | undefined;
   credits?: CreditsMenu | undefined;
 }
 
@@ -441,43 +442,45 @@ export function ServerMenu(props: ServerMenuProps) {
                 )}
               </Show>
             </Show>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger>
-                <AppWindow class="agent-context-icon size-4" aria-hidden="true" />
-                <span>{t("server.menu.layout")}</span>
-                <span class="ui-menu-trailing">{t(SERVER_VIEW_LABELS[props.view])}</span>
-                <ChevronRight
-                  class="agent-context-submenu-chevron server-menu-layout-chevron size-4"
-                  aria-hidden="true"
-                />
-              </DropdownMenu.SubTrigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.SubContent class="ui-action-menu agent-context-menu">
-                  <DropdownMenu.RadioGroup
-                    aria-label={t("server.menu.layout")}
-                    value={props.view}
-                    onChange={(value) => {
-                      const view = SERVER_VIEWS.find((candidate) => candidate === value);
-                      if (view) props.onViewChange(view);
-                    }}
-                  >
-                    <For each={SERVER_VIEWS}>
-                      {(view) => {
-                        const Icon = SERVER_VIEW_ICONS[view];
-                        return (
-                          <DropdownMenu.RadioItem value={view}>
-                            <CheckCircle checked={props.view === view} />
-                            <Icon class="agent-context-icon size-4" aria-hidden="true" />
-                            <span>{t(SERVER_VIEW_LABELS[view])}</span>
-                          </DropdownMenu.RadioItem>
-                        );
+            <Show when={props.hideLayout !== true}>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Sub>
+                <DropdownMenu.SubTrigger>
+                  <AppWindow class="agent-context-icon size-4" aria-hidden="true" />
+                  <span>{t("server.menu.layout")}</span>
+                  <span class="ui-menu-trailing">{t(SERVER_VIEW_LABELS[props.view])}</span>
+                  <ChevronRight
+                    class="agent-context-submenu-chevron server-menu-layout-chevron size-4"
+                    aria-hidden="true"
+                  />
+                </DropdownMenu.SubTrigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.SubContent class="ui-action-menu agent-context-menu">
+                    <DropdownMenu.RadioGroup
+                      aria-label={t("server.menu.layout")}
+                      value={props.view}
+                      onChange={(value) => {
+                        const view = SERVER_VIEWS.find((candidate) => candidate === value);
+                        if (view) props.onViewChange(view);
                       }}
-                    </For>
-                  </DropdownMenu.RadioGroup>
-                </DropdownMenu.SubContent>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Sub>
+                    >
+                      <For each={SERVER_VIEWS}>
+                        {(view) => {
+                          const Icon = SERVER_VIEW_ICONS[view];
+                          return (
+                            <DropdownMenu.RadioItem value={view}>
+                              <CheckCircle checked={props.view === view} />
+                              <Icon class="agent-context-icon size-4" aria-hidden="true" />
+                              <span>{t(SERVER_VIEW_LABELS[view])}</span>
+                            </DropdownMenu.RadioItem>
+                          );
+                        }}
+                      </For>
+                    </DropdownMenu.RadioGroup>
+                  </DropdownMenu.SubContent>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Sub>
+            </Show>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

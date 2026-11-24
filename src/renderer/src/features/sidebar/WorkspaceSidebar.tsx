@@ -231,21 +231,23 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         })()}
         topbarDetail={<DevWorktreeLabel />}
         serverMenu={
-          platform.appInfo() && !centralOff()
-            ? {
-                servers: serverActions.orderedServers(),
-                view: layout.serverView(),
-                onViewChange: layout.setServerView,
-                onSelect: serverActions.select,
-                onAdd: serverActions.add,
-                onCreateLocal: serverActions.addMenuCreateLocal(),
-                onInstallServer: serverActions.addMenuInstallServer(),
-                addCreatesServer: serverActions.addCreatesServer(),
-                hiddenLocal: serverActions.hiddenLocal(),
-                credits: windowPage.creditsMenu(),
-                ...serverActions.callbacks,
-              }
-            : undefined
+          platform.appInfo() && centralOff()
+            ? serverActions.localMenu()
+            : platform.appInfo()
+              ? {
+                  servers: serverActions.orderedServers(),
+                  view: layout.serverView(),
+                  onViewChange: layout.setServerView,
+                  onSelect: serverActions.select,
+                  onAdd: serverActions.add,
+                  onCreateLocal: serverActions.addMenuCreateLocal(),
+                  onInstallServer: serverActions.addMenuInstallServer(),
+                  addCreatesServer: serverActions.addCreatesServer(),
+                  hiddenLocal: serverActions.hiddenLocal(),
+                  credits: windowPage.creditsMenu(),
+                  ...serverActions.callbacks,
+                }
+              : undefined
         }
         agents={agentList()}
         activeAgentId={activeAgentId()}

@@ -6,6 +6,7 @@ import { useText } from "@openbot/ui/text";
 import { actionToast } from "../../action-toast";
 import { usePlatform } from "../../platform";
 import { useSettings } from "../settings/settings-context";
+import { localServerMenu } from "./local-server-menu";
 import { openServerPlanCheckout } from "./ServerPlanReminder";
 import { serverSupportsCapability } from "./server-capabilities";
 import { useServerSelection } from "./server-selection";
@@ -130,8 +131,20 @@ export function useServerActions() {
     onRenewPlan: renewServerPlan,
   } satisfies ServerActionCallbacks;
 
+  function localMenu() {
+    return localServerMenu({
+      servers: servers(),
+      select,
+      createLocal,
+      onSetMuted: callbacks.onSetMuted,
+      onOpenNotificationSettings: callbacks.onOpenNotificationSettings,
+      onOpenSettings: callbacks.onOpenSettings,
+    });
+  }
+
   return {
     orderedServers,
+    localMenu,
     select,
     add,
     createLocal,

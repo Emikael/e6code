@@ -124,21 +124,32 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       settingsNotice={updateNotice()}
       logo={logo()}
       server={
-        <Show when={platform.appInfo() && !centralOff()}>
+        <Show
+          when={platform.appInfo() && centralOff()}
+          fallback={
+            <Show when={platform.appInfo() && !centralOff()}>
+              <ServerMenu
+                rail
+                serverName={activeServer()?.name ?? text.t("sidebar.topbar.localServer")}
+                servers={serverActions.orderedServers()}
+                view={layout.serverView()}
+                onViewChange={layout.setServerView}
+                onSelect={serverActions.select}
+                onAdd={serverActions.add}
+                onCreateLocal={serverActions.addMenuCreateLocal()}
+                onInstallServer={serverActions.addMenuInstallServer()}
+                addCreatesServer={serverActions.addCreatesServer()}
+                hiddenLocal={serverActions.hiddenLocal()}
+                credits={windowPage.creditsMenu()}
+                {...serverActions.callbacks}
+              />
+            </Show>
+          }
+        >
           <ServerMenu
             rail
             serverName={activeServer()?.name ?? text.t("sidebar.topbar.localServer")}
-            servers={serverActions.orderedServers()}
-            view={layout.serverView()}
-            onViewChange={layout.setServerView}
-            onSelect={serverActions.select}
-            onAdd={serverActions.add}
-            onCreateLocal={serverActions.addMenuCreateLocal()}
-            onInstallServer={serverActions.addMenuInstallServer()}
-            addCreatesServer={serverActions.addCreatesServer()}
-            hiddenLocal={serverActions.hiddenLocal()}
-            credits={windowPage.creditsMenu()}
-            {...serverActions.callbacks}
+            {...serverActions.localMenu()}
           />
         </Show>
       }
