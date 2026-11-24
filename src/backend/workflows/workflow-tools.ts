@@ -38,6 +38,7 @@ import { isOneOf } from "@openbot/contracts/runtime-values";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect } from "effect";
 import { z } from "zod";
+import { CENTRAL_SERVICES_AVAILABLE } from "../../main/central-services-policy";
 import { openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import { ToolOperationFailed, toolStep } from "../agent/tool-operation";
 import { githubTriggerRepositories } from "./github-matching";
@@ -235,6 +236,28 @@ const ANNOTATION_KINDS: ReadonlySet<WorkflowNodeKind> = new Set(["text", "note",
 const OUTPUT_CHARS = 600;
 
 class WorkflowEditRefused extends Error {}
+
+function isWebhookTrigger(node: WorkflowNode): boolean {
+  return node.kind === "trigger" && node.fields.trigger === "webhook";
+}
+
+/**
+ * A webhook trigger needs a URL that OpenBot's online services provide. While they are off, an edit may not make a
+ * node a webhook trigger; a webhook trigger that the workflow already holds stays as it is stored.
+ */
+const WEBHOOK_UNAVAILABLE =
+  "A webhook trigger is not available in this build: it needs OpenBot's online services, which this build does not use. Use a schedule or a manual trigger.";
+
+export function webhookTriggerRefusal(
+  before: WorkflowGraph | null,
+  after: WorkflowGraph,
+  available: boolean,
+): typeof WEBHOOK_UNAVAILABLE | null {
+  if (available) return null;
+  const held = new Set((before?.nodes ?? []).filter(isWebhookTrigger).map((node) => node.id));
+  if (!after.nodes.some((node) => isWebhookTrigger(node) && !held.has(node.id))) return null;
+  return WEBHOOK_UNAVAILABLE;
+}
 
 function refuse(message: string): never {
   throw new WorkflowEditRefused(message);
@@ -754,8 +777,10 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   callKey: string,
   agentIds: ReadonlySet<string>,
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
+  options: { centralServicesAvailable?: boolean } = {},
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
+  const centralAvailable = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
   if (!workflows) return yield* new ToolOperationFailed({ cause: new Error("Workflows are unavailable.") });
 
   const save = Effect.fn("WorkflowTools.save")(function* (
@@ -767,7 +792,10 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const applied = yield* toolStep(() => applyWorkflowOps(detail.graph, ops, agentIds, tidy));
       const answers = newAnswerProblems(detail.graph, applied);
-      const problem = graphProblem(applied.graph) ?? answers.refusal;
+      const problem =
+        graphProblem(applied.graph) ??
+        answers.refusal ??
+        webhookTriggerRefusal(detail.graph, applied.graph, centralAvailable);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
         { workflowId, baseRevision: detail.revision, graph: applied.graph },
@@ -817,7 +845,10 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         const empty: WorkflowGraph = { nodes: [], edges: [], strokes: [] };
         const applied = yield* toolStep(() => applyWorkflowOps(empty, ops, agentIds, tidy));
         const answers = newAnswerProblems(empty, applied);
-        const problem = graphProblem(applied.graph) ?? answers.refusal;
+        const problem =
+          graphProblem(applied.graph) ??
+          answers.refusal ??
+          webhookTriggerRefusal(null, applied.graph, centralAvailable);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);
         return openBotToolResult({

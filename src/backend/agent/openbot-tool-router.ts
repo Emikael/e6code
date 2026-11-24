@@ -727,6 +727,15 @@ export class OpenBotToolRouter {
               return;
             }
             if (params.tool === "tool_call") {
+              const named = isRecord(params.arguments) ? params.arguments.name : undefined;
+              const central =
+                typeof named === "string" && named.startsWith("openbot.")
+                  ? centralToolRefusal(named.slice("openbot.".length))
+                  : null;
+              if (central !== null) {
+                client.respond(request.id, openBotToolFailure(central));
+                return;
+              }
               const resolved = resolveDeferredTool(params, client.provider);
               if (!resolved) {
                 const mcpResult =
@@ -744,6 +753,15 @@ export class OpenBotToolRouter {
                 return;
               }
               params = resolved;
+            }
+          }
+          if (params.namespace === "openbot") {
+            // A tool that needs OpenBot's online services is refused here, before any approval, coordinator,
+            // argument decoding or other side effect, whether it was called directly or through tool_call.
+            const refusal = centralToolRefusal(params.tool);
+            if (refusal !== null) {
+              client.respond(request.id, openBotToolFailure(refusal));
+              return;
             }
           }
           if (params.namespace === "openbot" && (params.tool === "history_search" || params.tool === "history_read")) {
@@ -2524,7 +2542,7 @@ export class OpenBotToolRouter {
               ]
                 .filter(Boolean)
                 .join(" ")
-            : `No setting matches. ${apps} For a setting, try other English words once, such as the name of the feature. Otherwise say that you found no setting for it, and offer openbot.send_feedback with an idea.`,
+            : `No setting matches. ${apps} For a setting, try other English words once, such as the name of the feature. Otherwise say that you found no setting for it${centralToolRefusal("send_feedback") === null ? ", and offer openbot.send_feedback with an idea" : ""}.`,
         });
       }
       const shown = this.#settingForCaller(settingLinkSummary(setting), senderAgentId);
