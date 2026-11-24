@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { app, session } from "electron";
 import { formatEntry, formatHeader, subscribeChromiumRequests, subscribeNodeRequests } from "./request-log";
 
-export async function installRequestLog(filePath: string): Promise<void> {
+export function installRequestLog(filePath: string): void {
   mkdirSync(dirname(filePath), { recursive: true });
   const descriptor = openSync(filePath, "a", 0o600);
   writeSync(descriptor, formatHeader(new Date(), process.pid));
@@ -14,13 +14,14 @@ export async function installRequestLog(filePath: string): Promise<void> {
     } catch {}
   };
   subscribeNodeRequests({ write, sources: { subscribe } });
-  await app.whenReady();
-  const hooks = session.defaultSession.webRequest;
-  subscribeChromiumRequests({
-    write,
-    chromium: {
-      onCompleted: (listener) => hooks.onCompleted((details) => listener(details)),
-      onErrorOccurred: (listener) => hooks.onErrorOccurred((details) => listener(details)),
-    },
+  void app.whenReady().then(() => {
+    const hooks = session.defaultSession.webRequest;
+    subscribeChromiumRequests({
+      write,
+      chromium: {
+        onCompleted: (listener) => hooks.onCompleted((details) => listener(details)),
+        onErrorOccurred: (listener) => hooks.onErrorOccurred((details) => listener(details)),
+      },
+    });
   });
 }

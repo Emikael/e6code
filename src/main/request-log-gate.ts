@@ -10,7 +10,7 @@ export async function startRequestLogInDevelopment(): Promise<void> {
     });
     if (file !== null) {
       const { installRequestLog } = await import("./request-log-install");
-      await installRequestLog(file);
+      installRequestLog(file);
     }
   }
 }
