@@ -1,6 +1,7 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { INVALID_HOST, isValidAddress, isValidHost } from "../src/main/request-host";
 import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
+import { CENTRAL_IPC_CHANNELS, IPC_CALL_LOG_HEADER } from "../src/main/request-log-config";
 import type { OpenFileHit } from "./e6-isolation-sampler";
 import { redactDiagnostic } from "./e6-isolation-verdicts";
 import { isRunId } from "./e6-run-files";
@@ -160,8 +161,7 @@ export interface PeerInput {
 
 export type PeerClass =
   | "in the request log"
-  | "consistent with a logged host (host-name lookup)"
-  | "consistent with a logged host (same network block)"
+  | "corroborated by DNS answers recorded during the run (not proof)"
   | "main-process request, not matched to an address"
   | "DNS resolver traffic"
   | "gap: Electron peer with no log entry"
@@ -170,11 +170,6 @@ export type PeerClass =
 export interface PeerCrossCheck extends PeerInput {
   classification: PeerClass;
   loggedHosts: string[];
-}
-
-function ipv4Block(address: string): string | null {
-  const match = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/u.exec(address);
-  return match?.[1] ?? null;
 }
 
 function normalizeAddress(address: string): string {
@@ -218,21 +213,10 @@ export function crossCheckPeers(
     if (peer.port === 53) return { ...peer, classification: "DNS resolver traffic", loggedHosts: [] };
     const byLookup = [...(hostsByResolvedIp.get(normalizeAddress(peer.host)) ?? [])].sort();
     if (byLookup.length > 0) {
-      return { ...peer, classification: "consistent with a logged host (host-name lookup)", loggedHosts: byLookup };
-    }
-    const block = ipv4Block(peer.host);
-    const sameBlock =
-      block === null
-        ? []
-        : [...hostsByResolvedIp]
-            .filter(([address]) => ipv4Block(address) === block)
-            .flatMap(([, hosts]) => [...hosts])
-            .sort();
-    if (sameBlock.length > 0) {
       return {
         ...peer,
-        classification: "consistent with a logged host (same network block)",
-        loggedHosts: [...new Set(sameBlock)],
+        classification: "corroborated by DNS answers recorded during the run (not proof)",
+        loggedHosts: byLookup,
       };
     }
     if (peer.commands.includes("Electron") && nodeSideRequests) {
@@ -281,7 +265,42 @@ export function recordedAuthApiPort(
   return ports.size === 1 && only !== undefined ? only : null;
 }
 
-const MOUNT_CALLS = ["hosted-servers:list", "credits:get-state", "auth:list-owner-transfers"] as const;
+const MOUNT_CALLS = CENTRAL_IPC_CHANNELS;
+
+export function centralIpcCalls(ipcLog: string | null): { ready: boolean; counts: Record<string, number> } {
+  const counts: Record<string, number> = {};
+  if (ipcLog === null) return { ready: false, counts };
+  const lines = ipcLog.split("\n").map((line) => line.trim());
+  for (const line of lines) {
+    const channel = MOUNT_CALLS.find((name) => name === line);
+    if (channel !== undefined) counts[channel] = (counts[channel] ?? 0) + 1;
+  }
+  return { ready: lines.includes(IPC_CALL_LOG_HEADER), counts };
+}
+
+export function noCentralIpcVerdict(input: { mainLog: string | null; ipcLog: string | null }): {
+  ok: boolean;
+  detail: string;
+} {
+  if (input.mainLog === null) return { ok: false, detail: "The dev log could not be read." };
+  const calls = centralIpcCalls(input.ipcLog);
+  if (!calls.ready) {
+    return { ok: false, detail: "The app's IPC call log was not written, so the invocations could not be counted." };
+  }
+  const invoked = Object.entries(calls.counts).map(([channel, count]) => `${channel} x${count}`);
+  const failed = mountCallErrors(input.mainLog);
+  if (invoked.length > 0 || failed.length > 0) {
+    return {
+      ok: false,
+      detail: `Central channels invoked: ${invoked.join(", ") || "none"}; failed in the main log: ${failed.join(", ") || "none"}.`,
+    };
+  }
+  return {
+    ok: true,
+    detail:
+      "hosted-servers:list, credits:get-state and auth:list-owner-transfers were invoked 0 times, and none failed.",
+  };
+}
 
 export function mountCallErrors(mainLog: string): string[] {
   return MOUNT_CALLS.filter((channel) => mainLog.includes(`Error occurred in handler for '${channel}'`));

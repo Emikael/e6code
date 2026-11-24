@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { build } from "vite";
 import { describe, expect, it } from "vitest";
 import { REQUEST_LOG_MODULE_MARKER } from "./request-log";
-import { REQUEST_LOG_ENV } from "./request-log-config";
+import { IPC_CALL_LOG_HEADER, REQUEST_LOG_ENV } from "./request-log-config";
 
 async function bundleGate(enabled: boolean): Promise<string> {
   const result = await build({
@@ -30,6 +30,8 @@ describe("request log build switch", () => {
     expect(output).not.toContain(REQUEST_LOG_ENV);
     expect(output).not.toContain("undici:request:create");
     expect(output).not.toContain("onCompleted");
+    expect(output).not.toContain(IPC_CALL_LOG_HEADER);
+    expect(output).not.toContain("addIpcCallListener");
   });
 
   it("includes the log module in a development build", async () => {
@@ -37,5 +39,6 @@ describe("request log build switch", () => {
     expect(output).toContain(REQUEST_LOG_MODULE_MARKER);
     expect(output).toContain(REQUEST_LOG_ENV);
     expect(output).toContain("undici:request:create");
+    expect(output).toContain(IPC_CALL_LOG_HEADER);
   });
 });

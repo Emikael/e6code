@@ -171,4 +171,28 @@ describe("the local profile", () => {
     const { statSync } = await import("node:fs");
     expect(statSync(path).mode & 0o077).toBe(0);
   });
+
+  it("makes an existing, more open file private on the next save", async () => {
+    const { chmodSync, statSync } = await import("node:fs");
+    writeFileSync(path, JSON.stringify({ name: "Old Name", chatColor: null }));
+    chmodSync(path, 0o644);
+    await Effect.runPromise(new LocalAccountManager({ profilePath: path }).updateName("Ada Lovelace"));
+    expect(statSync(path).mode & 0o077).toBe(0);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ name: "Ada Lovelace" });
+  });
+
+  it("keeps the old file, the old name and no temp file when the replacement is interrupted", async () => {
+    const { readdirSync } = await import("node:fs");
+    writeFileSync(path, JSON.stringify({ name: "Old Name", chatColor: null }));
+    const manager = new LocalAccountManager({
+      profilePath: path,
+      replaceFile: () => {
+        throw new Error("interrupted");
+      },
+    });
+    await expect(Effect.runPromise(manager.updateName("Ada Lovelace"))).rejects.toBeDefined();
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ name: "Old Name" });
+    expect(manager.getSignedInUser().name).toBe("Old Name");
+    expect(readdirSync(directory)).toEqual(["local-profile.json"]);
+  });
 });

@@ -9,8 +9,7 @@ import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import { isInstalledOpenBotPath } from "../src/backend/app-home-folder";
-import { INVALID_HOST } from "../src/main/request-host";
-import { REQUEST_LOG_ENV } from "../src/main/request-log-config";
+import { ipcCallLogFile, REQUEST_LOG_ENV } from "../src/main/request-log-config";
 import { readAllDevStackRecords } from "./dev-automation/stack-registry";
 import {
   bridge,
@@ -28,12 +27,13 @@ import {
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
+import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
   appListenerVerdict,
   countClasses,
   crossCheckPeers,
   forbiddenHosts,
-  mountCallErrors,
+  noCentralIpcVerdict,
   parseListeners,
   parseRequestLog,
   peerGaps,
@@ -142,6 +142,7 @@ async function main(): Promise<void> {
   const requestLogPath = join(runDirectory, REQUEST_LOG_FILE);
   const reportPath = join(runDirectory, REPORT_FILE);
   const runnerLogPath = join(runDirectory, RUNNER_LOG_FILE);
+  const ipcLogPath = ipcCallLogFile(requestLogPath);
   writeExclusive(requestLogPath, "");
   const sink = await startAnalyticsSink();
   const overrides = {
@@ -196,6 +197,7 @@ async function main(): Promise<void> {
       "The request log lists the host of what the main process and the app windows ask for through Chromium, fetch, node:http and ws, with the path only for a short list of fixed routes; every other path is left out. Utility processes (the database and voice hosts) and the embedded browser's tab sessions are not logged.",
       "Requests from child processes (claude, codex, opencode, cursor-agent, git, ssh, uv, python) never appear in the request log; they show up only in the lsof peers, with their command names.",
       "lsof samples every 1.5 s, so a connection that opens and closes between two samples is missed.",
+      "An Electron peer is attributed only by Chromium's own remote address in the request log (proof) or by an exact DNS answer for a logged host that the run recorded while the app ran (corroboration, not proof). A lookup made after the run, or an address in the same network block, counts for nothing.",
       "This run reports only. No host is judged here.",
     ],
   };
@@ -242,9 +244,15 @@ async function main(): Promise<void> {
     skipPrefixes: [`${PROJECT_ROOT}/node_modules/`],
   });
   sampler.start();
+  const dns = new DuringRunDns(
+    () => readFileSync(requestLogPath, "utf8"),
+    withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
+  );
+  dns.start();
 
   const collect = async () => {
     await sampler.stop();
+    const answers = await dns.stop();
     await sampler.resolveNames();
     const parsed = parseRequestLog(readFileSync(requestLogPath, "utf8"));
     report.requestLog = {
@@ -267,7 +275,7 @@ async function main(): Promise<void> {
         name: peer.name,
       })),
       parsed.entries,
-      await resolveLoggedHosts(parsed.entries.map((entry) => entry.host)),
+      answers,
     );
     report.lsof = {
       forkProcesses: sampler.pids.length,
@@ -439,6 +447,7 @@ async function main(): Promise<void> {
         listeners,
       );
       step("app-listeners", listenerVerdict.ok, listenerVerdict.detail);
+      await dns.flush();
     } finally {
       await session.close();
     }
@@ -468,18 +477,13 @@ async function main(): Promise<void> {
           report.lsof.emptySamples === 0 &&
           report.lsof.failedSamples === 0 &&
           gaps.length === 0,
-        `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${gaps.length} not attributed to a log entry${gaps.length > 0 ? ` (${gaps.map((peer) => `${peer.host}:${peer.port}`).join(", ")})` : ""}.`,
+        `${report.lsof.forkProcesses} fork processes, ${report.lsof.samples} samples, ${report.lsof.peers.length} remote peers, ${report.lsof.peerClasses["in the request log"] ?? 0} matched exactly to a logged remote address, ${report.lsof.peerClasses["corroborated by DNS answers recorded during the run (not proof)"] ?? 0} corroborated by DNS answers recorded during the run, ${gaps.length} not attributed${gaps.length > 0 ? ` (${gaps.map((peer) => `${peer.host}:${peer.port}`).join(", ")})` : ""}.`,
       );
-      const mountErrors = mountCallErrors(existsSync(runnerLogPath) ? readFileSync(runnerLogPath, "utf8") : "");
-      step(
-        "no-central-ipc",
-        existsSync(runnerLogPath) && mountErrors.length === 0,
-        !existsSync(runnerLogPath)
-          ? "The dev log could not be read."
-          : mountErrors.length === 0
-            ? "The main log shows no failed hosted-servers:list, credits:get-state or auth:list-owner-transfers."
-            : `The main log shows failed mount calls: ${mountErrors.join(", ")}.`,
-      );
+      const ipcVerdict = noCentralIpcVerdict({
+        mainLog: existsSync(runnerLogPath) ? readFileSync(runnerLogPath, "utf8") : null,
+        ipcLog: existsSync(ipcLogPath) ? readFileSync(ipcLogPath, "utf8") : null,
+      });
+      step("no-central-ipc", ipcVerdict.ok, ipcVerdict.detail);
       const forbidden = forbiddenHosts(
         report.requestLog.hosts.map((entry) => entry.host),
         { authApiPorts: [AUTH_API_PORT, ...(recordedApiPort === null ? [] : [recordedApiPort])] },
@@ -532,33 +536,12 @@ async function main(): Promise<void> {
   });
 }
 
-async function resolveLoggedHosts(hosts: readonly string[]): Promise<Record<string, string[]>> {
-  const names = [...new Set(hosts.map((host) => host.replace(/:\d+$/u, "")))].filter(
-    (name) => name !== "localhost" && name !== INVALID_HOST && !/^[\d.]+$/u.test(name) && !name.includes(":"),
-  );
-  const answers = await Promise.all(
-    names.map(async (name) => {
-      try {
-        const found = await Promise.race([
-          lookup(name, { all: true }),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4_000)),
-        ]);
-        return [name, found.map((item) => item.address)] as const;
-      } catch {
-        return [name, []] as const;
-      }
-    }),
-  );
-  return Object.fromEntries(answers.filter(([, addresses]) => addresses.length > 0));
-}
-
 async function reanalyzeReport(input: string): Promise<void> {
   const home = homedir();
   const found = resolveRunInput(PROJECT_ROOT, input);
   const stored = sanitizeSavedReport(JSON.parse(readFileSync(found.reportPath, "utf8")), home);
   const logText = readFileSync(found.requestLogPath, "utf8");
-  const resolved = await resolveLoggedHosts(parseRequestLog(logText).entries.map((entry) => entry.host));
-  const next = reanalyze(stored, logText, resolved);
+  const next = reanalyze(stored, logText);
   const written = writeNewFile(found.runDirectory, "report-reanalyzed", serializeReport(next, home));
   logger.info(`Reanalyzed ${found.reportPath} without starting the app. Report: ${written}`);
 }

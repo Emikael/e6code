@@ -17,3 +17,11 @@ export function resolveRequestLogFile(input: RequestLogSwitch): string | null {
   const isProtected = input.isProtected ?? isInstalledOpenBotPathSync;
   return isProtected(value) ? null : value;
 }
+
+export const CENTRAL_IPC_CHANNELS = ["hosted-servers:list", "credits:get-state", "auth:list-owner-transfers"] as const;
+
+export const IPC_CALL_LOG_HEADER = "# e6-ipc-call-log";
+
+export function ipcCallLogFile(requestLogFile: string): string {
+  return `${requestLogFile}.ipc`;
+}

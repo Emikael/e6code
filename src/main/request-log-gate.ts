@@ -11,6 +11,12 @@ export async function startRequestLogInDevelopment(): Promise<void> {
     if (file !== null) {
       const { installRequestLog } = await import("./request-log-install");
       installRequestLog(file);
+      const [{ addIpcCallListener }, { ipcCallRecorder }, { ipcCallLogFile }] = await Promise.all([
+        import("./trusted-ipc"),
+        import("./ipc-call-log"),
+        import("./request-log-config"),
+      ]);
+      addIpcCallListener(ipcCallRecorder(ipcCallLogFile(file)));
     }
   }
 }

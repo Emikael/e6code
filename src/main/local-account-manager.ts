@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { type AvatarColor, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -60,9 +61,10 @@ function fail(): Effect.Effect<never, CentralAuthOperationError> {
 export class LocalAccountManager extends CentralAuthManager {
   readonly #transport: { calls: number };
   readonly #profilePath: string | undefined;
+  readonly #replaceFile: (from: string, to: string) => void;
   #profile: LocalProfile;
 
-  constructor(options: { profilePath?: string } = {}) {
+  constructor(options: { profilePath?: string; replaceFile?: (from: string, to: string) => void } = {}) {
     const transport = { calls: 0 };
     super({
       apiUrl: UNROUTABLE_API_URL,
@@ -78,6 +80,7 @@ export class LocalAccountManager extends CentralAuthManager {
     });
     this.#transport = transport;
     this.#profilePath = options.profilePath;
+    this.#replaceFile = options.replaceFile ?? renameSync;
     this.#profile = readLocalProfile(options.profilePath);
   }
 
@@ -86,7 +89,14 @@ export class LocalAccountManager extends CentralAuthManager {
       try: () => {
         if (this.#profilePath !== undefined) {
           mkdirSync(dirname(this.#profilePath), { recursive: true });
-          writeFileSync(this.#profilePath, `${JSON.stringify(next)}\n`, { mode: 0o600 });
+          const temporary = `${this.#profilePath}.${randomUUID()}.tmp`;
+          try {
+            writeFileSync(temporary, `${JSON.stringify(next)}\n`, { mode: 0o600, flag: "wx" });
+            this.#replaceFile(temporary, this.#profilePath);
+          } catch (error) {
+            rmSync(temporary, { force: true });
+            throw error;
+          }
         }
         this.#profile = next;
         const state = this.getState();

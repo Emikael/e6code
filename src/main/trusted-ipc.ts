@@ -41,16 +41,25 @@ export interface IpcCallRecord {
 
 let ipcCallObserver: ((call: IpcCallRecord) => void) | null = null;
 
+const ipcCallListeners: ((call: IpcCallRecord) => void)[] = [];
+
 export function setIpcCallObserver(observer: ((call: IpcCallRecord) => void) | null): void {
   ipcCallObserver = observer;
 }
 
+export function addIpcCallListener(listener: (call: IpcCallRecord) => void): void {
+  ipcCallListeners.push(listener);
+}
+
 function observeCall<Result>(channel: string, run: () => Result): Result {
   const observer = ipcCallObserver;
-  if (!observer) return run();
+  if (!observer && ipcCallListeners.length === 0) return run();
   const startedAt = performance.now();
-  const finish = (outcome: IpcCallRecord["outcome"]) =>
-    observer({ name: channel, durationMs: performance.now() - startedAt, outcome });
+  const finish = (outcome: IpcCallRecord["outcome"]) => {
+    const call = { name: channel, durationMs: performance.now() - startedAt, outcome };
+    observer?.(call);
+    for (const listener of ipcCallListeners) listener(call);
+  };
   let result: Result;
   try {
     result = run();

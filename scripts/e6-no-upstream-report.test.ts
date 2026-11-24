@@ -10,6 +10,7 @@ import {
   forbiddenHosts,
   type Listener,
   mountCallErrors,
+  noCentralIpcVerdict,
   type PeerCrossCheck,
   parseListeners,
   parseRequestLog,
@@ -100,6 +101,8 @@ describe("summarizeHosts", () => {
   });
 });
 
+const DNS_CORROBORATED = "corroborated by DNS answers recorded during the run (not proof)";
+
 describe("crossCheckPeers", () => {
   const peer = (host: string, commands: string[], port = 443) => ({ host, port, pids: [1], commands, name: null });
 
@@ -129,35 +132,43 @@ describe("crossCheckPeers", () => {
     expect(result[0]?.classification).toBe("in the request log");
   });
 
-  it("says only consistent with when a host-name lookup is what joins the peer", () => {
+  it("passes a peer on an exact DNS answer recorded during the run and marks it as corroboration", () => {
     const result = crossCheckPeers(
       [peer("104.18.25.234", ["Electron Helper"]), peer("5.5.5.5", ["Electron Helper"])],
       [entry("app.example.test", "/")],
       { "app.example.test": ["104.18.24.234", "104.18.25.234"] },
     );
     expect(result.map((item) => item.classification)).toEqual([
-      "consistent with a logged host (host-name lookup)",
+      DNS_CORROBORATED,
       "gap: Electron peer with no log entry",
     ]);
     expect(result[0]?.loggedHosts).toEqual(["app.example.test"]);
+    expect(peerGaps(result).map((item) => item.host)).toEqual(["5.5.5.5"]);
   });
 
-  it("joins a peer to a logged host whose name resolves into the same /24, which CDN pools rotate within", () => {
+  it("matches an IPv6 answer exactly and ignores letter case and brackets", () => {
+    const result = crossCheckPeers([peer("[2606:4700::6810]", ["Electron Helper"])], [entry("a.test", "/")], {
+      "a.test": ["2606:4700::6810"],
+    });
+    expect(result[0]?.classification).toBe(DNS_CORROBORATED);
+  });
+
+  it("fails a peer in the same /24 as a logged host's answer because only exact matches count", () => {
     const result = crossCheckPeers(
       [
         peer("66.33.60.66", ["Electron Helper"]),
         peer("66.33.61.66", ["Electron Helper"]),
         peer("2606:4700::1", ["Electron Helper"]),
       ],
-      [entry("www.firecrawl.dev", "/")],
+      [entry("www.firecrawl.dev", "/", { ip: "66.33.60.193" })],
       { "www.firecrawl.dev": ["66.33.60.193", "76.76.21.98", "2606:4700::6810"] },
     );
     expect(result.map((item) => item.classification)).toEqual([
-      "consistent with a logged host (same network block)",
+      "gap: Electron peer with no log entry",
       "gap: Electron peer with no log entry",
       "gap: Electron peer with no log entry",
     ]);
-    expect(result[0]?.loggedHosts).toEqual(["www.firecrawl.dev"]);
+    expect(peerGaps(result)).toHaveLength(3);
   });
 
   it("never marks a child process peer as logged, even when its address matches a logged host", () => {
@@ -896,7 +907,7 @@ describe("peerGaps", () => {
       peer("gap: Electron peer with no log entry"),
       peer("main-process request, not matched to an address"),
       peer("child process, not in the log by design"),
-      peer("consistent with a logged host (host-name lookup)"),
+      peer("corroborated by DNS answers recorded during the run (not proof)"),
     ]);
     expect(gaps.map((item) => item.classification)).toEqual([
       "gap: Electron peer with no log entry",
@@ -997,5 +1008,32 @@ describe("mountCallErrors", () => {
 
   it("is empty for a log without them", () => {
     expect(mountCallErrors("INFO [main] started\nError occurred in handler for 'agent:list'")).toEqual([]);
+  });
+});
+
+describe("noCentralIpcVerdict", () => {
+  const header = "# e6-ipc-call-log";
+  it("passes only when the call log was written and shows no invocation and the main log no failure", () => {
+    expect(noCentralIpcVerdict({ mainLog: "INFO ok", ipcLog: `${header}\n` }).ok).toBe(true);
+  });
+
+  it("fails on an invocation that succeeded, which a handler error check would miss", () => {
+    const verdict = noCentralIpcVerdict({
+      mainLog: "INFO ok",
+      ipcLog: `${header}\ncredits:get-state\ncredits:get-state\n`,
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("credits:get-state x2");
+  });
+
+  it("fails on a handler error even when the call log shows nothing", () => {
+    const log = "Error occurred in handler for 'hosted-servers:list': Error";
+    expect(noCentralIpcVerdict({ mainLog: log, ipcLog: `${header}\n` }).ok).toBe(false);
+  });
+
+  it("fails when the call log or the main log is missing or has no header", () => {
+    expect(noCentralIpcVerdict({ mainLog: "x", ipcLog: null }).ok).toBe(false);
+    expect(noCentralIpcVerdict({ mainLog: "x", ipcLog: "" }).ok).toBe(false);
+    expect(noCentralIpcVerdict({ mainLog: null, ipcLog: `${header}\n` }).ok).toBe(false);
   });
 });
