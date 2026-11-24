@@ -16,6 +16,8 @@ export const messages = {
     "Questo flusso di lavoro ha passaggi di una versione più recente di OpenBot. Aggiorna OpenBot per modificarlo.",
   "error.workflow.nodeUnsupported":
     "Questa versione di OpenBot non può ancora eseguire passaggi di immagine, file e messaggio.",
+  "error.workflow.webhookUnavailable":
+    "Un trigger webhook non è disponibile in questa versione: richiede i servizi online di OpenBot, che questa versione non usa. Usa una pianificazione o un trigger manuale.",
   "error.workflow.interrupted": "OpenBot si è fermato durante questo passaggio. Eseguilo di nuovo.",
   "error.workflow.agentMissing": "Scegli un agente per questo passaggio.",
   "error.workflow.handoffFailed": "OpenBot non è riuscito a inviare questo passaggio al suo agente.",

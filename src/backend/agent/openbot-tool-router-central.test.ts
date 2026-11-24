@@ -76,24 +76,40 @@ describe("the router with central services off", () => {
     });
   }
 
-  it("answers the same way when the agent runs the tool through openbot.tool_call", async () => {
-    const calls: Call[] = [];
-    const respond = vi.fn();
-    const client = { running: true, provider: "claude", respond, respondError: vi.fn() };
-    const request = {
-      id: 8,
-      method: "item/tool/call",
-      params: {
-        threadId: "thread-1",
-        turnId: "turn-1",
-        callId: "call-2",
-        namespace: "openbot",
-        tool: "tool_call",
-        arguments: { name: "openbot.publish_site", arguments: VALID_ARGUMENTS.publish_site },
-      },
-    };
-    await Effect.runPromise(router(calls).handle(Object.create(client), Object.create(request)));
-    expect(JSON.stringify(respond.mock.calls[0]?.[1])).toMatch(/not available/iu);
-    expect(calls.filter((call) => /hostedSites|attention/u.test(call.path))).toEqual([]);
-  });
+  const spellings = [
+    ["the name field", (tool: string) => ({ name: `openbot.${tool}` })],
+    ["the tool alias", (tool: string) => ({ tool: `openbot.${tool}` })],
+    ["a padded name", (tool: string) => ({ name: `  openbot.${tool} \n` })],
+    ["a padded tool alias", (tool: string) => ({ tool: `\topenbot.${tool}  ` })],
+    ["the double-underscore form", (tool: string) => ({ name: `openbot__${tool}` })],
+    ["an mcp-prefixed form", (tool: string) => ({ name: `mcp__openbot__${tool}` })],
+  ] as const;
+
+  for (const tool of CENTRAL_ONLY_TOOL_NAMES) {
+    for (const [label, spell] of spellings) {
+      it(`answers ${tool} through openbot.tool_call with ${label} the same way`, async () => {
+        const calls: Call[] = [];
+        const respond = vi.fn();
+        const client = { running: true, provider: "claude", respond, respondError: vi.fn() };
+        const request = {
+          id: 8,
+          method: "item/tool/call",
+          params: {
+            threadId: "thread-1",
+            turnId: "turn-1",
+            callId: "call-2",
+            namespace: "openbot",
+            tool: "tool_call",
+            arguments: { ...spell(tool), arguments: argumentsFor(tool) },
+          },
+        };
+        await Effect.runPromise(router(calls).handle(Object.create(client), Object.create(request)));
+        expect(respond).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(respond.mock.calls[0]?.[1])).toMatch(/not available/iu);
+        expect(calls.filter((call) => /hostedSites|attention|feedback|serverClaims|routines/u.test(call.path))).toEqual(
+          [],
+        );
+      });
+    }
+  }
 });

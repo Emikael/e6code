@@ -125,6 +125,7 @@ import {
   type DynamicToolResult,
   isRecord,
   PROVIDER_STOPPED_WAITING,
+  qualifiedToolName,
 } from "../protocol";
 import { handleRoutineFlowTool, type RoutineFlowTools } from "../routine-flows/routine-flow-tools";
 import type { StoredStateFailure } from "../stored-state-effects";
@@ -727,11 +728,8 @@ export class OpenBotToolRouter {
               return;
             }
             if (params.tool === "tool_call") {
-              const named = isRecord(params.arguments) ? params.arguments.name : undefined;
-              const central =
-                typeof named === "string" && named.startsWith("openbot.")
-                  ? centralToolRefusal(named.slice("openbot.".length))
-                  : null;
+              const named = qualifiedToolName(deferredCall(params)?.name ?? "");
+              const central = named.startsWith("openbot.") ? centralToolRefusal(named.slice("openbot.".length)) : null;
               if (central !== null) {
                 client.respond(request.id, openBotToolFailure(central));
                 return;

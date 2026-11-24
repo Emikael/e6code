@@ -119,6 +119,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "فشلت عملية الذاكرة. حاول مرة أخرى.",
   "error.backend.memoryGone": "هذه الذكرى لم تعد موجودة.",
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
+  "error.backend.webhookUnavailable":
+    "روتين webhook غير متاح في هذا الإصدار: فهو يحتاج إلى خدمات OpenBot عبر الإنترنت التي لا يستخدمها هذا الإصدار. ما زال بإمكانك إيقافه مؤقتًا أو حذفه.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",

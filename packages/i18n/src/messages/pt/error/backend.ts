@@ -134,6 +134,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "A operação de memória falhou. Tente de novo.",
   "error.backend.memoryGone": "Esta memória não existe mais.",
   "error.backend.routineGone": "Esta rotina não existe mais.",
+  "error.backend.webhookUnavailable":
+    "Uma rotina de webhook não está disponível nesta versão: ela precisa dos serviços online do OpenBot, que esta versão não usa. Você ainda pode pausá-la ou excluí-la.",
   "error.backend.routineRunGone": "Esta execução da rotina não existe mais.",
   "error.backend.routineRunFailedNoReason":
     "A execução parou com um erro, mas nenhum motivo foi informado. Abra a execução para ver o que o agente fez.",

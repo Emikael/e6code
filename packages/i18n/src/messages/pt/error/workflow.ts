@@ -17,6 +17,8 @@ export const messages = {
     "Este fluxo de trabalho tem etapas de uma versão mais recente do OpenBot. Atualize o OpenBot para alterá-lo.",
   "error.workflow.nodeUnsupported":
     "Esta versão do OpenBot ainda não pode executar etapas de imagem, arquivo e mensagem.",
+  "error.workflow.webhookUnavailable":
+    "Um gatilho de webhook não está disponível nesta versão: ele precisa dos serviços online do OpenBot, que esta versão não usa. Use um agendamento ou um gatilho manual.",
   "error.workflow.interrupted": "O OpenBot parou enquanto esta etapa era executada. Execute-a novamente.",
   "error.workflow.agentMissing": "Escolha um agente para esta etapa.",
   "error.workflow.handoffFailed": "O OpenBot não conseguiu enviar esta etapa ao agente.",

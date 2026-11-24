@@ -12,6 +12,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.serverTooOld": "This server does not support workflows. Update OpenBot on the computer that runs it.",
   "error.workflow.newerSteps": "This workflow has steps from a newer OpenBot. Update OpenBot to change it.",
   "error.workflow.nodeUnsupported": "This version of OpenBot cannot run image, file and message steps yet.",
+  "error.workflow.webhookUnavailable":
+    "A webhook trigger is not available in this build: it needs OpenBot’s online services, which this build does not use. Use a schedule or a manual trigger.",
   "error.workflow.interrupted": "OpenBot stopped while this step ran. Run it again.",
   "error.workflow.agentMissing": "Choose an agent for this step.",
   "error.workflow.handoffFailed": "OpenBot could not send this step to its agent.",

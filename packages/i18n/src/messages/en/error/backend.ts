@@ -123,6 +123,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.memoryOperationFailed": "The memory operation failed. Try again.",
   "error.backend.memoryGone": "This memory no longer exists.",
   "error.backend.routineGone": "This routine no longer exists.",
+  "error.backend.webhookUnavailable":
+    "A webhook routine is not available in this build: it needs OpenBot’s online services, which this build does not use. You can still pause or delete it.",
   "error.backend.routineRunGone": "This routine run no longer exists.",
   "error.backend.routineRunFailedNoReason":
     "The run stopped with an error, but no reason came with it. Open the run to see what the agent did.",

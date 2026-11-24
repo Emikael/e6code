@@ -102,6 +102,17 @@ describe("edit_workflow while central services are off", () => {
     expect(result.saved.saveGraph).not.toHaveBeenCalled();
   });
 
+  it("refuses to change the configuration of a stored webhook trigger, with the same rule as the shared write path", async () => {
+    const stored = { ...trigger("hook", "webhook"), fields: { trigger: "webhook", text: "demo" } };
+    const result = await edit(
+      { workflowId: "w1", ops: [{ op: "update", node: "hook", fields: { text: "other" } }] },
+      graphOf(stored),
+      OFF,
+    );
+    expect(result.failure).toMatch(/not available in this build/iu);
+    expect(result.saved.saveGraph).not.toHaveBeenCalled();
+  });
+
   it("still allows a schedule or manual trigger", async () => {
     const result = await edit(
       { title: "Timed", ops: [{ op: "add", kind: "trigger", fields: { trigger: "schedule" } }] },

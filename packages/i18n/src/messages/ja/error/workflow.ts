@@ -17,6 +17,8 @@ export const messages = {
     "このワークフローには新しいバージョンの OpenBot のステップがあります。変更するには OpenBot を更新してください。",
   "error.workflow.nodeUnsupported":
     "このバージョンの OpenBot では、画像、ファイル、メッセージのステップはまだ実行できません。",
+  "error.workflow.webhookUnavailable":
+    "このビルドでは Webhook トリガーは使えません。OpenBot のオンラインサービスが必要ですが、このビルドはそれを使いません。スケジュールか手動トリガーを使ってください。",
   "error.workflow.interrupted": "このステップの実行中に OpenBot が停止しました。もう一度実行してください。",
   "error.workflow.agentMissing": "このステップのエージェントを選択してください。",
   "error.workflow.handoffFailed": "OpenBot はこのステップをエージェントに送信できませんでした。",

@@ -195,6 +195,7 @@ import {
   unsupportedNode,
   usedMediaSettings,
 } from "./workflow-walk";
+import { webhookWriteRefusal } from "./workflow-webhook-policy";
 
 const logger = createOpenBotLogger("workflows");
 
@@ -1561,6 +1562,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         };
 
         const create = Effect.fn("Workflows.create")(function* (input: CreateWorkflowInput, agentId?: string) {
+          const unavailable = input.graph ? webhookWriteRefusal(null, input.graph) : null;
+          if (unavailable !== null) return yield* refuse("refused", unavailable);
           const detail = yield* attempt(() =>
             store.create(input.graph ? { ...input, graph: prepareGraph(input.graph) } : input, now()),
           );
@@ -1603,9 +1606,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         });
 
         const saveGraph = Effect.fn("Workflows.saveGraph")(function* (input: SaveWorkflowGraphInput, agentId?: string) {
-          const result = yield* attempt(() =>
-            store.saveGraph(input.workflowId, input.baseRevision, prepareGraph(input.graph), now()),
-          );
+          const prepared = prepareGraph(input.graph);
+          const unavailable = webhookWriteRefusal(yield* attempt(() => detailOf(input.workflowId).graph), prepared);
+          if (unavailable !== null) return yield* refuse("refused", unavailable);
+          const result = yield* attempt(() => store.saveGraph(input.workflowId, input.baseRevision, prepared, now()));
           if (result.ok) {
             changed(input.workflowId, agentId);
             rearm();

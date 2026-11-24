@@ -1,0 +1,87 @@
+import type { SaveEventRoutineInput } from "@openbot/contracts/ipc-events";
+import { Effect } from "effect";
+import { describe, expect, it, vi } from "vitest";
+import { HostEventsService } from "./host-events-service";
+import { webhookRoutineRefusal } from "./host-events-webhook-guard";
+
+const REFUSED = /not available in this build/iu;
+const stored = (active: boolean) => ({ trigger: { kind: "webhook" as const }, active });
+
+describe("the webhook routine write rule while central services are off", () => {
+  it("refuses to resume a paused webhook routine, whatever else the save changes", () => {
+    expect(webhookRoutineRefusal(stored(false), { trigger: { kind: "webhook" }, active: true }, false)).toMatch(
+      REFUSED,
+    );
+  });
+
+  it("allows pausing, and saving a routine that stays paused or stays active as it was", () => {
+    expect(webhookRoutineRefusal(stored(true), { trigger: { kind: "webhook" }, active: false }, false)).toBeNull();
+    expect(webhookRoutineRefusal(stored(false), { trigger: { kind: "webhook" }, active: false }, false)).toBeNull();
+    expect(webhookRoutineRefusal(stored(true), { trigger: { kind: "webhook" }, active: true }, false)).toBeNull();
+  });
+
+  it("refuses a new webhook routine and the conversion of a schedule routine into one, paused or not", () => {
+    expect(webhookRoutineRefusal(null, { trigger: { kind: "webhook" }, active: false }, false)).toMatch(REFUSED);
+    expect(webhookRoutineRefusal(null, { trigger: { kind: "webhook" }, active: true }, false)).toMatch(REFUSED);
+    const schedule = { trigger: { kind: "schedule" as const }, active: true };
+    expect(webhookRoutineRefusal(schedule, { trigger: { kind: "webhook" }, active: true }, false)).toMatch(REFUSED);
+  });
+
+  it("never touches a schedule routine, and refuses nothing when central services are available", () => {
+    expect(webhookRoutineRefusal(null, { trigger: { kind: "schedule" }, active: true }, false)).toBeNull();
+    expect(webhookRoutineRefusal(stored(false), { trigger: { kind: "webhook" }, active: true }, true)).toBeNull();
+  });
+});
+
+describe("HostEventsService.saveRoutine while central services are off", () => {
+  function service(existing: { trigger: { kind: "webhook" | "schedule" }; active: boolean } | null) {
+    const save = vi.fn();
+    const routines = Object.create({
+      ownerExists: () => true,
+      get: () => existing,
+      save,
+      routes: Object.create({ list: () => [] }),
+    });
+    const options: ConstructorParameters<typeof HostEventsService>[0] = Object.create({
+      routines,
+      accountPrincipal: () => null,
+      cipher: Object.create({}),
+      relay: Object.create({ connected: () => false }),
+    });
+    return { host: new HostEventsService(options), save };
+  }
+
+  async function refusal(effect: ReturnType<HostEventsService["saveRoutine"]>): Promise<string> {
+    const failure = await Effect.runPromise(Effect.flip(effect));
+    const cause = failure.cause;
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+
+  const input = (active: boolean): SaveEventRoutineInput => ({
+    id: "r1",
+    owner: { kind: "agent", id: "agent-1" },
+    name: "Hook",
+    instruction: "Do it",
+    active,
+    timezone: "UTC",
+    trigger: { kind: "webhook", eventType: null, filters: [] },
+  });
+
+  it("refuses to resume a paused webhook routine before writing anything", async () => {
+    const { host, save } = service({ trigger: { kind: "webhook" }, active: false });
+    expect(await refusal(host.saveRoutine(input(true)))).toMatch(REFUSED);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses to create a webhook routine before writing anything", async () => {
+    const { host, save } = service(null);
+    expect(await refusal(host.saveRoutine({ ...input(false), id: undefined }))).toMatch(REFUSED);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("lets a pause reach the store", async () => {
+    const { host, save } = service({ trigger: { kind: "webhook" }, active: true });
+    await Effect.runPromise(host.saveRoutine(input(false))).catch(() => undefined);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});

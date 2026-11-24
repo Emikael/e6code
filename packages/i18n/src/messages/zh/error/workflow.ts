@@ -13,6 +13,8 @@ export const messages = {
   "error.workflow.serverTooOld": "该服务器不支持工作流，请更新运行它的电脑上的 OpenBot。",
   "error.workflow.newerSteps": "该工作流包含来自更新版 OpenBot 的步骤。更新 OpenBot 后才能更改它。",
   "error.workflow.nodeUnsupported": "该版本的 OpenBot 暂时无法运行图片、文件和消息步骤。",
+  "error.workflow.webhookUnavailable":
+    "此版本不提供 webhook 触发器：它需要 OpenBot 的在线服务，而此版本不使用这些服务。请使用计划或手动触发器。",
   "error.workflow.interrupted": "该步骤运行时 OpenBot 停止了，请再次运行。",
   "error.workflow.agentMissing": "为该步骤选择一个助手。",
   "error.workflow.handoffFailed": "OpenBot 无法把该步骤发送给它的助手。",

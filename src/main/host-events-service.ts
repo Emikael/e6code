@@ -45,6 +45,7 @@ import {
   hostEventsFailureMessage,
   WebhookRouteConflict,
 } from "./host-events-api";
+import { webhookRoutineRefusal } from "./host-events-webhook-guard";
 import type { SecretCipher } from "./provider-credential-store";
 import type { WebhookIngressDelivery } from "./signal-ingress";
 import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "./webhook-security";
@@ -646,6 +647,8 @@ export class HostEventsService implements HostEventsApi {
       const routines = this.#options.routines;
       yield* this.#requireOwner(owner);
       const existing = input.id ? yield* this.#requireRoutine({ owner, id: input.id }) : null;
+      const unavailable = webhookRoutineRefusal(existing, input);
+      if (unavailable !== null) return yield* eventFailure(unavailable);
       let secret: string | null = null;
       let recordTrigger: RoutineRecordInput["trigger"];
       if (trigger.kind === "schedule") {
