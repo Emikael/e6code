@@ -10,4 +10,5 @@ export const messages = defineMessages("error.app", {
   "error.app.remoteIdentityUnavailable": "The remote host identity is unavailable.",
   "error.app.iceServersMissing": "Remote Signal has not supplied ICE servers yet.",
   "error.app.finishLocalTest": "Finish the local test before switching displays.",
+  "error.app.featureHidden": "This feature is not available in this build.",
 });

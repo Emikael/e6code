@@ -1,3 +1,4 @@
+import { withoutHiddenCapabilities } from "@openbot/contracts/hidden-features";
 import {
   type AgentEvent,
   type AgentNotificationLevelsSnapshot,
@@ -260,7 +261,7 @@ export function createWebHostConnections(options: {
           entry.incompatible = true;
           recovery.suspend();
         } else {
-          entry.capabilities = support.capabilities;
+          entry.capabilities = withoutHiddenCapabilities(support.capabilities);
           if (options.onNotice) void readAgents(entry);
         }
       },

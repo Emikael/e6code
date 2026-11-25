@@ -228,6 +228,7 @@ import {
   pointerOnDesktop,
 } from "./computer-use-target-window";
 import { createCrmPreferenceStore, crmSettingsStore } from "./crm-preference-store";
+import { startCrm } from "./crm-startup";
 import { CuaDriverActionTap } from "./cua-driver-action-tap";
 import { isSupportedCuaDriverTarget, resolveCuaDriver } from "./cua-driver-artifact";
 import { CuaDriverDaemonClient } from "./cua-driver-daemon-client";
@@ -662,7 +663,8 @@ export interface ApplicationServices {
   workflows: WorkflowsHandle;
   workflowFiles: WorkflowFileExporter;
   workflowGitHub: WorkflowGitHubDirectory;
-  crm: CrmHandle;
+  /** Null while the CRM is hidden. */
+  crm: CrmHandle | null;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
@@ -1476,7 +1478,6 @@ export async function createApplicationServices({
   const cacheExpiryCompaction = createCacheExpiryCompactionPreferenceStore(
     join(app.getPath("userData"), CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE),
   );
-  const crmPreference = createCrmPreferenceStore(join(app.getPath("userData"), CRM_PREFERENCE_FILE));
   const claudeCompactWindow = createClaudeCompactWindowPreferenceStore(
     join(app.getPath("userData"), CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE),
   );
@@ -1521,7 +1522,6 @@ export async function createApplicationServices({
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
-      crmPreference.load(),
       claudeCompactWindow.load(),
       providerEnvironment.load(),
       remoteSessionReuse.load(),
@@ -2451,50 +2451,56 @@ export async function createApplicationServices({
     service.messaging.setSlackMentionHandler(null);
     return Effect.runPromise(workflowRuntime.close());
   });
-  const stripeCrmKey = new VoiceApiKeyStore({
-    path: join(app.getPath("userData"), "crm-stripe-key.json"),
-    cipher: secretCipher,
-  });
-  await runCauseEffect(stripeCrmKey.load());
-  const crm = await Effect.runPromise(
-    createCrm({
-      database: store.database,
-      changed: () => service.notifyCrmChanged(),
-      settings: crmSettingsStore(crmPreference),
-      sources: {
-        keys: {
-          get: () => stripeCrmKey.get(),
-          set: (_kind, key) =>
-            stripeCrmKey.set(key).pipe(
-              Effect.mapError(
-                (failure) =>
-                  new CrmError({
-                    code: "refused",
-                    message:
-                      failure.cause instanceof Error &&
-                      failure.cause.message === sourceText("error.app.secretStorageUnavailable")
-                        ? failure.cause.message
-                        : sourceText("error.crm.sourceKeySaveFailed"),
-                  }),
-              ),
-            ),
-        },
-        adapters: [
-          stripeSource({
-            fetch: (input, init) => net.fetch(input.href, init),
-            ...(app.isPackaged || !process.env.OPENBOT_DEV_STRIPE_API_BASE
-              ? {}
-              : { apiBase: process.env.OPENBOT_DEV_STRIPE_API_BASE }),
-          }),
-        ],
-      },
+  // HIDE-1: a hidden CRM is not started at all: no preference or key file is opened or read, and no Stripe sync runs.
+  const crm = await startCrm({
+    hiddenFeatures,
+    open: () => ({
+      preference: createCrmPreferenceStore(join(app.getPath("userData"), CRM_PREFERENCE_FILE)),
+      key: new VoiceApiKeyStore({ path: join(app.getPath("userData"), "crm-stripe-key.json"), cipher: secretCipher }),
     }),
-  );
-  crmHandle = crm;
-  teardown.push(TEARDOWN_ORDER.crm, "the CRM", () => {
-    crmHandle = null;
-    return Effect.runPromise(crm.close());
+    create: ({ preference, key }) =>
+      Effect.runPromise(
+        createCrm({
+          database: store.database,
+          changed: () => service.notifyCrmChanged(),
+          settings: crmSettingsStore(preference),
+          sources: {
+            keys: {
+              get: () => key.get(),
+              set: (_kind, value) =>
+                key.set(value).pipe(
+                  Effect.mapError(
+                    (failure) =>
+                      new CrmError({
+                        code: "refused",
+                        message:
+                          failure.cause instanceof Error &&
+                          failure.cause.message === sourceText("error.app.secretStorageUnavailable")
+                            ? failure.cause.message
+                            : sourceText("error.crm.sourceKeySaveFailed"),
+                      }),
+                  ),
+                ),
+            },
+            adapters: [
+              stripeSource({
+                fetch: (input, init) => net.fetch(input.href, init),
+                ...(app.isPackaged || !process.env.OPENBOT_DEV_STRIPE_API_BASE
+                  ? {}
+                  : { apiBase: process.env.OPENBOT_DEV_STRIPE_API_BASE }),
+              }),
+            ],
+          },
+        }),
+      ),
   });
+  crmHandle = crm;
+  if (crm !== null) {
+    teardown.push(TEARDOWN_ORDER.crm, "the CRM", () => {
+      crmHandle = null;
+      return Effect.runPromise(crm.close());
+    });
+  }
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
       store: new RoutineResultStore(store.database),
@@ -3223,7 +3229,8 @@ export async function createApplicationServices({
       github: workflowGitHub,
       files: workflowFiles,
     },
-    crm,
+    // A hidden CRM is not served: with no option the Team API does not advertise crm-v1 and its routes refuse.
+    ...(crm === null ? {} : { crm }),
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,

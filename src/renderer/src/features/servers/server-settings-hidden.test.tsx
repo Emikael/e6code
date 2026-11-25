@@ -96,4 +96,49 @@ describe("the Server Settings sections with a hosted-sites capability", () => {
       expect(screen.getByRole("tab", { name: "Sites" })).toBeTruthy();
     });
   });
+
+  describe("with a CRM host (the Experimental section holds only the CRM switch)", () => {
+    const crm = {
+      overview: async () => {
+        throw new Error("not used");
+      },
+      settings: async () => ({ enabled: false }),
+      setSettings: async () => ({ enabled: true }),
+      onChanged: () => () => undefined,
+    };
+
+    async function titles(hiddenFeatures: HiddenFeatures | undefined): Promise<string[]> {
+      render(() => (
+        <ServerSettingsStory
+          settings={{
+            ...serverSettingsArgs(),
+            crm: Object.create(crm),
+            hiddenFeatures,
+            centralServicesUnavailable: false,
+          }}
+        />
+      ));
+      await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return screen.getAllByRole("tab").map((tab) => tab.textContent?.trim() ?? "");
+    }
+
+    it("lists Experimental while the CRM is not hidden", async () => {
+      expect(await titles(none)).toContain("Experimental");
+    });
+
+    it("lists no Experimental section when the CRM is hidden, whether the table is passed or is this build's own", async () => {
+      expect(await titles({ ...none, crm: true })).not.toContain("Experimental");
+      cleanup();
+      expect(await titles(undefined)).not.toContain("Experimental");
+    });
+
+    it("changes nothing else in the list when the CRM entry is flipped", async () => {
+      const hidden = await titles({ ...none, crm: true });
+      cleanup();
+      const shown = await titles(none);
+      expect(shown.filter((title) => !hidden.includes(title))).toEqual(["Experimental"]);
+      expect(hidden.filter((title) => !shown.includes(title))).toEqual([]);
+    });
+  });
 });

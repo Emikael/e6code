@@ -23,4 +23,32 @@ describe("how the HIDE-1 table reaches the services of the desktop app (source g
       /new ManagedSkillService\(\s*app\.isPackaged[\s\S]*?"openbot-site-hosting"[\s\S]*?isHidden\("hosted-sites", hiddenFeatures\),\s*\)/u,
     );
   });
+
+  it("starts the CRM only through startCrm, with the table, and serves it only when it started", () => {
+    const services = read("application-services.ts");
+    expect(services).toMatch(/const crm = await startCrm\(\{\s*hiddenFeatures,/u);
+    expect(services).not.toMatch(
+      /createCrmPreferenceStore\(join\(app\.getPath\("userData"\), CRM_PREFERENCE_FILE\)\);\s*\n\s*const/u,
+    );
+    expect(services).not.toMatch(/^\s*crmPreference\.load\(\),$/mu);
+    expect(services).toMatch(/\.\.\.\(crm === null \? \{\} : \{ crm \}\),/u);
+    expect(services).toMatch(/if \(crm !== null\) \{\s*teardown\.push\(TEARDOWN_ORDER\.crm/u);
+  });
+
+  it("hands the table to the crm IPC handlers", () => {
+    expect(read("index.ts")).toMatch(/crmIpcHandlers\(\{ crm, remoteServers, hiddenFeatures: HIDDEN_FEATURES \}\)/u);
+  });
+
+  it("takes a hidden capability out of every list that the web client reads from its host", () => {
+    const runtime = readFileSync(
+      join(import.meta.dirname, "../renderer/src/features/web-client/web-runtime.ts"),
+      "utf8",
+    );
+    const connections = readFileSync(
+      join(import.meta.dirname, "../renderer/src/features/web-client/web-host-connections.ts"),
+      "utf8",
+    );
+    expect(runtime).toMatch(/capabilities = withoutHiddenCapabilities\(support\.capabilities\)/u);
+    expect(connections).toMatch(/entry\.capabilities = withoutHiddenCapabilities\(support\.capabilities\)/u);
+  });
 });

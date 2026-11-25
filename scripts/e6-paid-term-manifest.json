@@ -152,6 +152,8 @@
     ["src/main/central-auth-manager.ts", "hosted-server-connection"],
     ["src/main/central-services-activation.test.ts", "hosted-server-connection"],
     ["src/main/central-services-services.test.ts", "hosted-server-connection"],
+    ["src/main/crm-startup.test.ts", "crm-stripe"],
+    ["src/main/crm-startup.ts", "crm-stripe"],
     ["src/main/external-destinations.test.ts", "hosted-server-connection"],
     ["src/main/host-release-service.ts", "hosted-server-connection"],
     ["src/main/hosted-server-activity.ts", "hosted-server-connection"],

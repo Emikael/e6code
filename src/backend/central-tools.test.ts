@@ -5,7 +5,10 @@ import { BUILTIN_TOOL_CATALOG } from "./agent/tool-catalog";
 import { CENTRAL_ONLY_TOOL_NAMES, centralToolRefusal, withoutCentralTools } from "./central-tools";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "./openbot-tools";
 
-/** Every tool of the openbot namespace that an agent is offered while central services are off. */
+/**
+ * Every tool of the openbot namespace that an agent is offered while central services are off. The crm tools are not in
+ * it: HIDE-1 hides the CRM (hosted sites too, which central services take away as well).
+ */
 const LOCAL_ONLY_TOOL_LIST = [
   "acknowledge_request",
   "ask_ui",
@@ -37,10 +40,6 @@ const LOCAL_ONLY_TOOL_LIST = [
   "create_routine",
   "create_section",
   "create_skill",
-  "crm_customer",
-  "crm_find",
-  "crm_payments",
-  "crm_propose",
   "delete_agent",
   "delete_routine",
   "delete_section",

@@ -20,6 +20,7 @@ const none: HiddenFeatures = {
 };
 const only = (id: keyof HiddenFeatures): HiddenFeatures => ({ ...none, [id]: true });
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
+const CRM_TOOLS = ["crm_find", "crm_customer", "crm_payments", "crm_propose"];
 
 describe("the HIDE-1 policy table", () => {
   it("has exactly the five features, each with a surfaces entry", () => {
@@ -28,8 +29,24 @@ describe("the HIDE-1 policy table", () => {
     expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
   });
 
-  it("hides hosted sites in this build (the other four are switched on in their own stages)", () => {
+  it("hides hosted sites and the CRM in this build (the other three are switched on in their own stages)", () => {
     expect(isHidden("hosted-sites")).toBe(true);
+    expect(isHidden("crm")).toBe(true);
+    expect(isHidden("chat-bridges")).toBe(false);
+    expect(isHidden("image-generation")).toBe(false);
+    expect(isHidden("vault-cards")).toBe(false);
+  });
+
+  it("lists, for the CRM, the four crm tools, the Experimental section, the rail page, the IPC group and the capability, and nothing else", () => {
+    const surfaces = HIDDEN_FEATURE_SURFACES.crm;
+    expect(surfaces.openbotTools).toEqual(CRM_TOOLS);
+    expect(surfaces.browserTools).toEqual([]);
+    expect(surfaces.serverSettingsSections).toEqual(["experimental"]);
+    expect(surfaces.railPages).toEqual(["crm"]);
+    expect(surfaces.ipcGroups).toEqual(["crm"]);
+    expect(surfaces.capabilities).toEqual(["crm-v1"]);
+    expect(surfaces.marketplaceAppIds).toEqual([]);
+    expect(surfaces.managedSkills).toEqual([]);
   });
 
   it("lists, for hosted sites, the four site tools, the Sites section, the IPC group and the capability, and nothing else", () => {
@@ -50,14 +67,20 @@ describe("the HIDE-1 policy table", () => {
 });
 
 describe("the tools that a hidden feature takes away", () => {
-  const tools = [...SITE_TOOLS, "list_agents", "send_message"].map((name) => ({ name }));
+  const tools = [...SITE_TOOLS, ...CRM_TOOLS, "list_agents", "send_message"].map((name) => ({ name }));
 
   it("are removed from a namespace list, in that namespace only", () => {
     expect(withoutHiddenTools("openbot", tools, only("hosted-sites")).map((tool) => tool.name)).toEqual([
+      ...CRM_TOOLS,
       "list_agents",
       "send_message",
     ]);
-    expect(withoutHiddenTools("openbot_browser", tools, only("hosted-sites"))).toEqual(tools);
+    expect(withoutHiddenTools("openbot", tools, only("crm")).map((tool) => tool.name)).toEqual([
+      ...SITE_TOOLS,
+      "list_agents",
+      "send_message",
+    ]);
+    expect(withoutHiddenTools("openbot_browser", tools, only("crm"))).toEqual(tools);
   });
 
   it("come back when the entry is flipped", () => {
@@ -74,6 +97,14 @@ describe("the tools that a hidden feature takes away", () => {
       expect(hiddenToolRefusal("openbot_browser", tool, only("hosted-sites"))).toBeNull();
     }
     expect(hiddenToolRefusal("openbot", "list_agents", only("hosted-sites"))).toBeNull();
+  });
+
+  it("refuses the four crm tools by name when the CRM is hidden, and only then", () => {
+    for (const tool of CRM_TOOLS) {
+      expect(hiddenToolRefusal("openbot", tool, only("crm")), tool).toMatch(/not available in this build/u);
+      expect(hiddenToolRefusal("openbot", tool, none), tool).toBeNull();
+      expect(hiddenToolRefusal("openbot", tool, only("hosted-sites")), tool).toBeNull();
+    }
   });
 
   it("leave T7's own list untouched: the four site tools are still central-only", () => {
@@ -99,18 +130,33 @@ describe("the tool catalog while central services are available (so T7's rule is
     return BUILTIN_TOOL_CATALOG.map((entry) => entry.name);
   }
 
-  it("lacks the site tools when hosted sites are hidden", async () => {
-    const names = await catalogNames(only("hosted-sites"));
-    for (const tool of SITE_TOOLS) expect(names).not.toContain(`openbot.${tool}`);
-    expect(names).toContain("openbot.list_agents");
+  it("lacks the site tools when hosted sites are hidden, and the crm tools when the CRM is", async () => {
+    const sites = await catalogNames(only("hosted-sites"));
+    for (const tool of SITE_TOOLS) expect(sites).not.toContain(`openbot.${tool}`);
+    for (const tool of CRM_TOOLS) expect(sites).toContain(`openbot.${tool}`);
+    const crm = await catalogNames(only("crm"));
+    for (const tool of CRM_TOOLS) expect(crm).not.toContain(`openbot.${tool}`);
+    for (const tool of SITE_TOOLS) expect(crm).toContain(`openbot.${tool}`);
+    expect(crm).toContain("openbot.list_agents");
   });
 
   it("has them again when the entry is flipped, and nothing else changes", async () => {
-    const hidden = await catalogNames(only("hosted-sites"));
     const shown = await catalogNames(none);
-    for (const tool of SITE_TOOLS) expect(shown).toContain(`openbot.${tool}`);
-    expect(shown.filter((name) => !hidden.includes(name))).toEqual(SITE_TOOLS.map((tool) => `openbot.${tool}`));
-    expect(hidden.filter((name) => !shown.includes(name))).toEqual([]);
+    for (const [id, tools] of [
+      ["hosted-sites", SITE_TOOLS],
+      ["crm", CRM_TOOLS],
+    ] as const) {
+      const hidden = await catalogNames(only(id));
+      for (const tool of tools) expect(shown, `${id} ${tool}`).toContain(`openbot.${tool}`);
+      expect(
+        shown.filter((name) => !hidden.includes(name)),
+        id,
+      ).toEqual(tools.map((tool) => `openbot.${tool}`));
+      expect(
+        hidden.filter((name) => !shown.includes(name)),
+        id,
+      ).toEqual([]);
+    }
   });
 });
 
@@ -189,18 +235,29 @@ describe("the router while central services are available", () => {
     };
   }
 
-  for (const tool of SITE_TOOLS) {
-    it(`refuses ${tool} by name, before it uses any dependency, because the feature is hidden`, async () => {
-      const result = await answer(only("hosted-sites"), "openbot", tool);
-      expect(result.text).toMatch(/not available in this build/iu);
-      expect(result.text).not.toMatch(/online services/iu);
-      expect(result.used).toEqual([]);
-    });
+  for (const [id, tools] of [
+    ["hosted-sites", SITE_TOOLS],
+    ["crm", CRM_TOOLS],
+  ] as const) {
+    for (const tool of tools) {
+      it(`refuses ${tool} by name, before it uses any dependency, because ${id} is hidden`, async () => {
+        const result = await answer(only(id), "openbot", tool);
+        expect(result.text).toMatch(/not available in this build/iu);
+        expect(result.text).not.toMatch(/online services/iu);
+        expect(result.used).toEqual([]);
+      });
 
-    it(`does not refuse ${tool} on the hidden-feature rule once the entry is flipped (and central services are available)`, async () => {
-      const result = await answer(none, "openbot", tool);
-      expect(result.text).not.toMatch(/not available in this build/iu);
-    });
+      it(`refuses ${tool} through openbot.tool_call the same way`, async () => {
+        const result = await answer(only(id), "openbot", "tool_call", [], {}, `openbot.${tool}`);
+        expect(result.text).toMatch(/not available in this build/iu);
+        expect(result.used).toEqual([]);
+      });
+
+      it(`does not refuse ${tool} on the hidden-feature rule once the entry is flipped (and central services are available)`, async () => {
+        const result = await answer(none, "openbot", tool);
+        expect(result.text).not.toMatch(/not available in this build/iu);
+      });
+    }
   }
 
   it("refuses a hidden tool of the browser namespace by name, called directly, before it uses any dependency", async () => {

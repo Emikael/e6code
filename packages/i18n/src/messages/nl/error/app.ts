@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "De identiteit van de externe host is niet beschikbaar.",
   "error.app.iceServersMissing": "Remote Signal heeft nog geen ICE-servers gegeven.",
   "error.app.finishLocalTest": "Rond de lokale test af voordat je van beeldscherm wisselt.",
+  "error.app.featureHidden": "Deze functie is niet beschikbaar in deze versie.",
 } as const satisfies PartialTranslation<typeof source>;

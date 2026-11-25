@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "远程主机身份不可用。",
   "error.app.iceServersMissing": "Remote Signal 尚未提供 ICE 服务器。",
   "error.app.finishLocalTest": "请先完成本地测试再切换显示器。",
+  "error.app.featureHidden": "此版本中不可用此功能。",
 } as const satisfies PartialTranslation<typeof source>;

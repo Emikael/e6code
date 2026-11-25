@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "Идентификатор удалённого хоста недоступен.",
   "error.app.iceServersMissing": "Remote Signal ещё не передал ICE-серверы.",
   "error.app.finishLocalTest": "Завершите локальную проверку, прежде чем переключать экраны.",
+  "error.app.featureHidden": "Эта функция недоступна в этой сборке.",
 } as const satisfies PartialTranslation<typeof source>;

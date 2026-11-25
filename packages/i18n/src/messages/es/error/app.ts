@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "La identidad del host remoto no está disponible.",
   "error.app.iceServersMissing": "Remote Signal aún no ha proporcionado servidores ICE.",
   "error.app.finishLocalTest": "Termina la prueba local antes de cambiar de pantalla.",
+  "error.app.featureHidden": "Esta función no está disponible en esta versión.",
 } as const satisfies PartialTranslation<typeof source>;

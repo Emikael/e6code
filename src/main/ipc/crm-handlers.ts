@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import type { CrmActor } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY, CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -24,7 +25,7 @@ import {
   parseCrmSource,
   parseCrmSourceConnect,
 } from "./crm-inputs";
-import type { IpcGroupHandlers } from "./define-ipc-group";
+import { handler, type IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface CrmRemoteServers {
@@ -38,13 +39,40 @@ interface CrmRemoteServers {
 }
 
 interface CrmIpcDependencies {
-  crm: CrmPeopleOperations;
+  /** Null while the CRM is hidden: it is not started, so there is nothing to reach. */
+  crm: CrmPeopleOperations | null;
   remoteServers: CrmRemoteServers;
+  /** The HIDE-1 table of this build. A hidden CRM answers every channel, local or remote, with a refusal. */
+  hiddenFeatures?: HiddenFeatures;
 }
 
 const LOCAL_PERSON: CrmActor = { kind: "person", id: null, name: null };
 
-export function crmIpcHandlers({ crm, remoteServers }: CrmIpcDependencies): Pick<IpcGroupHandlers, "crm"> {
+export function crmIpcHandlers({
+  crm,
+  remoteServers,
+  hiddenFeatures = HIDDEN_FEATURES,
+}: CrmIpcDependencies): Pick<IpcGroupHandlers, "crm"> {
+  if (crm === null || isHidden("crm", hiddenFeatures)) {
+    const refused = handler(() => {
+      throw new Error(sourceText("error.app.featureHidden"));
+    });
+    const refuse = (channel: string) => refused(channel);
+    return {
+      crm: {
+        overview: refuse,
+        customers: refuse,
+        payments: refuse,
+        activity: refuse,
+        apply: refuse,
+        sourceConnect: refuse,
+        sourceDisconnect: refuse,
+        sourceSync: refuse,
+        settings: refuse,
+        setSettings: refuse,
+      },
+    };
+  }
   function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, CRM_CAPABILITY))
       throw new Error(sourceText("error.crm.serverTooOld"));

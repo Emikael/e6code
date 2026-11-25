@@ -4,6 +4,7 @@ import {
   rasterImageMimeType,
 } from "@openbot/contracts/attachment-files";
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { withoutHiddenCapabilities } from "@openbot/contracts/hidden-features";
 import type {
   AccountUsage,
   AgentApproval,
@@ -1090,7 +1091,8 @@ export function createWebWorkspaceRuntime(
             () => currentText().t("error.team.serverSafeMode"),
           ),
         );
-      capabilities = support.capabilities;
+      // A capability that a hidden feature takes away is not seen by any part of the web client.
+      capabilities = withoutHiddenCapabilities(support.capabilities);
       if (retryDraftCleanup) await discardCompletedDrafts(host.hostId);
       return capabilities;
     } catch (error) {

@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "זהות המארח המרוחק אינה זמינה.",
   "error.app.iceServersMissing": "Remote Signal עדיין לא סיפק שרתי ICE.",
   "error.app.finishLocalTest": "יש לסיים את הבדיקה המקומית לפני החלפת תצוגות.",
+  "error.app.featureHidden": "התכונה הזו אינה זמינה בגרסה הזו.",
 } as const satisfies PartialTranslation<typeof source>;

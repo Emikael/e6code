@@ -358,7 +358,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     return options;
   }
   function crmHost(): CrmHost | undefined {
-    if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
+    if (
+      !props.crm ||
+      !actionsAvailable() ||
+      !serverCanAdminister(props.server, CRM_CAPABILITY, props.hiddenFeatures ?? HIDDEN_FEATURES)
+    )
+      return undefined;
     return props.crm;
   }
   const availableInitialSection = (): Section | null =>

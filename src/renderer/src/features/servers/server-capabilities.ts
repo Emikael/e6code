@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHiddenCapability } from "@openbot/contracts/hidden-features";
 import {
   AGENT_PROVIDERS,
   type AgentProviderId,
@@ -19,7 +20,10 @@ import { SIGN_IN_RELAY_PROVIDERS } from "@openbot/contracts/team-protocol/sign-i
 export function serverSupportsCapability(
   server: ServerSummary | undefined,
   capability: TeamCurrentCapability,
+  hidden: HiddenFeatures = HIDDEN_FEATURES,
 ): boolean {
+  // A capability that a hidden feature takes away is supported by no server, the local one included.
+  if (isHiddenCapability(capability, hidden)) return false;
   if (
     (capability === "remote-desktop-setup" ||
       capability === "channel-chats-v1" ||
@@ -225,10 +229,12 @@ export function serverRoleCanAdminister(server: Pick<ServerSummary, "kind" | "ro
 export function serverCanAdminister(
   server: ServerSummary | undefined,
   capability?: TeamCurrentCapability,
+  hidden: HiddenFeatures = HIDDEN_FEATURES,
 ): server is ServerSummary {
   if (!server) return false;
+  if (capability && isHiddenCapability(capability, hidden)) return false;
   if (server.kind === "local") return true;
-  return serverRoleCanAdminister(server) && (!capability || serverSupportsCapability(server, capability));
+  return serverRoleCanAdminister(server) && (!capability || serverSupportsCapability(server, capability, hidden));
 }
 
 export function serverCodeRouteProviders(server: ServerSummary | undefined): readonly AgentProviderId[] {

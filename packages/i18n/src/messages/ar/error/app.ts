@@ -11,4 +11,5 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "هوية المضيف البعيد غير متاحة.",
   "error.app.iceServersMissing": "لم يقدّم Remote Signal خوادم ICE بعد.",
   "error.app.finishLocalTest": "أكمل الاختبار المحلي قبل تبديل الشاشات.",
+  "error.app.featureHidden": "هذه الميزة غير متاحة في هذا الإصدار.",
 } as const satisfies PartialTranslation<typeof source>;

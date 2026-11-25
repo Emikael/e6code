@@ -14,7 +14,7 @@ export type HiddenFeatures = Readonly<Record<HiddenFeatureId, boolean>>;
  * its surfaces below filled in, but nothing reads it yet.
  */
 export const HIDDEN_FEATURES: HiddenFeatures = {
-  crm: false,
+  crm: true,
   "chat-bridges": false,
   "hosted-sites": true,
   "image-generation": false,
@@ -55,7 +55,15 @@ const NOTHING: HiddenFeatureSurfaces = {
 };
 
 export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFeatureSurfaces>> = {
-  crm: NOTHING,
+  crm: {
+    ...NOTHING,
+    openbotTools: ["crm_find", "crm_customer", "crm_payments", "crm_propose"],
+    // The Experimental section holds nothing but the CRM switch.
+    serverSettingsSections: ["experimental"],
+    railPages: ["crm"],
+    capabilities: ["crm-v1"],
+    ipcGroups: ["crm"],
+  },
   "chat-bridges": NOTHING,
   "hosted-sites": {
     ...NOTHING,
@@ -76,4 +84,18 @@ export function isHidden(id: HiddenFeatureId, table: HiddenFeatures | undefined 
 /** The values of one kind of surface, over every feature that is hidden in the table, in the order of the table. */
 export function hiddenValues(kind: keyof HiddenFeatureSurfaces, table: HiddenFeatures = HIDDEN_FEATURES): string[] {
   return HIDDEN_FEATURE_IDS.filter((id) => table[id]).flatMap((id) => [...HIDDEN_FEATURE_SURFACES[id][kind]]);
+}
+
+/** Whether a Team API capability is one that a hidden feature takes away (it is not advertised, offered or used). */
+export function isHiddenCapability(capability: string, table: HiddenFeatures = HIDDEN_FEATURES): boolean {
+  return hiddenValues("capabilities", table).includes(capability);
+}
+
+/** A capability list without the capabilities that a hidden feature takes away. */
+export function withoutHiddenCapabilities<Capability extends string>(
+  capabilities: readonly Capability[],
+  table: HiddenFeatures = HIDDEN_FEATURES,
+): Capability[] {
+  const hidden = hiddenValues("capabilities", table);
+  return capabilities.filter((capability) => !hidden.includes(capability));
 }

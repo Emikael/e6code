@@ -1011,7 +1011,7 @@ function registerIpcHandlers({
       getMainWindow: getDialogParent,
       translate: language.translate,
     }),
-    ...crmIpcHandlers({ crm, remoteServers }),
+    ...crmIpcHandlers({ crm, remoteServers, hiddenFeatures: HIDDEN_FEATURES }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
