@@ -36,7 +36,13 @@ import {
   walkRealFirstRun,
 } from "./e6-gate-driver";
 import { readGitState } from "./e6-git-state";
-import { marketplaceAppsVerdict, railVerdict, serverSettingsVerdict, vaultTabsVerdict } from "./e6-hidden-surfaces";
+import {
+  marketplaceAppsVerdict,
+  railVerdict,
+  serverSettingsVerdict,
+  vaultCopyVerdict,
+  vaultTabsVerdict,
+} from "./e6-hidden-surfaces";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -829,8 +835,19 @@ async function checkHiddenSurfaces(
       await types.waitFor({ timeout: UI_TIMEOUT_MS });
       await sleep(SETTLE_MS / 4);
       const vaultShot = await shot(page, directory, "hidden-vault-tabs");
-      const vault = vaultTabsVerdict(await tabsOf(types), ui.t);
-      step("hidden-vault-tabs", vault.ok, `${vault.detail} Screenshot: ${vaultShot}.`);
+      const typeTabs = await tabsOf(types);
+      const vault = vaultTabsVerdict(typeTabs, ui.t);
+      const allCount = Number(/\s(\d+)$/u.exec(typeTabs[0] ?? "")?.[1] ?? Number.NaN);
+      const copy = vaultCopyVerdict(
+        {
+          panelText: await page.locator('[data-tab="vault"]').first().innerText({ timeout: UI_TIMEOUT_MS }),
+          allCount: Number.isNaN(allCount) ? null : allCount,
+          headerNew: await page.getByText(ui.t("server.settings.vaultDescriptionNoCards"), { exact: true }).count(),
+          headerOld: await page.getByText(ui.t("server.settings.vaultDescription"), { exact: true }).count(),
+        },
+        ui.t,
+      );
+      step("hidden-vault-tabs", vault.ok && copy.ok, `${vault.detail} ${copy.detail} Screenshot: ${vaultShot}.`);
     } catch (error) {
       step("hidden-vault-tabs", false, errorText(error));
     }

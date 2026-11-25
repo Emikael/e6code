@@ -655,4 +655,6 @@ export const messages = {
   "server.ownerTransfer.accepted": "Artık {server} sunucusunun sahibisiniz",
   "server.ownerTransfer.acceptFailed": "Devir kabul edilemedi.",
   "server.ownerTransfer.declineFailed": "Devir reddedilemedi.",
+  "server.settings.vaultDescriptionNoCards":
+    "Bu sunucudaki ajanlar için giriş bilgilerini, iletişim bilgilerini ve API anahtarlarını kaydedin.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,7 +1,9 @@
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import type { VaultState } from "@openbot/contracts/ipc";
 import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ServerSettingsStory, serverSettingsArgs } from "../../../stories/server-settings-story";
+import { createVaultStore } from "../vault/stores/vault-store";
 
 const none: HiddenFeatures = {
   crm: false,
@@ -140,5 +142,63 @@ describe("the Server Settings sections with a hosted-sites capability", () => {
       expect(shown.filter((title) => !hidden.includes(title))).toEqual(["Experimental"]);
       expect(hidden.filter((title) => !shown.includes(title))).toEqual([]);
     });
+  });
+});
+
+describe("the Vault line of Server Settings", () => {
+  afterEach(cleanup);
+
+  const state: VaultState = { status: "ready", items: [] };
+  const store = createVaultStore({
+    list: async () => state,
+    save: async () => state,
+    remove: async () => state,
+    reveal: async () => "",
+    copy: async () => undefined,
+    reset: async () => state,
+    codes: async () => ({ codes: [] }),
+    onChanged: () => () => undefined,
+  });
+  const link = {
+    state: { status: { state: "disconnected", email: null, error: null } },
+    refresh: async () => undefined,
+    subscribe: () => () => undefined,
+    connect: async () => undefined,
+    cancel: async () => undefined,
+    disconnect: async () => undefined,
+  } as const;
+
+  async function vaultLine(hiddenFeatures: HiddenFeatures | undefined): Promise<string> {
+    render(() => (
+      <ServerSettingsStory
+        settings={{
+          ...serverSettingsArgs(),
+          vault: { store, apiKeys: false, twoStep: false, link, hiddenFeatures },
+          hiddenFeatures,
+          centralServicesUnavailable: true,
+          initialSection: "vault",
+        }}
+      />
+    ));
+    await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return (
+      Array.from(document.querySelectorAll("p, div, span"))
+        .filter((element) => element.children.length === 0)
+        .map((element) => element.textContent?.trim() ?? "")
+        .find((text) => text.startsWith("Save logins, ")) ?? ""
+    );
+  }
+
+  it("names no card while cards are hidden, with the table passed or the build's own", async () => {
+    expect(await vaultLine({ ...none, "vault-cards": true })).toBe(
+      "Save logins, contact info and API keys for the agents on this server.",
+    );
+    cleanup();
+    expect(await vaultLine(undefined)).toBe("Save logins, contact info and API keys for the agents on this server.");
+  });
+
+  it("keeps the old line when the entry is flipped", async () => {
+    expect(await vaultLine(none)).toBe("Save logins, cards, contact info and API keys for the agents on this server.");
   });
 });

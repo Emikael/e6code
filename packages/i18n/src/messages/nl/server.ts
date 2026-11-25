@@ -708,4 +708,6 @@ export const messages = {
   "server.ownerTransfer.accepted": "Je bent nu eigenaar van {server}",
   "server.ownerTransfer.acceptFailed": "Kan de overdracht niet accepteren.",
   "server.ownerTransfer.declineFailed": "Kan de overdracht niet weigeren.",
+  "server.settings.vaultDescriptionNoCards":
+    "Bewaar logins, contactgegevens en API-sleutels voor de agents op deze server.",
 } as const satisfies PartialTranslation<typeof source>;

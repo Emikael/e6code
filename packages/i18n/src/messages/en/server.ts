@@ -738,4 +738,5 @@ export const messages = defineMessages("server", {
   "server.ownerTransfer.accepted": "You are now the owner of {server}",
   "server.ownerTransfer.acceptFailed": "Could not accept the ownership transfer.",
   "server.ownerTransfer.declineFailed": "Could not decline the ownership transfer.",
+  "server.settings.vaultDescriptionNoCards": "Save logins, contact info and API keys for the agents on this server.",
 });

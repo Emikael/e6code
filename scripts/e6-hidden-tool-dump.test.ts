@@ -1,6 +1,12 @@
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ALL_HIDDEN_NAMES, hiddenToolFailures, runHiddenToolProof } from "./e6-hidden-tool-dump";
+import {
+  ALL_HIDDEN_NAMES,
+  type HiddenToolProof,
+  hiddenToolFailures,
+  type RefusalRecord,
+  runHiddenToolProof,
+} from "./e6-hidden-tool-dump";
 
 const none: HiddenFeatures = {
   crm: false,
@@ -58,5 +64,60 @@ describe("the tool dump that an agent sees while the features are hidden", () =>
   it("keeps the proof with the real build defaults (central services off): the site tools are refused by T7's rule", async () => {
     const proof = await runHiddenToolProof();
     expect(hiddenToolFailures(proof)).toEqual([]);
+  });
+
+  describe("each expected refusal is read exactly once (QA's false pass)", () => {
+    const allHidden = {
+      crm: true,
+      "chat-bridges": true,
+      "hosted-sites": true,
+      "image-generation": true,
+      "vault-cards": true,
+    };
+    /** The record at `index` is replaced by a copy of the last record: the array keeps its length. */
+    const duplicated = (records: readonly RefusalRecord[], index: number): RefusalRecord[] => {
+      const last = records.at(-1);
+      if (!last || index < 0) throw new Error("No record to copy.");
+      return records.map((record, at) => (at === index ? last : record));
+    };
+
+    it("fails when the crm_find direct refusal is replaced by a duplicate of the last record", async () => {
+      const proof = await proofWith(allHidden, true);
+      const index = proof.refusals.findIndex((r) => r.tool === "crm_find" && r.via === "direct");
+      const mutated: HiddenToolProof = { ...proof, refusals: duplicated(proof.refusals, index) };
+      expect(mutated.refusals).toHaveLength(proof.refusals.length);
+      const failures = hiddenToolFailures(mutated).join("\n");
+      expect(failures).toContain("openbot.crm_find direct");
+      expect(failures).toMatch(/missing/iu);
+      expect(failures).toMatch(/more than once|duplicate/iu);
+    });
+
+    it("fails when the wrapped card refusal of request_vault_item is replaced by a duplicate", async () => {
+      const proof = await proofWith(allHidden, true);
+      const index = proof.cardArguments.findIndex(
+        (r) => r.tool === "request_vault_item" && r.via === "tool_call" && r.args.includes('"card"'),
+      );
+      const mutated: HiddenToolProof = { ...proof, cardArguments: duplicated(proof.cardArguments, index) };
+      expect(mutated.cardArguments).toHaveLength(proof.cardArguments.length);
+      const failures = hiddenToolFailures(mutated).join("\n");
+      expect(failures).toContain("request_vault_item tool_call");
+      expect(failures).toMatch(/missing/iu);
+      expect(failures).toMatch(/more than once|duplicate/iu);
+    });
+
+    it("fails on an unexpected extra record and names it", async () => {
+      const proof = await proofWith(allHidden, true);
+      const first = proof.refusals.at(0);
+      if (!first) throw new Error("The proof read no refusal.");
+      const extra: RefusalRecord = { ...first, tool: "crm_extra" };
+      const failures = hiddenToolFailures({ ...proof, refusals: [...proof.refusals, extra] }).join("\n");
+      expect(failures).toMatch(/unexpected/iu);
+      expect(failures).toContain("crm_extra");
+    });
+
+    it("passes with the real records, each once", async () => {
+      const proof = await proofWith(allHidden, true);
+      expect(hiddenToolFailures(proof)).toEqual([]);
+    });
   });
 });

@@ -661,4 +661,6 @@ export const messages = {
   "server.ownerTransfer.accepted": "Du bist jetzt Eigentümer von {server}",
   "server.ownerTransfer.acceptFailed": "Die Übertragung konnte nicht angenommen werden.",
   "server.ownerTransfer.declineFailed": "Die Übertragung konnte nicht abgelehnt werden.",
+  "server.settings.vaultDescriptionNoCards":
+    "Speichere Logins, Kontaktdaten und API-Schlüssel für die Agenten auf diesem Server.",
 } as const satisfies PartialTranslation<typeof source>;

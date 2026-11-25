@@ -42,6 +42,32 @@ const STAYING_ON_BRIDGE = STAYING_TOOLS.openbot.map((tool) => `openbot.${tool}`)
 /** The vault tools whose `kind` can name a card. */
 export const CARD_KIND_TOOLS = ["save_vault_item", "request_vault_item"] as const;
 
+/** The kinds that the card-argument proof sends: the card is refused, the login is not. */
+export const KINDS_TRIED = ["card", "login"] as const;
+
+const ROUTES = ["direct", "tool_call"] as const;
+
+/** One refusal that the proof must read: where, which tool, which route and which arguments. */
+const tuple = (namespace: string, tool: string, via: string, args: string) => `${namespace}.${tool} ${via} ${args}`;
+
+/** Every refusal that the proof must read exactly once, built from this file's literals and not from what was read. */
+export function expectedRefusals(): string[] {
+  const expected: string[] = [];
+  for (const namespace of ["openbot", "openbot_browser"] as const)
+    for (const tool of HIDDEN_TOOLS[namespace])
+      for (const via of ROUTES) expected.push(tuple(namespace, tool, via, "{}"));
+  return expected;
+}
+
+/** Every card-argument answer that the proof must read exactly once. */
+export function expectedCardArguments(): string[] {
+  const expected: string[] = [];
+  for (const tool of CARD_KIND_TOOLS)
+    for (const via of ROUTES)
+      for (const kind of KINDS_TRIED) expected.push(tuple("openbot_browser", tool, via, JSON.stringify({ kind })));
+  return expected;
+}
+
 /** Natural-language searches that would find a hidden tool if it were in the catalog. */
 const SEARCHES = [
   "publish a site",
@@ -203,13 +229,30 @@ export async function runHiddenToolProof(provider: "claude" | "codex" = "claude"
   const refusals: RefusalRecord[] = [];
   for (const namespace of ["openbot", "openbot_browser"] as const)
     for (const tool of HIDDEN_TOOLS[namespace])
-      for (const via of ["direct", "tool_call"] as const) refusals.push(await route(namespace, tool, via, {}));
+      for (const via of ROUTES) refusals.push(await route(namespace, tool, via, {}));
   const cardArguments: RefusalRecord[] = [];
   for (const tool of CARD_KIND_TOOLS)
-    for (const via of ["direct", "tool_call"] as const)
-      for (const kind of ["card", "login"]) cardArguments.push(await route("openbot_browser", tool, via, { kind }));
+    for (const via of ROUTES)
+      for (const kind of KINDS_TRIED) cardArguments.push(await route("openbot_browser", tool, via, { kind }));
 
   return { provided, bridge: listed, searched: [...searched], described, refusals, cardArguments };
+}
+
+/**
+ * Each expected tuple must be read exactly once. A missing one, a duplicate and an unexpected extra each fail and are
+ * named, so a record copied over another one cannot keep the count right and pass.
+ */
+function exactlyOnce(label: string, observed: readonly string[], expected: readonly string[]): string[] {
+  const failures: string[] = [];
+  const counts = new Map<string, number>();
+  for (const key of observed) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const key of expected) {
+    const seen = counts.get(key) ?? 0;
+    if (seen === 0) failures.push(`${label}: ${key} is missing.`);
+    else if (seen > 1) failures.push(`${label}: ${key} was read ${seen} times, expected once (more than once).`);
+  }
+  for (const key of counts.keys()) if (!expected.includes(key)) failures.push(`${label}: ${key} is unexpected.`);
+  return failures;
 }
 
 /** The failures of a proof against this file's literals, as sentences. An empty list is a pass. */
@@ -232,17 +275,25 @@ export function hiddenToolFailures(proof: HiddenToolProof): string[] {
   for (const name of proof.searched) if (ALL_HIDDEN_NAMES.includes(name)) failures.push(`A search returned ${name}.`);
   for (const name of ALL_HIDDEN_NAMES)
     if (proof.described[name] !== "unknown") failures.push(`tool_describe knows ${name}.`);
-  if (proof.refusals.length !== ALL_HIDDEN_NAMES.length * 2)
-    failures.push(`${proof.refusals.length} refusals were read, expected ${ALL_HIDDEN_NAMES.length * 2}.`);
+  failures.push(
+    ...exactlyOnce(
+      "Refusals",
+      proof.refusals.map((record) => tuple(record.namespace, record.tool, record.via, record.args)),
+      expectedRefusals(),
+    ),
+  );
   for (const record of proof.refusals) {
     const label = `${record.namespace}.${record.tool} ${record.via}`;
     if (!REFUSED.test(record.text)) failures.push(`${label} was not refused: ${record.text.slice(0, 120)}`);
     if (record.used.length > 0) failures.push(`${label} touched ${record.used.join(", ")} before it was refused.`);
   }
-  if (proof.cardArguments.length !== CARD_KIND_TOOLS.length * 4)
-    failures.push(
-      `${proof.cardArguments.length} card argument answers were read, expected ${CARD_KIND_TOOLS.length * 4}.`,
-    );
+  failures.push(
+    ...exactlyOnce(
+      "Card argument answers",
+      proof.cardArguments.map((record) => tuple(record.namespace, record.tool, record.via, record.args)),
+      expectedCardArguments(),
+    ),
+  );
   for (const record of proof.cardArguments) {
     const label = `${record.tool} ${record.via} ${record.args}`;
     const card = record.args.includes('"card"');

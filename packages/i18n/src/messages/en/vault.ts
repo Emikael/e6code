@@ -157,4 +157,9 @@ export const messages = defineMessages("vault", {
     other: "The code changes every {count} seconds. The site also accepts the previous one.",
   },
   "vault.twoStep.theSite": "the site",
+  "vault.items.descriptionNoCards":
+    "Every agent on this server can use these items. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.",
+  "vault.items.scopedDescriptionNoCards":
+    "Each item is for the agents that you choose. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.",
+  "vault.emptyNoCards": "Nothing saved yet. Add a login, contact info or API key with New item.",
 });

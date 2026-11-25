@@ -52,10 +52,10 @@ const link = {
   onDisconnect: async () => undefined,
 };
 
-function panel(cards: boolean | undefined) {
+function panel(cards: boolean | undefined, shown: VaultState = state) {
   render(() => (
     <VaultPanel
-      state={state}
+      state={shown}
       apiKeys={false}
       onSave={vi.fn(async () => undefined)}
       onDelete={vi.fn(async () => undefined)}
@@ -110,6 +110,54 @@ describe("the Vault panel while payment cards are hidden", () => {
   it("shows cards when no value is given (the panel itself is not told what to hide)", () => {
     panel(undefined);
     expect(tabs()).toContain("Cards 1");
+  });
+});
+
+describe("the Vault intro and empty state while payment cards are hidden", () => {
+  afterEach(cleanup);
+
+  const empty: VaultState = { status: "ready", items: [] };
+  const scoped: VaultState = { status: "ready", items: [], agentScope: true };
+  const cardWording = /\bcards?\b/iu;
+
+  const INTRO_HIDDEN =
+    "Every agent on this server can use these items. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
+  const INTRO_SHOWN =
+    "Every agent on this server can use these items. OpenBot types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
+  const SCOPED_HIDDEN =
+    "Each item is for the agents that you choose. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
+  const SCOPED_SHOWN =
+    "Each item is for the agents that you choose. OpenBot types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
+  const EMPTY_HIDDEN = "Nothing saved yet. Add a login, contact info or API key with New item.";
+  const EMPTY_SHOWN = "Nothing saved yet. Add a login, card, contact info or API key with New item.";
+
+  it("says nothing about cards in the intro or the empty state", () => {
+    panel(false, empty);
+    expect(screen.getByText(INTRO_HIDDEN)).toBeTruthy();
+    expect(screen.getAllByText(EMPTY_HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.queryByText(cardWording)).toBeNull();
+  });
+
+  it("uses the card-free intro for an agent-scoped Vault too", () => {
+    panel(false, scoped);
+    expect(screen.getByText(SCOPED_HIDDEN)).toBeTruthy();
+    expect(screen.queryByText(cardWording)).toBeNull();
+  });
+
+  it("shows the empty state without cards when every stored item is a card", () => {
+    const onlyCards: VaultState = { status: "ready", items: items.filter((item) => item.kind === "card") };
+    panel(false, onlyCards);
+    expect(screen.getAllByText(EMPTY_HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Company card|4242/u)).toBeNull();
+  });
+
+  it("keeps the old intro and empty text unchanged when cards are shown or no value is given", () => {
+    panel(true, empty);
+    expect(screen.getByText(INTRO_SHOWN)).toBeTruthy();
+    expect(screen.getAllByText(EMPTY_SHOWN).length).toBeGreaterThan(0);
+    cleanup();
+    panel(undefined, scoped);
+    expect(screen.getByText(SCOPED_SHOWN)).toBeTruthy();
   });
 });
 

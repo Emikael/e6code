@@ -680,4 +680,5 @@ export const messages = {
   "server.ownerTransfer.accepted": "이제 {server}의 소유자예요",
   "server.ownerTransfer.acceptFailed": "소유권 이전을 수락하지 못했어요.",
   "server.ownerTransfer.declineFailed": "소유권 이전을 거절하지 못했어요.",
+  "server.settings.vaultDescriptionNoCards": "이 서버의 에이전트가 사용할 로그인 정보, 연락처, API 키를 저장합니다.",
 } as const satisfies PartialTranslation<typeof source>;

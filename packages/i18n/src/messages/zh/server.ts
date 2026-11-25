@@ -660,4 +660,5 @@ export const messages = {
   "server.ownerTransfer.accepted": "你现在是 {server} 的所有者",
   "server.ownerTransfer.acceptFailed": "无法接受所有权转移。",
   "server.ownerTransfer.declineFailed": "无法拒绝所有权转移。",
+  "server.settings.vaultDescriptionNoCards": "为该服务器上的助手保存登录信息、联系方式和 API 密钥。",
 } as const satisfies PartialTranslation<typeof source>;

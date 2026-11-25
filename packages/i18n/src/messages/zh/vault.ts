@@ -129,4 +129,9 @@ export const messages = {
     other: "验证码每 {count} 秒更换一次。网站也接受上一个验证码。",
   },
   "vault.twoStep.theSite": "该网站",
+  "vault.items.descriptionNoCards":
+    "该服务器上的所有助手都可以使用这些项目。OpenBot 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。",
+  "vault.items.scopedDescriptionNoCards":
+    "每个项目只供你选择的助手使用。OpenBot 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。所有助手都以同一个系统用户运行，因此助手也能读取为其他助手保存的 API 密钥文件。",
+  "vault.emptyNoCards": "还没有保存任何内容。点“新建项目”添加登录信息、联系信息或 API 密钥。",
 } as const satisfies PartialTranslation<typeof source>;

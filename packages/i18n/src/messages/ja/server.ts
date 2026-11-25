@@ -646,4 +646,6 @@ export const messages = {
   "server.ownerTransfer.accepted": "{server} の所有者になりました",
   "server.ownerTransfer.acceptFailed": "所有権の移転を承認できませんでした。",
   "server.ownerTransfer.declineFailed": "所有権の移転を拒否できませんでした。",
+  "server.settings.vaultDescriptionNoCards":
+    "このサーバーのエージェント用に、ログイン情報、連絡先、API キーを保存します。",
 } as const satisfies PartialTranslation<typeof source>;

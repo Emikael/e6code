@@ -404,6 +404,14 @@ export function VaultPanel(props: VaultPanelProps) {
     [itemDetail(item), item.addedBy ? t("vault.addedBy", { agent: item.addedBy }) : ""].filter(Boolean).join(" · ");
 
   const cards = () => props.cards !== false;
+  /** The intro and the empty state name cards only while cards are part of this Vault; the old texts stay as they are. */
+  const introKey = () => {
+    if (props.state.agentScope)
+      return cards() ? "vault.items.scopedDescription" : "vault.items.scopedDescriptionNoCards";
+    return cards() ? "vault.items.description" : "vault.items.descriptionNoCards";
+  };
+  const emptyKey = (key: "vault.empty" | (typeof FILTERS)[number]["empty"]) =>
+    key === "vault.empty" && !cards() ? "vault.emptyNoCards" : key;
   /** The items as shown: while cards are hidden, none of them is a card, whatever the state holds. */
   const items = createMemo(() =>
     cards() ? props.state.items : props.state.items.filter((item) => item.kind !== "card"),
@@ -525,7 +533,7 @@ export function VaultPanel(props: VaultPanelProps) {
         <SlidingTabs.Root value={filter()} onChange={(value) => isFilter(value) && setFilter(value)}>
           <SettingsSection
             title={t("vault.items.title")}
-            description={t(props.state.agentScope ? "vault.items.scopedDescription" : "vault.items.description")}
+            description={t(introKey())}
             actions={
               <NewItemMenu
                 kinds={filters().flatMap((item) => (item.value === "all" ? [] : [item.value]))}
@@ -606,10 +614,10 @@ export function VaultPanel(props: VaultPanelProps) {
                             <ItemContent>
                               <ItemDescription>
                                 {empty()
-                                  ? t("vault.empty")
+                                  ? t(emptyKey("vault.empty"))
                                   : query()
                                     ? t("vault.noMatch", { query: query() })
-                                    : t(tab.empty)}
+                                    : t(emptyKey(tab.empty))}
                               </ItemDescription>
                             </ItemContent>
                           </Item>

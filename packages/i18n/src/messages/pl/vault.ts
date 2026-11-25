@@ -164,4 +164,10 @@ export const messages = {
     other: "Kod zmienia się co {count} sekundy. Strona przyjmuje też poprzedni.",
   },
   "vault.twoStep.theSite": "stronie",
+  "vault.items.descriptionNoCards":
+    "Każdy agent na tym serwerze może używać tych elementów. OpenBot sam wpisuje na stronie hasła i kody zabezpieczające, więc agenci nigdy ich nie widzą. Agenci odczytują klucze API z pliku, a nie z czatu.",
+  "vault.items.scopedDescriptionNoCards":
+    "Każdy element jest dla wybranych przez Ciebie agentów. OpenBot sam wpisuje na stronie hasła i kody zabezpieczające, więc agenci nigdy ich nie widzą. Agenci odczytują klucze API z pliku, a nie z czatu. Wszyscy agenci działają jako ten sam użytkownik systemu, więc agent może odczytać także plik klucza API przeznaczony dla innych agentów.",
+  "vault.emptyNoCards":
+    "Nic jeszcze nie zapisano. Dodaj login, dane kontaktowe lub klucz API przyciskiem „Nowy element”.",
 } as const satisfies PartialTranslation<typeof source>;

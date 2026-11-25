@@ -771,4 +771,6 @@ export const messages = {
   "server.ownerTransfer.accepted": "أصبحت الآن مالك {server}",
   "server.ownerTransfer.acceptFailed": "تعذّر قبول نقل الملكية.",
   "server.ownerTransfer.declineFailed": "تعذّر رفض نقل الملكية.",
+  "server.settings.vaultDescriptionNoCards":
+    "احفظ بيانات تسجيل الدخول ومعلومات الاتصال ومفاتيح API للوكلاء على هذا الخادم.",
 } as const satisfies PartialTranslation<typeof source>;

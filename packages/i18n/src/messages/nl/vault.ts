@@ -135,4 +135,9 @@ export const messages = {
     other: "De code verandert elke {count} seconden. De site accepteert ook de vorige.",
   },
   "vault.twoStep.theSite": "de site",
+  "vault.items.descriptionNoCards":
+    "Elke agent op deze server kan deze items gebruiken. OpenBot typt wachtwoorden en beveiligingscodes zelf in de pagina, zodat agents ze nooit zien. Agents lezen API-sleutels uit een bestand, niet uit de chat.",
+  "vault.items.scopedDescriptionNoCards":
+    "Elk item is voor de agents die je kiest. OpenBot typt wachtwoorden en beveiligingscodes zelf in de pagina, zodat agents ze nooit zien. Agents lezen API-sleutels uit een bestand, niet uit de chat. Alle agents draaien als dezelfde systeemgebruiker, dus een agent kan ook een API-sleutelbestand lezen dat voor andere agents is.",
+  "vault.emptyNoCards": "Nog niets opgeslagen. Voeg een login, contactgegevens of een API-sleutel toe met Nieuw item.",
 } as const satisfies PartialTranslation<typeof source>;

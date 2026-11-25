@@ -1,4 +1,4 @@
-import { HIDDEN_FEATURES, type HiddenFeatures, hiddenValues } from "@openbot/contracts/hidden-features";
+import { HIDDEN_FEATURES, type HiddenFeatures, hiddenValues, isHidden } from "@openbot/contracts/hidden-features";
 import type {
   AvatarImageInput,
   HostedSitesDesktopApi,
@@ -415,6 +415,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const memory = createServerMemorySection(host);
 
   const hiddenSections = () => hiddenValues("serverSettingsSections", props.hiddenFeatures ?? HIDDEN_FEATURES);
+  /** The Vault line names cards only while cards are part of the Vault; the old line stays in the catalog. */
+  const sectionDescription = (value: Section): AppTextKey =>
+    value === "vault" && isHidden("vault-cards", props.hiddenFeatures ?? HIDDEN_FEATURES)
+      ? "server.settings.vaultDescriptionNoCards"
+      : sections[value].description;
   const sectionSupported = (value: Section): boolean => {
     if (hiddenSections().includes(value)) return false;
     if (props.centralServicesUnavailable === true && CENTRAL_ONLY_SECTIONS.has(value)) return false;
@@ -459,8 +464,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const sectionMatches = (value: Section): boolean => {
     const needle = props.sectionQuery?.trim().toLocaleLowerCase();
     if (!needle) return true;
-    const { title, description } = sections[value];
-    return [title, description, ...(SECTION_ROWS[value] ?? [])].some((key) =>
+    const { title } = sections[value];
+    return [title, sectionDescription(value), ...(SECTION_ROWS[value] ?? [])].some((key) =>
       t(key).toLocaleLowerCase().includes(needle),
     );
   };
@@ -663,7 +668,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         open={props.open}
         title={t(sections[section()].title)}
         crumb={crumbDetail()}
-        description={t(sections[section()].description)}
+        description={t(sectionDescription(section()))}
         contentKey={`${props.server.id}:${section()}`}
         restoreFocusTarget={props.restoreFocusTarget}
         onContentElement={(element) => setModalElement(element)}
