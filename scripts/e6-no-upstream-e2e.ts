@@ -16,9 +16,9 @@ import {
   bridge,
   connectWhenReady,
   errorText,
-  isAlive,
   type Page,
   PROJECT_ROOT,
+  pidState,
   processEnvironmentHas,
   processRows,
   realStopDeps,
@@ -37,7 +37,7 @@ import {
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
-import { listListeners } from "./e6-listeners";
+import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
 import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
   appListenerVerdict,
@@ -655,26 +655,25 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     try {
       const page = session.page;
       await spec.scenario({ page, step, runDirectory, home, report, freshProfile: freshNames !== null, outputs });
+      const runLsof = (args: string[]): LsofRun => {
+        const run = spawnSync("lsof", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+        return { status: run.status, failed: run.error !== undefined, output: run.stdout, stderr: run.stderr };
+      };
       const listening = listListeners({
         pids: () => {
           const rows = processRows();
           return rows.filter((row) => isDescendant(row.pid, runnerPid, rows)).map((row) => row.pid);
         },
-        isAlive: (pid) => isAlive(pid),
-        lsof: (pids) => {
-          const run = spawnSync("lsof", ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", pids.join(","), "-F", "pcn"], {
-            encoding: "utf8",
-            maxBuffer: 64 * 1024 * 1024,
-          });
-          return { status: run.status, failed: run.error !== undefined, output: run.stdout };
-        },
+        lsof: (pids) => runLsof(["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", pids.join(","), "-F", "pcn"]),
+        inventory: (pid) => runLsof(["-nP", "-p", String(pid), "-T", "s", "-F", "pcfPTn"]),
+        pidState,
       });
-      const listeners = parseListeners(listening.output);
+      const listeners = mergeListeners(listening.output, listening.outputs, parseListeners);
       report.listeners = { all: listeners, allInterfaces: listeners.filter((item) => item.scope === "all interfaces") };
       step(
         "listeners",
         true,
-        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces${listening.attempts > 1 ? `; ${listening.log.join("; ")}` : ""}.`,
+        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces; listing by ${listening.method}${listening.attempts > 1 || listening.method === "inventory" ? `: ${listening.log.join("; ")}` : ""}.`,
       );
       const listenerVerdict = appListenerVerdict(
         { status: listening.status, failed: listening.failed, output: listening.output },

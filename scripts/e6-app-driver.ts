@@ -38,6 +38,17 @@ export function isAlive(pid: number): boolean {
   }
 }
 
+/** gone: no such process. unknown: it exists but this user may not signal or inspect it (EPERM). */
+export function pidState(pid: number): "alive" | "gone" | "unknown" {
+  try {
+    process.kill(pid, 0);
+    return "alive";
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : "";
+    return code === "ESRCH" ? "gone" : code === "EPERM" ? "unknown" : "unknown";
+  }
+}
+
 export function processRows(): ProcessRow[] {
   const result = spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const rows: ProcessRow[] = [];
