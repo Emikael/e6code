@@ -29,6 +29,7 @@ import {
   removeDevStackRecord,
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
+import { waitUntilReady } from "./dev-readiness";
 import { attachSlackTunnels } from "./dev-slack-tunnels";
 import {
   developmentChildEnvironment,
@@ -653,40 +654,38 @@ function isPrivateIpv4(address: string): boolean {
   );
 }
 
+// Measured with the dev Auth API alone, from process spawn: Vite ready after 13 s and the first /health/live answer
+// after 22 s on a cold dependency cache; 25 s with the machine's CPUs all busy; 15 s warm. The deadline leaves five
+// times the cold time for a loaded machine. A request stays open for up to 30 s, because the first one is slow to
+// answer and replacing it early restarts that work (see dev-readiness.ts).
 const READINESS_DEADLINE_MS = 120_000;
+const READINESS_REQUEST_TIMEOUT_MS = 30_000;
+const READINESS_RETRY_MS = 100;
 
 async function waitForDevelopmentApi(portValue: string | undefined, child: ChildProcess): Promise<void> {
   const port = readPort(portValue);
   if (!port) throw new Error("The development API port is missing.");
-  const deadline = Date.now() + READINESS_DEADLINE_MS;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error("The development Auth API stopped before it became ready.");
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/health/live`, {
-        signal: AbortSignal.timeout(1_000),
-      });
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
-  }
-  throw new Error(`The development Auth API did not become ready on port ${port}.`);
+  await waitUntilReady({
+    url: `http://127.0.0.1:${port}/health/live`,
+    label: "development Auth API",
+    isChildAlive: () => child.exitCode === null,
+    deadlineMs: READINESS_DEADLINE_MS,
+    requestTimeoutMs: READINESS_REQUEST_TIMEOUT_MS,
+    retryDelayMs: READINESS_RETRY_MS,
+  });
 }
 
 async function waitForDevelopmentRemote(portValue: string | undefined, child: ChildProcess): Promise<void> {
   const port = readPort(portValue);
   if (!port) throw new Error("The development Signal health port is missing.");
-  const deadline = Date.now() + READINESS_DEADLINE_MS;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error("The development Signal service stopped before it became ready.");
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/health/ready`, {
-        signal: AbortSignal.timeout(1_000),
-      });
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
-  }
-  throw new Error(`The development Signal service did not become ready on port ${port}.`);
+  await waitUntilReady({
+    url: `http://127.0.0.1:${port}/health/ready`,
+    label: "development Signal service",
+    isChildAlive: () => child.exitCode === null,
+    deadlineMs: READINESS_DEADLINE_MS,
+    requestTimeoutMs: READINESS_REQUEST_TIMEOUT_MS,
+    retryDelayMs: READINESS_RETRY_MS,
+  });
 }
 
 export async function findAvailablePort(
