@@ -754,6 +754,7 @@ describe("Node-side messages", () => {
     const handlers: [string, (message: unknown) => void][] = [];
     subscribeNodeRequests({
       write: (entry) => entries.push(entry),
+      writePeer: () => undefined,
       now: () => NOW,
       sources: {
         subscribe: (channel, handler) => {

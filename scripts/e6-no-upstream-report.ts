@@ -41,6 +41,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
   const path = typeof value.path === "string" ? allowedRoute(value.path) : undefined;
   const ip = typeof value.ip === "string" ? value.ip : undefined;
   const port = typeof value.port === "number" ? value.port : undefined;
+  const id = typeof value.id === "number" && Number.isInteger(value.id) && value.id >= 1 ? value.id : undefined;
   const error = typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? value.error : undefined;
   const status = typeof value.status === "number" ? value.status : undefined;
   const bad =
@@ -64,6 +65,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
       via: value.via,
       ...(ip === undefined ? {} : { ip }),
       ...(port === undefined ? {} : { port }),
+      ...(id === undefined ? {} : { id }),
       ...(status === undefined ? {} : { status }),
       ...(error === undefined ? {} : { error }),
     },
@@ -80,6 +82,7 @@ function isVia(value: unknown): value is RequestLogEntry["via"] {
 
 export function parseRequestLog(text: string): ParsedRequestLog {
   const entries: RequestLogEntry[] = [];
+  const peers = new Map<number, { ip: string; port: number }>();
   let header: ParsedRequestLog["header"] = null;
   let skippedLines = 0;
   let droppedEntries = 0;
@@ -103,6 +106,25 @@ export function parseRequestLog(text: string): ParsedRequestLog {
       }
       continue;
     }
+    if (value.type === "peer") {
+      const { id, ip, port } = value;
+      if (
+        typeof id === "number" &&
+        Number.isInteger(id) &&
+        id >= 1 &&
+        typeof ip === "string" &&
+        isLoggedAddress(ip) &&
+        typeof port === "number" &&
+        Number.isInteger(port) &&
+        port >= 1 &&
+        port <= 65_535
+      ) {
+        peers.set(id, { ip, port });
+      } else {
+        skippedLines += 1;
+      }
+      continue;
+    }
     const parsed = entryFields(value);
     if (!parsed.valid) skippedLines += 1;
     else if (parsed.entry === null) droppedEntries += 1;
@@ -111,7 +133,12 @@ export function parseRequestLog(text: string): ParsedRequestLog {
       if (parsed.entry.host === INVALID_HOST) invalidHosts += 1;
     }
   }
-  return { header, entries, skippedLines, droppedEntries, invalidHosts };
+  // A main-process entry is written before its connection exists; its peer record, of the same id, gives the address.
+  const joined = entries.map((entry) => {
+    const peer = entry.id === undefined ? undefined : peers.get(entry.id);
+    return peer === undefined || entry.ip !== undefined ? entry : { ...entry, ip: peer.ip, port: peer.port };
+  });
+  return { header, entries: joined, skippedLines, droppedEntries, invalidHosts };
 }
 
 export interface HostSummary {

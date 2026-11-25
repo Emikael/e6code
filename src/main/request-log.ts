@@ -17,6 +17,11 @@ export interface RequestLogEntry {
   /** The remote address and port of the connection that carried the request, like Chromium's `ip`. Nothing else. */
   ip?: string;
   port?: number;
+  /**
+   * Set on a main-process entry, which is written before its connection exists. The peer record of the same id,
+   * written when the connection is known, carries the address and port; the report joins them.
+   */
+  id?: number;
   status?: number;
   error?: string;
 }
@@ -198,6 +203,12 @@ export interface RemotePeer {
   port: number;
 }
 
+/** The address and port of the connection that carried the main-process request with this id. */
+export interface PeerRecord extends RemotePeer {
+  type: "peer";
+  id: number;
+}
+
 /** The remote address and port of a connected socket, or null while it has none or reports something invalid. */
 export function peerOf(socket: unknown): RemotePeer | null {
   if (!isDynamicRecord(socket)) return null;
@@ -217,97 +228,59 @@ function isEventSource(value: unknown): value is EventSource {
   return isDynamicRecord(value) && typeof value.once === "function";
 }
 
-export const PENDING_ENTRY_MS = 15_000;
-
 export interface NodeLogOptions extends LogOptions {
-  /** How long an entry waits for its connection before it is written without an address. */
-  holdMs?: number;
-  /** Starts a timer and returns its cancel function; the default is an unref'd setTimeout. */
-  schedule?: (run: () => void, afterMs: number) => () => void;
-}
-
-function defaultSchedule(run: () => void, afterMs: number): () => void {
-  const timer = setTimeout(run, afterMs);
-  timer.unref();
-  return () => clearTimeout(timer);
+  writePeer: (peer: PeerRecord) => void;
 }
 
 /**
- * A request is logged when its connection is known, so the entry can carry the remote address and port. It is
- * written without them when the request fails first, when no connection shows up within `holdMs`, or when the
- * process exits, so an attempted contact is never lost.
+ * A main-process request is written when it is created, redacted like every other entry, so a request that never
+ * connects, or a process that is stopped by a signal, still leaves its attempt in the log. The connection is not known
+ * yet, so it is written separately, once, under the entry's id, when the socket has an address. Nothing is held back,
+ * no timer runs, and the observer adds no listener for an error, close or timeout to a request, so what the
+ * application sees does not change (an error nobody handles still surfaces).
  */
-class PendingRequests {
-  readonly #pending = new Map<object, { entry: RequestLogEntry; cancel: () => void }>();
-  readonly #write: (entry: RequestLogEntry) => void;
-  readonly #schedule: (run: () => void, afterMs: number) => () => void;
-  readonly #holdMs: number;
-
-  constructor(options: NodeLogOptions) {
-    this.#write = options.write;
-    this.#schedule = options.schedule ?? defaultSchedule;
-    this.#holdMs = options.holdMs ?? PENDING_ENTRY_MS;
-  }
-
-  hold(key: object, entry: RequestLogEntry): void {
-    this.settle(key, null);
-    const cancel = this.#schedule(() => this.settle(key, null), this.#holdMs);
-    this.#pending.set(key, { entry, cancel });
-  }
-
-  settle(key: object, peer: RemotePeer | null): void {
-    const held = this.#pending.get(key);
-    if (held === undefined) return;
-    this.#pending.delete(key);
-    held.cancel();
-    this.#write(peer === null ? held.entry : { ...held.entry, ip: peer.ip, port: peer.port });
-  }
-
-  settleAll(): void {
-    for (const key of [...this.#pending.keys()]) this.settle(key, null);
-  }
-}
-
 export function subscribeNodeRequests(
-  options: NodeLogOptions & { sources: Pick<RequestLogSources, "subscribe"> & { onExit?: (run: () => void) => void } },
+  options: NodeLogOptions & { sources: Pick<RequestLogSources, "subscribe"> },
 ): void {
   const now = options.now ?? (() => new Date());
-  const pending = new PendingRequests(options);
-  options.sources.onExit?.(() => pending.settleAll());
+  const ids = new WeakMap<object, number>();
+  let nextId = 1;
+  const begin = (request: object, entry: RequestLogEntry | null): void => {
+    if (entry === null) return;
+    const id = nextId;
+    nextId += 1;
+    ids.set(request, id);
+    options.write({ ...entry, id });
+  };
+  const connected = (request: object, socket: unknown): boolean => {
+    const id = ids.get(request);
+    const peer = peerOf(socket);
+    if (id === undefined || peer === null) return false;
+    ids.delete(request);
+    options.writePeer({ type: "peer", id, ...peer });
+    return true;
+  };
   options.sources.subscribe("undici:request:create", (message) => {
     const parts = partsFromUndiciMessage(message);
-    const entry = parts === null ? null : entryFromNode(parts, "undici", now());
-    if (entry !== null && isDynamicRecord(message) && isDynamicRecord(message.request)) {
-      pending.hold(message.request, entry);
+    if (parts !== null && isDynamicRecord(message) && isDynamicRecord(message.request)) {
+      begin(message.request, entryFromNode(parts, "undici", now()));
     }
   });
   options.sources.subscribe("undici:client:sendHeaders", (message) => {
-    if (isDynamicRecord(message) && isDynamicRecord(message.request)) {
-      pending.settle(message.request, peerOf(message.socket));
-    }
+    if (isDynamicRecord(message) && isDynamicRecord(message.request)) connected(message.request, message.socket);
   });
-  for (const channel of ["undici:request:error", "undici:request:headers"]) {
-    options.sources.subscribe(channel, (message) => {
-      if (isDynamicRecord(message) && isDynamicRecord(message.request)) pending.settle(message.request, null);
-    });
-  }
   options.sources.subscribe("http.client.request.start", (message) => {
     const parts = partsFromHttpMessage(message);
-    const entry = parts === null ? null : entryFromNode(parts, "node-http", now());
-    if (entry === null || !isDynamicRecord(message) || !isDynamicRecord(message.request)) return;
+    if (parts === null || !isDynamicRecord(message) || !isDynamicRecord(message.request)) return;
     const request = message.request;
-    pending.hold(request, entry);
-    if (!isEventSource(request)) return;
+    begin(request, entryFromNode(parts, "node-http", now()));
     // The socket may already be assigned when the start event is published, or arrive later; it may still be connecting.
     const settleWith = (socket: unknown) => {
-      const peer = peerOf(socket);
-      if (peer !== null) pending.settle(request, peer);
-      else if (isEventSource(socket)) socket.once("connect", () => pending.settle(request, peerOf(socket)));
+      if (connected(request, socket) || !isEventSource(socket)) return;
+      socket.once("connect", () => void connected(request, socket));
     };
     if (request.socket !== undefined && request.socket !== null) settleWith(request.socket);
-    request.once("socket", settleWith);
-    request.once("error", () => pending.settle(request, null));
-    request.once("close", () => pending.settle(request, null));
+    if (isEventSource(request)) request.once("socket", settleWith);
   });
 }
 
@@ -326,4 +299,8 @@ export function formatHeader(now: Date, pid: number): string {
 
 export function formatEntry(entry: RequestLogEntry): string {
   return `${JSON.stringify(entry)}\n`;
+}
+
+export function formatPeer(peer: PeerRecord): string {
+  return `${JSON.stringify(peer)}\n`;
 }
