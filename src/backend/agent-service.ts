@@ -3064,7 +3064,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   workflowMediaProviders(): WorkflowMediaProviders {
     return {
       ...workflowMediaProvidersOf(this.#mediaServiceAccounts().map(({ account }) => account)),
-      openbot: false,
     };
   }
 

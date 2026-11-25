@@ -1,4 +1,3 @@
-import { isCreditAmount } from "./credits";
 import { INPUT_LIMITS } from "./input-limits";
 import { integerInRange, isBoundedString, isFiniteNumber, isIdentifier } from "./ipc-bounded-values";
 import { isRoutineSchedule, type RoutineSchedule } from "./ipc-routines";
@@ -1122,7 +1121,6 @@ export interface WorkflowMediaProviders {
   sunra: boolean;
   higgsfield: boolean;
   accounts: readonly WorkflowMediaServiceAccount[] | null;
-  openbot?: boolean;
 }
 
 export const WORKFLOW_MEDIA_SERVICE_ACCOUNT_MAX = 32;
@@ -1151,8 +1149,7 @@ export function isWorkflowMediaProviders(value: unknown): value is WorkflowMedia
     isDynamicRecord(value) &&
     isBoolean(value.sunra) &&
     isBoolean(value.higgsfield) &&
-    isNullableListOf(value.accounts, isWorkflowMediaServiceAccount) &&
-    (value.openbot === undefined || isBoolean(value.openbot))
+    isNullableListOf(value.accounts, isWorkflowMediaServiceAccount)
   );
 }
 
@@ -1165,7 +1162,6 @@ export interface WorkflowMediaCredits {
   sunra: WorkflowMediaCreditBalance | null;
   higgsfield: WorkflowMediaCreditBalance | null;
   accounts: readonly WorkflowMediaAccountCredits[] | null;
-  openbot?: WorkflowMediaCreditBalance | null;
 }
 
 export interface WorkflowMediaAccountCredits extends WorkflowMediaServiceAccount {
@@ -1181,19 +1177,12 @@ export function isWorkflowMediaCreditBalance(value: unknown): value is WorkflowM
   );
 }
 
-function isOpenBotCreditBalance(value: unknown): value is WorkflowMediaCreditBalance {
-  return (
-    isDynamicRecord(value) && isCreditAmount(value.available) && (value.quota === null || isCreditAmount(value.quota))
-  );
-}
-
 export function isWorkflowMediaCredits(value: unknown): value is WorkflowMediaCredits {
   return (
     isDynamicRecord(value) &&
     (value.sunra === null || isWorkflowMediaCreditBalance(value.sunra)) &&
     (value.higgsfield === null || isWorkflowMediaCreditBalance(value.higgsfield)) &&
-    isNullableListOf(value.accounts, isWorkflowMediaAccountCredits) &&
-    (value.openbot === undefined || value.openbot === null || isOpenBotCreditBalance(value.openbot))
+    isNullableListOf(value.accounts, isWorkflowMediaAccountCredits)
   );
 }
 
