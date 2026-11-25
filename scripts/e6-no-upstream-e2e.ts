@@ -56,6 +56,7 @@ import {
   recordedAuthApiPort,
   safeOverrides,
   sanitizeSavedReport,
+  serializeDiagnosticFile,
   serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
@@ -604,7 +605,7 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
   const confirmStop = async (stop: { ok: boolean; detail: string }) => {
     // The step keeps the error lines; everything that dev:stop printed goes to a file of the run.
     if (devStopLog.some((entry) => entry.trim() !== "")) {
-      const file = writeNewFile(runDirectory, "dev-stop", JSON.stringify({ runs: devStopLog }, null, 2));
+      const file = writeNewFile(runDirectory, "dev-stop", serializeDiagnosticFile({ runs: devStopLog }, home));
       stop = { ...stop, detail: `${stop.detail} Full dev:stop output: ${file}.` };
     }
     report.survivors.checked = sampler.pids.length;
@@ -709,10 +710,9 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
       const diagnostics = writeNewFile(
         runDirectory,
         "listeners",
-        JSON.stringify(
+        serializeDiagnosticFile(
           { method: listening.method, attempts: listening.attempts, log: listening.log, runs: listening.runs },
-          null,
-          2,
+          home,
         ),
       );
       const listeners = mergeListeners(listening.output, listening.outputs, parseListeners);

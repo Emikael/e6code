@@ -614,6 +614,18 @@ export function serializeReport(report: RunReport, home: string): string {
   )}\n`;
 }
 
+/**
+ * The text of a diagnostic file of a run (dev-stop.json, listeners.json): the same home-relative paths as the report,
+ * and nothing else changed, so that line breaks and the whole output stay readable.
+ */
+export function serializeDiagnosticFile<Value extends object>(value: Value, home: string): string {
+  return JSON.stringify(
+    value,
+    (_key, item: unknown) => (typeof item === "string" && home !== "" ? item.split(home).join("~") : item),
+    2,
+  );
+}
+
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 const ADDRESS = /^[0-9a-f:.]{2,45}$/iu;
 const STEP_NAME = /^[a-z][a-z0-9-]{0,39}$/u;

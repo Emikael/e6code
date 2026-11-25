@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { describe, expect, it } from "vitest";
 import { INVALID_HOST } from "../src/main/request-host";
@@ -24,6 +26,7 @@ import {
   sanitizeSavedReport,
   sanitizeText,
   sanitizeUrl,
+  serializeDiagnosticFile,
   serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
@@ -1215,5 +1218,39 @@ describe("the git state in a saved report", () => {
       HOME,
     );
     expect(kept.git.untracked).toEqual(names.slice(0, 10));
+  });
+});
+
+describe("the diagnostic files of a run write home-relative paths like the report does", () => {
+  const WORKTREE = `${HOME}/repos/app`;
+
+  it("replaces the home folder in every string, nested or not, and keeps the structure and the line breaks", () => {
+    const text = serializeDiagnosticFile(
+      {
+        runs: [`Stopping pid=1 root=${WORKTREE}\n{\n  "stopped": []\n}\n`],
+        log: [`attempt 1: exit 0, stderr: cannot read ${HOME}/x`],
+        nested: { runs: [{ stderr: `${WORKTREE}/a and ${WORKTREE}/b`, pids: [1, 2], failed: false }] },
+      },
+      HOME,
+    );
+    expect(text).not.toContain(HOME);
+    expect(JSON.parse(text)).toEqual({
+      runs: ['Stopping pid=1 root=~/repos/app\n{\n  "stopped": []\n}\n'],
+      log: ["attempt 1: exit 0, stderr: cannot read ~/x"],
+      nested: { runs: [{ stderr: "~/repos/app/a and ~/repos/app/b", pids: [1, 2], failed: false }] },
+    });
+  });
+
+  it("leaves text without the home folder as it was, and everything as it was when the home folder is unknown", () => {
+    const value = { runs: ["nothing to change", "/opt/elsewhere/file"] };
+    expect(JSON.parse(serializeDiagnosticFile(value, HOME))).toEqual(value);
+    const withHome = { runs: [`${HOME}/x`] };
+    expect(JSON.parse(serializeDiagnosticFile(withHome, ""))).toEqual(withHome);
+  });
+
+  it("is what the e2e writes for dev-stop.json and for listeners.json, so neither carries an absolute worktree path", () => {
+    const source = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+    expect(source).toMatch(/"dev-stop",\s*serializeDiagnosticFile\(/u);
+    expect(source).toMatch(/"listeners",\s*serializeDiagnosticFile\(/u);
   });
 });
