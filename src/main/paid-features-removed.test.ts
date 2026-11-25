@@ -47,21 +47,107 @@ const KEPT_HELPERS: string[] = [
   "packages/ui/src/features/credits/MakerLogo",
 ];
 const KEPT_HELPER_SET: ReadonlySet<string> = new Set(KEPT_HELPERS);
+
+interface ImportedName {
+  readonly name: string;
+  readonly typeOnly: boolean;
+}
+
 /** What a client may still import of a paid contract: stored data of a saved server, and a disk size. */
-const ALLOWED: ReadonlyMap<string, string> = new Map([
-  ["src/main/central-auth-records.ts", "custom-server-plans"],
-  ["src/main/remote-server-stored-shape.ts", "custom-server-plans"],
-  ["src/preload/team-decoding.ts", "custom-server-plans"],
-  ["packages/team-client/src/remote-directory.ts", "custom-server-plans"],
-  ["src/main/hosted-server-bootstrap.ts", "billing"],
+interface Exception {
+  readonly module: string;
+  readonly names: readonly ImportedName[];
+}
+
+const value = (name: string): ImportedName => ({ name, typeOnly: false });
+const type = (name: string): ImportedName => ({ name, typeOnly: true });
+const SERVER_PLAN: Exception = {
+  module: "custom-server-plans",
+  names: [type("CustomServerPlan"), value("optionalCustomServerPayment")],
+};
+/** Each exception is one import statement: the file, the module, the exact names and whether each is type-only. */
+const EXCEPTIONS: ReadonlyMap<string, readonly Exception[]> = new Map([
+  ["src/main/hosted-server-bootstrap.ts", [{ module: "billing", names: [value("serverStorageGb")] }]],
+  ["src/main/central-auth-records.ts", [SERVER_PLAN]],
+  ["src/main/remote-server-stored-shape.ts", [SERVER_PLAN]],
+  ["src/preload/team-decoding.ts", [{ module: "custom-server-plans", names: [value("parseCustomServerPlan")] }]],
+  ["packages/team-client/src/remote-directory.ts", [SERVER_PLAN]],
 ]);
 
-/** Every module specifier a source imports, requires, re-exports or loads dynamically, in either quote style. */
-export function moduleSpecifiers(source: string): string[] {
-  const found: string[] = [];
-  for (const match of source.matchAll(/\b(?:from|import|require)\s*\(?\s*(["'`])([^"'`\n]+)\1/gu))
-    found.push(match[2] ?? "");
-  return found;
+/** One import, require, re-export or dynamic import of a source. */
+export interface ModuleRef {
+  readonly specifier: string;
+  readonly form: "import" | "export" | "dynamic" | "require";
+  readonly typeOnly: boolean;
+  readonly defaultName: string | null;
+  readonly namespace: boolean;
+  readonly star: boolean;
+  readonly names: readonly ImportedName[];
+}
+
+const CLAUSE = String.raw`(?:\*(?:\s+as\s+[\w$]+)?|[\w$]+(?:\s*,\s*(?:\*\s+as\s+[\w$]+|\{[^}]*\}))?|\{[^}]*\})`;
+const STATIC = new RegExp(
+  String.raw`\b(import|export)\s+(type\s+)?(${CLAUSE})\s*from\s*(["'\x60])([^"'\x60\n]+)\4`,
+  "gu",
+);
+const SIDE_EFFECT = /\bimport\s*(["'`])([^"'`\n]+)\1/gu;
+const DYNAMIC = /\bimport\s*\(\s*(["'`])([^"'`\n]+)\1/gu;
+const REQUIRE = /\brequire\s*\(\s*(["'`])([^"'`\n]+)\1/gu;
+
+function namesOf(braces: string, typeOnly: boolean): ImportedName[] {
+  return braces
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .map((part) => {
+      const inline = /^type\s+(?=[\w$])/u.test(part);
+      const imported = part.replace(/^type\s+/u, "").split(/\s+as\s+/u)[0] ?? part;
+      return { name: imported.trim(), typeOnly: typeOnly || inline };
+    });
+}
+
+/** Every module reference of a source, in order, in either quote style (a template string too). */
+export function moduleRefs(source: string): ModuleRef[] {
+  const refs: { at: number; ref: ModuleRef }[] = [];
+  for (const match of source.matchAll(STATIC)) {
+    const form = match[1] === "export" ? "export" : "import";
+    const typeOnly = match[2] !== undefined;
+    const clause = (match[3] ?? "").trim();
+    const braces = /\{([^}]*)\}/u.exec(clause)?.[1];
+    const lead = /^([\w$]+)/u.exec(clause)?.[1] ?? null;
+    refs.push({
+      at: match.index ?? 0,
+      ref: {
+        specifier: match[5] ?? "",
+        form,
+        typeOnly,
+        defaultName: lead,
+        namespace: /\*\s+as\s/u.test(clause),
+        star: clause.startsWith("*"),
+        names: braces === undefined ? [] : namesOf(braces, typeOnly),
+      },
+    });
+  }
+  const plain = (pattern: RegExp, form: ModuleRef["form"]) => {
+    for (const match of source.matchAll(pattern)) {
+      refs.push({
+        at: match.index ?? 0,
+        ref: {
+          specifier: match[2] ?? "",
+          form,
+          typeOnly: false,
+          defaultName: null,
+          namespace: false,
+          star: false,
+          names: [],
+        },
+      });
+    }
+  };
+  plain(SIDE_EFFECT, "import");
+  plain(DYNAMIC, "dynamic");
+  plain(REQUIRE, "require");
+  return refs.sort((left, right) => left.at - right.at).map((entry) => entry.ref);
 }
 
 function normalise(path: string): string {
@@ -81,29 +167,39 @@ function target(file: string, specifier: string): string | null {
   return null;
 }
 
-/** Which paid contract or kept helper a file reaches, one entry per offending import. */
-export function paidReaches(file: string, source: string): string[] {
-  const contract = new RegExp(`(?:^@openbot/contracts|(?:^|/)contracts)(?:/src)?/(${PAID_CONTRACTS})(?:\\.ts)?$`, "u");
-  return moduleSpecifiers(source).flatMap((specifier) => {
-    const contractName = contract.exec(specifier)?.[1];
-    if (contractName) return [`contract:${contractName}`];
-    const path = target(file, specifier)?.replace(/\.(?:tsx?|jsx?)$/u, "") ?? null;
-    return path && KEPT_HELPER_SET.has(path) ? [`helper:${path}`] : [];
-  });
+const CONTRACT = new RegExp(`(?:^@openbot/contracts|(?:^|/)contracts)(?:/src)?/(${PAID_CONTRACTS})(?:\\.ts)?$`, "u");
+
+/** What is wrong with a reference to a paid contract that an exception covers; empty when it is exactly the exception. */
+function defects(ref: ModuleRef, allowed: Exception): string[] {
+  const found: string[] = [];
+  if (ref.form !== "import") found.push(ref.form === "export" ? "re-export" : ref.form);
+  if (ref.star) found.push("star");
+  if (ref.namespace) found.push("namespace");
+  if (ref.defaultName !== null) found.push("default");
+  for (const name of ref.names) {
+    const expected = allowed.names.find((candidate) => candidate.name === name.name);
+    if (expected === undefined) found.push(`extra-name:${name.name}`);
+    else if (expected.typeOnly && !name.typeOnly) found.push(`type-to-value:${name.name}`);
+  }
+  return found;
 }
 
-/** A file that is not allowed to reach what it reaches. */
+/** Which paid contract or kept helper a file reaches, one entry per offending reference. */
 export function violations(file: string, source: string): string[] {
-  if (KEPT_HELPER_SET.has(file.replace(/\.tsx?$/u, ""))) return [];
-  const allowed = ALLOWED.get(file);
-  const reached = paidReaches(file, source);
-  // An allowed contract is allowed once: a second import of it, or any other, is a violation.
-  const budget = allowed ? [`contract:${allowed}`] : [];
-  return reached.filter((entry) => {
-    const at = budget.indexOf(entry);
-    if (at === -1) return true;
-    budget.splice(at, 1);
-    return false;
+  const own = file.replace(/\.tsx?$/u, "");
+  if (KEPT_HELPER_SET.has(own)) return [];
+  const budget = [...(EXCEPTIONS.get(file) ?? [])];
+  return moduleRefs(source).flatMap((ref) => {
+    const contract = CONTRACT.exec(ref.specifier)?.[1];
+    if (contract) {
+      const at = budget.findIndex((entry) => entry.module === contract);
+      if (at === -1) return [`contract:${contract}`];
+      const [entry] = budget.splice(at, 1);
+      const problems = entry ? defects(ref, entry) : [];
+      return problems.length === 0 ? [] : [`contract:${contract} ${problems.join(" ")}`];
+    }
+    const path = target(file, ref.specifier)?.replace(/\.(?:tsx?|jsx?)$/u, "") ?? null;
+    return path && KEPT_HELPER_SET.has(path) ? [`helper:${path}`] : [];
   });
 }
 
@@ -150,19 +246,77 @@ describe("what the desktop app and its web client import of the billing contract
     ]);
   });
 
-  it("finds a second paid import in a file whose first one is allowed", () => {
-    const source = [
-      'import { x } from "@openbot/contracts/custom-server-plans";',
-      'import { y } from "@openbot/contracts/billing";',
-    ].join("\n");
-    expect(violations("src/main/central-auth-records.ts", source)).toEqual(["contract:billing"]);
-    expect(violations("src/main/central-auth-records.ts", source.split("\n")[0] ?? "")).toEqual([]);
+  const PLANS =
+    'import { type CustomServerPlan, optionalCustomServerPayment } from "@openbot/contracts/custom-server-plans";';
+  const BOOTSTRAP = "src/main/hosted-server-bootstrap.ts";
+  const RECORDS = "src/main/central-auth-records.ts";
+
+  it("lets each exception through only as the exact import it lists", () => {
+    expect(violations(RECORDS, PLANS)).toEqual([]);
+    expect(violations(BOOTSTRAP, 'import { serverStorageGb } from "@openbot/contracts/billing";')).toEqual([]);
     expect(
       violations(
-        "src/main/central-auth-records.ts",
-        `${source.split("\n")[0]}\nimport 'x';\nimport { z } from '@openbot/contracts/custom-server-plans';`,
+        RECORDS,
+        "import { optionalCustomServerPayment, type CustomServerPlan } from '@openbot/contracts/custom-server-plans';",
       ),
-    ).toEqual(["contract:custom-server-plans"]);
+    ).toEqual([]);
+  });
+
+  it("finds a second paid import in a file whose first one is allowed", () => {
+    const second = 'import { y } from "@openbot/contracts/billing";';
+    expect(violations(RECORDS, `${PLANS}\n${second}`)).toEqual(["contract:billing"]);
+    expect(violations(RECORDS, `${PLANS}\nimport 'x';\n${PLANS}`)).toEqual(["contract:custom-server-plans"]);
+  });
+
+  it("finds a widened import of an exception", () => {
+    expect(
+      violations(BOOTSTRAP, 'import { serverStorageGb, BILLING_PLAN_IDS } from "@openbot/contracts/billing";'),
+    ).toEqual(["contract:billing extra-name:BILLING_PLAN_IDS"]);
+    expect(violations(BOOTSTRAP, 'import { storageGbFor } from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing extra-name:storageGbFor",
+    ]);
+  });
+
+  it("finds export *, a namespace import, a default import and a re-export in an exception file", () => {
+    expect(violations(BOOTSTRAP, 'export * from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing re-export star",
+    ]);
+    expect(violations(BOOTSTRAP, 'import * as billing from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing star namespace",
+    ]);
+    expect(violations(BOOTSTRAP, 'import billing from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing default",
+    ]);
+    expect(violations(BOOTSTRAP, 'export { serverStorageGb } from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing re-export",
+    ]);
+    expect(violations(BOOTSTRAP, 'export type { serverStorageGb } from "@openbot/contracts/billing";')).toEqual([
+      "contract:billing re-export",
+    ]);
+  });
+
+  it("finds a type-only import of an exception turned into a value import", () => {
+    expect(
+      violations(
+        RECORDS,
+        'import { CustomServerPlan, optionalCustomServerPayment } from "@openbot/contracts/custom-server-plans";',
+      ),
+    ).toEqual(["contract:custom-server-plans type-to-value:CustomServerPlan"]);
+    expect(
+      violations(
+        RECORDS,
+        'import type { CustomServerPlan, optionalCustomServerPayment } from "@openbot/contracts/custom-server-plans";',
+      ),
+    ).toEqual([]);
+  });
+
+  it("finds a dynamic import or require of an exception's contract", () => {
+    expect(violations(BOOTSTRAP, "const m = await import('@openbot/contracts/billing');")).toEqual([
+      "contract:billing dynamic",
+    ]);
+    expect(violations(BOOTSTRAP, 'const m = require("@openbot/contracts/billing");')).toEqual([
+      "contract:billing require",
+    ]);
   });
 
   it("finds the four kept helpers by package subpath and by relative path", () => {
