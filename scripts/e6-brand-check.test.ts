@@ -718,6 +718,40 @@ describe("glossary rules for the locales that are done", () => {
       );
   });
 
+  it("fails a vault name that was translated, though it is in the locale's marks (the real Italian value, and a Spanish one)", () => {
+    const english = [leaf("en", "a.help", `Create a vault named “${VAULT}” and use it.`), leaf("en", "a.label", VAULT)];
+    const italian = glossaryVerdict(
+      [
+        ...english,
+        leaf("it", "a.help", "Crea una cassaforte «Condiviso con E6 Code» e usala."),
+        leaf("it", "a.label", VAULT),
+      ],
+      manifest({ locales: ["en", "it"] }),
+    ).failures.join("\n");
+    expect(italian).toContain("a.help");
+    const spanish = glossaryVerdict(
+      [
+        ...english,
+        leaf("es", "a.help", "Crea una bóveda «Compartido con E6 Code» y úsala."),
+        leaf("es", "a.label", VAULT),
+      ],
+      done,
+    ).failures.join("\n");
+    expect(spanish).toContain("a.help");
+    expect(spanish).not.toContain("a.label");
+  });
+
+  it("fails a value that lacks the vault name when the English value has it, and accepts a bare-name label", () => {
+    const english = [leaf("en", "a.help", `Use “${VAULT}”.`), leaf("en", "a.label", VAULT)];
+    const bare = glossaryVerdict([...english, leaf("es", "a.help", "Úsala."), leaf("es", "a.label", VAULT)], done);
+    expect(bare.failures.join("\n")).toContain("a.help");
+    const ok = glossaryVerdict(
+      [...english, leaf("es", "a.help", `Úsala «${VAULT}».`), leaf("es", "a.label", VAULT)],
+      done,
+    );
+    expect(ok.failures).toEqual([]);
+  });
+
   it("lets a value that is only the vault name (a field label) stand without marks", () => {
     const leaves = [leaf("en", "a.label", VAULT), leaf("es", "a.label", VAULT)];
     expect(glossaryVerdict(leaves, done).failures).toEqual([]);

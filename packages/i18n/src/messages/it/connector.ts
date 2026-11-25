@@ -489,7 +489,7 @@ export const messages = {
   "connector.onePassword.description":
     "Condividi con E6 Code un vault 1Password dedicato tramite un account di servizio, così gli agenti possono accedere ai siti nel browser di E6 Code.",
   "connector.onePassword.howItWorks":
-    "Connettendo, viene creato un vault «Condiviso con E6 Code» nel tuo account 1Password, insieme a un account di servizio che può leggere solo quel vault. E6 Code compila gli accessi salvati nel suo browser su questo computer, quindi vengono condivisi solo gli elementi che sposti in quel vault. Gli agenti non vedono mai una password.",
+    "Connettendo, viene creato un vault «Shared with E6 Code» nel tuo account 1Password, insieme a un account di servizio che può leggere solo quel vault. E6 Code compila gli accessi salvati nel suo browser su questo computer, quindi vengono condivisi solo gli elementi che sposti in quel vault. Gli agenti non vedono mai una password.",
   "connector.onePassword.connect": "Connetti 1Password",
   "connector.onePassword.setupTitle": "Configurazione",
   "connector.onePassword.stepCliTitle": "Installa la CLI di 1Password",

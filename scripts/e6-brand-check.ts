@@ -451,20 +451,30 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
   const githubKeys = new Set(
     leaves.filter((leaf) => leaf.locale === "en" && leaf.value.includes("GitHub App")).map((leaf) => hitId(leaf)),
   );
+  // The keys that name the vault inside a sentence come from the English catalog; a value that is only the name is a label.
+  const vaultKeys = new Set(
+    leaves
+      .filter(
+        (leaf) => leaf.locale === "en" && leaf.value !== SHARED_VAULT_NAME && leaf.value.includes(SHARED_VAULT_NAME),
+      )
+      .map((leaf) => hitId(leaf)),
+  );
   for (const leaf of leaves) {
     if (!done.includes(leaf.locale)) continue;
     const quotes = LOCALE_QUOTES[leaf.locale];
-    if (
-      quotes &&
-      leaf.value !== SHARED_VAULT_NAME &&
-      leaf.value.includes(SHARED_VAULT_NAME) &&
-      !vaultNameQuoted(leaf.value, quotes)
-    )
-      failures.push(
-        `Catalog of ${leaf.locale} key ${hitId(leaf)}: the vault name is not wrapped in ${quotes[0]} ${quotes[1]}.`,
-      );
-    if (githubKeys.has(hitId(leaf)) && !leaf.value.includes("GitHub App"))
-      failures.push(`Catalog of ${leaf.locale} key ${hitId(leaf)}: "GitHub App" is translated; the glossary keeps it.`);
+    const id = hitId(leaf);
+    if (quotes && vaultKeys.has(id)) {
+      if (!leaf.value.includes(SHARED_VAULT_NAME))
+        failures.push(
+          `Catalog of ${leaf.locale} key ${id}: the vault name is missing or translated; it is never translated.`,
+        );
+      else if (!vaultNameQuoted(leaf.value, quotes))
+        failures.push(
+          `Catalog of ${leaf.locale} key ${id}: the vault name is not wrapped in ${quotes[0]} ${quotes[1]}.`,
+        );
+    }
+    if (githubKeys.has(id) && !leaf.value.includes("GitHub App"))
+      failures.push(`Catalog of ${leaf.locale} key ${id}: "GitHub App" is translated; the glossary keeps it.`);
   }
   return { failures };
 }
