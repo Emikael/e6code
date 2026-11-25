@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { type VaultItemKind, type VaultSaveInput, vaultExpiryText } from "@openbot/contracts/ipc";
 import {
   type ConversationUiBlock,
@@ -12,6 +13,7 @@ import {
   uiBlockOutcomeText,
   uiConfirmAnswersWithPreview,
 } from "@openbot/contracts/ui-blocks";
+import { Text } from "@openbot/ui";
 import type { AgentProfile } from "@openbot/ui/data";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { UiBlockingBlock } from "@openbot/ui/features/conversation/ui-blocks/UiBlockingBlock";
@@ -32,6 +34,8 @@ export interface UiBlockPromptProps {
   onUnsentPreviewChange?: ((text: string | undefined) => void) | undefined;
   onAnswered?: (() => void) | undefined;
   elementRef?: ((element: HTMLElement | undefined) => void) | undefined;
+  /** The HIDE-1 table. A card prompt from an earlier conversation shows one neutral line while cards are hidden. */
+  hiddenFeatures?: HiddenFeatures | undefined;
 }
 
 function vaultFormValues(input: VaultSaveInput): Record<string, string> {
@@ -201,24 +205,33 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
   return (
     <Show when={vaultRequest()} fallback={uiBlockCard()}>
       {(kind) => (
-        <VaultRequestCard
-          kind={kind()}
-          title={props.block.spec.title ?? ""}
-          agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
-          prefill={prefill()}
-          scope={apiKeyRequest()?.scope}
-          keyPlaceholder={apiKeyRequest()?.placeholder}
-          submitLabel={apiKeyRequest()?.submit}
-          status={state().status}
-          closedOutcome={state().outcome}
-          saved={props.block.vault?.saved}
-          values={state().response?.values}
-          error={error()}
-          busy={busy()}
-          onSave={props.onAnswer ? saveVaultItem : undefined}
-          onSkip={props.onAnswer ? skip : undefined}
-          elementRef={(element) => props.elementRef?.(element)}
-        />
+        <Show
+          when={kind() !== "card" || !isHidden("vault-cards", props.hiddenFeatures ?? HIDDEN_FEATURES)}
+          fallback={
+            <Text variant="caption" tone="muted" role="status">
+              {t("error.app.featureHidden")}
+            </Text>
+          }
+        >
+          <VaultRequestCard
+            kind={kind()}
+            title={props.block.spec.title ?? ""}
+            agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
+            prefill={prefill()}
+            scope={apiKeyRequest()?.scope}
+            keyPlaceholder={apiKeyRequest()?.placeholder}
+            submitLabel={apiKeyRequest()?.submit}
+            status={state().status}
+            closedOutcome={state().outcome}
+            saved={props.block.vault?.saved}
+            values={state().response?.values}
+            error={error()}
+            busy={busy()}
+            onSave={props.onAnswer ? saveVaultItem : undefined}
+            onSkip={props.onAnswer ? skip : undefined}
+            elementRef={(element) => props.elementRef?.(element)}
+          />
+        </Show>
       )}
     </Show>
   );

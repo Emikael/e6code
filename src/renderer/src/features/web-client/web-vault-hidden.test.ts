@@ -58,28 +58,44 @@ function calls(table: HiddenFeatures) {
   return { sent, vault };
 }
 
+const loginSave: VaultSaveInput = {
+  kind: "login",
+  id: null,
+  website: "https://a.test",
+  username: "u",
+  notes: "",
+  password: "p",
+};
+
 describe("the web client's Vault of a host that still has cards", () => {
   it("lists only the login while the cards are hidden, and both when the entry is flipped", async () => {
     expect((await calls(hidden).vault.list()).items.map((item) => item.id)).toEqual(["login-1"]);
     expect((await calls(none).vault.list()).items.map((item) => item.id)).toEqual(["login-1", "card-1"]);
   });
 
-  it("sends nothing for a card save, a card number, code or listed card, and still reveals a login password", async () => {
+  it("is read-only while the cards are hidden: an unlisted id, a linked contact, a save, a reveal and a reset send nothing", async () => {
     const { sent, vault } = calls(hidden);
-    await vault.list();
-    sent.length = 0;
     await expect(vault.save(cardSave)).rejects.toThrow(/not available in this build/u);
+    await expect(vault.save(loginSave)).rejects.toThrow(/not available in this build/u);
     await expect(vault.reveal({ id: "x", field: "number" })).rejects.toThrow(/not available in this build/u);
-    await expect(vault.reveal({ id: "x", field: "securityCode" })).rejects.toThrow(/not available in this build/u);
+    await expect(vault.reveal({ id: "login-1", field: "password" })).rejects.toThrow(/not available in this build/u);
+    await expect(vault.copy({ id: "login-1", field: "password" })).rejects.toThrow(/not available in this build/u);
     await expect(vault.remove("card-1")).rejects.toThrow(/not available in this build/u);
+    await expect(vault.remove("contact-1")).rejects.toThrow(/not available in this build/u);
+    await expect(vault.reset()).rejects.toThrow(/not available in this build/u);
     expect(sent).toEqual([]);
-    expect(await vault.reveal({ id: "login-1", field: "password" })).toBe("x");
   });
 
-  it("resets by deleting the visible login, never with the peer's own reset", async () => {
+  it("still lists the peer's Vault, without the card, while the cards are hidden", async () => {
     const { sent, vault } = calls(hidden);
-    await vault.reset();
-    expect(sent).toEqual([VAULT_V4_ROUTES.list, VAULT_V4_ROUTES.delete]);
+    expect((await vault.list()).items.map((item) => item.id)).toEqual(["login-1"]);
+    expect(sent).toEqual([VAULT_V4_ROUTES.list]);
+  });
+
+  it("reveals a login password and removes a login again when the entry is flipped", async () => {
+    const { vault } = calls(none);
+    expect(await vault.reveal({ id: "login-1", field: "password" })).toBe("x");
+    await vault.remove("login-1");
   });
 
   it("uses the peer's own reset when the entry is flipped", async () => {

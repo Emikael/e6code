@@ -462,7 +462,10 @@ export class VaultService {
       this.#emit();
       return this.state();
     }
-    yield* this.#store.clear();
+    // An unreadable file is kept under a new name: it may still hold items (hidden cards among them) that a newer
+    // build or the right key can read. A readable Vault that is reset on purpose is deleted.
+    if (this.#status === "unreadable") yield* this.#store.clearKeepingUnreadable();
+    else yield* this.#store.clear();
     this.#status = "ready";
     this.#emit();
     return this.state();

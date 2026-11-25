@@ -1,4 +1,6 @@
-import { readFile, rm } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { constants } from "node:fs";
+import { copyFile, readFile, rm } from "node:fs/promises";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema, Semaphore } from "effect";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
@@ -87,15 +89,26 @@ function unreadable() {
   return new PasswordVaultError({ cause: new Error(sourceText("error.vault.unreadable")) });
 }
 
+const BACKUP_ATTEMPTS = 5;
+
+export interface VaultStoreOptions {
+  /** The suffix of the copy that a reset of an unreadable file keeps. Tests give fixed names to make a clash. */
+  backupName?: () => string;
+}
+
+const defaultBackupName = () => `.unreadable-${Date.now()}-${randomBytes(4).toString("hex")}`;
+
 export class VaultStore {
   readonly #path: string;
   readonly #cipher: SecretCipher;
+  readonly #backupName: () => string;
   #record: VaultRecord = EMPTY_VAULT_RECORD;
   readonly #queue = Semaphore.makeUnsafe(1);
 
-  constructor(path: string, cipher: SecretCipher) {
+  constructor(path: string, cipher: SecretCipher, options: VaultStoreOptions = {}) {
     this.#path = path;
     this.#cipher = cipher;
+    this.#backupName = options.backupName ?? defaultBackupName;
   }
 
   load(): Effect.Effect<boolean> {
@@ -133,6 +146,34 @@ export class VaultStore {
     return this.#serialize(
       Effect.gen({ self: this }, function* () {
         yield* vaultCall(() => rm(this.#path, { force: true }));
+        this.#record = EMPTY_VAULT_RECORD;
+      }),
+    );
+  }
+
+  /**
+   * The reset of a file that cannot be read. The file may hold items that a newer build or the right key can still
+   * read (hidden payment cards among them), so it is never deleted: it is copied next to itself under a new name
+   * that is created exclusively (nothing is overwritten), and only then is the original removed. When no copy can
+   * be made the reset fails and the file stays where it is.
+   */
+  clearKeepingUnreadable(): Effect.Effect<void, PasswordVaultError> {
+    return this.#serialize(
+      Effect.gen({ self: this }, function* () {
+        yield* vaultCall(async () => {
+          let failure: unknown = null;
+          for (let attempt = 0; attempt < BACKUP_ATTEMPTS; attempt += 1) {
+            try {
+              await copyFile(this.#path, `${this.#path}${this.#backupName()}`, constants.COPYFILE_EXCL);
+              await rm(this.#path, { force: true });
+              return;
+            } catch (error) {
+              if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+              failure = error;
+            }
+          }
+          throw failure;
+        });
         this.#record = EMPTY_VAULT_RECORD;
       }),
     );

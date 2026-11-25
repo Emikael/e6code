@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
-import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
-import { resetWithoutCards, type VaultCardGuard, vaultCardGuard } from "@openbot/contracts/hidden-vault";
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
+import { vaultCardGuard } from "@openbot/contracts/hidden-vault";
 import {
   decodeHostVaultCodes,
   decodeHostVaultImport,
@@ -64,15 +64,7 @@ export function vaultIpcHandlers({
   hiddenFeatures = HIDDEN_FEATURES,
 }: VaultIpcDependencies): Pick<IpcGroupHandlers, "vault"> {
   const hidden = (value: unknown) => decodeVaultSaveInput(value, hiddenFeatures);
-  const guards = new Map<string, VaultCardGuard>();
-  /** One guard per remote server: it remembers the card ids that server listed, so a delete or reveal by id stops. */
-  const guardFor = (serverId: string): VaultCardGuard => {
-    const known = guards.get(serverId);
-    if (known) return known;
-    const created = vaultCardGuard(hiddenFeatures);
-    guards.set(serverId, created);
-    return created;
-  };
+  const guard = vaultCardGuard(hiddenFeatures);
   const refuseCard = (): never => {
     throw new Error(sourceText("error.app.featureHidden"));
   };
@@ -98,11 +90,9 @@ export function vaultIpcHandlers({
   const hostState =
     (serverId: string): ResponseDecoder<VaultState> =>
     (value) =>
-      guardFor(serverId).filter(
-        decodeHostVaultState(value, remoteServers.supportsCapability(serverId, VAULT_V4_CAPABILITY)),
-      );
+      guard.filter(decodeHostVaultState(value, remoteServers.supportsCapability(serverId, VAULT_V4_CAPABILITY)));
   const remoteReveal = async (request: VaultSecretRequest, serverId: string): Promise<string> => {
-    if (guardFor(serverId).refusesReveal(request)) return refuseCard();
+    if (guard.readOnly()) return refuseCard();
     const secret = await post(serverId, "reveal", decodeHostVaultSecret, request);
     if (request.field !== "securityCode")
       registerSecretValue(secret, { allowShort: request.field === "password" || request.field === "key" });
@@ -130,6 +120,7 @@ export function vaultIpcHandlers({
   };
 
   const remoteImportCsv = async (serverId: string): Promise<VaultImportResult> => {
+    if (guard.readOnly()) return refuseCard();
     if (!remoteServers.supportsCapability(serverId, VAULT_IMPORT_CAPABILITY))
       throw new Error(sourceText("error.team.vaultUnsupported"));
     const csv = await readCsv(VAULT_IMPORT_CSV_LIMIT * 4);
@@ -179,7 +170,7 @@ export function vaultIpcHandlers({
       hostSave: scopedHandler(hidden, {
         local: (input) => runCauseEffect(vault.save(input)),
         remote: (input, serverId) => {
-          if (guardFor(serverId).refusesSave(input)) return refuseCard();
+          if (guard.readOnly()) return refuseCard();
           if (input.kind === "login" && input.password !== null)
             registerSecretValue(input.password, { allowShort: true });
           if (input.kind === "card" && input.number !== null) registerSecretValue(input.number);
@@ -192,7 +183,7 @@ export function vaultIpcHandlers({
       hostDelete: scopedHandler(stringPayload("id", 64), {
         local: (id) => runCauseEffect(vault.delete(id)),
         remote: (id, serverId) => {
-          if (guardFor(serverId).refusesRemove(id)) return refuseCard();
+          if (guard.readOnly()) return refuseCard();
           return post(serverId, "delete", hostState(serverId), { id });
         },
       }),
@@ -222,14 +213,11 @@ export function vaultIpcHandlers({
       }),
       hostReset: scopedQueryHandler({
         local: () => runCauseEffect(vault.reset()),
-        remote: (serverId) =>
-          // A peer's own reset would delete its cards too. While they are hidden every visible item is deleted by id.
-          isHidden("vault-cards", hiddenFeatures)
-            ? resetWithoutCards(guardFor(serverId), {
-                list: () => post(serverId, "list", hostState(serverId)),
-                remove: (id) => post(serverId, "delete", hostState(serverId), { id }),
-              })
-            : post(serverId, "reset", hostState(serverId)),
+        remote: (serverId) => {
+          // A peer's own reset would delete its cards too: while they are hidden no reset is sent at all.
+          if (guard.readOnly()) return refuseCard();
+          return post(serverId, "reset", hostState(serverId));
+        },
       }),
     },
   };

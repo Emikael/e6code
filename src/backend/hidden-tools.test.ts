@@ -348,5 +348,27 @@ describe("the router while central services are available", () => {
       const flipped = await answer(none, "openbot_browser", tool, undefined, { kind: "card" });
       expect(flipped.text).not.toMatch(/not available in this build/iu);
     });
+
+    it(`refuses ${tool} with kind card through openbot.tool_call (the deferred path) before any approval or prompt`, async () => {
+      const through = await answer(
+        only("vault-cards"),
+        "openbot",
+        "tool_call",
+        undefined,
+        { kind: "card" },
+        `openbot_browser.${tool}`,
+      );
+      expect(through.text).toMatch(/not available in this build/iu);
+      expect(through.used).toEqual([]);
+      const login = await answer(
+        only("vault-cards"),
+        "openbot",
+        "tool_call",
+        undefined,
+        { kind: "login" },
+        `openbot_browser.${tool}`,
+      );
+      expect(login.text).not.toMatch(/not available in this build/iu);
+    });
   }
 });

@@ -1,5 +1,5 @@
-import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
-import { resetWithoutCards, vaultCardGuard } from "@openbot/contracts/hidden-vault";
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
+import { vaultCardGuard } from "@openbot/contracts/hidden-vault";
 import {
   decodeHostVaultCodes,
   decodeHostVaultSecret,
@@ -36,8 +36,9 @@ export function webVaultCalls(
   const post = <T>(path: string, decode: (value: unknown) => T, body: Parameters<TeamApiRequest>[3] = {}) =>
     request()("POST", path, decode, body);
   const reveal: VaultCalls["reveal"] = (secret) =>
-    guard.refusesReveal(secret) ? refused() : post(routes.reveal, decodeHostVaultSecret, { ...secret });
+    guard.readOnly() ? refused() : post(routes.reveal, decodeHostVaultSecret, { ...secret });
   const importCsv = async () => {
+    if (guard.readOnly()) return refused();
     const send = request();
     const [file] = await chooseFiles({ multiple: false, accept: ".csv,text/csv" });
     if (!file) return null;
@@ -52,25 +53,19 @@ export function webVaultCalls(
   return remoteVaultCalls(
     {
       list: () => post(routes.list, state),
-      save: (input) => (guard.refusesSave(input) ? refused() : post(routes.save, state, saveBody(input))),
-      remove: (id) => (guard.refusesRemove(id) ? refused() : post(routes.delete, state, { id })),
+      save: (input) => (guard.readOnly() ? refused() : post(routes.save, state, saveBody(input))),
+      remove: (id) => (guard.readOnly() ? refused() : post(routes.delete, state, { id })),
       reveal,
       copy: (secret) =>
-        guard.refusesReveal(secret)
+        guard.readOnly()
           ? refused()
           : navigator.clipboard.write([
               new ClipboardItem({
                 "text/plain": reveal(secret).then((value) => new Blob([value], { type: "text/plain" })),
               }),
             ]),
-      // A peer's own reset would delete its cards too. While they are hidden each visible item is deleted by id.
-      reset: () =>
-        isHidden("vault-cards", hiddenFeatures)
-          ? resetWithoutCards(guard, {
-              list: () => post(routes.list, state),
-              remove: (id) => post(routes.delete, state, { id }),
-            })
-          : post(routes.reset, state),
+      // A peer's own reset would delete its cards too: while they are hidden no reset is sent at all.
+      reset: () => (guard.readOnly() ? refused() : post(routes.reset, state)),
       codes: async () =>
         version >= 3
           ? post(version === 4 ? VAULT_V4_ROUTES.codes : VAULT_V3_ROUTES.codes, decodeHostVaultCodes)

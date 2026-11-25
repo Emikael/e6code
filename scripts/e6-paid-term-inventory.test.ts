@@ -15,10 +15,12 @@ describe("the inventory of the paid-feature terms (T9, LIC-1)", () => {
     expect(diff).toEqual({ added: [], removed: [], invalid: [] });
   });
 
-  it("is shown in docs/e6/no-paid-features.md with the same number of files per group", () => {
+  it("is shown in docs/e6/no-paid-features.md with the same number of files and hit lines per group", () => {
     const doc = readFileSync(join(root, "docs/e6/no-paid-features.md"), "utf8");
-    const rows = [...doc.matchAll(/^\| `([a-z-]+)` \| (\d+) \|/gmu)].map((match) => `${match[1]} ${match[2]}`);
-    const expected = totals(counts, manifest).map(({ group, files }) => `${group.id} ${files}`);
+    const rows = [...doc.matchAll(/^\| `([a-z-]+)` \| (\d+) \| (\d+) \|/gmu)].map(
+      (match) => `${match[1]} ${match[2]} ${match[3]}`,
+    );
+    const expected = totals(counts, manifest).map(({ group, files, lines }) => `${group.id} ${files} ${lines}`);
     expect(rows).toEqual(expected);
   });
 

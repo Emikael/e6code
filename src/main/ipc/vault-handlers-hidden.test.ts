@@ -120,6 +120,7 @@ function register(hiddenFeatures: HiddenFeatures, request: VaultIpcDependencies[
   vault.hostReveal(IPC_ENDPOINTS.vault.hostReveal.channel);
   vault.hostCopy(IPC_ENDPOINTS.vault.hostCopy.channel);
   vault.hostReset(IPC_ENDPOINTS.vault.hostReset.channel);
+  vault.hostImportCsv(IPC_ENDPOINTS.vault.hostImportCsv.channel);
 }
 
 const call = (channel: string, payload: unknown) =>
@@ -141,6 +142,15 @@ const cardSave = {
   securityCode: "123",
 };
 
+const loginSave = {
+  kind: "login",
+  id: null,
+  website: "https://a.test",
+  username: "u",
+  notes: "",
+  password: "p",
+};
+
 describe("the Vault IPC group on a remote host that still has cards", () => {
   beforeEach(() => registrations.clear());
 
@@ -156,41 +166,42 @@ describe("the Vault IPC group on a remote host that still has cards", () => {
     expect(ids(await call(IPC_ENDPOINTS.vault.hostList.channel, null))).toEqual(["login-1", "card-1", "contact-1"]);
   });
 
-  it("sends no request at all for a card save, a card number or code, or a delete or reveal of a listed card", async () => {
+  it("is read-only while the cards are hidden: an unlisted id, a linked contact, a save, a reveal and a reset send no request", async () => {
     const remote = peer();
     register(hidden, remote.request);
-    await call(IPC_ENDPOINTS.vault.hostList.channel, null);
-    remote.requests.length = 0;
-    await expect(call(IPC_ENDPOINTS.vault.hostSave.channel, cardSave)).rejects.toThrow(/not available in this build/u);
-    await expect(call(IPC_ENDPOINTS.vault.hostReveal.channel, { id: "x", field: "number" })).rejects.toThrow(
-      /not available in this build/u,
-    );
-    await expect(call(IPC_ENDPOINTS.vault.hostCopy.channel, { id: "x", field: "securityCode" })).rejects.toThrow(
-      /not available in this build/u,
-    );
-    await expect(call(IPC_ENDPOINTS.vault.hostDelete.channel, "card-1")).rejects.toThrow(
-      /not available in this build/u,
-    );
+    // No list was read first, so no id is known to this client.
+    const refused = [
+      ["delete of an id that was never listed", IPC_ENDPOINTS.vault.hostDelete.channel, "card-1"],
+      ["delete of a contact that a card is billed to", IPC_ENDPOINTS.vault.hostDelete.channel, "contact-1"],
+      ["delete of a login", IPC_ENDPOINTS.vault.hostDelete.channel, "login-1"],
+      ["card save", IPC_ENDPOINTS.vault.hostSave.channel, cardSave],
+      ["login save", IPC_ENDPOINTS.vault.hostSave.channel, loginSave],
+      ["card number reveal", IPC_ENDPOINTS.vault.hostReveal.channel, { id: "x", field: "number" }],
+      ["login password reveal", IPC_ENDPOINTS.vault.hostReveal.channel, { id: "login-1", field: "password" }],
+      ["copy", IPC_ENDPOINTS.vault.hostCopy.channel, { id: "login-1", field: "password" }],
+      ["reset", IPC_ENDPOINTS.vault.hostReset.channel, null],
+      ["CSV import", IPC_ENDPOINTS.vault.hostImportCsv.channel, null],
+    ] as const;
+    for (const [name, channel, payload] of refused)
+      await expect(call(channel, payload), name).rejects.toThrow(/not available in this build/u);
     expect(remote.requests).toEqual([]);
     expect([...remote.items.keys()]).toEqual(["login-1", "card-1", "contact-1"]);
   });
 
-  it("still reveals a login password and deletes a login on the peer", async () => {
+  it("still lists the peer's Vault (without the card) while the cards are hidden", async () => {
     const remote = peer();
     register(hidden, remote.request);
-    await call(IPC_ENDPOINTS.vault.hostList.channel, null);
+    expect(ids(await call(IPC_ENDPOINTS.vault.hostList.channel, null))).toEqual(["login-1", "contact-1"]);
+    expect(remote.requests).toEqual(["list"]);
+  });
+
+  it("reveals and deletes on the peer again when the entry is flipped", async () => {
+    const remote = peer();
+    register(none, remote.request);
     expect(await call(IPC_ENDPOINTS.vault.hostReveal.channel, { id: "login-1", field: "password" })).toBe(
       "secret-value",
     );
-    expect(ids(await call(IPC_ENDPOINTS.vault.hostDelete.channel, "login-1"))).toEqual(["contact-1"]);
-  });
-
-  it("resets by deleting the visible items one by one, so the peer keeps its card", async () => {
-    const remote = peer();
-    register(hidden, remote.request);
-    expect(ids(await call(IPC_ENDPOINTS.vault.hostReset.channel, null))).toEqual([]);
-    expect(remote.requests).toEqual(["list", "delete login-1", "delete contact-1"]);
-    expect([...remote.items.keys()]).toEqual(["card-1"]);
+    expect(ids(await call(IPC_ENDPOINTS.vault.hostDelete.channel, "login-1"))).toEqual(["card-1", "contact-1"]);
   });
 
   it("sends the peer's own reset when the entry is flipped", async () => {

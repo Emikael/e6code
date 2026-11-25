@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
@@ -214,5 +214,68 @@ describe("the Vault service while payment cards are hidden", () => {
     expect(vault.reveal({ id, field: "password" })).toBe("vault-login-secret-9");
     const after = await Effect.runPromise(vault.delete(id));
     expect(after.items.map((item) => item.kind)).toEqual(["contact"]);
+  });
+});
+
+describe("a reset of a Vault file that cannot be read", () => {
+  const otherCipher = {
+    encrypt: (value: string) => Buffer.from(value, "utf8"),
+    decrypt: () => {
+      throw new Error("not this key");
+    },
+  };
+
+  /** The file of `seeded()` (a login, a contact and a card), opened with a cipher that cannot decrypt it. */
+  async function unreadable(
+    hiddenFeatures: HiddenFeatures,
+    backupName?: () => string,
+  ): Promise<{ vault: VaultService; original: Buffer }> {
+    await seeded();
+    const original = await bytes();
+    const vault = new VaultService({
+      store: new VaultStore(path, otherCipher, backupName ? { backupName } : {}),
+      canPersist: () => true,
+      hiddenFeatures,
+    });
+    await Effect.runPromise(vault.load());
+    expect(vault.state().status).toBe("unreadable");
+    return { vault, original };
+  }
+
+  const backups = async () => (await readdir(directory)).filter((name) => name.includes("unreadable-")).sort();
+
+  for (const [name, table] of [
+    ["while the cards are hidden", hidden],
+    ["when the cards are shown", none],
+  ] as const) {
+    it(`keeps the original bytes under a new name and starts an empty Vault ${name}`, async () => {
+      const { vault, original } = await unreadable(table);
+      const state = await Effect.runPromise(vault.reset());
+      expect(state.status).toBe("ready");
+      expect(state.items).toEqual([]);
+      const kept = await backups();
+      expect(kept).toHaveLength(1);
+      expect(hash(await readFile(join(directory, kept[0] ?? "")))).toBe(hash(original));
+      await expect(readFile(path)).rejects.toThrow(/ENOENT/u);
+    });
+  }
+
+  it("never overwrites a file that already has the backup name: it takes another name", async () => {
+    const names = ["taken", "taken", "free"];
+    let next = 0;
+    const { vault, original } = await unreadable(hidden, () => `.unreadable-${names[next++] ?? "free"}`);
+    await writeFile(`${path}.unreadable-taken`, "someone else's file");
+    await Effect.runPromise(vault.reset());
+    expect(await readFile(`${path}.unreadable-taken`, "utf8")).toBe("someone else's file");
+    expect(hash(await readFile(`${path}.unreadable-free`))).toBe(hash(original));
+  });
+
+  it("refuses the reset, and leaves the file where it is, when no backup can be made", async () => {
+    const { vault, original } = await unreadable(hidden, () => ".unreadable-taken");
+    await writeFile(`${path}.unreadable-taken`, "someone else's file");
+    await expect(Effect.runPromise(vault.reset())).rejects.toThrow();
+    expect(hash(await bytes())).toBe(hash(original));
+    expect(await readFile(`${path}.unreadable-taken`, "utf8")).toBe("someone else's file");
+    expect(vault.state().status).toBe("unreadable");
   });
 });
