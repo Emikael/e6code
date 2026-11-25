@@ -47,23 +47,9 @@ export function WorkflowsCanvas(props: {
   );
   const [sunra, setSunra] = createSignal(false);
   const [higgsfield, setHiggsfield] = createSignal(false);
-  const [openbot, setOpenbot] = createSignal(false);
   const [serviceAccounts, setServiceAccounts] = createSignal<readonly WorkflowMediaServiceAccount[] | null>(null);
   const [catalog, setCatalog] = createSignal<readonly WorkflowMediaCatalogModel[]>([]);
-  const [creditBalance, setCreditBalance] = createSignal<number | null>(null);
   let disposed = false;
-  let balanceRequest = 0;
-  const readCreditBalance = () => {
-    if (!props.host.mediaSupported()) return;
-    balanceRequest += 1;
-    const sent = balanceRequest;
-    void props.host.workflows
-      .mediaCredits()
-      .then((answer) => {
-        if (!disposed && sent === balanceRequest) setCreditBalance(answer.openbot?.available ?? null);
-      })
-      .catch(() => undefined);
-  };
   const readMediaProviders = () => {
     if (!props.host.mediaSupported()) return;
     void props.host.workflows
@@ -72,9 +58,7 @@ export function WorkflowsCanvas(props: {
         if (disposed) return;
         setSunra(providers.sunra);
         setHiggsfield(providers.higgsfield);
-        setOpenbot(providers.openbot === true);
         setServiceAccounts(providers.accounts);
-        if (providers.openbot === true) readCreditBalance();
       })
       .catch(() => undefined);
     void props.host.workflows
@@ -131,7 +115,6 @@ export function WorkflowsCanvas(props: {
       }
       if (!ended) return;
       noteMediaStepEnded();
-      if (openbot()) readCreditBalance();
     },
   );
   window.addEventListener("focus", readMediaProviders);
@@ -193,18 +176,11 @@ export function WorkflowsCanvas(props: {
           ...(accounts ? { accounts } : {}),
         }));
       };
-      const credit = openbot()
-        ? catalog()
-            .filter((entry) => entry.provider === "openbot")
-            .flatMap((entry) => workflowCatalogMediaModel(entry) ?? [])
-        : [];
-      return [...credit, ...fixed, ...service("sunra", sunra()), ...service("higgsfield", higgsfield())];
+      // Credit models are never offered: E6 Code 2 has no credits, whatever a host answers.
+      return [...fixed, ...service("sunra", sunra()), ...service("higgsfield", higgsfield())];
     },
     get mediaPrice() {
       return props.host.mediaSupported() ? props.host.workflows.mediaPrice : undefined;
-    },
-    get creditBalance() {
-      return openbot() ? creditBalance() : null;
     },
     get mediaSize() {
       return props.host.mediaSizeSupported();

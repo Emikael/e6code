@@ -25,14 +25,15 @@ export function withFields(base: WorkflowNode | undefined, change: Partial<Workf
 }
 
 /** The real Workflows service over a real database in a temporary folder; the rest of its dependencies do nothing. */
-export async function openWorkflows() {
+export async function openWorkflows(extra: Partial<WorkflowsDependencies> = {}) {
   const root = await mkdtemp(join(tmpdir(), "openbot-workflows-"));
   const database = new OpenBotDatabase(root);
   await runCauseEffect(database.initialize());
   const store = new WorkflowStore({ database });
+  const runs = new WorkflowRunStore({ database });
   const dependencies: WorkflowsDependencies = Object.create({
     store,
-    runs: new WorkflowRunStore({ database }),
+    runs,
     github: new WorkflowGitHubStore({ database }),
     githubApp: () => null,
     timezone: () => "UTC",
@@ -40,11 +41,15 @@ export async function openWorkflows() {
     rearm: () => undefined,
     notify: () => undefined,
     connectionOn: () => false,
+    ...extra,
   });
   const workflows = await Effect.runPromise(createWorkflows(dependencies));
   return {
     store,
+    runs,
     workflows,
+    /** The same stores under a second Workflows service, as after the app was restarted. */
+    restart: () => Effect.runPromise(createWorkflows(dependencies)),
     /** Writes a webhook trigger straight into the store, as an older build would have saved it. */
     seedHooked: () =>
       store.create({ title: "Old hook flow", graph: graphOf(trigger("hook", "webhook", { text: "demo" })) }, new Date())

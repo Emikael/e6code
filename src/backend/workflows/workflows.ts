@@ -19,7 +19,6 @@ import {
   type SetWorkflowPausedInput,
   type StartWorkflowRunInput,
   WORKFLOW_CHECK_FIELD,
-  WORKFLOW_CREDIT_MODEL_PREFIX,
   WORKFLOW_GITHUB_EVENTS,
   WORKFLOW_PICTURE_TYPES,
   type WorkflowCatalogSource,
@@ -151,6 +150,7 @@ import {
   withRunAnswerSpec,
   workflowAnswerJsonSchema,
 } from "./workflow-answers";
+import { creditStepWriteRefusal, isCreditStepNode } from "./workflow-credit-policy";
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
@@ -202,11 +202,7 @@ const logger = createOpenBotLogger("workflows");
 const GITHUB_CHAIN_RUNS = 3;
 const GITHUB_CHAIN_WINDOW_MS = 10 * 60_000;
 const GITHUB_SELF_WINDOW_MS = 60 * 60_000;
-const CREDIT_MEDIA_AT_ONCE = 4;
 const SUBSCRIPTION_MEDIA_AT_ONCE = 2;
-
-const paysWithCredits = (provider: WorkflowMediaProvider) =>
-  provider === "sunra" || provider === "higgsfield" || provider === "openbot";
 
 class WorkflowFailed extends Schema.TaggedError<WorkflowFailed>()("WorkflowFailed", {
   cause: Schema.Defect(),
@@ -242,29 +238,8 @@ interface WorkflowTextChoice {
   effort: AgentReasoningEffort;
 }
 
-const EARLIER_JOB_LOOKUPS = 3;
-
-function sameStepRequest(earlier: StoredWorkflowStep, step: StoredWorkflowStep): boolean {
-  return (
-    earlier.kind === step.kind &&
-    earlier.input === step.input &&
-    JSON.stringify(earlier.settings) === JSON.stringify(step.settings) &&
-    JSON.stringify(earlier.sources) === JSON.stringify(step.sources)
-  );
-}
-
-function earlierJobIds(step: StoredWorkflowStep, attempts: readonly StoredWorkflowStep[]): string[] {
-  const ids: string[] = [];
-  for (const earlier of attempts) {
-    if ((earlier.status !== "failed" && earlier.status !== "stopped") || !sameStepRequest(earlier, step)) break;
-    ids.push(earlier.id);
-  }
-  return ids;
-}
-
 interface WorkflowMediaRequest {
   jobId: string;
-  earlierJobIds: readonly string[];
   kind: WorkflowMediaKind;
   provider: WorkflowMediaProvider;
   model: string;
@@ -451,12 +426,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const scope = yield* Scope.Scope;
         const lock = yield* Semaphore.make(1);
         const generationLock = yield* Semaphore.make(1);
-        const creditMedia = yield* Semaphore.make(CREDIT_MEDIA_AT_ONCE);
         const subscriptionMedia = yield* Semaphore.make(SUBSCRIPTION_MEDIA_AT_ONCE);
         const { store, runs, github, changed, rearm } = dependencies;
         const now = () => (dependencies.now ?? (() => new Date()))();
         const working = new Map<string, Fiber.Fiber<void>>();
-        const paidMedia = new Set<string>();
 
         const attempt = <A>(work: () => A) =>
           Effect.try({ try: work, catch: (cause) => new WorkflowFailed({ cause }) });
@@ -723,8 +696,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           step: StoredWorkflowStep,
           node: WorkflowNode,
           run: StoredWorkflowRun | null,
-          resumed = false,
         ): Effect.Effect<void> => {
+          // A credit step is never run: there are no credits to pay it with, and nothing is sent.
+          if (isCreditStepNode(node)) {
+            settle(step, { status: "failed", error: sourceText("error.workflow.creditStepUnavailable") });
+            return requestSweep();
+          }
           const kind = workflowMediaKind(node.fields);
           const generateMedia = dependencies.generateMedia;
           const sizePicture = dependencies.sizePicture;
@@ -752,29 +729,18 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               ? (yield* mediaCatalog(service)).models.flatMap((entry) => workflowCatalogMediaModel(entry) ?? [])
               : [];
             const model = workflowMediaModel(node.fields, live);
-            if (resumed && model?.provider !== "openbot") {
-              settle(step, { status: "failed", error: sourceText("error.workflow.interrupted") });
-              return yield* requestSweep();
-            }
             const specs = workflowMediaSpecs(node.fields, kind, model);
             if (model && !empty && generateMedia)
               runs.recordUsedSettings(step.id, usedMediaSettings(kind, model, specs));
-            const recorded = runs.step(step.id) ?? step;
-            const earlier =
-              model?.provider === "openbot"
-                ? earlierJobIds(recorded, runs.earlierAttempts(recorded, EARLIER_JOB_LOOKUPS))
-                : [];
             const result = empty
               ? Result.fail({ message: sourceText("error.workflow.mediaEmptyRequest") })
               : !generateMedia || !model
                 ? Result.fail({ message: sourceText("error.workflow.nodeUnsupported") })
-                : yield* (paysWithCredits(model.provider) ? creditMedia : subscriptionMedia)
+                : yield* subscriptionMedia
                     .withPermit(
                       Effect.suspend(() => {
-                        if (model.provider === "openbot") paidMedia.add(step.id);
                         return generateMedia({
                           jobId: step.id,
-                          earlierJobIds: earlier,
                           kind,
                           provider: model.provider,
                           model: model.providerModel ?? model.id,
@@ -791,14 +757,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             if (Result.isFailure(result)) settle(step, { status: "failed", error: result.failure.message });
             else settle(step, { status: "done", output: result.success });
             yield* requestSweep();
-          }).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                working.delete(step.id);
-                paidMedia.delete(step.id);
-              }),
-            ),
-          );
+          }).pipe(Effect.ensuring(Effect.sync(() => working.delete(step.id))));
           return Effect.forkIn(make, scope).pipe(
             Effect.tap((fiber) => Effect.sync(() => working.set(step.id, fiber))),
             Effect.asVoid,
@@ -1347,19 +1306,15 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           );
         };
 
-        const resumesPaidMedia = (step: StoredWorkflowStep) => {
-          if (step.kind !== "image" || step.status !== "running") return null;
+        const isStoredCreditStep = (step: StoredWorkflowStep) => {
+          if (step.kind !== "image") return false;
           const run = step.runId ? runs.run(step.runId) : null;
           const graph = run?.graph ?? store.detail(step.workflowId)?.graph;
           const node = graph?.nodes.find((candidate) => candidate.id === step.nodeId);
-          const model = node?.fields.model;
-          return node && typeof model === "string" && model.startsWith(WORKFLOW_CREDIT_MODEL_PREFIX)
-            ? { node, run }
-            : null;
+          return node !== undefined && isCreditStepNode(node);
         };
 
         const stopNow = Effect.fn("Workflows.stopNow")(function* (step: StoredWorkflowStep) {
-          if (paidMedia.has(step.id) || (!working.has(step.id) && resumesPaidMedia(step))) return;
           if (step.deliveryId && step.agentId)
             yield* dependencies.stopDelivery(step.agentId, step.deliveryId).pipe(
               Effect.catch((failure) =>
@@ -1502,13 +1457,17 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               step.kind === "output"
             ) {
               if (working.has(step.id)) continue;
-              const paid = resumesPaidMedia(step);
-              if (paid) yield* startMedia(step, paid.node, paid.run, true);
-              else
-                ended =
-                  step.kind === "output"
-                    ? yield* resumeOutputStep(step)
-                    : settle(step, { status: "failed", error: sourceText("error.workflow.interrupted") });
+              ended =
+                step.kind === "output"
+                  ? yield* resumeOutputStep(step)
+                  : settle(step, {
+                      status: "failed",
+                      error: sourceText(
+                        isStoredCreditStep(step)
+                          ? "error.workflow.creditStepUnavailable"
+                          : "error.workflow.interrupted",
+                      ),
+                    });
             } else {
               const run = step.runId ? runs.run(step.runId) : null;
               const graph = run?.graph ?? store.detail(step.workflowId)?.graph;
@@ -1562,7 +1521,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         };
 
         const create = Effect.fn("Workflows.create")(function* (input: CreateWorkflowInput, agentId?: string) {
-          const unavailable = input.graph ? webhookWriteRefusal(null, input.graph) : null;
+          const unavailable = input.graph
+            ? (webhookWriteRefusal(null, input.graph) ?? creditStepWriteRefusal(null, input.graph))
+            : null;
           if (unavailable !== null) return yield* refuse("refused", unavailable);
           const detail = yield* attempt(() =>
             store.create(input.graph ? { ...input, graph: prepareGraph(input.graph) } : input, now()),
@@ -1608,8 +1569,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const saveGraph = Effect.fn("Workflows.saveGraph")(function* (input: SaveWorkflowGraphInput, agentId?: string) {
           const prepared = prepareGraph(input.graph);
           const result = yield* attempt(() =>
-            store.saveGraph(input.workflowId, input.baseRevision, prepared, now(), (replaced) =>
-              webhookWriteRefusal(replaced, prepared),
+            store.saveGraph(
+              input.workflowId,
+              input.baseRevision,
+              prepared,
+              now(),
+              (replaced) => webhookWriteRefusal(replaced, prepared) ?? creditStepWriteRefusal(replaced, prepared),
             ),
           );
           if (result.ok) {

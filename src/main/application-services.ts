@@ -227,7 +227,6 @@ import {
   liveSession,
   pointerOnDesktop,
 } from "./computer-use-target-window";
-import { createCreditMediaGateway } from "./credit-media-gateway";
 import { CreditsDesktopService } from "./credits-service";
 import { createCrmPreferenceStore, crmSettingsStore } from "./crm-preference-store";
 import { CuaDriverActionTap } from "./cua-driver-action-tap";
@@ -2075,11 +2074,6 @@ export async function createApplicationServices({
       hostedServer ? "Hosted server" : serverModeEnvironment || localServerChild ? "Server" : "Desktop app",
     ),
     feedback: feedbackSender(centralAuth),
-    creditMedia: createCreditMediaGateway({
-      auth: centralAuth,
-      hostId: () => teamStore.getIdentity()?.serverId ?? null,
-      serverWallet: Boolean(hostedServer || serverModeEnvironment || localServerChild),
-    }),
     serverClaims: {
       signedIn: () => centralAuth.getState().status === "signed_in",
       create: () => hostedServers.createServerClaim().pipe(toToolOperationFailed),

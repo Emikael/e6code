@@ -43,6 +43,7 @@ import { openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import { ToolOperationFailed, toolStep } from "../agent/tool-operation";
 import { githubTriggerRepositories } from "./github-matching";
 import { WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
+import { creditStepWriteRefusal } from "./workflow-credit-policy";
 import { runtimeFields } from "./workflow-graph";
 import { WorkflowStoreError } from "./workflow-store";
 import { webhookWriteRefusal } from "./workflow-webhook-policy";
@@ -774,7 +775,8 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       const problem =
         graphProblem(applied.graph) ??
         answers.refusal ??
-        webhookWriteRefusal(detail.graph, applied.graph, centralAvailable);
+        webhookWriteRefusal(detail.graph, applied.graph, centralAvailable) ??
+        creditStepWriteRefusal(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
         { workflowId, baseRevision: detail.revision, graph: applied.graph },
@@ -825,7 +827,10 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         const applied = yield* toolStep(() => applyWorkflowOps(empty, ops, agentIds, tidy));
         const answers = newAnswerProblems(empty, applied);
         const problem =
-          graphProblem(applied.graph) ?? answers.refusal ?? webhookWriteRefusal(null, applied.graph, centralAvailable);
+          graphProblem(applied.graph) ??
+          answers.refusal ??
+          webhookWriteRefusal(null, applied.graph, centralAvailable) ??
+          creditStepWriteRefusal(null, applied.graph);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);
         return openBotToolResult({

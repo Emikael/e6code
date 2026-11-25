@@ -14,6 +14,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.nodeUnsupported": "This version of OpenBot cannot run image, file and message steps yet.",
   "error.workflow.webhookUnavailable":
     "A webhook trigger is not available in this build: it needs OpenBot’s online services, which this build does not use. Use a schedule or a manual trigger.",
+  "error.workflow.creditStepUnavailable":
+    "This step uses a credit model. E6 Code 2 has no credits, so it cannot make or run one. Choose a model from a service you have signed in to, or remove the step.",
   "error.workflow.interrupted": "OpenBot stopped while this step ran. Run it again.",
   "error.workflow.agentMissing": "Choose an agent for this step.",
   "error.workflow.handoffFailed": "OpenBot could not send this step to its agent.",
@@ -54,14 +56,6 @@ export const messages = defineMessages("error.workflow", {
     "Write a description, or run the steps before this one so that a text or a picture comes in.",
   "error.workflow.mediaInputNotImage":
     "This step takes only pictures, not videos. Remove the connection from the video.",
-  "error.workflow.mediaInputTooLarge":
-    "A picture for this step is too large. Use pictures of 7 MB or less each, and 14 MB or less together.",
-  "error.workflow.mediaInputType":
-    "This model takes only PNG, JPEG and WebP pictures. Connect a picture of one of these types.",
-  "error.workflow.creditMediaPictureRequired":
-    "This model needs a picture. Connect a picture step to this step, then run it again.",
-  "error.workflow.creditMediaPromptRequired":
-    "This model needs a description. Write one in this step, or connect a text step to it.",
   "error.workflow.mediaInputNotClip":
     "This input takes only videos and audio files. Remove the connection from the file.",
   "error.workflow.stepMissing": "This step no longer exists.",

@@ -159,3 +159,74 @@ describe("edit_workflow while central services are available", () => {
     expect(result.saved.saveGraph).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("edit_workflow and credit steps", () => {
+  const picture = (id: string, model: string, extra: Record<string, string> = {}): WorkflowNode => ({
+    id,
+    kind: "image",
+    at: { x: 0, y: 0 },
+    fields: { model, prompt: "a cat", ...extra },
+  });
+
+  it.each([OFF, ON])(
+    "refuses a new workflow that starts with a credit step, and creates nothing (%o)",
+    async (options) => {
+      const result = await edit(
+        { title: "Pics", ops: [{ op: "add", kind: "image", fields: { model: "openbot-seedream", prompt: "a cat" } }] },
+        graphOf(),
+        options,
+      );
+      expect(result.failure).toMatch(/credit/iu);
+      expect(result.saved.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([OFF, ON])("refuses to add a credit step to a workflow, and saves nothing (%o)", async (options) => {
+    const result = await edit(
+      { workflowId: "w1", ops: [{ op: "add", kind: "image", fields: { model: "openbot-veo", prompt: "x" } }] },
+      graphOf(trigger("t1", "manual")),
+      options,
+    );
+    expect(result.failure).toMatch(/credit/iu);
+    expect(result.saved.saveGraph).not.toHaveBeenCalled();
+  });
+
+  it("refuses to switch a step to a credit model", async () => {
+    const result = await edit(
+      { workflowId: "w1", ops: [{ op: "update", node: "pic", fields: { model: "openbot-veo" } }] },
+      graphOf(picture("pic", "sunra-flux")),
+      OFF,
+    );
+    expect(result.failure).toMatch(/credit/iu);
+    expect(result.saved.saveGraph).not.toHaveBeenCalled();
+  });
+
+  it("allows other edits to a workflow that already holds a credit step, keeping it exactly as stored", async () => {
+    const stored = picture("pic", "openbot-seedream");
+    const result = await edit(
+      { workflowId: "w1", ops: [{ op: "add", kind: "output", fields: { target: "notify" }, from: "pic" }] },
+      graphOf(stored),
+      OFF,
+    );
+    expect(result.failure).toBeNull();
+    expect(result.savedGraph?.nodes.find((node) => node.id === "pic")).toEqual(stored);
+  });
+
+  it("allows moving a stored credit step, switching it to another service, and removing it", async () => {
+    const stored = picture("pic", "openbot-seedream");
+    const moved = await edit(
+      { workflowId: "w1", ops: [{ op: "move", node: "pic", at: { x: 40, y: 40 } }] },
+      graphOf(stored),
+      OFF,
+    );
+    expect(moved.failure).toBeNull();
+    const switched = await edit(
+      { workflowId: "w1", ops: [{ op: "update", node: "pic", fields: { model: "sunra-flux" } }] },
+      graphOf(stored),
+      OFF,
+    );
+    expect(switched.failure).toBeNull();
+    const removed = await edit({ workflowId: "w1", ops: [{ op: "remove", node: "pic" }] }, graphOf(stored), OFF);
+    expect(removed.failure).toBeNull();
+  });
+});

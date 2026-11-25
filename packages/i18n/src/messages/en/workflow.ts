@@ -153,6 +153,8 @@ export const messages = defineMessages("workflow", {
   "workflow.media.payers": "Pay with",
   "workflow.image.making": "Making the image, {time}",
   "workflow.image.failed": "Could not make this image",
+  "workflow.image.creditUnavailable":
+    "Not available in this build. This step uses a credit model, and E6 Code 2 has no credits.",
   "workflow.video.title": "Video",
   "workflow.video.name": "video",
   "workflow.video.download": "Download video",

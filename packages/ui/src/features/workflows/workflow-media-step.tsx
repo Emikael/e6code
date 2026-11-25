@@ -19,6 +19,7 @@ import {
   type WorkflowMediaPrice,
   type WorkflowMediaPriceRequest,
   type WorkflowMediaSize,
+  workflowCatalogSource,
   workflowMediaAspects,
   workflowMediaResolutions,
   workflowMediaSpecs,
@@ -317,26 +318,16 @@ export function useMediaStep(id: string, defaults: { prompt?: string | undefined
     const credits = price();
     return credits === null ? null : credits * batch();
   };
-  const balance = () => (model()?.provider === "openbot" ? board.catalogs().creditBalance : undefined);
-  const exceeds = (credits: number | null) => {
-    const available = balance();
-    return typeof available === "number" && credits !== null && credits > available;
-  };
-  const short = () => exceeds(total());
-  const retryShort = () => exceeds(price());
-  const priced = (label: string, isShort: boolean) =>
-    isShort ? [t("billing.credits.notEnough"), label].join(", ") : label;
+  // A stored step can name a credit model. E6 Code 2 has no credits: it is kept as saved, shown as unavailable, and
+  // never run.
+  const creditStep = () => workflowCatalogSource(modelId()) === "openbot";
   const runLabel = () => {
     const credits = total();
-    return credits === null
-      ? undefined
-      : priced(t("workflow.node.runPriceLabel", { credits: format.number(credits) }), short());
+    return credits === null ? undefined : t("workflow.node.runPriceLabel", { credits: format.number(credits) });
   };
   const retryLabel = () => {
     const credits = price();
-    return credits === null
-      ? undefined
-      : priced(t("workflow.node.retryPriceLabel", { credits: format.number(credits) }), retryShort());
+    return credits === null ? undefined : t("workflow.node.retryPriceLabel", { credits: format.number(credits) });
   };
   const chooseFrame = (frame: Frame) => {
     if (frame !== WORKFLOW_MEDIA_CUSTOM_ASPECT) {
@@ -404,8 +395,7 @@ export function useMediaStep(id: string, defaults: { prompt?: string | undefined
     total,
     batch,
     setBatch,
-    short,
-    retryShort,
+    creditStep,
     runLabel,
     retryLabel,
     chooseFrame,
