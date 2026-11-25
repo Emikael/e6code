@@ -53,9 +53,28 @@ function rawHostName(authority: string): string {
   return (hostPart.split(":")[0] ?? "").toLowerCase();
 }
 
+/**
+ * `host.example.` and `host.example` are the same name for DNS: one terminal dot is dropped from a name that is
+ * valid without it, so the host is logged, and matched, in one form. Two dots, a lone dot and an address are left as
+ * they are (and so are invalid or unchanged).
+ */
+export function withoutTerminalDot(hostname: string): string {
+  if (!hostname.endsWith(".") || hostname.startsWith("[")) return hostname;
+  const name = hostname.slice(0, -1);
+  return name !== "" && !name.endsWith(".") && !/^[\d.]+$/u.test(name) && isValidHostname(name) ? name : hostname;
+}
+
+/** The same for `name:port`, as the host and the port of a CONNECT target or an origin are written together. */
+export function authorityWithoutTerminalDot(authority: string): string {
+  if (authority.startsWith("[")) return authority;
+  const separator = authority.lastIndexOf(":");
+  if (separator < 0) return withoutTerminalDot(authority);
+  return `${withoutTerminalDot(authority.slice(0, separator))}${authority.slice(separator)}`;
+}
+
 export function safeHost(rawUrl: string, hostname: string, port: string): string {
   const authority = authorityOf(rawUrl);
   if (authority === null || rawHostName(authority) !== hostname.toLowerCase()) return INVALID_HOST;
-  const host = `${hostname.toLowerCase()}${port === "" ? "" : `:${port}`}`;
+  const host = `${withoutTerminalDot(hostname.toLowerCase())}${port === "" ? "" : `:${port}`}`;
   return isValidHost(host) ? host : INVALID_HOST;
 }

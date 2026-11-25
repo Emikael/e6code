@@ -214,7 +214,9 @@ function joinAttempts(entries: readonly RequestLogEntry[]): RequestLogEntry[] {
       candidates.filter((index) => index !== position),
     );
     const { phase: _sent, ...completed } = entry;
-    result[position] = { ...completed, startedAt: attempt.at };
+    // The completion's details can lack the window that made the attempt a renderer request: renderer wins.
+    const initiator = attempt.initiator === "renderer" || completed.initiator === "renderer" ? "renderer" : "main";
+    result[position] = { ...completed, initiator, startedAt: attempt.at };
   }
   return result;
 }
@@ -387,7 +389,11 @@ const UNATTRIBUTED_PEER = new Set([
 
 export function forbiddenHosts(hosts: readonly string[], options: { authApiPorts: readonly number[] }): string[] {
   const authApi = new RegExp(`^(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):(?:${options.authApiPorts.join("|")})$`, "u");
-  return hosts.filter((host) => SERVICE_HOST.test(host) || (options.authApiPorts.length > 0 && authApi.test(host)));
+  // A destination that could not be read is a destination that could not be cleared: it fails, it is not ignored.
+  return hosts.filter(
+    (host) =>
+      host === INVALID_HOST || SERVICE_HOST.test(host) || (options.authApiPorts.length > 0 && authApi.test(host)),
+  );
 }
 
 export function recordedAuthApiPort(

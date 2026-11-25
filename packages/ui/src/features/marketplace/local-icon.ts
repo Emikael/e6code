@@ -38,12 +38,22 @@ export function localIconUrl(url: string | null | undefined, page: string | null
     return /^data:image\/(?:png|jpe?g|gif|webp|avif|svg\+xml)[;,]/iu.test(url) ? url : null;
   if (LOCAL_SCHEMES.has(parsed.protocol)) return SCHEME.test(url.trimStart()) ? parsed.href : null;
   if (base === null) return null;
-  if (parsed.protocol === "blob:") return URL.parse(parsed.pathname)?.origin === base.origin ? parsed.href : null;
+  if (parsed.protocol === "blob:") return blobBelongsToPage(parsed, base) ? parsed.href : null;
   // The desktop app is served from the openbot-app scheme (or the dev server), never from files: a file: page has no
   // app directory to keep an address to, so it gets no relative address at all.
   if (base.protocol === "file:" || parsed.protocol === "file:") return null;
   if (parsed.protocol !== base.protocol || parsed.host !== base.host) return null;
   return parsed.href;
+}
+
+/**
+ * A blob address belongs to the page when its inner address has the page's scheme and host. `origin` is not compared:
+ * every custom scheme (`openbot-app`) has the opaque origin `"null"`, so two different hosts would look equal.
+ */
+function blobBelongsToPage(blob: URL, page: URL): boolean {
+  if (page.protocol === "file:" || page.host === "") return false;
+  const inner = URL.parse(blob.pathname);
+  return inner !== null && inner.protocol === page.protocol && inner.host === page.host;
 }
 
 export const ICON_TONES = 5;

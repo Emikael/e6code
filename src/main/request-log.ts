@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { authorityIsPlain, INVALID_HOST, isValidHost, safeHost } from "./request-host";
+import { authorityIsPlain, authorityWithoutTerminalDot, INVALID_HOST, isValidHost, safeHost } from "./request-host";
 
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
@@ -162,14 +162,15 @@ const ORIGIN_ONLY = /^(https?|wss?):\/\/([^/?#@\s\\]+)$/iu;
 function checkedOrigin(origin: string): string | null {
   const match = ORIGIN_ONLY.exec(origin);
   if (match === null) return null;
-  const authority = (match[2] ?? "").replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+  const authority = authorityWithoutTerminalDot((match[2] ?? "").replace(/[A-Z]/gu, (letter) => letter.toLowerCase()));
   return isValidHost(authority) ? `${(match[1] ?? "").toLowerCase()}://${authority}` : null;
 }
 
 function nodeTarget(parts: NodeRequestParts): RedactedTarget | null {
   const method = parts.method.toUpperCase();
   if (method === "CONNECT") {
-    return AUTHORITY_FORM.test(parts.path) && isValidHost(parts.path) ? { host: parts.path } : INVALID_TARGET;
+    const authority = authorityWithoutTerminalDot(parts.path);
+    return AUTHORITY_FORM.test(parts.path) && isValidHost(authority) ? { host: authority } : INVALID_TARGET;
   }
   if (!NETWORK_URL.test(parts.origin)) return null;
   if (ABSOLUTE_FORM.test(parts.path)) return redactTarget(parts.path) ?? INVALID_TARGET;

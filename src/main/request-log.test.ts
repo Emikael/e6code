@@ -904,3 +904,41 @@ describe("Chromium hooks", () => {
     expect(first[0]?.session).not.toBe(second[0]?.session);
   });
 });
+
+describe("a name with a terminal DNS dot", () => {
+  const NODE_NOW = new Date("2026-11-24T10:00:00.000Z");
+
+  it.each([
+    ["https://api.openbot.run./v1/models", "api.openbot.run"],
+    ["https://API.OpenBot.Site.:8443/x", "api.openbot.site:8443"],
+    ["https://example.com./", "example.com"],
+  ])("is logged as the name without the dot: %s", (url, host) => {
+    expect(redactTarget(url)?.host).toBe(host);
+    expect(entryFromChromium({ url, method: "GET", statusCode: 200 }, NOW)?.host).toBe(host);
+  });
+
+  it("is dropped from a Node request in origin form, absolute form and CONNECT", () => {
+    expect(
+      entryFromNode({ method: "GET", origin: "https://api.openbot.run.", path: "/v1/models" }, "undici", NODE_NOW)
+        ?.host,
+    ).toBe("api.openbot.run");
+    expect(
+      entryFromNode(
+        { method: "GET", origin: "http://x", path: "https://api.openbot.run./v1/models" },
+        "node-http",
+        NODE_NOW,
+      )?.host,
+    ).toBe("api.openbot.run");
+    expect(
+      entryFromNode({ method: "CONNECT", origin: "http://x", path: "api.openbot.run.:443" }, "node-http", NODE_NOW)
+        ?.host,
+    ).toBe("api.openbot.run:443");
+  });
+
+  it.each(["https://api.openbot.run../", "https://./", "https://-a.openbot.run./", "https://a b.openbot.run./"])(
+    "is not a way to make a bad name valid: %s",
+    (url) => {
+      expect(redactTarget(url)?.host).toBe(INVALID_HOST);
+    },
+  );
+});

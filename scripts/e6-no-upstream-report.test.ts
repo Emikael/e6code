@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { describe, expect, it } from "vitest";
 import { INVALID_HOST } from "../src/main/request-host";
-import type { RequestLogEntry } from "../src/main/request-log";
+import { entryFromChromium, type RequestLogEntry } from "../src/main/request-log";
 import { IPC_CALL_LOG_FAILED } from "../src/main/request-log-config";
 import { marketplaceRequestVerdict } from "./e6-marketplace-icons";
 import {
@@ -1379,5 +1379,65 @@ describe("the request verdicts over attempts", () => {
     const hosts = summarizeHosts(parseRequestLog(text).entries).map((host) => host.host);
     expect(hosts).toEqual(["api.openbot.run"]);
     expect(forbiddenHosts(hosts, { authApiPorts: [] })).toEqual(["api.openbot.run"]);
+  });
+});
+
+describe("the attribution of a joined Chromium request", () => {
+  const SESSION = "6f2b0a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+  const record = (fields: Record<string, string | number>) =>
+    JSON.stringify({ method: "GET", via: "chromium", session: SESSION, ...fields });
+  const window = { from: "2026-01-01T00:00:00.000Z", to: "2026-01-01T00:01:00.000Z" };
+  const verdict = (text: string) =>
+    marketplaceRequestVerdict({ entries: parseRequestLog(text).entries, window, iconHosts: new Set() });
+
+  it("stays a renderer request when its completion has no window metadata", () => {
+    const text = [
+      record({
+        id: 1,
+        host: "images.vendor.example",
+        initiator: "renderer",
+        at: "2026-01-01T00:00:01.000Z",
+        phase: "sent",
+      }),
+      record({
+        id: 1,
+        host: "images.vendor.example",
+        initiator: "main",
+        at: "2026-01-01T00:00:02.000Z",
+        error: "net::ERR_ABORTED",
+      }),
+    ].join("\n");
+    const parsed = parseRequestLog(text);
+    expect(parsed.entries.map((entry) => entry.initiator)).toEqual(["renderer"]);
+    expect(verdict(text).ok).toBe(false);
+  });
+
+  it("is a renderer request when only the completion carries the window", () => {
+    const text = [
+      record({ id: 1, host: "a.test", initiator: "main", at: "2026-01-01T00:00:01.000Z", phase: "sent" }),
+      record({ id: 1, host: "a.test", initiator: "renderer", at: "2026-01-01T00:00:02.000Z", status: 200 }),
+    ].join("\n");
+    expect(parseRequestLog(text).entries.map((entry) => entry.initiator)).toEqual(["renderer"]);
+  });
+
+  it("stays a main request when neither event names a window", () => {
+    const text = [
+      record({ id: 1, host: "a.test", initiator: "main", at: "2026-01-01T00:00:01.000Z", phase: "sent" }),
+      record({ id: 1, host: "a.test", initiator: "main", at: "2026-01-01T00:00:02.000Z", status: 200 }),
+    ].join("\n");
+    expect(parseRequestLog(text).entries.map((entry) => entry.initiator)).toEqual(["main"]);
+  });
+});
+
+describe("the central-contact verdict over destinations", () => {
+  it("fails on a destination that could not be read", () => {
+    expect(forbiddenHosts(["a.test", INVALID_HOST], { authApiPorts: [] })).toEqual([INVALID_HOST]);
+  });
+
+  it("catches an OpenBot host written with a terminal dot, as it is logged", () => {
+    const entry = (url: string) =>
+      entryFromChromium({ url, method: "GET", statusCode: 200 }, new Date("2026-01-01T00:00:00Z"));
+    const hosts = ["https://api.openbot.run./v1/models", "https://openbot.site./"].map((url) => entry(url)?.host ?? "");
+    expect(forbiddenHosts(hosts, { authApiPorts: [] })).toEqual(["api.openbot.run", "openbot.site"]);
   });
 });

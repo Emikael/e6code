@@ -79,6 +79,20 @@ describe("which icon addresses the Marketplace may load", () => {
     expect(localIconUrl("openbot-app://other/a.png", packaged)).toBeNull();
   });
 
+  it('accepts a blob of the page\'s own custom-scheme host and refuses another host, whose origin is also "null"', () => {
+    const packaged = "openbot-app://app/index.html";
+    expect(new URL(packaged).origin).toBe(new URL("openbot-app://other/").origin);
+    expect(localIconUrl("blob:openbot-app://app/3f2a", packaged)).toBe("blob:openbot-app://app/3f2a");
+    expect(localIconUrl("blob:openbot-app://other/3f2a", packaged)).toBeNull();
+    expect(localIconUrl("blob:openbot-attachment://app/3f2a", packaged)).toBeNull();
+    expect(localIconUrl("blob:https://app/3f2a", packaged)).toBeNull();
+    expect(localIconUrl("blob:http://localhost:5173/3f2a", "http://localhost:5173/")).toBe(
+      "blob:http://localhost:5173/3f2a",
+    );
+    expect(localIconUrl("blob:http://localhost:5174/3f2a", "http://localhost:5173/")).toBeNull();
+    expect(localIconUrl("blob:file:///a/b", FILE_APP)).toBeNull();
+  });
+
   it("resolves against a page on a custom scheme too, where a different host is a different place", () => {
     expect(localIconUrl("/a.png", "openbot-app://app/index.html")).toBe("openbot-app://app/a.png");
     expect(localIconUrl("//elsewhere/a.png", "openbot-app://app/index.html")).toBeNull();
