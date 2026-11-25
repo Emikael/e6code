@@ -16,6 +16,7 @@ import {
   bridge,
   connectWhenReady,
   errorText,
+  isAlive,
   type Page,
   PROJECT_ROOT,
   processEnvironmentHas,
@@ -659,6 +660,7 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
           const rows = processRows();
           return rows.filter((row) => isDescendant(row.pid, runnerPid, rows)).map((row) => row.pid);
         },
+        isAlive: (pid) => isAlive(pid),
         lsof: (pids) => {
           const run = spawnSync("lsof", ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", pids.join(","), "-F", "pcn"], {
             encoding: "utf8",
@@ -672,7 +674,7 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
       step(
         "listeners",
         true,
-        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces${listening.attempts > 1 ? `; lsof was asked ${listening.attempts} times, because a process exited while it was listed` : ""}.`,
+        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces${listening.attempts > 1 ? `; ${listening.log.join("; ")}` : ""}.`,
       );
       const listenerVerdict = appListenerVerdict(
         { status: listening.status, failed: listening.failed, output: listening.output },

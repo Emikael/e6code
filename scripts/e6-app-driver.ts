@@ -48,6 +48,14 @@ export function processRows(): ProcessRow[] {
   return rows;
 }
 
+export function processGroupMembers(pgid: number): number[] {
+  const result = spawnSync("ps", ["-axo", "pid=,pgid="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return result.stdout.split("\n").flatMap((line) => {
+    const match = /^\s*(\d+)\s+(\d+)\s*$/u.exec(line);
+    return match !== null && Number(match[2]) === pgid ? [Number(match[1])] : [];
+  });
+}
+
 export function processEnvironmentHas(pid: number, needle: string): boolean {
   return spawnSync("ps", ["eww", "-p", String(pid)], { encoding: "utf8" }).stdout.includes(needle);
 }
@@ -89,11 +97,12 @@ export function realStopDeps(runnerPid: number): StopDeps {
       devStopTail = `${run.stderr}\n${run.stdout}`
         .split("\n")
         .filter((line) => /ERROR|outlived|Cannot confirm|unresolved/u.test(line))
-        .slice(-2)
+        .slice(-4)
         .join(" ");
       return run.status;
     },
     devStopOutput: () => devStopTail,
+    groupMembers: (pgid) => processGroupMembers(pgid),
     signal: (pid, signal) => process.kill(pid, signal),
     sleep,
     now: () => Date.now(),

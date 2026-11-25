@@ -9,6 +9,8 @@ function setup(options: {
   /** The statuses of the second and later dev:stop calls; the first is devStopStatus. */
   laterDevStopStatus?: number | null;
   devStopOutput?: string;
+  /** Members of the named process group that are alive at the given times (ms of the fake clock); empty when absent. */
+  groupMembers?: (clock: number) => number[];
   dieOnSignal?: boolean;
 }) {
   let clock = 0;
@@ -25,6 +27,7 @@ function setup(options: {
       return options.devStopStatus === undefined ? 0 : options.devStopStatus;
     },
     devStopOutput: () => options.devStopOutput ?? "",
+    groupMembers: () => (options.groupMembers ? options.groupMembers(clock) : []),
     signal: (pid, signal) => {
       log.push(`signal ${pid} ${signal}`);
       if (options.dieOnSignal !== false) alive = false;
@@ -182,5 +185,65 @@ describe("a dev:stop that exits non-zero while the processes are still going awa
     expect((await stopOwnedApp(100, bad.deps)).detail).toContain("outlived its leader");
     const good = setup({ devStopOutput: "Stopping pid=50", aliveFor: 1_000 });
     expect((await stopOwnedApp(100, good.deps)).detail).not.toContain("Stopping pid");
+  });
+});
+
+describe("a dev:stop that names a process group, judged by the final state", () => {
+  const said = "The app process group 4727 outlived its leader and cannot be attributed to this stack.";
+
+  it("fails when a member of the named group is still alive after the grace, and lists it", async () => {
+    const { deps, log } = setup({
+      devStopStatus: 1,
+      laterDevStopStatus: 0,
+      devStopOutput: said,
+      groupMembers: () => [4800, 4801],
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(false);
+    expect(result.detail).toMatch(/process group 4727/u);
+    expect(result.detail).toMatch(/4800, 4801/u);
+    expect(log.filter((entry) => entry.startsWith("devStop")).length).toBe(1);
+  });
+
+  it("passes when the group's last member exits within the grace, and the second dev:stop gives 0", async () => {
+    const { deps } = setup({
+      devStopStatus: 1,
+      laterDevStopStatus: 0,
+      devStopOutput: said,
+      groupMembers: (clock) => (clock < 3_000 ? [4800] : []),
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(true);
+    expect(result.detail).toMatch(/group 4727.*gone|no member/iu);
+  });
+
+  it("fails when the group is empty but the second dev:stop still exits non-zero", async () => {
+    const { deps } = setup({
+      devStopStatus: 1,
+      laterDevStopStatus: 1,
+      devStopOutput: said,
+      groupMembers: () => [],
+      aliveFor: 1_000,
+    });
+    expect((await stopOwnedApp(100, deps)).ok).toBe(false);
+  });
+
+  it("names the group from dev:stop's own words and checks every group it names", async () => {
+    const two = `${said} The api process group 4900 outlived its leader and cannot be attributed to this stack.`;
+    const seen: number[] = [];
+    const { deps } = setup({ devStopStatus: 1, laterDevStopStatus: 0, devStopOutput: two, aliveFor: 1_000 });
+    deps.groupMembers = (pgid) => {
+      seen.push(pgid);
+      return [];
+    };
+    await stopOwnedApp(100, deps);
+    expect([...new Set(seen)].sort()).toEqual([4727, 4900]);
+  });
+
+  it("does not look at any group when dev:stop exited 0", async () => {
+    const { deps } = setup({ groupMembers: () => [1], aliveFor: 1_000 });
+    expect((await stopOwnedApp(100, deps)).ok).toBe(true);
   });
 });
