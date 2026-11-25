@@ -12,6 +12,8 @@ export function selectMode(argv: readonly string[]): RunMode {
 
 export interface GateTripwire {
   url: string;
+  /** Whether the tripwire also watched ::1 on the same port. It does not on a host that has no IPv6 loopback. */
+  ipv6: boolean;
   /** TCP connections accepted so far, whether or not they sent a request. */
   connections: () => number;
   /** The requests received so far, as method and fixed route label. */
@@ -64,7 +66,7 @@ export interface GateEntry {
 export interface GateResult {
   passed: boolean;
   profile: string;
-  tripwire: { connections: number; hits: string[] };
+  tripwire: { connections: number; hits: string[]; ipv6: boolean };
   phases: PhaseResult[];
   summary: GateEntry[];
 }
@@ -138,7 +140,7 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
     ok: connections === 0 && hits.length === 0,
     detail:
       connections === 0 && hits.length === 0
-        ? `0 accepted connections and 0 requests reached the planted server's address ${tripwire.url} until both owned stops had finished.`
+        ? `0 accepted connections and 0 requests reached the planted server's address ${tripwire.url} until both owned stops had finished (${tripwire.ipv6 ? "also watched on ::1" : "IPv4 only: this host has no IPv6 loopback"}).`
         : `${connections} accepted connection${connections === 1 ? "" : "s"} and ${hits.length} request${hits.length === 1 ? "" : "s"} reached the planted server's address ${tripwire.url}${hits.length > 0 ? `: ${hits.join(", ")}` : ""}.`,
   });
   const both = phases.length === 2 && !crashed;
@@ -154,5 +156,11 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
   const passed =
     summary.every((entry) => entry.ok) &&
     GATE_REQUIRED_STEPS.every((name) => summary.some((entry) => entry.name === name && entry.ok));
-  return { passed, profile: deps.profilePath(profile), tripwire: { connections, hits }, phases, summary };
+  return {
+    passed,
+    profile: deps.profilePath(profile),
+    tripwire: { connections, hits, ipv6: tripwire.ipv6 },
+    phases,
+    summary,
+  };
 }

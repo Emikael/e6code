@@ -892,6 +892,7 @@ async function releaseGate(): Promise<void> {
       held.tripwire = tripwire;
       return {
         url: tripwire.url,
+        ipv6: tripwire.ipv6,
         connections: () => tripwire.connections,
         hits: () => tripwire.hits,
         close: () => tripwire.close(),

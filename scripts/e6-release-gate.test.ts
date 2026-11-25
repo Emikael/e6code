@@ -38,6 +38,7 @@ function fakes(
     phase1Throws?: boolean;
     duringPhase2?: (tripwire: Fakes["tripwire"]) => void;
     duringClose?: (tripwire: Fakes["tripwire"]) => void;
+    ipv6?: boolean;
     planted?: () => Promise<{ detail: string; verified: string; value: string }>;
     removeResult?: { removed: boolean; detail: string };
   } = {},
@@ -47,6 +48,7 @@ function fakes(
   const tripwire = { connections: 0, hits, closed: false };
   const view: GateTripwire = {
     url: "http://127.0.0.1:9",
+    ipv6: options.ipv6 ?? true,
     connections: () => {
       calls.push("tripwire-count");
       return tripwire.connections;
@@ -268,5 +270,22 @@ describe("which mode the command line chooses", () => {
     expect(selectMode(["--release-gate", "--reanalyze", "r.json"])).toEqual({ kind: "reanalyze", target: "r.json" });
     expect(selectMode([])).toEqual({ kind: "single" });
     expect(selectMode(["--fresh-profile"])).toEqual({ kind: "single" });
+  });
+});
+
+describe("the IPv6 side of the tripwire is part of the gate report", () => {
+  it("says it was watched, in the report and in the final step", async () => {
+    const { deps } = fakes({ ipv6: true });
+    const result = await runGate(deps);
+    expect(result.tripwire.ipv6).toBe(true);
+    expect(result.summary.find((entry) => entry.name === "tripwire-final")?.detail).toMatch(/also watched on ::1/u);
+  });
+
+  it("says it was not, on a host without an IPv6 loopback, so the coverage is not assumed", async () => {
+    const { deps } = fakes({ ipv6: false });
+    const result = await runGate(deps);
+    expect(result.tripwire.ipv6).toBe(false);
+    expect(result.summary.find((entry) => entry.name === "tripwire-final")?.detail).toMatch(/IPv4 only/u);
+    expect(result.passed).toBe(true);
   });
 });
