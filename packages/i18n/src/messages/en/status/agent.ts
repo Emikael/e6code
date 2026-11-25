@@ -50,7 +50,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.sendIdea": "This becomes a public GitHub issue. Your name is not shown.",
   "status.agent.feedbackRecentErrors": "Recent errors in the chat:",
   "status.agent.feedbackSameAs": "Adds to issue #{issue}",
-  "status.agent.feedbackSent": "Sent to the team: {title}",
+  "status.agent.feedbackSent": "Sent to the developers: {title}",
   "status.agent.feedbackWithdrawn": "Removed from GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "Remove report #{issue} from GitHub",
   "status.agent.feedbackWithdrawReason":
@@ -68,7 +68,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.browserProfileShared":
     "Move {agents} to the shared browser profile. They get its sign-ins and cookies. Their open tabs close.",
   "status.agent.browserProfileOwn": "Give {agents} each a browser profile of its own. Their open tabs close.",
-  "status.agent.feedbackSending": "Sending your feedback to the team…",
+  "status.agent.feedbackSending": "Sending your feedback to the developers…",
   "status.agent.workflowDelete": "Delete the workflow {title} with its runs and versions. Its open steps stop.",
   "status.agent.deleteAgents": "Delete {agents} with their chats and files. You cannot undo this.",
   "status.agent.vaultCardFillFrames": "The card fields are in frames from {origins}.",

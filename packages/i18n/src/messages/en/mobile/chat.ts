@@ -469,7 +469,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.approval.report.bugHeadline": "Found a bug? Let's get it fixed.",
   "mobile.chat.approval.report.ideaHeadline": "Have an idea? Let's make it real.",
   "mobile.chat.approval.report.dontSend": "Not now",
-  "mobile.chat.approval.report.send": "Send to the team",
+  "mobile.chat.approval.report.send": "Send to the developers",
   "mobile.chat.approval.report.phoneAdds": "This phone adds to the report:",
   "mobile.chat.approval.allow": "Allow",
   "mobile.chat.approval.deny": "Deny",

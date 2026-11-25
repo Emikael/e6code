@@ -502,7 +502,7 @@ export const messages = defineMessages("chat", {
   "chat.reference.open.thread": "Open thread {name}",
   "chat.feedbackSent.title": "Thank you for your feedback 🙏",
   "chat.feedbackSent.badge": "Sent",
-  "chat.feedbackSent.body": "The team will read it and take care of it 💜",
+  "chat.feedbackSent.body": "The developers will read it and take care of it 💜",
   "chat.feedbackSent.openNamed": "Open issue #{number} on GitHub",
   "chat.feedbackSent.remove": "Remove",
   "chat.feedbackSent.removeConfirm":
@@ -526,7 +526,7 @@ export const messages = defineMessages("chat", {
   "chat.feedbackSent.removeLimited": "Too many tries. Wait one minute, then try again.",
   "chat.feedbackSent.removeNotFound": "E6 Code cannot find this report in the chat.",
   "chat.feedbackSent.removeMoved":
-    "E6 Code cannot remove this report. It moved to another place on GitHub. Ask the team to remove it.",
+    "E6 Code cannot remove this report. It moved to another place on GitHub. Ask the developers to remove it.",
   "chat.feedbackWithdrawn.title": "Report removed",
   "chat.feedbackWithdrawn.badge": "Removed",
   "chat.feedbackWithdrawn.body": "Your report is not on GitHub anymore. To send a corrected report, ask the agent.",

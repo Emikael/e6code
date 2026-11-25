@@ -2,7 +2,7 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.team", {
   "error.team.ownerNotLinked": "This host is not linked to an owner account.",
-  "error.team.ownerEmailRequired": "Sign in with the email that created this host.",
+  "error.team.ownerEmailRequired": "Sign in with the email address that created this host.",
   "error.team.hostNotConfigured": "The team host is not configured.",
   "error.team.alreadyConfigured": "The team server is already configured.",
   "error.team.identityCreateFailed": "The team identity could not be created.",
@@ -43,7 +43,7 @@ export const messages = defineMessages("error.team", {
   "error.team.usernameInvalid": "Username must contain 3 to 32 letters, numbers, dots, dashes, or underscores.",
   "error.team.passwordLength": "Password must contain 12 to 256 characters.",
   "error.team.bindFailed": "Could not bind the team API.",
-  "error.team.signInRequired": "Sign-in is required.",
+  "error.team.signInRequired": "Sign in to continue.",
   "error.team.authenticationRequired": "Authentication required.",
   "error.team.agentNotFound": "Agent not found.",
   "error.team.routeNotFound": "Route not found.",
@@ -165,7 +165,8 @@ export const messages = defineMessages("error.team", {
   "error.team.machineResourcesUnsupported": "Machine use is not supported by this connection.",
   "error.team.machineAlertMemberInvalid": "Only an owner or admin of this server can get machine alerts.",
   "error.team.hostedSitesUnsupported": "Sites are not supported by this connection.",
-  "error.team.hostedSitesUnregistered": "This server is not registered with the online services, so it has no sites.",
+  "error.team.hostedSitesUnregistered":
+    "This server has no hosted sites because it is not registered with online services.",
   "error.team.hostedSiteNotFound": "Site not found.",
   "error.team.markUnreadUnsupported": "This client does not support marking conversations unread.",
   "error.team.inviteServiceUnavailable": "Invitation service is unavailable.",

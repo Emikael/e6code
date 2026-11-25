@@ -191,7 +191,7 @@ export const messages = defineMessages("settings", {
   "settings.backgroundProcesses.stopFailed": "The process could not be stopped.",
   "settings.keepRemoteSessions.title": "Fast connection to servers",
   "settings.keepRemoteSessions.description":
-    "Keep the connection to your joined servers between launches. E6 Code starts about a second faster. When you quit E6 Code, the service does not close the connection.",
+    "Keep the connection to your joined servers between launches. E6 Code starts about a second faster. When you quit E6 Code, the connection service keeps the connection open.",
   "settings.notifications.whatYouHear": "What you hear about",
   "settings.notifications.allDevices": "All my devices",
   "settings.notifications.thisComputer": "This computer",

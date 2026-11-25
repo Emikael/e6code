@@ -887,7 +887,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
   "mobile.server.connectors.bitwarden.description": "Fill browser logins on {host} from Bitwarden or Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} signs in with its own Bitwarden CLI. In your vault, create a folder named Shared with E6 Code and put only the logins that agents may use in it. In the web vault, open Settings › Security › Keys and view your API key.",
+    "{host} signs in with its own Bitwarden CLI. In your vault, create a folder named “Shared with E6 Code” and put only the logins that agents may use in it. In the web vault, open Settings › Security › Keys and view your API key.",
   "mobile.server.connectors.bitwarden.serverUrl": "Server address",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden, or the address of your Vaultwarden server. {host} must reach it over HTTPS.",
@@ -1035,7 +1035,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.slack.orchestratorNone": "Add the Slack Orchestrator, or Slack gets no answer.",
   "mobile.server.connectors.slack.addAgent": "Add Slack Orchestrator",
   "mobile.server.connectors.slack.note":
-    "E6 Code joins every public channel by itself, and each new one. For a private channel, invite the bot to it.",
+    "The bot joins every public channel by itself, including new ones. For a private channel, invite it with /invite and the bot’s name.",
   "mobile.server.connectors.slack.disconnectTitle": "Disconnect {workspace}?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code stops answering in {workspace} and removes its Slack token from {host}.",
@@ -2086,7 +2086,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.ownerTransfer.cancelFailed": "The transfer was not cancelled.",
   "mobile.server.ownerTransfer.incomingTitle": "Become the owner of {server}?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} wants to make you the owner of {server}. You get full control of the server, and its agents, chats, routines, and saved sign-ins stay on it. {name} loses access. Anyone who can still sign in to the computer that runs the server can use your account. Change its passwords and SSH keys.",
+    "{name} wants to make you the owner of {server}. You get full control of the server, and its agents, chats, routines, and saved sign-ins stay on it. {name} loses access. Anyone who can still sign in to the computer that runs the server can act as you on it. Change that computer’s passwords and SSH keys.",
   "mobile.server.ownerTransfer.accept": "Accept",
   "mobile.server.ownerTransfer.decline": "Decline",
   "mobile.server.ownerTransfer.accepted": "You are now the owner of {server}.",

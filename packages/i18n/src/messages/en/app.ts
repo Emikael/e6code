@@ -4,7 +4,7 @@ export const messages = defineMessages("app", {
   "app.loading": "Loading E6 Code",
   "app.link.unavailable.title": "This link is not available in this build",
   "app.link.unavailable.body":
-    "This build works on this computer only. Invitations, shared agents and marketplace listings need online services, which it does not use.",
+    "This build works only on this computer. Invitations, shared agents and marketplace listings need online services, which this build does not use.",
   "app.leftPanel.resize": "Resize left sidebar",
   "app.host.thisMac": "This Mac",
   "app.host.thisComputer": "This computer",
