@@ -144,7 +144,7 @@ export class LocalAccountManager extends CentralAuthManager {
   override readonly refreshProfile = () => Effect.succeed(this.getState());
 
   override readonly requestEmailCode = (_email: string) => fail();
-  override readonly verifyEmailCode = (_challengeId: string, _code: string, _referralCode?: string) => fail();
+  override readonly verifyEmailCode = (_challengeId: string, _code: string) => fail();
   override openCompanySignIn() {
     return Effect.die(new LocalOnlyError());
   }
