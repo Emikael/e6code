@@ -7,7 +7,7 @@ export const messages = {
   "error.auth.sessionTimeout": "E6 Code n’a pas répondu à temps. Vérifiez votre connexion internet, puis réessayez.",
   "error.auth.networkBlocked":
     "Un pare-feu ou un proxy de ce réseau a empêché E6 Code de joindre {host}. Demandez à votre administrateur réseau d’autoriser {host}, puis réessayez.",
-  "error.auth.signInFirst": "Connectez-vous d’abord à OpenBot.",
+  "error.auth.signInFirst": "Connectez-vous d’abord.",
   "error.auth.signInRequired": "Une connexion est requise.",
   "error.auth.localOnly": "Les comptes et les services en ligne ne sont pas disponibles dans cette version de E6 Code.",
   "error.auth.chatColorUnavailable":

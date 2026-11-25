@@ -198,7 +198,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "Impossibile arrestare il processo.",
   "settings.keepRemoteSessions.title": "Connessione rapida ai server",
   "settings.keepRemoteSessions.description":
-    "Mantieni la connessione ai server a cui ti sei unito tra un avvio e l'altro. OpenBot si avvia circa un secondo prima. Quando esci da OpenBot, il servizio OpenBot non chiude la connessione.",
+    "Mantieni la connessione ai server a cui ti sei unito tra un avvio e l’altro. E6 Code si avvia circa un secondo più velocemente. Quando esci da E6 Code, il servizio di connessione mantiene aperta la connessione.",
   "settings.notifications.whatYouHear": "Di cosa ricevi avvisi",
   "settings.notifications.allDevices": "Tutti i miei dispositivi",
   "settings.notifications.thisComputer": "Questo computer",
@@ -469,7 +469,7 @@ export const messages = {
   "settings.profile.share.copied": "Immagine copiata",
   "settings.profile.share.copyFailed": "Impossibile copiare l'immagine.",
   "settings.profile.share.createFailed": "Impossibile creare l'immagine.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "I miei ultimi sei mesi con E6 Code",
   "settings.profile.activity.title": "Attività su questo computer",
   "settings.profile.activity.activeDays": {
@@ -508,7 +508,7 @@ export const messages = {
   "settings.profile.models.title": "Utilizzo dei modelli",
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "Email",
-  "settings.profile.email.description": "Usata per accedere a OpenBot.",
+  "settings.profile.email.description": "Usata per accedere.",
   "settings.profile.sessions.title": "Sessioni dell'account",
   "settings.profile.sessions.description":
     "Le sessioni restano attive finché non esci o non le disconnetti. Disconnettere una sessione termina anche le connessioni remote attive di questo account.",

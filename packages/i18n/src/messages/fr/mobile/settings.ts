@@ -215,9 +215,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Ouvrir les paramètres d’Android",
   "mobile.settings.notifications.preview": "Afficher l’aperçu de la réponse",
   "mobile.settings.notifications.previewFooter":
-    "Affiche le début d’une réponse, une question ou l’action à approuver. Apple et le service de compte OpenBot ne peuvent pas le lire.",
+    "Affiche le début d’une réponse, une question ou l’action à approuver. Apple et le service de compte ne peuvent pas le lire.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Affiche le début d’une réponse, une question ou l’action à approuver. Google et le service de compte OpenBot ne peuvent pas le lire.",
+    "Affiche le début d’une réponse, une question ou l’action à approuver. Google et le service de compte ne peuvent pas le lire.",
   "mobile.settings.notifications.threadReplies": "Réponses dans les fils",
   "mobile.settings.notifications.threadRepliesFooter":
     "Les réponses dans les fils vous préviennent quand un agent termine ou s’arrête sur une erreur dans un fil. Sans elles, un fil vous prévient toujours quand il attend votre réponse ou une approbation.",
@@ -357,7 +357,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Partager votre activité",
   "mobile.settings.profile.share.caption": "Mes six derniers mois avec E6 Code",
   "mobile.settings.profile.share.createFailed": "Impossible de créer l’image.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Voix",
   "mobile.settings.voice.sample": "Bonjour. Voici comment je lirai mes réponses.",
   "mobile.settings.voice.voice": "Voix",

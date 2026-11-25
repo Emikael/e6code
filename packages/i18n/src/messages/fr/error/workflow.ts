@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "Cette version d’E6 Code ne peut pas encore exécuter les étapes d’image, de fichier et de message.",
   "error.workflow.webhookUnavailable":
-    "Un déclencheur webhook n’est pas disponible dans cette version : il a besoin des services en ligne d’OpenBot, que cette version n’utilise pas. Utilisez un horaire ou un déclencheur manuel.",
+    "Un déclencheur webhook n’est pas disponible dans cette version : il nécessite des services en ligne, que cette version n’utilise pas. Utilisez une planification ou un déclencheur manuel.",
   "error.workflow.creditStepUnavailable":
     "Cette étape utilise un modèle à crédits. E6 Code n’a pas de crédits : il ne peut ni la créer ni l’exécuter. Choisissez un modèle d’un service auquel vous êtes connecté, ou supprimez l’étape.",
   "error.workflow.interrupted": "E6 Code s’est arrêté pendant cette étape. Relancez-la.",
@@ -103,9 +103,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "Le modèle n’a choisi aucune étiquette ni personne de ce dépôt.",
   "error.workflow.githubNotConnected": "Connectez GitHub sur l’ordinateur qui exécute ce workflow.",
   "error.workflow.githubNoAccess":
-    "L’application GitHub d’OpenBot ne peut pas voir ce dépôt ou cet élément. Ouvrez GitHub et donnez-lui l’accès.",
+    "L’application GitHub ne peut pas voir ce dépôt ou cet élément. Ouvrez GitHub et donnez-lui l’accès.",
   "error.workflow.githubNoWrite":
-    "L’application GitHub d’OpenBot ne peut pas modifier ce dépôt. Ouvrez GitHub et donnez-lui l’accès.",
+    "L’application GitHub ne peut pas modifier ce dépôt. Ouvrez GitHub et donnez-lui l’accès.",
   "error.workflow.githubLocked": "Cette conversation est verrouillée sur GitHub.",
   "error.workflow.githubRefused": "GitHub a refusé la modification : {detail}",
   "error.workflow.githubUnreachable": "E6 Code n’a pas pu joindre GitHub. Relancez l’étape.",

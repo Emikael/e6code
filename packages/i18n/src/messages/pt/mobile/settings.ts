@@ -215,9 +215,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Abrir configurações do Android",
   "mobile.settings.notifications.preview": "Mostrar prévia da resposta",
   "mobile.settings.notifications.previewFooter":
-    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. A Apple e o serviço de contas do OpenBot não conseguem ler.",
+    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. A Apple e o serviço de contas não conseguem ler.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. O Google e o serviço de contas do OpenBot não conseguem ler.",
+    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. O Google e o serviço de contas não conseguem ler.",
   "mobile.settings.notifications.threadReplies": "Respostas em tópicos",
   "mobile.settings.notifications.threadRepliesFooter":
     "As respostas em tópicos avisam quando um agente termina ou para com um erro em um tópico. Sem elas, um tópico ainda avisa quando precisa da sua resposta ou de uma aprovação.",
@@ -356,7 +356,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Compartilhe sua atividade",
   "mobile.settings.profile.share.caption": "Meus últimos seis meses com o E6 Code",
   "mobile.settings.profile.share.createFailed": "Não foi possível criar a imagem.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Voz",
   "mobile.settings.voice.sample": "Olá. É assim que vou ler minhas respostas.",
   "mobile.settings.voice.voice": "Voz",

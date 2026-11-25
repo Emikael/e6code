@@ -13,10 +13,10 @@ export const messages = {
   "mobile.link.pairing.description":
     "Continuez uniquement si vous avez demandé ce lien Mobile Connect depuis votre ordinateur.",
   "mobile.link.pairing.accountService":
-    "Ce lien se connecte au service de comptes à l’adresse {origin}, et non au service de comptes OpenBot.",
+    "Ce lien se connecte au service de compte à l’adresse {origin}, et non à celui que cette app utilise normalement.",
   "mobile.link.pairing.connect": "Connecter",
   "mobile.link.plugin.title": "Ouvrir la page du plugin",
-  "mobile.link.plugin.description": "Consultez ce plugin sur le site web d’OpenBot.",
+  "mobile.link.plugin.description": "Voir ce plugin sur le site web.",
   "mobile.link.plugin.openFailed": "Impossible d’ouvrir la page du plugin.",
   "mobile.link.plugin.view": "Voir le plugin",
   "mobile.link.unavailable.title": "Lien indisponible",

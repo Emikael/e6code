@@ -8,7 +8,7 @@ export const messages = {
     "O E6 Code não respondeu a tempo. Verifique sua conexão com a internet e tente novamente.",
   "error.auth.networkBlocked":
     "Um firewall ou proxy desta rede impediu o E6 Code de acessar {host}. Peça ao administrador da rede para permitir {host} e tente novamente.",
-  "error.auth.signInFirst": "Entre no OpenBot primeiro.",
+  "error.auth.signInFirst": "Entre primeiro.",
   "error.auth.signInRequired": "É necessário entrar.",
   "error.auth.localOnly": "As contas e os serviços online não estão disponíveis nesta versão do E6 Code.",
   "error.auth.chatColorUnavailable":

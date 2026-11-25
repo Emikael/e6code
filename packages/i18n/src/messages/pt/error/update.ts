@@ -12,7 +12,7 @@ export const messages = {
   "error.update.notInstalled": "A última reinicialização não instalou a atualização. Reinicie para tentar outra vez.",
   "error.update.downloadFailed": "Não foi possível baixar a atualização. Tente novamente.",
   "error.update.signatureNotConfirmed":
-    "O OpenBot não conseguiu verificar a atualização. Tente novamente. Se o erro continuar, baixe o OpenBot em openbot.run/download.",
+    "O E6 Code não conseguiu verificar a atualização. Tente novamente. Se o erro continuar, baixe a versão mais recente e instale-a de novo.",
   "error.update.checkFailed": "Não foi possível verificar se há atualizações. Tente novamente.",
   "error.update.checkStalled": "A verificação de atualizações parou de responder. Tente novamente.",
   "error.update.checkOffline":

@@ -479,7 +479,7 @@ export const messages = {
   "mobile.chat.approval.report.bugHeadline": "Encontrou um erro? Vamos corrigi-lo.",
   "mobile.chat.approval.report.ideaHeadline": "Tem uma ideia? Vamos torná-la real.",
   "mobile.chat.approval.report.dontSend": "Agora não",
-  "mobile.chat.approval.report.send": "Enviar para a equipe do OpenBot",
+  "mobile.chat.approval.report.send": "Enviar aos desenvolvedores",
   "mobile.chat.approval.report.phoneAdds": "Este celular adiciona ao relato:",
   "mobile.chat.approval.allow": "Permitir",
   "mobile.chat.approval.deny": "Negar",

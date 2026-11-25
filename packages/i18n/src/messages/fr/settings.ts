@@ -200,7 +200,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "Impossible d’arrêter le processus.",
   "settings.keepRemoteSessions.title": "Connexion rapide aux serveurs",
   "settings.keepRemoteSessions.description":
-    "Conservez la connexion aux serveurs que vous avez rejoints entre deux lancements. OpenBot démarre environ une seconde plus vite. Quand vous quittez OpenBot, le service OpenBot ne ferme pas la connexion.",
+    "Conservez la connexion à vos serveurs rejoints entre les lancements. E6 Code démarre environ une seconde plus vite. Quand vous quittez E6 Code, le service de connexion garde la connexion ouverte.",
   "settings.notifications.whatYouHear": "Ce qui vous est signalé",
   "settings.notifications.allDevices": "Tous mes appareils",
   "settings.notifications.thisComputer": "Cet ordinateur",
@@ -477,7 +477,7 @@ export const messages = {
   "settings.profile.share.copied": "Image copiée",
   "settings.profile.share.copyFailed": "Impossible de copier l’image.",
   "settings.profile.share.createFailed": "Impossible de créer l’image.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "Mes six derniers mois avec E6 Code",
   "settings.profile.activity.title": "Activité sur cet ordinateur",
   "settings.profile.activity.activeDays": {
@@ -516,7 +516,7 @@ export const messages = {
   "settings.profile.models.title": "Utilisation des modèles",
   "settings.profile.account.title": "Compte",
   "settings.profile.email.title": "E-mail",
-  "settings.profile.email.description": "Utilisé pour vous connecter à OpenBot.",
+  "settings.profile.email.description": "Utilisée pour se connecter.",
   "settings.profile.sessions.title": "Sessions du compte",
   "settings.profile.sessions.description":
     "Les sessions restent connectées jusqu’à ce que vous vous déconnectiez ou que vous les déconnectiez. La déconnexion met aussi fin aux connexions distantes actives de ce compte.",

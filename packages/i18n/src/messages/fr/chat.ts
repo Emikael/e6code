@@ -506,7 +506,7 @@ export const messages = {
   "chat.reference.open.thread": "Ouvrir le fil {name}",
   "chat.feedbackSent.title": "Merci pour votre retour 🙏",
   "chat.feedbackSent.badge": "Envoyé",
-  "chat.feedbackSent.body": "L'équipe OpenBot va le lire et s'en occuper 💜",
+  "chat.feedbackSent.body": "Les développeurs le liront et s’en occuperont 💜",
   "chat.feedbackSent.openNamed": "Ouvrir l'issue #{number} sur GitHub",
   "chat.feedbackSent.remove": "Supprimer",
   "chat.feedbackSent.removeConfirm":
@@ -523,7 +523,7 @@ export const messages = {
   "chat.feedbackSent.keep": "Le garder",
   "chat.feedbackSent.removing": "Suppression…",
   "chat.feedbackSent.removeFailed": "E6 Code n’a pas pu le supprimer. Vérifiez votre connexion, puis réessayez.",
-  "chat.feedbackSent.removeSignedOut": "Connectez-vous à OpenBot pour le supprimer.",
+  "chat.feedbackSent.removeSignedOut": "Connectez-vous pour le supprimer.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code ne peut pas supprimer ce rapport. Il a été envoyé avant que la suppression soit possible, ou avec un autre compte.",
   "chat.feedbackSent.removeUnavailable":
@@ -531,7 +531,7 @@ export const messages = {
   "chat.feedbackSent.removeLimited": "Trop de tentatives. Attendez une minute, puis réessayez.",
   "chat.feedbackSent.removeNotFound": "E6 Code ne trouve pas ce rapport dans la conversation.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot ne peut pas supprimer ce rapport. Il a été déplacé ailleurs sur GitHub. Demandez à l'équipe OpenBot de le supprimer.",
+    "E6 Code ne peut pas supprimer ce rapport. Il a été déplacé ailleurs sur GitHub. Demandez aux développeurs de le supprimer.",
   "chat.feedbackWithdrawn.title": "Rapport supprimé",
   "chat.feedbackWithdrawn.badge": "Supprimé",
   "chat.feedbackWithdrawn.body":

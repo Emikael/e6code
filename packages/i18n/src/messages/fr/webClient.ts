@@ -82,7 +82,7 @@ export const messages = {
   "webClient.error.identityChanged": "L’identité du serveur a changé. Connexion refusée.",
   "webClient.error.connectionUnavailable": "La connexion au serveur n’est pas disponible.",
   "webClient.error.incompatible":
-    "Ce serveur n’est pas compatible avec OpenBot web. Mettez le serveur à jour et rechargez cette page.",
+    "Ce serveur n’est pas compatible avec l’application web. Mettez le serveur à jour et rechargez cette page.",
   "webClient.error.sendUnconfirmed":
     "La livraison du message n’est pas confirmée. Actualisez avant de l’envoyer à nouveau.",
   "webClient.error.fileType": "Mettez le serveur à jour pour joindre ce type de fichier.",

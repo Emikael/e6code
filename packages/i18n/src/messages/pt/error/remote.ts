@@ -101,7 +101,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "O E6 Code não conseguiu iniciar a conexão com este servidor. Se isso continuar, feche o E6 Code e abra-o novamente.",
   "error.remote.connectionServiceUnreachable":
-    "Este computador não consegue acessar o serviço de conexão do OpenBot. Verifique a conexão com a internet. O OpenBot se reconecta automaticamente.",
+    "Este computador não consegue acessar o serviço de conexão. Verifique a conexão com a internet. O E6 Code se reconecta automaticamente.",
   "error.remote.serverAnswerTimeout": "O servidor não respondeu a tempo. O E6 Code se reconecta automaticamente.",
   "error.remote.connectionCancelled": "A conexão remota foi cancelada.",
   "error.remote.hostDisconnected":
@@ -155,12 +155,12 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Convites permanentes não podem ser enviados por e-mail.",
   "error.remote.selfHostedInviteNoEmail":
     "Um convite de um serviço de conta auto-hospedado não pode ser enviado por e-mail. Copie o link.",
-  "error.remote.inviteOtherService": "Este convite pertence a outro serviço do OpenBot.",
+  "error.remote.inviteOtherService": "Este convite é para outro serviço de conexão.",
   "error.remote.inviteFingerprintMismatch":
     "A identidade do computador anfitrião do convite não corresponde à sua impressão digital.",
   "error.remote.inviteHostKeyMissing": "A chave do computador anfitrião do convite está ausente.",
   "error.remote.inviteKeyConflict": "O convite entra em conflito com a chave confiável do computador anfitrião.",
-  "error.remote.serviceRequestFailed": "A solicitação ao serviço do OpenBot falhou.",
+  "error.remote.serviceRequestFailed": "A solicitação ao serviço de conexão falhou. Tente novamente.",
   "error.remote.downloadTimeout": "O tempo para baixar o anexo esgotou. Tente novamente.",
   "error.remote.attachmentConnectionClosed": "A conexão do anexo foi fechada.",
   "error.remote.tooManyDownloads": "Há downloads de anexos demais.",
@@ -207,22 +207,23 @@ export const messages = {
   "error.remote.iceDisconnected": "A conexão direta com o computador anfitrião foi perdida.",
   "error.remote.webrtcBlocked":
     "Este dispositivo bloqueia a conexão de que o E6 Code precisa. Se o Modo de Isolamento estiver ativado, desative-o para o E6 Code em Ajustes > Privacidade e Segurança > Modo de Isolamento.",
-  "error.remote.directoryUnreachable": "O OpenBot não conseguiu acessar o serviço do OpenBot. Verifique sua conexão.",
-  "error.remote.directoryTimeout": "O serviço do OpenBot não respondeu a tempo. Tente novamente.",
+  "error.remote.directoryUnreachable":
+    "O E6 Code não conseguiu acessar o serviço de conexão. Verifique sua conexão com a internet.",
+  "error.remote.directoryTimeout": "O serviço de conexão não respondeu a tempo. Tente novamente.",
   "error.remote.inviteAlreadyUsed": "Este convite já foi usado. Peça um novo convite.",
   "error.remote.inviteNotFound": "Este convite não existe ou expirou. Peça um novo convite.",
   "error.remote.licenseUsersFull":
     "A licença do proprietário do servidor não tem usuários livres. Peça ao proprietário para adicionar um usuário à licença.",
   "error.remote.memberLimitReached":
     "Este computador anfitrião atingiu o limite de membros. Peça ao proprietário para liberar espaço.",
-  "error.remote.hostNotRegistered": "Este computador anfitrião não está mais registrado no serviço do OpenBot.",
+  "error.remote.hostNotRegistered": "Este host não está mais registrado no serviço de conexão.",
   "error.remote.membershipEnded":
     "Você não é mais membro deste computador anfitrião. Peça um novo convite ao proprietário.",
   "error.remote.membershipChanged":
     "Outra pessoa alterou este membro ao mesmo tempo. Carregue os membros novamente e tente de novo.",
   "error.remote.accountSessionInactive": "Seu login não está mais ativo. Entre novamente.",
   "error.remote.hostOtherAccount": "Este computador anfitrião pertence a outra conta.",
-  "error.remote.remoteNotConfigured": "As conexões remotas não estão configuradas neste serviço do OpenBot.",
+  "error.remote.remoteNotConfigured": "As conexões remotas não estão configuradas neste serviço de conexão.",
   "error.remote.hostRefused": "O computador anfitrião recusou a solicitação ({status}).",
   "error.remote.formUnavailable": "Este formulário não está mais disponível.",
   "error.remote.hostedServerRemoval": "Use a seção Cobrança para excluir um servidor hospedado.",

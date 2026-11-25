@@ -659,7 +659,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "Preencha logins do navegador em {host} a partir do Bitwarden ou do Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} entra com a própria CLI do Bitwarden. No seu cofre, crie uma pasta chamada Shared with OpenBot e coloque nela apenas os logins que os agentes podem usar. No cofre web, abra Configurações › Segurança › Chaves e veja sua chave de API.",
+    "{host} entra com a própria CLI do Bitwarden. No seu cofre, crie uma pasta chamada “Shared with E6 Code” e coloque nela apenas os logins que os agentes podem usar. No cofre web, abra Configurações › Segurança › Chaves e veja sua chave de API.",
   "mobile.server.connectors.bitwarden.serverUrl": "Endereço do servidor",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden, ou o endereço do seu servidor Vaultwarden. {host} precisa acessá-lo por HTTPS.",
@@ -694,12 +694,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "Conectado como @{login}",
   "mobile.server.connectors.github.chooseRepositories": "Escolher repositórios",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Os agentes só podem usar os repositórios em que o aplicativo OpenBot para GitHub está instalado.",
+    "Os agentes só podem usar os repositórios em que o GitHub App está instalado.",
   "mobile.server.connectors.github.repositoriesTitle": "Repositórios",
   "mobile.server.connectors.github.repositoriesLoading": "Lendo os repositórios do GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "O E6 Code não conseguiu ler os repositórios do GitHub.",
-  "mobile.server.connectors.github.noRepositories":
-    "O aplicativo OpenBot para GitHub ainda não está instalado em nenhum repositório.",
+  "mobile.server.connectors.github.noRepositories": "O GitHub App ainda não está instalado em nenhum repositório.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "E mais {count} repositório",
     other: "E mais {count} repositórios",
@@ -778,7 +777,7 @@ export const messages = {
     "{host} exclui a chave de acesso dele. O cofre e os logins dele continuam na sua conta do {name}.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "As pessoas mencionam @OpenBot no Slack ou enviam uma mensagem direta para ele. O Orquestrador do Slack consulta o agente certo e responde.",
+    "As pessoas mencionam o bot no Slack ou enviam uma mensagem direta para ele. O Orquestrador do Slack consulta o agente certo e responde.",
   "mobile.server.connectors.slack.attention": {
     one: "{count} espaço de trabalho precisa de atenção",
     other: "{count} espaços de trabalho precisam de atenção",
@@ -793,7 +792,7 @@ export const messages = {
   },
   "mobile.server.connectors.slack.workspaceTitle": "Espaço de trabalho",
   "mobile.server.connectors.slack.workspaceDescription":
-    "As pessoas mencionam @OpenBot ou enviam uma mensagem direta para ele.",
+    "As pessoas mencionam o bot ou enviam uma mensagem direta para ele.",
   "mobile.server.connectors.slack.missingScopes":
     "O E6 Code não tem estas permissões no Slack: {scopes}. Desconecte o espaço de trabalho e conecte-o novamente.",
   "mobile.server.connectors.slack.retryAt": "O Slack pediu para o E6 Code aguardar. Ele tentará novamente às {time}.",
@@ -812,7 +811,7 @@ export const messages = {
     "Adicione o Orquestrador do Slack para que o Slack receba respostas.",
   "mobile.server.connectors.slack.addAgent": "Adicionar Orquestrador do Slack",
   "mobile.server.connectors.slack.note":
-    "O OpenBot entra automaticamente em todos os canais públicos, inclusive nos novos. Para um canal privado, convide-o: /invite @OpenBot.",
+    "O bot entra sozinho em todos os canais públicos, inclusive nos novos. Para um canal privado, convide-o com /invite e o nome do bot.",
   "mobile.server.connectors.slack.disconnectTitle": "Desconectar {workspace}?",
   "mobile.server.connectors.slack.disconnectBody":
     "O E6 Code para de responder em {workspace} e remove o token do Slack de {host}.",
@@ -821,11 +820,11 @@ export const messages = {
     "O Orquestrador do Slack e as conversas dele são excluídos do E6 Code.",
   "mobile.server.connectors.slack.agentPromptTitle": "Adicionar o Orquestrador do Slack?",
   "mobile.server.connectors.slack.agentPromptBody":
-    "Este novo agente responde a tudo que as pessoas enviam para @OpenBot em {workspace}.",
+    "Este novo agente responde a tudo que as pessoas enviam ao bot em {workspace}.",
   "mobile.server.connectors.slack.installFailed": "O Slack não concluiu a instalação. Tente novamente.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "As pessoas mencionam @OpenBot em um canal de um servidor do Discord. O Orquestrador do Discord consulta o agente certo e responde.",
+    "As pessoas mencionam o bot em um canal de um servidor do Discord. O Orquestrador do Discord consulta o agente certo e responde.",
   "mobile.server.connectors.discord.attention": {
     one: "{count} servidor do Discord precisa de atenção",
     other: "{count} servidores do Discord precisam de atenção",
@@ -839,8 +838,7 @@ export const messages = {
     other: "Você pode conectar no máximo {count} servidores do Discord.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "Servidor do Discord",
-  "mobile.server.connectors.discord.workspaceDescription":
-    "Mencione @OpenBot em um canal. Responda ao OpenBot para continuar.",
+  "mobile.server.connectors.discord.workspaceDescription": "Mencione o bot em um canal. Responda a ele para continuar.",
   "mobile.server.connectors.discord.missingScopes":
     "O E6 Code não tem estas permissões no Discord: {scopes}. Desconecte o servidor do Discord e conecte-o novamente.",
   "mobile.server.connectors.discord.retryAt":
@@ -868,7 +866,7 @@ export const messages = {
     "O Orquestrador do Discord e as conversas dele são excluídos do E6 Code.",
   "mobile.server.connectors.discord.agentPromptTitle": "Adicionar o Orquestrador do Discord?",
   "mobile.server.connectors.discord.agentPromptBody":
-    "Este novo agente responde a tudo que as pessoas enviam para @OpenBot em {workspace}.",
+    "Este novo agente responde a tudo que as pessoas enviam ao bot em {workspace}.",
   "mobile.server.connectors.discord.installFailed": "O Discord não concluiu a autorização. Tente novamente.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1385,7 +1383,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "No computador anfitrião do Docker, baixe a nova imagem do E6 Code e crie o contêiner de novo com os mesmos volumes de dados. Aguarde o trabalho ativo terminar primeiro. Mantenha os volumes existentes para preservar seus dados.",
   "mobile.server.update.path.manual":
-    "Esta instalação não pode se substituir. Peça ao administrador do computador anfitrião para instalar a versão compatível de github.com/nightly-labs/openbot/releases. Mantenha os dados existentes do OpenBot.",
+    "Esta instalação não consegue se substituir sozinha. Peça ao administrador do host que instale a versão compatível. Mantenha os dados existentes do E6 Code.",
   "mobile.server.update.path.unavailable":
     "Esta é uma compilação de desenvolvimento. Use uma versão instalada do E6 Code para verificar atualizações.",
   "mobile.server.update.check": "Buscar atualizações",
@@ -1721,7 +1719,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "A transferência não foi cancelada.",
   "mobile.server.ownerTransfer.incomingTitle": "Ser proprietário de {server}?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} quer tornar você proprietário de {server}. Você terá controle total do servidor, e os agentes, chats, rotinas e logins salvos continuam nele. {name} perde o acesso. Quem ainda consegue entrar no computador que executa o servidor pode usar sua conta OpenBot. Troque as senhas e chaves SSH dele.",
+    "{name} quer tornar você o proprietário de {server}. Você recebe o controle total do servidor, e os agentes, chats, rotinas e logins salvos dele ficam nele. {name} perde o acesso. Qualquer pessoa que ainda consiga entrar no computador que executa o servidor pode agir como você nele. Altere as senhas e as chaves SSH desse computador.",
   "mobile.server.ownerTransfer.accept": "Aceitar",
   "mobile.server.ownerTransfer.decline": "Recusar",
   "mobile.server.ownerTransfer.accepted": "Agora você é proprietário de {server}.",

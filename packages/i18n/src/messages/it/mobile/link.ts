@@ -12,10 +12,10 @@ export const messages = {
     "Hai già effettuato l'accesso. Esci dall'account nelle Impostazioni prima di collegare un altro account.",
   "mobile.link.pairing.description": "Continua solo se hai richiesto tu questo link Mobile Connect dal computer.",
   "mobile.link.pairing.accountService":
-    "Questo link si collega al servizio account su {origin}, non al servizio account di OpenBot.",
+    "Questo link si connette al servizio account all’indirizzo {origin}, non a quello che questa app usa normalmente.",
   "mobile.link.pairing.connect": "Connetti",
   "mobile.link.plugin.title": "Apri la pagina del plugin",
-  "mobile.link.plugin.description": "Guarda questo plugin sul sito di OpenBot.",
+  "mobile.link.plugin.description": "Visualizza questo plugin sul sito web.",
   "mobile.link.plugin.openFailed": "Impossibile aprire la pagina del plugin.",
   "mobile.link.plugin.view": "Vedi plugin",
   "mobile.link.unavailable.title": "Link non disponibile",

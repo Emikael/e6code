@@ -57,11 +57,11 @@ export const messages = {
   "account.update.ready": "Aggiornamento pronto",
   "account.update.notInstalled": "Installazione fallita",
   "account.update.progress": "Avanzamento del download dell'aggiornamento",
-  "account.login.connectingTitle": "Connessione a OpenBot",
+  "account.login.connectingTitle": "Connessione",
   "account.login.unavailableTitle": "Servizio non disponibile",
   "account.login.signedInTitle": "Hai effettuato l'accesso",
   "account.login.checkInboxTitle": "Controlla la posta",
-  "account.login.signInTitle": "Accedi a OpenBot",
+  "account.login.signInTitle": "Accedi",
   "account.login.connectingDescription": "Avvio del servizio account. Di solito basta un attimo.",
   "account.login.unavailableDescription": "Al momento E6 Code non riesce a raggiungere il servizio account.",
   "account.login.signInDescription":

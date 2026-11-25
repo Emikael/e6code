@@ -37,15 +37,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "Il file di connessione a 1Password non è leggibile.",
   "error.connector.onePasswordFileTooLarge": "Il file di connessione a 1Password è troppo grande.",
   "error.connector.bitwardenFailed":
-    "Impossibile leggere Bitwarden. Installa la CLI bw, accedi, sbloccala e crea una cartella chiamata Shared with OpenBot. Connetti con una nuova chiave di sessione.",
+    "Impossibile leggere Bitwarden. Installa la CLI bw, accedi, sbloccala e crea una sola cartella chiamata “Shared with E6 Code”. Connettiti con una nuova chiave di sessione.",
   "error.connector.bitwardenCliMissing":
     "E6 Code non trova la CLI di Bitwarden. Installa bw, verifica che funzioni in un nuovo terminale, poi connetti di nuovo.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden deve avere esattamente una cartella chiamata Shared with OpenBot. Creala o rimuovi quella in più, poi connetti di nuovo.",
+    "Bitwarden deve avere esattamente una cartella chiamata “Shared with E6 Code”. Creala o rimuovi quella in più, poi connettiti di nuovo.",
   "error.connector.bitwardenHostInput":
     "Inserisci un indirizzo del server HTTPS, client_id e client_secret della chiave API e la password principale.",
   "error.connector.bitwardenHostFailed":
-    "Impossibile aprire Bitwarden su questo server. Controlla l’indirizzo del server, la chiave API e la password principale, e verifica che una cartella si chiami Shared with OpenBot. Poi connetti di nuovo.",
+    "Impossibile aprire Bitwarden su questo server. Controlla l’indirizzo del server, la chiave API e la password principale, e assicurati che una sola cartella si chiami “Shared with E6 Code”. Poi connettiti di nuovo.",
   "error.connector.bitwardenHostSignInFailed":
     "Impossibile accedere a Bitwarden su questo server. Controlla l’indirizzo del server e la chiave API, poi connetti di nuovo.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -70,5 +70,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "Il file di connessione di Proton Pass non è leggibile.",
   "error.connector.protonPassSignInTimeout": "L’accesso a Proton ha richiesto troppo tempo. Connetti di nuovo.",
   "error.connector.protonPassSetupFailed":
-    "Impossibile creare la cassaforte Shared with OpenBot o la sua chiave di accesso in Proton Pass. Connetti di nuovo.",
+    "Impossibile creare la cassaforte “Shared with E6 Code” né la sua chiave di accesso in Proton Pass. Connettiti di nuovo.",
 } as const satisfies PartialTranslation<typeof source>;

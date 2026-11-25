@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "Carregando o E6 Code",
   "app.link.unavailable.title": "Este link não está disponível nesta versão",
   "app.link.unavailable.body":
-    "Esta versão funciona apenas neste computador. Convites, agentes compartilhados e anúncios do marketplace precisam dos serviços online do OpenBot, que ela não usa.",
+    "Esta versão funciona apenas neste computador. Convites, agentes compartilhados e listagens do marketplace precisam de serviços online, que esta versão não usa.",
   "app.leftPanel.resize": "Redimensionar barra lateral esquerda",
   "app.host.thisMac": "Este Mac",
   "app.host.thisComputer": "Este computador",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "Sempre permitir {name}?",
   "app.standingApproval.titleUnnamed": "Sempre permitir este agente?",
   "app.rail.label": "Páginas",
-  "app.rail.website": "Site do OpenBot",
+  "app.rail.website": "Site",
   "app.rail.agents": "Agentes",
   "app.rail.schedule": "Agenda",
   "app.rail.tasks": "Tarefas",

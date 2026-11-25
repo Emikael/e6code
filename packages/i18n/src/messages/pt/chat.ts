@@ -503,7 +503,7 @@ export const messages = {
   "chat.reference.open.thread": "Abrir tópico {name}",
   "chat.feedbackSent.title": "Obrigado pelo seu feedback 🙏",
   "chat.feedbackSent.badge": "Enviado",
-  "chat.feedbackSent.body": "A equipe do OpenBot vai ler e cuidar disso 💜",
+  "chat.feedbackSent.body": "Os desenvolvedores vão ler e cuidar disso 💜",
   "chat.feedbackSent.openNamed": "Abrir a issue #{number} no GitHub",
   "chat.feedbackSent.remove": "Remover",
   "chat.feedbackSent.removeConfirm":
@@ -519,14 +519,14 @@ export const messages = {
   "chat.feedbackSent.keep": "Manter",
   "chat.feedbackSent.removing": "Removendo…",
   "chat.feedbackSent.removeFailed": "O E6 Code não conseguiu removê-lo. Verifique sua conexão e tente novamente.",
-  "chat.feedbackSent.removeSignedOut": "Entre no OpenBot para removê-lo.",
+  "chat.feedbackSent.removeSignedOut": "Entre para removê-lo.",
   "chat.feedbackSent.removeNotYours":
     "O E6 Code não pode remover este relato. Ele foi enviado antes de ser possível remover relatos, ou com outra conta.",
   "chat.feedbackSent.removeUnavailable": "O E6 Code não pode remover relatos agora. Tente novamente mais tarde.",
   "chat.feedbackSent.removeLimited": "Tentativas demais. Aguarde um minuto e tente novamente.",
   "chat.feedbackSent.removeNotFound": "O E6 Code não encontra este relato no chat.",
   "chat.feedbackSent.removeMoved":
-    "O OpenBot não pode remover este relato. Ele foi movido para outro lugar no GitHub. Peça à equipe do OpenBot para removê-lo.",
+    "O E6 Code não consegue remover este relatório. Ele foi movido para outro lugar no GitHub. Peça aos desenvolvedores que o removam.",
   "chat.feedbackWithdrawn.title": "Relato removido",
   "chat.feedbackWithdrawn.badge": "Removido",
   "chat.feedbackWithdrawn.body": "Seu relato não está mais no GitHub. Para enviar um relato corrigido, peça ao agente.",

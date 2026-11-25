@@ -512,7 +512,7 @@ export const messages = {
   "chat.reference.open.thread": "Apri il thread {name}",
   "chat.feedbackSent.title": "Grazie per il tuo feedback 🙏",
   "chat.feedbackSent.badge": "Inviato",
-  "chat.feedbackSent.body": "Il team di OpenBot lo leggerà e se ne occuperà 💜",
+  "chat.feedbackSent.body": "Gli sviluppatori lo leggeranno e se ne occuperanno 💜",
   "chat.feedbackSent.openNamed": "Apri la issue #{number} su GitHub",
   "chat.feedbackSent.remove": "Rimuovi",
   "chat.feedbackSent.removeConfirm":
@@ -529,14 +529,14 @@ export const messages = {
   "chat.feedbackSent.keep": "Tienila",
   "chat.feedbackSent.removing": "Rimozione…",
   "chat.feedbackSent.removeFailed": "E6 Code non è riuscito a rimuoverla. Controlla la connessione e riprova.",
-  "chat.feedbackSent.removeSignedOut": "Accedi a OpenBot per rimuoverla.",
+  "chat.feedbackSent.removeSignedOut": "Accedi per rimuoverla.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code non può rimuovere questa segnalazione. È stata inviata prima che fosse possibile rimuoverle, o con un altro account.",
   "chat.feedbackSent.removeUnavailable": "E6 Code non può rimuovere segnalazioni ora. Riprova più tardi.",
   "chat.feedbackSent.removeLimited": "Troppi tentativi. Attendi un minuto, poi riprova.",
   "chat.feedbackSent.removeNotFound": "E6 Code non trova questa segnalazione nella chat.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot non può rimuovere questa segnalazione. È stata spostata in un'altra posizione su GitHub. Chiedi al team di OpenBot di rimuoverla.",
+    "E6 Code non può rimuovere questa segnalazione. È stata spostata in un altro posto su GitHub. Chiedi agli sviluppatori di rimuoverla.",
   "chat.feedbackWithdrawn.title": "Segnalazione rimossa",
   "chat.feedbackWithdrawn.badge": "Rimossa",
   "chat.feedbackWithdrawn.body":

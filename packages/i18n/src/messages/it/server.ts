@@ -109,7 +109,7 @@ export const messages = {
   "server.install.offline": "{name} è offline.",
   "server.install.expired": "Questo comando è scaduto. Creane uno nuovo.",
   "server.install.agentPrompt":
-    'Installa OpenBot su questo server Linux e collegalo al mio account OpenBot.\nEsegui questo comando come root. Non fa domande e richiede alcuni minuti:\n\n{command}\n\nTermina con la riga "OpenBot is connected to your account." e il codice di uscita 0.\nIl comando funziona una volta, per 15 minuti. Non salvarlo da nessuna parte.',
+    "Installa E6 Code su questo server Linux e fallo accedere al mio account.\nEsegui questo comando come root. Non fa domande e richiede qualche minuto:\n\n{command}\n\nTermina con una riga che dice che il server è connesso al tuo account, e con il codice di uscita 0.\nIl comando funziona una sola volta, per 15 minuti. Non salvarlo da nessuna parte.",
   "server.install.setUpWithAgent": "Configura con un agente",
   "server.install.sshAgentPrompt":
     "Connettiti via SSH al mio server Linux e installa E6 Code come server.\n\nIndirizzo SSH (user@host):",
@@ -197,8 +197,7 @@ export const messages = {
   "server.settings.storageTitle": "Archiviazione",
   "server.settings.storageDescription": "Vedi cosa E6 Code conserva sul disco di questo server e libera spazio.",
   "server.settings.hostedSitesTitle": "Siti",
-  "server.settings.hostedSitesDescription":
-    "I siti statici che gli agenti di questo server hanno pubblicato su openbot.site.",
+  "server.settings.hostedSitesDescription": "I siti statici pubblicati dagli agenti di questo server.",
   "server.settings.importTitle": "Importa",
   "server.settings.importDescription": "Sposta i tuoi agenti da Grok Bot o Hermes Agent a questo server.",
   "server.settings.transferTitle": "Trasferimento",
@@ -517,7 +516,7 @@ export const messages = {
   "server.update.path.container":
     "Sull'host Docker, scarica la nuova immagine di E6 Code e crea di nuovo il container con gli stessi volumi di dati. Attendi prima la fine del lavoro in corso. Mantieni i volumi esistenti per conservare i tuoi dati.",
   "server.update.path.manual":
-    "Questa installazione non può aggiornarsi da sola. Chiedi all'amministratore dell'host di installare la versione compatibile da github.com/nightly-labs/openbot/releases. Mantieni i dati di OpenBot esistenti.",
+    "Questa installazione non può sostituirsi da sola. Chiedi all’amministratore dell’host di installare la versione compatibile. Conserva i dati esistenti di E6 Code.",
   "server.update.path.unavailable":
     "Questa è una build di sviluppo. Usa una versione di E6 Code installata per cercare aggiornamenti.",
   "server.update.check": "Cerca aggiornamenti",
@@ -640,7 +639,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "Gli accessi ai provider, le chiavi salvate, gli accessi del Vault, gli accessi del browser e le app collegate del server restano lì e puoi usarli.",
   "server.ownerTransfer.incomingMachine":
-    "Chi può ancora accedere al computer su cui gira il server può usare il tuo account OpenBot. Cambia le sue password e chiavi SSH.",
+    "Chiunque possa ancora accedere al computer che esegue il server può agire come te su di esso. Cambia le password e le chiavi SSH di quel computer.",
   "server.ownerTransfer.later": "Più tardi",
   "server.ownerTransfer.decline": "Rifiuta",
   "server.ownerTransfer.accept": "Accetta",

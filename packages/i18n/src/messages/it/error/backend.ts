@@ -132,7 +132,7 @@ export const messages = {
   "error.backend.memoryGone": "Questa memoria non esiste più.",
   "error.backend.routineGone": "Questa routine non esiste più.",
   "error.backend.webhookUnavailable":
-    "Una routine webhook non è disponibile in questa versione: richiede i servizi online di OpenBot, che questa versione non usa. Puoi comunque metterla in pausa o eliminarla.",
+    "Una routine webhook non è disponibile in questa versione: richiede servizi online, che questa versione non usa. Puoi comunque metterla in pausa o eliminarla.",
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineRunFailedNoReason":
     "L’esecuzione si è fermata con un errore, ma senza un motivo. Apri l’esecuzione per vedere cosa ha fatto l’agente.",

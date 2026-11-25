@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "Esta versão do E6 Code ainda não pode executar etapas de imagem, arquivo e mensagem.",
   "error.workflow.webhookUnavailable":
-    "Um gatilho de webhook não está disponível nesta versão: ele precisa dos serviços online do OpenBot, que esta versão não usa. Use um agendamento ou um gatilho manual.",
+    "Um gatilho de webhook não está disponível nesta versão: ele precisa de serviços online, que esta versão não usa. Use um agendamento ou um gatilho manual.",
   "error.workflow.creditStepUnavailable":
     "Esta etapa usa um modelo de créditos. O E6 Code não tem créditos, então não pode criá-la nem executá-la. Escolha um modelo de um serviço em que você entrou ou remova a etapa.",
   "error.workflow.interrupted": "O E6 Code parou enquanto esta etapa era executada. Execute-a novamente.",
@@ -103,9 +103,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "O modelo não escolheu nenhum rótulo ou pessoa deste repositório.",
   "error.workflow.githubNotConnected": "Conecte o GitHub no computador que executa este fluxo de trabalho.",
   "error.workflow.githubNoAccess":
-    "O GitHub App do OpenBot não consegue ver este repositório ou item. Abra o GitHub e dê acesso ao app.",
+    "O GitHub App não consegue ver este repositório ou item. Abra o GitHub e dê acesso ao app.",
   "error.workflow.githubNoWrite":
-    "O GitHub App do OpenBot não pode alterar este repositório. Abra o GitHub e dê acesso ao app.",
+    "O GitHub App não consegue alterar este repositório. Abra o GitHub e dê acesso ao app.",
   "error.workflow.githubLocked": "Esta conversa está bloqueada no GitHub.",
   "error.workflow.githubRefused": "O GitHub recusou a alteração: {detail}",
   "error.workflow.githubUnreachable": "O E6 Code não conseguiu acessar o GitHub. Execute a etapa novamente.",

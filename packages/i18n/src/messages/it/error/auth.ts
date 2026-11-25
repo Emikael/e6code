@@ -7,7 +7,7 @@ export const messages = {
   "error.auth.sessionTimeout": "E6 Code non ha risposto in tempo. Controlla la connessione a internet, poi riprova.",
   "error.auth.networkBlocked":
     "Un firewall o un proxy di questa rete ha impedito a E6 Code di raggiungere {host}. Chiedi all'amministratore di rete di consentire {host}, poi riprova.",
-  "error.auth.signInFirst": "Accedi prima a OpenBot.",
+  "error.auth.signInFirst": "Accedi prima.",
   "error.auth.signInRequired": "Serve l'accesso.",
   "error.auth.localOnly": "Gli account e i servizi online non sono disponibili in questa versione di E6 Code.",
   "error.auth.chatColorUnavailable": "Il servizio account non supporta ancora i colori della chat. Riprova più tardi.",
