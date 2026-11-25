@@ -61,4 +61,39 @@ describe("the Server Settings sections with a hosted-sites capability", () => {
   it("still hides Sites under T7's rule when central services are unavailable and the entry is off", async () => {
     expect(await sectionTitles(none, true)).not.toContain("Sites");
   });
+
+  describe("when the modal is asked to open Sites (initialSection)", () => {
+    async function openSites(hiddenFeatures: HiddenFeatures) {
+      const list = vi.fn(async () => ({ sites: [], limit: 3, used: 0 }));
+      const remove = vi.fn(async () => undefined);
+      render(() => (
+        <ServerSettingsStory
+          settings={{
+            ...serverSettingsArgs(),
+            hostedSites: { api: { list, delete: remove }, onOpenSite: () => undefined },
+            hiddenFeatures,
+            centralServicesUnavailable: false,
+            initialSection: "sites",
+          }}
+        />
+      ));
+      await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { list, remove };
+    }
+
+    it("makes no hosted-site call and shows no Sites panel while hosted sites are hidden", async () => {
+      const { list, remove } = await openSites({ ...none, "hosted-sites": true });
+      expect(list).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(screen.queryByRole("tab", { name: "Sites" })).toBeNull();
+      expect(document.querySelector('[data-tab="sites"]')).toBeNull();
+    });
+
+    it("lists the sites once the entry is flipped (so the check above is about the rule, not about the setup)", async () => {
+      const { list } = await openSites(none);
+      expect(list).toHaveBeenCalled();
+      expect(screen.getByRole("tab", { name: "Sites" })).toBeTruthy();
+    });
+  });
 });
