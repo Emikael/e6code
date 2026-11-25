@@ -6,7 +6,12 @@ import { z } from "zod";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
 import { McpOperationError } from "../backend/mcp-effects";
-import { type McpOAuthRecord, type McpOAuthStorage, mcpOAuthRecordSchema } from "../backend/mcp-oauth-provider";
+import {
+  type McpOAuthRecord,
+  type McpOAuthStorage,
+  mcpOAuthRecordSchema,
+  withoutHostedDocumentClient,
+} from "../backend/mcp-oauth-provider";
 import type { SecretCipher } from "./provider-credential-store";
 
 const { io: mcpIO, sync: mcpSync } = causeHelpers(McpOperationError);
@@ -42,6 +47,7 @@ export class McpOAuthStore implements McpOAuthStorage {
       if (Result.isSuccess(result)) {
         this.#records = result.success;
         for (const record of result.success.values()) registerAppSecret(record);
+        yield* this.#migrateHostedDocumentClients();
       } else
         this.#loadError =
           result.failure.cause instanceof Error
@@ -92,6 +98,32 @@ export class McpOAuthStore implements McpOAuthStorage {
       }),
     );
   }
+
+  /**
+   * Once, as the store loads: a client that an earlier build saved as a hosted metadata document is dropped with its
+   * tokens (a user's own sign-in app keeps its tokens). It runs in the store's queue and rewrites a row only if that
+   * row is still the legacy one, so it cannot overwrite a newer save. A file that cannot be rewritten is still
+   * migrated in memory.
+   */
+  #migrateHostedDocumentClients = Effect.fn("McpOAuthStore.migrate")(function* (this: McpOAuthStore) {
+    yield* this.#enqueue(
+      Effect.gen({ self: this }, function* () {
+        const next = new Map(this.#records);
+        let changed = false;
+        for (const [resource, record] of this.#records) {
+          const migrated = withoutHostedDocumentClient(record);
+          if (migrated === null) continue;
+          if (migrated.app === undefined && migrated.discovery === undefined && migrated.lostAt === undefined)
+            next.delete(resource);
+          else next.set(resource, migrated);
+          changed = true;
+        }
+        if (!changed) return;
+        const written = yield* Effect.result(this.#commit(next));
+        if (Result.isFailure(written)) this.#records = next;
+      }),
+    ).pipe(Effect.ignore);
+  });
 
   #reloadIfUnreadable = Effect.fn("McpOAuthStore.reload")(function* (this: McpOAuthStore) {
     if (!this.#loadError && !this.#unreadableServers) return;

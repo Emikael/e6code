@@ -564,7 +564,10 @@ const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: n
   const lookups = paths.map((path) =>
     Effect.tryPromise({
       try: async (signal): Promise<boolean | null> => {
-        const response = await fetch(`${origin}${path}`, { signal, headers: { accept: "application/json" } });
+        // The shared secure fetch: redirects are followed by hand, and a request or redirect to one of OpenBot's own
+        // sites, or to an address that is not https, is refused before anything is sent.
+        const secure = secureOAuthFetch({ resource: url, signal });
+        const response = await secure(`${origin}${path}`, { headers: { accept: "application/json" } });
         await response.body?.cancel();
         if (response.ok) return (response.headers.get("content-type") ?? "").includes("json");
         return response.status === 404 || response.status === 410 || response.status === 401 ? false : null;
@@ -582,7 +585,7 @@ const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: n
 const offersSignIn = Effect.fnUntraced(function* (url: string, remainingMs: number) {
   if (remainingMs <= 0) return false;
   const controller = new AbortController();
-  const fetchFn: FetchLike = (input, init) => fetch(input, { ...init, signal: controller.signal });
+  const fetchFn = secureOAuthFetch({ resource: url, signal: controller.signal });
   return yield* namesAuthorizationServer(normalizeResource(url) ?? url, fetchFn).pipe(
     Effect.map((issuer) => issuer !== null),
     Effect.timeoutOrElse({ duration: remainingMs, orElse: () => Effect.succeed(false) }),

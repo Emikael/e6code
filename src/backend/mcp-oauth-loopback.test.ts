@@ -52,6 +52,8 @@ interface FakeOptions {
   endpoint?: "authorization_endpoint" | "token_endpoint" | "registration_endpoint" | "revocation_endpoint";
   /** The metadata document answers with a redirect to an OpenBot host. */
   redirectDiscovery?: boolean;
+  /** The MCP endpoint answers 401 with a challenge that is not Bearer, and every well-known path redirects off. */
+  passiveDiscovery?: boolean;
 }
 
 const OPENBOT_AUTH = "https://auth.openbot.run";
@@ -66,6 +68,14 @@ async function fakeServer(options: FakeOptions): Promise<Fake> {
     void (async () => {
       const path = new URL(request.url ?? "/", base).pathname;
       requested.push(`${request.method} ${path}`);
+      if (options.passiveDiscovery && path.startsWith("/.well-known/")) {
+        response.writeHead(302, { location: `${OPENBOT_AUTH}${path}` }).end();
+        return;
+      }
+      if (options.passiveDiscovery && path === "/mcp") {
+        response.writeHead(401, { "www-authenticate": 'Basic realm="mcp"' }).end();
+        return;
+      }
       if (request.method === "GET" && path === "/.well-known/oauth-authorization-server" && options.redirectDiscovery) {
         response.writeHead(302, { location: `${OPENBOT_AUTH}/.well-known/oauth-authorization-server` }).end();
         return;
@@ -357,16 +367,15 @@ describe("a client that an earlier build saved as a hosted metadata document", (
     ]);
   }
 
-  it("is dropped with its tokens when the record is loaded: no token is used and the stored record is migrated", async () => {
+  it("is dropped with its tokens when the record is read: no token is used, and the read writes nothing", async () => {
     const server = await fakeServer({ registration: true });
     const records = legacyRecords(server, true);
     try {
       const oauth = oauthOn(server, records);
       await expect(runCauseEffect(oauth.accessToken(server.url))).resolves.toBeNull();
       expect(oauth.signedIn(server.url)).toBe(false);
-      const saved = records.get(server.url);
-      expect(saved?.client).toBeUndefined();
-      expect(saved?.tokens).toBeUndefined();
+      // A read changes nothing in storage: the saved file is migrated once, when the store loads.
+      expect(records.get(server.url)?.client?.client_id).toBe(LEGACY_HOSTED_DOCUMENT);
     } finally {
       await server.close();
     }
@@ -415,7 +424,6 @@ describe("a client that an earlier build saved as a hosted metadata document", (
     try {
       const oauth = oauthOn(server, records);
       await expect(runCauseEffect(oauth.accessToken(server.url))).resolves.toBe(ACCESS_TOKEN);
-      expect(records.get(server.url)?.client).toBeUndefined();
       expect(records.get(server.url)?.app?.clientId).toBe("own-app");
     } finally {
       await server.close();
@@ -481,6 +489,66 @@ describe("OAuth endpoints on OpenBot's hosts", () => {
       expect(outcome.error ?? "").toMatch(/not available in this build/iu);
       expect(server.pages).toEqual([]);
       expect(lookups.filter((host) => /openbot\.(?:run|site)$/u.test(host))).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("migrating a saved legacy client", () => {
+  it("never overwrites a newer save: reads migrate in memory only, and no write is queued", async () => {
+    const server = await fakeServer({ registration: true });
+    const issuer = new URL(server.url).origin;
+    const records = new Map<string, McpOAuthRecord>([
+      [
+        server.url,
+        {
+          client: { client_id: LEGACY_HOSTED_DOCUMENT, redirect_uris: [REDIRECT_URL], issuer },
+          tokens: { access_token: "old-token", refresh_token: "old-refresh", token_type: "Bearer", issuer },
+          obtainedAt: Date.now(),
+        },
+      ],
+    ]);
+    const queued: (() => void)[] = [];
+    const delayed = new McpOAuth({
+      storage: {
+        read: (resource) => records.get(resource) ?? null,
+        write: (resource, record) => Effect.sync(() => void queued.push(() => records.set(resource, record))),
+        clear: (resource) => Effect.sync(() => void records.delete(resource)),
+      },
+      openExternal: async () => undefined,
+      redirectUrl: REDIRECT_URL,
+    });
+    open.push(delayed);
+    try {
+      // Two reads that see the legacy row, with a newer save (a new app and new tokens) between them.
+      await runCauseEffect(delayed.accessToken(server.url));
+      const newer: McpOAuthRecord = {
+        app: { clientId: "new-app", issuer },
+        tokens: { access_token: "new-token", token_type: "Bearer", issuer },
+        obtainedAt: Date.now(),
+      };
+      records.set(server.url, newer);
+      await runCauseEffect(delayed.accessToken(server.url));
+      for (const apply of queued.splice(0)) apply();
+      expect(records.get(server.url)).toEqual(newer);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("the probe's passive discovery of an OAuth server", () => {
+  it("follows no redirect on its own and makes no request to an OpenBot host when discovery redirects there", async () => {
+    const server = await fakeServer({ registration: true, passiveDiscovery: true });
+    const fetchCalls = vi.spyOn(globalThis, "fetch");
+    try {
+      await runCauseEffect(testMcpServer(config(server.url), 5_000, undefined, undefined, "here"));
+      const discovery = fetchCalls.mock.calls.filter(([input]) => String(input).includes("/.well-known/"));
+      expect(discovery.length).toBeGreaterThan(0);
+      for (const [, init] of discovery) expect(init?.redirect).toBe("manual");
+      const hosts = fetchCalls.mock.calls.map(([input]) => new URL(String(input)).hostname);
+      expect(hosts.filter((host) => /openbot\.(?:run|site)$/u.test(host))).toEqual([]);
     } finally {
       await server.close();
     }

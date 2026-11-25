@@ -112,19 +112,25 @@ export function signInPath(metadata: SignInMetadata): "register" | "document-onl
 
 /**
  * A client that an earlier build saved as a hosted metadata document is not used and is not sent anywhere, not even to
- * revoke a token: the record is migrated when it is read. The client goes, and so do the tokens that were issued to it
- * (unless the user's own sign-in app holds the record, whose tokens belong to that app).
+ * revoke a token. The record without it: the client goes, and so do the tokens that were issued to it (unless the
+ * user's own sign-in app holds the record, whose tokens belong to that app). Null when the record holds no such client.
+ */
+export function withoutHostedDocumentClient(record: McpOAuthRecord): McpOAuthRecord | null {
+  if (!record.client || !namesHostedDocument(record.client.client_id)) return null;
+  const { client: _client, tokens, obtainedAt, ...rest } = record;
+  return record.app ? { ...rest, tokens, obtainedAt } : rest;
+}
+
+/**
+ * Reads never write: the store migrates its file once when it loads, so a read can neither queue a rewrite that lands
+ * after a newer save nor overwrite one. A storage that was not migrated is still filtered here, in memory.
  */
 function withoutHostedDocumentClients(storage: McpOAuthStorage): McpOAuthStorage {
   return {
     ...storage,
     read: (resource) => {
       const record = storage.read(resource);
-      if (!record?.client || !namesHostedDocument(record.client.client_id)) return record;
-      const { client: _client, tokens, obtainedAt, ...rest } = record;
-      const migrated: McpOAuthRecord = record.app ? { ...rest, tokens, obtainedAt } : rest;
-      Effect.runFork(storage.write(resource, migrated).pipe(Effect.ignore));
-      return migrated;
+      return record === null ? null : (withoutHostedDocumentClient(record) ?? record);
     },
   };
 }
