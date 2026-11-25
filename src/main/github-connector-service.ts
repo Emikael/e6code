@@ -773,7 +773,7 @@ export class GitHubConnectorService {
         Effect.sync(() => {
           this.#refreshFailures += 1;
           if (this.#refreshFailures === 1) {
-            logger.warn("The GitHub token could not be refreshed. OpenBot tries again each minute.", {
+            logger.warn("The GitHub token could not be refreshed. E6 Code tries again each minute.", {
               cause: toLogValue(error),
             });
           }

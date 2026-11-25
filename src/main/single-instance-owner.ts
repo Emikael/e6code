@@ -18,6 +18,6 @@ export function singleInstanceOwnerPid(userDataPath: string): number | null {
 }
 
 export function singleInstanceExitMessage(ownerPid: number | null): string {
-  const owner = ownerPid === null ? "Another OpenBot" : `Another OpenBot (process ${ownerPid})`;
-  return `${owner} uses this data folder. This start sends its request to that OpenBot and stops.`;
+  const owner = ownerPid === null ? "Another E6 Code" : `Another E6 Code (process ${ownerPid})`;
+  return `${owner} uses this data folder. This start sends its request to that E6 Code and stops.`;
 }

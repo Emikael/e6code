@@ -14,8 +14,8 @@ import {
   text,
 } from "./server-setup-port";
 
-const PRODUCT_NAME = "OpenBot";
-const DEFAULT_SERVER_NAME = "OpenBot";
+const PRODUCT_NAME = "E6 Code";
+const DEFAULT_SERVER_NAME = "E6 Code";
 const STATUS_POLL_MS = 2_000;
 const ERROR_POLL_MS = 10_000;
 

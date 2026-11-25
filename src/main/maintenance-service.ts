@@ -45,7 +45,7 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
     archiveCall(() => mkdtemp(join(tmpdir(), "openbot-export-"))),
     (temporaryRoot) =>
       Effect.gen(function* () {
-        const exportRoot = join(temporaryRoot, "OpenBot Backup");
+        const exportRoot = join(temporaryRoot, "E6 Code Backup");
         yield* archiveCall(() => mkdir(exportRoot, { recursive: true, mode: 0o700 })).pipe(Effect.uninterruptible);
         const agents = context.service.listAgents();
         const [conversations, queues, attachments] = yield* Effect.all(
@@ -68,7 +68,7 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
         const manifest = {
           schemaVersion: 4,
           exportedAt: new Date().toISOString(),
-          application: { name: "OpenBot", version: app.getVersion() },
+          application: { name: "E6 Code", version: app.getVersion() },
           scope: {
             includes: ["agent profiles", "agent memories", "conversation snapshots", "queues", "attachments"],
             excludes: [

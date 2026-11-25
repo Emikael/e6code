@@ -65,7 +65,7 @@ export async function startLoopbackCallbackServer(
     void readFormBody(request).then((form) => {
       reading.delete(socket);
       if (form === null) {
-        logger.warn("A sign-in callback was posted with a body that OpenBot cannot read.", {
+        logger.warn("A sign-in callback was posted with a body that E6 Code cannot read.", {
           contentType: request.headers["content-type"] ?? null,
         });
         return send({ status: 400, message: "error.mcp.redirectNotSignIn" });
@@ -145,5 +145,5 @@ function isLoopbackHost(host: string | undefined): boolean {
 }
 
 function callbackPage(locale: string, message: string): string {
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>OpenBot</title></head><body style="font-family:system-ui;padding:2rem"><p>${message}</p></body></html>`;
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>E6 Code</title></head><body style="font-family:system-ui;padding:2rem"><p>${message}</p></body></html>`;
 }

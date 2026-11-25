@@ -31,5 +31,5 @@ export function centralToolRefusal(
 ): string | null {
   const name = tool.trim();
   if (centralServicesAvailable || !CENTRAL_ONLY_TOOL_NAMES.includes(name)) return null;
-  return `The ${name} tool is not available in this build: it needs OpenBot's online services, which this build does not use. Do not call it again; tell the user it is not available.`;
+  return `The ${name} tool is not available in this build: it needs online services, which this build does not use. Do not call it again; tell the user it is not available.`;
 }

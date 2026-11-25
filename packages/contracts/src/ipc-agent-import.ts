@@ -8,10 +8,10 @@ export const GROK_BOT_EXPORT_URL = "https://x.ai/bot/pOUBH2kQK8CKvM7nW8stG";
 export const AGENT_IMPORT_SKILL_SOURCES = ["grok-bot", "hermes-agent"] as const;
 export type AgentImportSkillSource = (typeof AGENT_IMPORT_SKILL_SOURCES)[number];
 
-export const AGENT_IMPORT_PROMPT = "Export my agents for OpenBot";
+export const AGENT_IMPORT_PROMPT = "Export my agents for E6 Code";
 export const HERMES_EXPORT_PROMPT = "/openbot-export";
 
-export const AGENT_IMPORT_EXPORT_AGENT_NAME = "OpenBot export";
+export const AGENT_IMPORT_EXPORT_AGENT_NAME = "E6 Code export";
 
 export const AGENT_IMPORT_LIMITS = {
   files: 200_000,

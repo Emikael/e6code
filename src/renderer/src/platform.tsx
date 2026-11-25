@@ -28,7 +28,7 @@ const Platform = createSimpleContext({
           })
           .catch(() =>
             setAppInfo({
-              name: "OpenBot",
+              name: "E6 Code",
               version: "unavailable",
               platform: "darwin",
               variant: "production",

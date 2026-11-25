@@ -17,11 +17,11 @@ const USAGE = `Usage:
 <agent> is an agent ID or an agent name. Only agents with Local scripts on are found.
 A task of "-" is read from standard input.
 
-Exit codes: 0 done, 1 the turn failed or OpenBot refused, 2 wrong command line,
-3 the agent waits for a person, 4 timed out (the work continues), 5 OpenBot cannot be reached
+Exit codes: 0 done, 1 the turn failed or E6 Code refused, 2 wrong command line,
+3 the agent waits for a person, 4 timed out (the work continues), 5 E6 Code cannot be reached
 or the agent was not found.
 
-When OpenBot restarts during a wait, the CLI reads the new URL and token and continues.`;
+When E6 Code restarts during a wait, the CLI reads the new URL and token and continues.`;
 
 const EXIT = { done: 0, failed: 1, usage: 2, needsPerson: 3, timedOut: 4, unreachable: 5 };
 const POLL_MS = 2000;
@@ -126,7 +126,7 @@ async function connection() {
     return { url: url.trim(), token: token.trim() };
   } catch {
     throw new CliError(
-      `OpenBot is not running, or no agent has Local scripts on (no files in ${dir}).`,
+      `E6 Code is not running, or no agent has Local scripts on (no files in ${dir}).`,
       EXIT.unreachable,
     );
   }
@@ -174,7 +174,7 @@ async function requestOnce(target, method, path, body) {
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new CliError(`OpenBot does not answer at ${target.url}.`, EXIT.unreachable, true);
+    throw new CliError(`E6 Code does not answer at ${target.url}.`, EXIT.unreachable, true);
   }
   const text = await response.text();
   let value = null;
@@ -322,7 +322,7 @@ async function main(positional, flags) {
     const delivery = receipt.deliveries.find((/** @type {{ recipientAgentId: string }} */ item) => {
       return item.recipientAgentId === agent.id;
     });
-    if (!delivery) throw new CliError("OpenBot did not queue the message.", EXIT.failed);
+    if (!delivery) throw new CliError("E6 Code did not queue the message.", EXIT.failed);
     if (!flags.has("--wait")) {
       return {
         result: { agent, messageId: receipt.messageId, deliveryId: delivery.id, status: delivery.status },
@@ -391,7 +391,7 @@ async function main(positional, flags) {
  */
 function describeDelivery(agent, delivery) {
   if (delivery.state === "needs-person")
-    return `${agent.name} waits for a person: answer in OpenBot, then run "openbot-cli status ${agent.id} ${delivery.id}".`;
+    return `${agent.name} waits for a person: answer in E6 Code, then run "openbot-cli status ${agent.id} ${delivery.id}".`;
   if (delivery.state === "timed-out")
     return `Timed out while ${agent.name} works (${delivery.status}). Delivery ${delivery.id} continues.`;
   if (delivery.status === "completed") return delivery.answer ?? `${agent.name} finished with no answer.`;
