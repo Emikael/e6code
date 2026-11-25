@@ -7,14 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { WebhookRouteStore } from "../src/backend/webhook-route-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { RemoteServerStore } from "../src/main/remote-server-store";
-import { PLANTED_SERVER_NAME, plantSavedState, REMOTE_SERVERS_FILE } from "./e6-plant-state";
+import { createSecretStorage } from "../src/main/secret-storage-cipher";
+import { SECRET_STORAGE_KEY_FILE } from "../src/main/secret-storage-format";
+import { PLANTED_SERVER_NAME, plantSavedState, REMOTE_SERVERS_FILE, verifyPlantedState } from "./e6-plant-state";
 
 vi.mock("electron", () => ({
   app: { getPath: () => "/tmp/e6-plant-test", isPackaged: false },
   net: { fetch: () => Promise.reject(new Error("The network must not be used.")) },
-  safeStorage: { isEncryptionAvailable: () => false },
+  safeStorage: { isEncryptionAvailable: () => false, getSelectedStorageBackend: () => "basic_text" },
 }));
 
 const cipher = { encrypt: (value: string) => Buffer.from(value), decrypt: (value: Buffer) => value.toString() };
@@ -59,5 +62,64 @@ describe("the planted profile state", () => {
     await Effect.runPromise(shipped.load());
     expect(shipped.find(planted.serverId)).toBeNull();
     expect(shipped.activeServerId).toBe(LOCAL_SERVER_ID);
+  });
+
+  it("gives the workflow a real webhook route row, and the routine one too, each readable through the route store", async () => {
+    const planted = await plant();
+    const database = new OpenBotDatabase(directory);
+    try {
+      await runCauseEffect(database.initialize());
+      const routes = new WebhookRouteStore(database);
+      expect(routes.hasWorkflowRoute(planted.workflowId, "hook")).toBe(true);
+      expect(
+        routes
+          .list()
+          .map((route) => route.owner.kind)
+          .sort(),
+      ).toEqual(["agent", "workflow"]);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("seals the saved token and the route secrets so that the app's own cipher opens them", async () => {
+    const planted = await plant();
+    const cipher = createSecretStorage({
+      keyPath: join(directory, SECRET_STORAGE_KEY_FILE),
+      platform: "darwin",
+    }).cipher(() => "unavailable");
+    const saved = JSON.parse(readFileSync(join(directory, REMOTE_SERVERS_FILE), "utf8"));
+    const record = saved.servers.find((entry: { id: string }) => entry.id === planted.serverId);
+    expect(cipher.decrypt(Buffer.from(record.encryptedToken, "base64"))).toBe("planted-server-token");
+    const database = new OpenBotDatabase(directory);
+    try {
+      await runCauseEffect(database.initialize());
+      for (const route of new WebhookRouteStore(database).list()) {
+        expect(cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"))).toMatch(
+          /^planted-(routine|workflow)-secret$/u,
+        );
+      }
+    } finally {
+      database.close();
+    }
+  });
+
+  it("reads both fixtures back through the app's stores before it returns, and says what it read", async () => {
+    const planted = await plant();
+    expect(planted.verified.length).toBe(2);
+    expect(planted.verified.join(" ")).toMatch(/route rows.*2/u);
+    expect(planted.verified.join(" ")).toContain(PLANTED_SERVER_NAME);
+  });
+
+  it("fails the read-back when a fixture is missing or cannot be opened", async () => {
+    const planted = await plant();
+    const input = { userDataDir: directory, agentId: "agent-1", tripwireUrl: "http://127.0.0.1:9" };
+    await expect(verifyPlantedState(input, { ...planted, workflowId: "no-such-workflow" })).rejects.toThrow();
+    await expect(verifyPlantedState(input, { ...planted, routineId: "no-such-routine" })).rejects.toThrow();
+    await expect(verifyPlantedState(input, { ...planted, serverId: "no-such-server" })).rejects.toThrow(
+      /server record/u,
+    );
+    const stranger = Buffer.alloc(32, 7);
+    await expect(verifyPlantedState(input, planted, stranger)).rejects.toThrow();
   });
 });

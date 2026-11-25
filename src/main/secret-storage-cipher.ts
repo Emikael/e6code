@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -14,13 +14,9 @@ import { dirname } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { app, safeStorage } from "electron";
 import { isMissingFileError } from "../backend/file-errors";
+import { isKeyFileSealed, newKeyFileText, openWithKey, parseKeyFile, sealWithKey } from "./secret-storage-format";
 
-export const SECRET_STORAGE_KEY_FILE = "secret-storage.key";
-
-const KEY_FILE_FORMAT = Buffer.from("obk1", "ascii");
-const KEY_BYTES = 32;
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
+export { SECRET_STORAGE_KEY_FILE } from "./secret-storage-format";
 
 const logger = createOpenBotLogger("secret-storage");
 
@@ -53,9 +49,7 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
       if (isMissingFileError(error)) return null;
       throw error;
     }
-    const value = Buffer.from(text.trim(), "base64");
-    if (value.length !== KEY_BYTES) throw new Error("The secret storage key file is not valid.");
-    return value;
+    return parseKeyFile(text);
   }
 
   function createKey(reason: "unavailable" | "decrypt"): Buffer {
@@ -67,7 +61,7 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     try {
       const file = openSync(temporaryPath, "wx", 0o600);
       try {
-        writeSync(file, `${randomBytes(KEY_BYTES).toString("base64")}\n`);
+        writeSync(file, newKeyFileText());
         fsyncSync(file);
       } finally {
         closeSync(file);
@@ -131,20 +125,14 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
       if (!safeStorage.isEncryptionAvailable()) throw new Error(unavailableMessage());
       return safeStorage.encryptString(value);
     }
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv("aes-256-gcm", fileKey, iv);
-    const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-    return Buffer.concat([KEY_FILE_FORMAT, iv, cipher.getAuthTag(), encrypted]);
+    return sealWithKey(value, fileKey);
   };
 
   const decrypt = (value: Buffer): string => {
-    if (keyFileFallback && value.subarray(0, KEY_FILE_FORMAT.length).equals(KEY_FILE_FORMAT)) {
+    if (keyFileFallback && isKeyFileSealed(value)) {
       const fileKey = readKey();
       if (!fileKey) throw new Error("The secret storage key file is missing.");
-      const body = value.subarray(KEY_FILE_FORMAT.length);
-      const decipher = createDecipheriv("aes-256-gcm", fileKey, body.subarray(0, IV_BYTES));
-      decipher.setAuthTag(body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-      return Buffer.concat([decipher.update(body.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");
+      return openWithKey(value, fileKey);
     }
     try {
       return safeStorage.decryptString(value);
