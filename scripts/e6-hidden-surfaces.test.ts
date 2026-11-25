@@ -49,8 +49,9 @@ describe("the expected sets are real texts of the window", () => {
     const central = /CENTRAL_ONLY_SECTIONS[^=]*= new Set\(\[([^\]]*)\]/u.exec(source)?.[1] ?? "";
     expect(central.replaceAll(/["\s]/gu, "").split(",")).toEqual(["members", "roles", "audit", "desktop", "sites"]);
     const nav = [...source.matchAll(/\{ value: "([a-z-]+)", icon: [A-Za-z0-9]+/gu)].map((match) => match[1]);
+    // "updates" is only offered for a remote server (ServerSettingsOverlay: remoteUpdateServer), never the local one.
     const expectedIds = nav.filter(
-      (id) => !["members", "roles", "audit", "desktop", "sites", "experimental"].includes(id ?? ""),
+      (id) => !["members", "roles", "audit", "desktop", "sites", "experimental", "updates"].includes(id ?? ""),
     );
     expect(SERVER_SETTINGS_SECTIONS.map((section) => section.id).sort()).toEqual([...expectedIds].sort());
   });

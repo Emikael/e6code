@@ -18,7 +18,9 @@ export interface SurfaceSpec {
 /**
  * The sections of the Server Settings modal of the local server while central services are off and the hidden
  * features are hidden: the modal opened from the footer's server menu lists exactly these, in this order. Sites and
- * Experimental (the CRM switch) are gone; the sections of members, roles, audit and desktop are T7's.
+ * Experimental (the CRM switch) are gone; the sections of members, roles, audit and desktop are T7's. Updates is not
+ * listed either: `ServerSettingsOverlay` gives it only to a remote server (`remoteUpdateServer`), never to the local
+ * one this scenario opens; that is unrelated to HIDE-1.
  */
 export const SERVER_SETTINGS_SECTIONS: readonly SurfaceSpec[] = [
   { id: "general", titleKey: "server.settings.generalTitle" },
@@ -30,7 +32,6 @@ export const SERVER_SETTINGS_SECTIONS: readonly SurfaceSpec[] = [
   { id: "browser-profiles", titleKey: "browser.profiles.title" },
   { id: "routines", titleKey: "server.settings.routinesTitle" },
   { id: "storage", titleKey: "server.settings.storageTitle" },
-  { id: "updates", titleKey: "server.settings.updatesTitle" },
   { id: "import", titleKey: "server.settings.importTitle" },
   { id: "transfer", titleKey: "server.settings.transferTitle" },
 ];
