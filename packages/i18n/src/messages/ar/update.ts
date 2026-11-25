@@ -73,7 +73,6 @@ export const messages = {
   "update.whatsNew.empty.title": "لا ميزات جديدة في هذا الإصدار",
   "update.whatsNew.empty.body": "لا يحتوي هذا الإصدار على ملاحظات لعرضها هنا. يعرض سجل التغييرات الكامل كل التغييرات.",
   "update.whatsNew.changelog": "سجل التغييرات الكامل",
-  "update.whatsNew.changelogFailed": "تعذّر على OpenBot فتح سجل التغييرات.",
   "update.whatsNew.done": "حسنًا",
   "update.required.title": "التحديث مطلوب",
   "update.required.description": "لم يعد OpenBot {version} مدعومًا. حدّث إلى {minimum} أو أحدث للمتابعة.",

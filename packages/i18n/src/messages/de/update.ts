@@ -71,7 +71,6 @@ export const messages = {
   "update.whatsNew.empty.body":
     "Für diese Version gibt es hier keine Hinweise. Das vollständige Änderungsprotokoll zeigt alle Änderungen.",
   "update.whatsNew.changelog": "Alle Änderungen",
-  "update.whatsNew.changelogFailed": "OpenBot konnte das Änderungsprotokoll nicht öffnen.",
   "update.whatsNew.done": "Verstanden",
   "update.required.title": "Update erforderlich",
   "update.required.description":

@@ -204,7 +204,6 @@ export interface MarketplaceModel {
   mcpAccess?: MarketplaceMcpAccess | undefined;
   servers?: MarketplaceServerSlots | undefined;
   runPrompt?: ((prompt: MarketplacePluginPrompt) => void) | undefined;
-  copyLink: (slug: string) => void;
   copyListingLink: (link: MarketplaceListingLink) => void;
   openUrl: (url: string) => void;
   connector: (id: ConnectorId) => MarketplaceConnector | undefined;

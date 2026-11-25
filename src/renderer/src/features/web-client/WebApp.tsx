@@ -35,7 +35,6 @@ import {
 } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
-import { ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
@@ -607,12 +606,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         draft.resendAt = 0;
                       });
                     }}
-                    notice={
-                      <ConsentNotice
-                        onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
-                        onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
-                      />
-                    }
                   />
                 </Show>
               }

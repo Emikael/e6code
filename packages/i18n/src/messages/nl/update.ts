@@ -67,7 +67,6 @@ export const messages = {
   "update.whatsNew.empty.body":
     "Deze versie heeft geen opmerkingen om hier te tonen. De volledige changelog toont alle wijzigingen.",
   "update.whatsNew.changelog": "Volledige changelog",
-  "update.whatsNew.changelogFailed": "OpenBot kan de changelog niet openen.",
   "update.whatsNew.done": "Begrepen",
   "update.required.title": "Update vereist",
   "update.required.description":

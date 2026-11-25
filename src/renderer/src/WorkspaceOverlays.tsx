@@ -74,7 +74,6 @@ import { settingsPort } from "./features/settings/settings-port";
 import { useSidebar } from "./features/sidebar/sidebar-context";
 import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-live-access";
 import { useUpdates } from "./features/updates/updates-context";
-import { useWhatsNew } from "./features/updates/whats-new-context";
 import { usePlanLimitRows } from "./features/usage/plan-limit-rows";
 import { createLinkAccountStore } from "./features/vault/stores/link-account-store";
 import { createVaultStore } from "./features/vault/stores/vault-store";
@@ -382,7 +381,6 @@ function AddServer() {
         setAppSettingsOpen(false);
         void select(serverId);
       }}
-      onContactUs={() => void appPort().openExternal("hosted-server-contact")}
       onJoinWithInvite={() => {
         setAddServerOpen(false);
         setJoinServerOpen(true);
@@ -895,7 +893,6 @@ function ServerSettings() {
               ? appPort().servers
               : undefined
           }
-          onContactUs={() => void appPort().openExternal("hosted-server-contact")}
           onUpdateMember={updateServerMember}
           onRemoveMember={removeServerMember}
           onRevokeInvite={revokeServerInvite}
@@ -1003,7 +1000,6 @@ function AppSettings(props: AccountProps) {
   const platform = usePlatform();
   const auth = useAuth();
   const updates = useUpdates();
-  const whatsNew = useWhatsNew();
   const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems } = useSidebar();
@@ -1067,14 +1063,6 @@ function AppSettings(props: AccountProps) {
         agentDock={agentDockSettings()}
         updateStatus={updates.status()}
         onUpdateAction={updates.runAction}
-        onOpenWhatsNew={
-          whatsNew.state.version
-            ? () => {
-                setAppSettingsOpen(false);
-                whatsNew.reopen();
-              }
-            : undefined
-        }
         onCancelScheduledRestart={updates.cancelScheduledRestart}
         onRestartWhenIdle={updates.restartWhenIdle}
         onCancelIdleRestart={updates.cancelIdleRestart}
@@ -1101,7 +1089,6 @@ function AppSettings(props: AccountProps) {
         creditsApi={centralOff() ? undefined : appPort().credits}
         onCreditsChange={windowPage.adoptCredits}
         onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
-        onContactUs={() => void appPort().openExternal("hosted-server-contact")}
         hostedServersApi={centralOff() ? undefined : appPort().hostedServers}
         onAddHostedServer={() => {
           setAppSettingsOpen(false);

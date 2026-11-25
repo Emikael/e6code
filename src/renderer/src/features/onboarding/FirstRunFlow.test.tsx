@@ -70,4 +70,12 @@ describe("the first-run screens, as the release gate clicks them", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByText(/help make|share usage|analytics/iu)).toBeNull();
   });
+
+  it("links to no Terms of Service or Privacy Policy: E6 has no legal pages until T12", async () => {
+    mount("darwin");
+    expect(await screen.findByRole("heading", { name: t("onboarding.choice.title") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /terms|privacy/iu })).toBeNull();
+    expect(screen.queryByText(/terms of service|privacy policy/iu)).toBeNull();
+    expect(document.querySelector("a[href*='openbot']")).toBeNull();
+  });
 });

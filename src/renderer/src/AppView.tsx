@@ -23,7 +23,6 @@ import { useServerScope } from "./features/servers/server-scope";
 import { useServerSelection } from "./features/servers/server-selection";
 import { useServers } from "./features/servers/servers-context";
 import { useUpdates } from "./features/updates/updates-context";
-import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
 import { useI18n } from "./i18n-context";
@@ -225,7 +224,6 @@ export function AppAccessGate() {
           )}
         </Show>
       </Show>
-      <WhatsNewOverlay ready={!platform.chatWindow && !updateRequired() && !splashShown() && workspaceShown()} />
       <QuitShortcutHint />
       <Show when={splashShown()}>
         <AppLoadingScreen

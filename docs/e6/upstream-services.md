@@ -155,6 +155,16 @@ Before T6, a development run read `raw.githubusercontent.com/nightly-labs/openbo
 - Per-agent and per-host usage analytics (`getAnalytics`, `getHostAnalytics`) are local features of the app, not telemetry, and stay.
 - No other telemetry SDK is a dependency of the desktop app or its packages (no Sentry, PostHog or Datadog client). Those names in the catalog data are vendor links.
 
+## Website links and community (T8 stage 8b, ENG-352; decision D1)
+
+One link module, `packages/contracts/src/e6-links.ts`, names the only website E6's own screens link to: `E6_HOME_URL = https://e6code.com` (the `homepage` of `package.json`). Help and guides go there, and so do the setup help, the newer-database recovery guide and the download page. What was removed, because E6 has no account, documentation, changelog, legal pages or community of its own before T12:
+
+- The external destinations the window can ask for are now nine (`EXTERNAL_DESTINATIONS`, `src/main/external-destinations.ts`): the install and sign-in guides of third-party agents (opencode, Claude, Hermes), the Grok export, help, setup help, download and the macOS permission pane. Gone: feedback, report a problem, message, changelog, Discord, GitHub, X, Threads, Instagram, TikTok, Facebook, LinkedIn, Reddit, every "post about OpenBot" destination, and the hosted-server contact address (`hello@openbot.run`).
+- The Help menu has one entry, Guides. What's new, the full changelog, Discord, Report a problem and Send feedback are gone, and so is the What's new dialog (`WhatsNewOverlay` is no longer mounted; its notes stay bundled, unshown, until T12).
+- The first-run Terms of Service and Privacy Policy notice, the sidebar community card (Discord and X), the social-follow toast, the GitHub star toast, the marketplace app page's Copy link button, and the server-setup page's "open the app" button are removed, with their styles and translations.
+- The plugin catalog no longer carries a `shareUrl` per plugin (nothing read it).
+- Kept, with a reason, in `scripts/e6-no-openbot-links.test.ts`: the central-only tools' text, the account service address behind `CENTRAL_SERVICES_AVAILABLE`, the content security policy allowances, the Linux host release check (off since T6), the hosted-server purchase page (never loaded: its IPC is rejected), the bundled release notes, and the preview and Storybook fixtures. That test fails on any other `openbot.run`, `openbot.site` or OpenBot community URL in `src/` or `packages/ui/src`, and on an allowlist entry that no longer matches anything.
+
 ## Marketplace and plugin catalogs
 
 - **Agents and skills marketplace.** Listings, installs and submissions go through `api.openbot.run` (`src/main/agent-marketplace-service.ts`, see above). Decision: repoint to E6. Skills can also come from public GitHub repositories (`src/main/github-skill-source.ts:31`, `:32`): keep as third-party vendor.

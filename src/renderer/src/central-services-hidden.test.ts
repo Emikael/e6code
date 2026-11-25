@@ -21,7 +21,6 @@ describe("entries that are hidden while central services are off", () => {
     expect(sidebar).toMatch(
       /!centralOff\(\) &&\s+!platform\.landingPreview &&\s+!alertCards\.shown\(\) &&\s+!mobileAppDismissed\(\)/u,
     );
-    expect(sidebar).toMatch(/\(centralOff\(\) \|\| mobileAppDismissed\(\)\)/u);
     expect(sidebar).toMatch(/<Show when=\{!centralOff\(\)\}>\s+<ServerUpgradeOffer/u);
   });
 

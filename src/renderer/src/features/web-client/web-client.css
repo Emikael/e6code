@@ -67,11 +67,6 @@
   color: var(--openbot-text-muted);
 }
 
-.account-login-legal .first-run-consent-notice {
-  width: auto;
-  margin: 0;
-}
-
 .web-app-window[data-loading-waited-long] > .app-loading {
   z-index: var(--openbot-layer-dropdown);
 }

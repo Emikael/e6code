@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { E6_HELP_URL } from "@openbot/contracts/e6-links";
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
 import type { AppTranslate } from "@openbot/i18n";
@@ -23,8 +24,7 @@ import { listSiblingOpenBotInstances } from "./update-sibling-instances";
 
 const logger = createOpenBotLogger("update");
 const STALLED_INSTALL_DIALOG_MS = 10 * 60_000;
-const GUIDE_URL =
-  "https://github.com/nightly-labs/openbot/blob/main/docs/TROUBLESHOOTING.md#openbot-says-a-newer-version-saved-your-data";
+const GUIDE_URL = E6_HELP_URL;
 
 interface NewerDatabaseRecoveryOptions {
   window: BrowserWindow | null;

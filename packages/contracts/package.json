@@ -40,6 +40,7 @@
     "./conversation-order": "./src/conversation-order.ts",
     "./conversation-read": "./src/conversation-read.ts",
     "./custom-server-plans": "./src/custom-server-plans.ts",
+    "./e6-links": "./src/e6-links.ts",
     "./hosted-servers": "./src/hosted-servers.ts",
     "./hosted-sites": "./src/hosted-sites.ts",
     "./host-grant": "./src/host-grant.ts",

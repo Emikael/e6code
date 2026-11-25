@@ -397,34 +397,16 @@ export interface SentMessageStats {
   sentCount: number;
 }
 
-export type ExternalDestination =
-  | "opencode-install"
-  | "opencode-auth"
-  | "agent-setup"
-  | "claude-install"
-  | "hermes-install"
-  | "feedback"
-  | "report-problem"
-  | "message"
-  | "changelog"
-  | "guides"
-  | "discord"
-  | "github"
-  | "x"
-  | "threads"
-  | "instagram"
-  | "tiktok"
-  | "facebook"
-  | "linkedin"
-  | "reddit"
-  | "x-post"
-  | "threads-post"
-  | "linkedin-post"
-  | "reddit-post"
-  | "facebook-post"
-  | "instagram-post"
-  | "tiktok-post"
-  | "grok-bot-export"
-  | "hosted-server-contact"
-  | "download"
-  | "mac-screen-recording";
+/** What the window may ask the main process to open. None of them is a page of OpenBot: help is E6's home page. */
+export const EXTERNAL_DESTINATIONS = [
+  "agent-setup",
+  "claude-install",
+  "hermes-install",
+  "opencode-install",
+  "opencode-auth",
+  "guides",
+  "grok-bot-export",
+  "download",
+  "mac-screen-recording",
+] as const;
+export type ExternalDestination = (typeof EXTERNAL_DESTINATIONS)[number];

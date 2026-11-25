@@ -58,6 +58,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   decodeExternalLinkTarget,
+  EXTERNAL_DESTINATIONS,
   GITHUB_SKILL_ID_MAX_LENGTH,
   IDLE_RESTART_TARGETS,
   isAgentDefaults,
@@ -408,50 +409,10 @@ export function parseMacAutomationTargets(input: unknown): readonly MacAutomatio
   return [...new Set(input)];
 }
 
-const SOCIAL_DESTINATIONS = [
-  "threads",
-  "instagram",
-  "tiktok",
-  "facebook",
-  "linkedin",
-  "reddit",
-  "x-post",
-  "threads-post",
-  "linkedin-post",
-  "reddit-post",
-  "facebook-post",
-  "instagram-post",
-  "tiktok-post",
-] as const satisfies readonly ExternalDestination[];
-
-function isSocialDestination(input: unknown): input is (typeof SOCIAL_DESTINATIONS)[number] {
-  return SOCIAL_DESTINATIONS.some((destination) => destination === input);
-}
-
 export function parseExternalDestination(input: unknown): ExternalDestination {
-  if (
-    input !== "agent-setup" &&
-    input !== "claude-install" &&
-    input !== "hermes-install" &&
-    input !== "opencode-install" &&
-    input !== "opencode-auth" &&
-    input !== "feedback" &&
-    input !== "report-problem" &&
-    input !== "message" &&
-    input !== "changelog" &&
-    input !== "guides" &&
-    input !== "discord" &&
-    input !== "github" &&
-    input !== "x" &&
-    !isSocialDestination(input) &&
-    input !== "grok-bot-export" &&
-    input !== "hosted-server-contact" &&
-    input !== "download" &&
-    input !== "mac-screen-recording"
-  ) {
-    throw new Error("Unknown external destination.");
-  }
-  return input;
+  const destination = EXTERNAL_DESTINATIONS.find((name) => name === input);
+  if (destination === undefined) throw new Error("Unknown external destination.");
+  return destination;
 }
 
 export function parseEmailCodeVerification(input: unknown): VerifyEmailCodeInput {

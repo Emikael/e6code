@@ -22,7 +22,6 @@ import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useUpdates } from "../updates/updates-context";
-import { useWhatsNew } from "../updates/whats-new-context";
 import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
@@ -37,7 +36,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   const usage = useUsage();
   const updates = useUpdates();
   const layout = useLayout();
-  const whatsNew = useWhatsNew();
   const { activeServer } = useServers();
   const platform = usePlatform();
   const centralOff = useCentralServicesOff();
@@ -153,13 +151,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
           />
         </Show>
       }
-      help={
-        <RailHelpMenu
-          version={whatsNew.state.version}
-          onOpenWhatsNew={whatsNew.reopen}
-          onOpenLink={(destination) => void appPort().openExternal(destination)}
-        />
-      }
+      help={<RailHelpMenu onOpenLink={(destination) => void appPort().openExternal(destination)} />}
     />
   );
 }

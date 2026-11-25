@@ -33,7 +33,6 @@ import {
 import { createMarketplaceShareUrl, type MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import { mcpAccountFragment, mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { type McpConnectFlow, mcpFlowFields, savedKeyFlow } from "@openbot/contracts/mcp-connect-flows";
-import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { TOAST_DURATION, toast } from "@openbot/ui";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
@@ -1647,12 +1646,6 @@ export function createMarketplaceController(
       .catch((cause) => setError(t("marketplace.error.openLink"), cause));
   }
 
-  function copyLink(slug: string) {
-    void Promise.resolve()
-      .then(() => writeClipboardText(createPluginShareUrl(slug)))
-      .catch((cause) => setError(t("marketplace.error.copyLink"), cause));
-  }
-
   function copyListingLink(link: MarketplaceListingLink) {
     void Promise.resolve()
       .then(() => writeClipboardText(createMarketplaceShareUrl(link, calls().shareOrigin)))
@@ -1788,7 +1781,6 @@ export function createMarketplaceController(
       const agentId = pluginAgentId();
       return run && agentId ? (prompt: MarketplacePluginPrompt) => run(agentId, prompt) : undefined;
     },
-    copyLink,
     copyListingLink,
     openUrl: openPluginUrl,
     connector,

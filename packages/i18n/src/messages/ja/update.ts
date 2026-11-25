@@ -69,7 +69,6 @@ export const messages = {
   "update.whatsNew.empty.body":
     "このバージョンにはここに表示するノートがありません。完全な変更履歴ですべての変更を確認できます。",
   "update.whatsNew.changelog": "完全な変更履歴",
-  "update.whatsNew.changelogFailed": "OpenBot は変更履歴を開けませんでした。",
   "update.whatsNew.done": "OK",
   "update.required.title": "アップデートが必要です",
   "update.required.description":

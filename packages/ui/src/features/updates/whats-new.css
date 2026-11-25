@@ -253,21 +253,5 @@
 }
 
 .help-menu {
-  width: 320px;
-}
-
-.help-menu .help-menu-news {
-  gap: var(--openbot-space-3);
-}
-
-.help-menu-news-headline {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.help-menu-news .ui-menu-trailing {
-  flex: none;
+  min-width: 200px;
 }

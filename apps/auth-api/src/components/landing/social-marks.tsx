@@ -1,6 +1,5 @@
+import { XMark } from "@openbot/ui/features/settings/brand-marks";
 import { Dynamic } from "@solidjs/web";
-
-import { XMark } from "../settings/brand-marks";
 import type { SocialNetworkId } from "./social-networks";
 
 const THREADS_MARK_PATH =

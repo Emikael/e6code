@@ -22,7 +22,6 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-  Link2,
   LogIn,
   Pencil,
   Plug,
@@ -110,10 +109,6 @@ function PluginAppPage(props: { scope: MarketplaceScope; app: PluginApp }) {
       subtitle={props.app.tagline}
       actions={
         <>
-          <Button type="button" variant="outline" size="sm" onClick={() => model().copyLink(plugin().slug)}>
-            <Link2 aria-hidden="true" />
-            {t("plugin.copyLink")}
-          </Button>
           <Show when={!refused() || plugin().apps.length === 1}>
             <AppAction scope={props.scope} app={props.app} size="sm" variant="default" />
           </Show>

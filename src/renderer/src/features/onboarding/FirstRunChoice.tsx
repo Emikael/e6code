@@ -3,7 +3,6 @@ import { Button, ChevronRight, Spinner } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
 import { createUniqueId, For, Show } from "solid-js";
-import { ConsentNotice } from "./AnalyticsConsent";
 import type { OnboardingAvatarVariant } from "./onboarding-avatars";
 
 export interface FirstRunChoiceProps {
@@ -13,8 +12,6 @@ export interface FirstRunChoiceProps {
   reason: string;
   onStartFree: () => void;
   onUsePlan: () => void;
-  onOpenTerms: () => void;
-  onOpenPrivacy: () => void;
 }
 
 const PLAN_LOGOS: readonly ProviderLogoVariant[] = ["codex", "claude", "grok"];
@@ -74,7 +71,6 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
           <ChevronRight class="first-run-choice-row-chevron" aria-hidden="true" />
         </Button>
       </div>
-      <ConsentNotice onOpenTerms={() => props.onOpenTerms()} onOpenPrivacy={() => props.onOpenPrivacy()} />
       <Show when={props.reason}>
         {(reason) => (
           <p class="onboarding-next-reason first-run-choice-reason" id={reasonId}>

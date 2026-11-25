@@ -1,4 +1,5 @@
 import { AppLogo } from "@openbot/brand";
+import { E6_HOME_URL } from "@openbot/contracts/e6-links";
 import { AGENT_TEMPLATE_CARD, type AgentTemplatePreview } from "@openbot/contracts/ipc";
 import { avatarHeadColor, createStaticAvatarSvg } from "@openbot/ui/bloub-avatar";
 import { render } from "@solidjs/web";
@@ -151,7 +152,7 @@ async function drawColumn(
   context.fillText(label, x + 32, pillTop + 38);
   context.font = `500 24px ${FONT}`;
   context.fillStyle = colors.muted;
-  context.fillText("openbot.run", x + pillWidth + 24, pillTop + 38);
+  context.fillText(new URL(E6_HOME_URL).host, x + pillWidth + 24, pillTop + 38);
 }
 
 export async function drawLogo(
