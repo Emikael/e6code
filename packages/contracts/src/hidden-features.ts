@@ -18,7 +18,7 @@ export const HIDDEN_FEATURES: HiddenFeatures = {
   "chat-bridges": false,
   "hosted-sites": true,
   "image-generation": false,
-  "vault-cards": false,
+  "vault-cards": true,
 };
 
 export interface HiddenFeatureSurfaces {
@@ -74,7 +74,13 @@ export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFea
     managedSkills: ["openbot-site-hosting"],
   },
   "image-generation": NOTHING,
-  "vault-cards": NOTHING,
+  // The Vault tab, the login and contact tools and the vault capabilities stay: cards are filtered inside them.
+  "vault-cards": {
+    ...NOTHING,
+    browserTools: ["fill_card", "request_link_payment"],
+    // The Link account is a second source of cards (request_link_payment, the Link row of the Cards tab).
+    ipcGroups: ["linkAccount"],
+  },
 };
 
 export function isHidden(id: HiddenFeatureId, table: HiddenFeatures | undefined = HIDDEN_FEATURES): boolean {

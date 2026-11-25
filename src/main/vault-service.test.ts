@@ -3,6 +3,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -26,8 +27,21 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+/** These tests are about the secrets of every kind of item, cards included, so the cards are shown in them. */
+const CARDS_SHOWN: HiddenFeatures = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+};
+
 function service() {
-  return new VaultService({ store: new VaultStore(path, cipher), canPersist: () => true });
+  return new VaultService({
+    store: new VaultStore(path, cipher),
+    canPersist: () => true,
+    hiddenFeatures: CARDS_SHOWN,
+  });
 }
 
 const LOGIN = {

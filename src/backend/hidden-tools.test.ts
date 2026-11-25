@@ -21,6 +21,7 @@ const none: HiddenFeatures = {
 const only = (id: keyof HiddenFeatures): HiddenFeatures => ({ ...none, [id]: true });
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
 const CRM_TOOLS = ["crm_find", "crm_customer", "crm_payments", "crm_propose"];
+const CARD_BROWSER_TOOLS = ["fill_card", "request_link_payment"];
 
 describe("the HIDE-1 policy table", () => {
   it("has exactly the five features, each with a surfaces entry", () => {
@@ -29,12 +30,12 @@ describe("the HIDE-1 policy table", () => {
     expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
   });
 
-  it("hides hosted sites and the CRM in this build (the other three are switched on in their own stages)", () => {
+  it("hides hosted sites, the CRM and the Vault cards in this build (the other two are switched on in their own stages)", () => {
     expect(isHidden("hosted-sites")).toBe(true);
     expect(isHidden("crm")).toBe(true);
     expect(isHidden("chat-bridges")).toBe(false);
     expect(isHidden("image-generation")).toBe(false);
-    expect(isHidden("vault-cards")).toBe(false);
+    expect(isHidden("vault-cards")).toBe(true);
   });
 
   it("lists, for the CRM, the four crm tools, the Experimental section, the rail page, the IPC group and the capability, and nothing else", () => {
@@ -57,6 +58,15 @@ describe("the HIDE-1 policy table", () => {
     expect(surfaces.ipcGroups).toEqual(["hostedSites"]);
     expect(surfaces.capabilities).toEqual(["hosted-sites-v1"]);
     expect(surfaces.managedSkills).toEqual(["openbot-site-hosting"]);
+  });
+
+  it("lists, for the Vault cards, the two card browser tools and the Link IPC group, and nothing else (the Vault tab and its capabilities stay)", () => {
+    const surfaces = HIDDEN_FEATURE_SURFACES["vault-cards"];
+    expect(surfaces.browserTools).toEqual(CARD_BROWSER_TOOLS);
+    expect(surfaces.openbotTools).toEqual([]);
+    expect(surfaces.ipcGroups).toEqual(["linkAccount"]);
+    expect(surfaces.serverSettingsSections).toEqual([]);
+    expect(surfaces.capabilities).toEqual([]);
   });
 
   it("unions the surfaces of the features that are hidden, and nothing when none is", () => {
@@ -140,6 +150,25 @@ describe("the tool catalog while central services are available (so T7's rule is
     expect(crm).toContain("openbot.list_agents");
   });
 
+  it("lacks the two card browser tools when the Vault cards are hidden, and keeps the other vault tools", async () => {
+    const names = await catalogNames(only("vault-cards"));
+    for (const tool of CARD_BROWSER_TOOLS) expect(names).not.toContain(`openbot_browser.${tool}`);
+    for (const tool of [
+      "list_vault_items",
+      "save_vault_item",
+      "request_vault_item",
+      "delete_vault_item",
+      "list_logins",
+    ]) {
+      expect(names, tool).toContain(`openbot_browser.${tool}`);
+    }
+    const shown = await catalogNames(none);
+    for (const tool of CARD_BROWSER_TOOLS) expect(shown).toContain(`openbot_browser.${tool}`);
+    expect(shown.filter((name) => !names.includes(name))).toEqual(
+      CARD_BROWSER_TOOLS.map((tool) => `openbot_browser.${tool}`),
+    );
+  });
+
   it("has them again when the entry is flipped, and nothing else changes", async () => {
     const shown = await catalogNames(none);
     for (const [id, tools] of [
@@ -184,7 +213,7 @@ describe("the router while central services are available", () => {
     table: HiddenFeatures,
     namespace: string,
     tool: string,
-    browserTools: readonly string[] = [],
+    browserTools: readonly string[] | undefined = undefined,
     argumentsOf: object = {},
     outer?: string,
   ): Promise<{ text: string; used: string[] }> {
@@ -194,7 +223,10 @@ describe("the router while central services are available", () => {
       const real = await original<typeof import("@openbot/contracts/hidden-features")>();
       const surfaces = {
         ...real.HIDDEN_FEATURE_SURFACES,
-        "vault-cards": { ...real.HIDDEN_FEATURE_SURFACES["vault-cards"], browserTools },
+        "vault-cards": {
+          ...real.HIDDEN_FEATURE_SURFACES["vault-cards"],
+          browserTools: browserTools ?? real.HIDDEN_FEATURE_SURFACES["vault-cards"].browserTools,
+        },
       };
       return {
         ...real,
@@ -285,4 +317,36 @@ describe("the router while central services are available", () => {
     const result = await answer(none, "openbot_browser", "fill_card", ["fill_card"]);
     expect(result.text).not.toMatch(/not available in this build/iu);
   });
+
+  for (const tool of CARD_BROWSER_TOOLS) {
+    it(`refuses ${tool} by name, direct and through openbot.tool_call, before it uses any dependency, because the Vault cards are hidden`, async () => {
+      const direct = await answer(only("vault-cards"), "openbot_browser", tool);
+      expect(direct.text).toMatch(/not available in this build/iu);
+      expect(direct.used).toEqual([]);
+      const through = await answer(
+        only("vault-cards"),
+        "openbot",
+        "tool_call",
+        undefined,
+        {},
+        `openbot_browser.${tool}`,
+      );
+      expect(through.text).toMatch(/not available in this build/iu);
+      expect(through.used).toEqual([]);
+    });
+  }
+
+  for (const tool of ["save_vault_item", "request_vault_item"]) {
+    it(`refuses ${tool} with kind card before any approval or prompt, and lets kind login and contact through`, async () => {
+      const refused = await answer(only("vault-cards"), "openbot_browser", tool, undefined, { kind: "card" });
+      expect(refused.text).toMatch(/not available in this build/iu);
+      expect(refused.used).toEqual([]);
+      for (const kind of ["login", "contact"]) {
+        const allowed = await answer(only("vault-cards"), "openbot_browser", tool, undefined, { kind });
+        expect(allowed.text, `${tool} ${kind}`).not.toMatch(/not available in this build/iu);
+      }
+      const flipped = await answer(none, "openbot_browser", tool, undefined, { kind: "card" });
+      expect(flipped.text).not.toMatch(/not available in this build/iu);
+    });
+  }
 });

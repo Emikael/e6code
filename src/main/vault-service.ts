@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   cardBrand,
   VAULT_AGENT_SCOPE_LIMIT,
@@ -52,6 +53,11 @@ function vaultError(key: VaultErrorKey): PasswordVaultError {
 
 function refuse(key: VaultErrorKey): never {
   throw new Error(sourceText(key));
+}
+
+/** HIDE-1: a card is refused, whatever asked for it. */
+function refuseCard(): never {
+  throw new Error(sourceText("error.app.featureHidden"));
 }
 
 function registerSecrets(record: VaultRecord): void {
@@ -172,7 +178,7 @@ function itemName(record: VaultRecord, id: string): VaultAgentResult | null {
   return null;
 }
 
-function agentSaveInput(record: VaultRecord, change: VaultAgentChange): VaultSaveInput {
+function agentSaveInput(record: VaultRecord, change: VaultAgentChange, cardsHidden: boolean): VaultSaveInput {
   const find = <T extends { id: string }>(items: readonly T[], id: string): T =>
     items.find((item) => item.id === id) ?? refuse("error.vault.itemMissing");
   switch (change.kind) {
@@ -194,6 +200,7 @@ function agentSaveInput(record: VaultRecord, change: VaultAgentChange): VaultSav
       });
     }
     case "card": {
+      if (cardsHidden) return refuseCard();
       const existing = find(record.cards, change.id);
       return decodeVaultSaveInput({
         kind: "card",
@@ -301,17 +308,30 @@ export const VAULT_CSV_LIMIT = 4 * 1024 * 1024;
 export interface VaultServiceOptions {
   store: VaultStore;
   canPersist: () => boolean;
+  /** The HIDE-1 table of this run. While payment cards are hidden, no card is listed, read, written or filled. */
+  hiddenFeatures?: HiddenFeatures;
 }
 
 export class VaultService {
   readonly #store: VaultStore;
   readonly #canPersist: () => boolean;
+  readonly #hidden: HiddenFeatures;
   #status: VaultStatus = "ready";
   readonly #listeners = new Set<(state: VaultState) => void>();
 
   constructor(options: VaultServiceOptions) {
     this.#store = options.store;
     this.#canPersist = options.canPersist;
+    this.#hidden = options.hiddenFeatures ?? HIDDEN_FEATURES;
+  }
+
+  #cardsHidden(): boolean {
+    return isHidden("vault-cards", this.#hidden);
+  }
+
+  /** The record as callers may see it: while cards are hidden, it has none. The stored record is not changed. */
+  #visible(record: VaultRecord): VaultRecord {
+    return this.#cardsHidden() ? { ...record, cards: [] } : record;
   }
 
   readonly load = Effect.fn("VaultService.load")(function* (this: VaultService) {
@@ -327,7 +347,7 @@ export class VaultService {
   state(): VaultState {
     return {
       status: this.#status,
-      items: this.#status === "ready" ? summary(this.#store.read()) : [],
+      items: this.#status === "ready" ? summary(this.#visible(this.#store.read())) : [],
       agentScope: true,
     };
   }
@@ -344,7 +364,7 @@ export class VaultService {
 
   readonly delete = Effect.fn("VaultService.delete")(function* (this: VaultService, id: string) {
     yield* this.#change((record) =>
-      itemName(record, id) ? this.#without(record, id) : refuse("error.vault.itemMissing"),
+      itemName(this.#visible(record), id) ? this.#without(record, id) : refuse("error.vault.itemMissing"),
     );
     return this.state();
   });
@@ -360,6 +380,7 @@ export class VaultService {
       }
       case "number":
       case "securityCode": {
+        if (this.#cardsHidden()) break;
         const card = record.cards.find((item) => item.id === id);
         if (card) return field === "number" ? card.number : card.securityCode;
         break;
@@ -435,6 +456,12 @@ export class VaultService {
       this.#status = "unavailable";
       return this.state();
     }
+    if (this.#status === "ready" && this.#cardsHidden()) {
+      // Everything that can be seen is cleared; the hidden cards stay as they are.
+      yield* this.#store.update((record) => ({ logins: [], cards: record.cards, contacts: [], apiKeys: [] }));
+      this.#emit();
+      return this.state();
+    }
     yield* this.#store.clear();
     this.#status = "ready";
     this.#emit();
@@ -496,7 +523,7 @@ export class VaultService {
   ) {
     const outcome: { saved: (VaultAgentResult & { created: boolean }) | null } = { saved: null };
     yield* this.#change((record) => {
-      const input = agentSaveInput(this.#forAgent(record, agent.id), change);
+      const input = agentSaveInput(this.#forAgent(record, agent.id), change, this.#cardsHidden());
       const next = this.#put(record, input, agent.name);
       const named = itemName(next.record, next.id);
       outcome.saved = named && { ...named, created: input.id === null };
@@ -512,7 +539,7 @@ export class VaultService {
   ) {
     const outcome: { deleted: VaultAgentResult | null } = { deleted: null };
     yield* this.#change((record) => {
-      const named = itemName(this.#forAgent(record, agentId), id);
+      const named = itemName(this.#forAgent(this.#visible(record), agentId), id);
       outcome.deleted = named?.kind === "apiKey" ? null : named;
       return outcome.deleted ? this.#without(record, id) : record;
     });
@@ -526,6 +553,7 @@ export class VaultService {
     frames: readonly string[],
   ) {
     yield* this.#change((record) => {
+      if (this.#cardsHidden()) return refuseCard();
       const card = this.#find(record.cards, cardId);
       const sites = card.fillSites ?? [];
       const known = sites.find((entry) => entry.page === page)?.frames ?? [];
@@ -644,7 +672,7 @@ export class VaultService {
   ) {
     const outcome: { saved: VaultAgentResult | null } = { saved: null };
     yield* this.#change((record) => {
-      const input: VaultSaveInput = { ...decodeVaultSaveInput(item), agents: null };
+      const input: VaultSaveInput = { ...decodeVaultSaveInput(item, this.#hidden), agents: null };
       const next = this.#putNew(record, input, (login) => vaultItemAllows(login, agent.id), agent.name);
       outcome.saved = itemName(next.record, next.id);
       return next.record;
@@ -671,12 +699,14 @@ export class VaultService {
             .map((item) => ({ name: item.name, value: item.key }))
         : [],
     hasCards: (agentId) =>
-      this.#status === "ready" && this.#store.read().cards.some((item) => vaultItemAllows(item, agentId)),
+      this.#status === "ready" &&
+      !this.#cardsHidden() &&
+      this.#store.read().cards.some((item) => vaultItemAllows(item, agentId)),
     hasContacts: (agentId) =>
       this.#status === "ready" && this.#store.read().contacts.some((item) => vaultItemAllows(item, agentId)),
     listForAgent: (agentId) => {
       if (this.#status !== "ready") return { logins: [], cards: [], contacts: [] };
-      const record = this.#forAgent(this.#store.read(), agentId);
+      const record = this.#forAgent(this.#visible(this.#store.read()), agentId);
       return {
         logins: record.logins.map((login) => ({
           id: login.id,
@@ -701,7 +731,7 @@ export class VaultService {
     },
     cardSecret: (cardId, agentId): VaultCardSecret | null => {
       if (this.#status !== "ready") return null;
-      const card = this.#forAgent(this.#store.read(), agentId).cards.find((item) => item.id === cardId);
+      const card = this.#forAgent(this.#visible(this.#store.read()), agentId).cards.find((item) => item.id === cardId);
       return card
         ? {
             number: card.number,
@@ -713,7 +743,7 @@ export class VaultService {
         : null;
     },
     cardFillApproved: (cardId, page, frames) => {
-      if (this.#status !== "ready") return false;
+      if (this.#status !== "ready" || this.#cardsHidden()) return false;
       const site = this.#store
         .read()
         .cards.find((item) => item.id === cardId)
@@ -763,6 +793,7 @@ export class VaultService {
         return { record: { ...record, logins: replaceOrAdd(record.logins, login) }, id: login.id };
       }
       case "card": {
+        if (this.#cardsHidden()) return refuseCard();
         const card = this.#card(record, input, addedBy);
         return { record: { ...record, cards: replaceOrAdd(record.cards, card) }, id: card.id };
       }
@@ -787,9 +818,12 @@ export class VaultService {
   #without(record: VaultRecord, id: string): VaultRecord {
     return {
       logins: record.logins.filter((login) => login.id !== id),
-      cards: record.cards
-        .filter((card) => card.id !== id)
-        .map((card) => (card.billingContactId === id ? { ...card, billingContactId: null } : card)),
+      // A hidden card is not touched: it keeps its billing contact link even if that contact is deleted.
+      cards: this.#cardsHidden()
+        ? record.cards
+        : record.cards
+            .filter((card) => card.id !== id)
+            .map((card) => (card.billingContactId === id ? { ...card, billingContactId: null } : card)),
       contacts: record.contacts.filter((contact) => contact.id !== id),
       apiKeys: record.apiKeys.filter((apiKey) => apiKey.id !== id),
     };

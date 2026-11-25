@@ -305,6 +305,7 @@ import { prepareToolRuntimeForTest } from "./ipc/mcp-server-handlers";
 import { LanguageService } from "./language-service";
 import { LibraryFoldersService } from "./library-folders-service";
 import { LinkAccountService } from "./link-account-service";
+import { startLinkAccount } from "./link-account-startup";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import {
@@ -674,7 +675,7 @@ export interface ApplicationServices {
   signInRelayClient: SignInRelayClient;
   relayedMessagingInstalls: RelayedMessagingInstalls;
   githubConnector: GitHubConnectorService;
-  linkAccount: LinkAccountService;
+  linkAccount: LinkAccountService | null;
   onePasswordConnector: OnePasswordConnectorService;
   bitwardenConnector: BitwardenConnectorService;
   passwordManagers: PasswordManagersService;
@@ -1755,12 +1756,19 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.githubConnector, "the GitHub connection", () =>
     runCauseEffect(githubConnector.dispose()),
   );
-  const linkAccount = new LinkAccountService({
-    store: new LinkAccountStore(join(app.getPath("userData"), LINK_ACCOUNT_FILE), secretCipher),
-    openExternal: openLink,
+  // HIDE-1: with the Vault cards hidden the Link account is not created: its file is not read, no token is
+  // refreshed and nothing is sent to Link. The stored account stays as it is.
+  const linkAccount = await startLinkAccount({
+    hiddenFeatures,
+    create: () =>
+      new LinkAccountService({
+        store: new LinkAccountStore(join(app.getPath("userData"), LINK_ACCOUNT_FILE), secretCipher),
+        openExternal: openLink,
+      }),
   });
-  await Effect.runPromise(linkAccount.load());
-  teardown.push(TEARDOWN_ORDER.linkAccount, "the Link account", () => Effect.runPromise(linkAccount.dispose()));
+  if (linkAccount !== null) {
+    teardown.push(TEARDOWN_ORDER.linkAccount, "the Link account", () => Effect.runPromise(linkAccount.dispose()));
+  }
   const bitwardenCliTarget = runtimeTarget(process.platform, process.arch);
   const bitwardenConnector = new BitwardenConnectorService({
     host: {
@@ -1784,6 +1792,7 @@ export async function createApplicationServices({
   const vault = new VaultService({
     store: new VaultStore(join(app.getPath("userData"), VAULT_FILE), secretCipher),
     canPersist: secretCipher.canPersist,
+    hiddenFeatures,
   });
   await Effect.runPromise(vault.load());
 

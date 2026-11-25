@@ -99,6 +99,11 @@ export interface VaultPanelProps {
   onReset: () => Promise<void>;
   menuMount?: HTMLElement | undefined;
   link?: Omit<VaultLinkAccountProps, "menuMount"> | undefined;
+  /**
+   * Whether payment cards (and the Link account that supplies them) are part of this Vault. False hides the Cards
+   * tab, the Link row, the new Card choice and every card in the other tabs. Defaults to true.
+   */
+  cards?: boolean | undefined;
   agents?: readonly VaultAgentChoice[] | undefined;
 }
 
@@ -398,8 +403,15 @@ export function VaultPanel(props: VaultPanelProps) {
   const itemSummary = (item: VaultItemSummary) =>
     [itemDetail(item), item.addedBy ? t("vault.addedBy", { agent: item.addedBy }) : ""].filter(Boolean).join(" · ");
 
+  const cards = () => props.cards !== false;
+  /** The items as shown: while cards are hidden, none of them is a card, whatever the state holds. */
+  const items = createMemo(() =>
+    cards() ? props.state.items : props.state.items.filter((item) => item.kind !== "card"),
+  );
   const keyedLogins = createMemo(() =>
-    props.state.items.filter((item) => item.kind === "login" && item.hasTwoStep).map((item) => item.id),
+    items()
+      .filter((item) => item.kind === "login" && item.hasTwoStep)
+      .map((item) => item.id),
   );
   const twoStepCodes = createSavedTwoStepCodes(() => props.onCodes, keyedLogins);
   const editingCode = () => {
@@ -408,12 +420,13 @@ export function VaultPanel(props: VaultPanelProps) {
   };
   const copyCode = (code: string) => void run(() => props.onCopyText(code), "vault.copyFailed");
   const ready = () => props.state.status === "ready";
-  const filters = () => FILTERS.filter((item) => item.value !== "apiKey" || props.apiKeys);
-  const contacts = () => props.state.items.filter((item): item is VaultContactSummary => item.kind === "contact");
-  const count = (kind: Filter) => props.state.items.filter((item) => kind === "all" || item.kind === kind).length;
+  const filters = () =>
+    FILTERS.filter((item) => (item.value !== "apiKey" || props.apiKeys) && (item.value !== "card" || cards()));
+  const contacts = () => items().filter((item): item is VaultContactSummary => item.kind === "contact");
+  const count = (kind: Filter) => items().filter((item) => kind === "all" || item.kind === kind).length;
   const visible = (kind: Filter) =>
-    props.state.items.filter((item) => (kind === "all" || item.kind === kind) && itemMatches(item, query()));
-  const empty = () => props.state.items.length === 0;
+    items().filter((item) => (kind === "all" || item.kind === kind) && itemMatches(item, query()));
+  const empty = () => items().length === 0;
   const agentChoices = () => (props.state.agentScope && props.agents?.length ? props.agents : undefined);
   const saveAgents = (item: VaultItemSummary, agents: VaultAgentScope) =>
     run(() => props.onSave(saveInput(draftOf(item.kind, item), item.id, agents)));
@@ -574,7 +587,7 @@ export function VaultPanel(props: VaultPanelProps) {
               <For each={filters()}>
                 {(tab) => (
                   <SlidingTabs.Content value={tab.value}>
-                    <Show when={tab.value === "card" && props.link}>
+                    <Show when={tab.value === "card" && cards() && props.link}>
                       {(link) => (
                         <VaultLinkAccount
                           status={link().status}

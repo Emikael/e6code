@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   API_KEY_NAME_PATTERN,
   VAULT_AGENT_ID_LIMIT,
@@ -124,8 +125,10 @@ function scope(value: unknown): VaultSaveScope {
   return { agents };
 }
 
-export function decodeVaultSaveInput(value: unknown): VaultSaveInput {
+export function decodeVaultSaveInput(value: unknown, hidden: HiddenFeatures = HIDDEN_FEATURES): VaultSaveInput {
   if (!isObject(value)) throw new Error("Invalid Vault item.");
+  // HIDE-1: a card is refused where it is read, before anything else looks at it.
+  if (value.kind === "card" && isHidden("vault-cards", hidden)) throw new Error(sourceText("error.app.featureHidden"));
   return { ...decodeItem(value), ...scope(value.agents) };
 }
 

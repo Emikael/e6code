@@ -1,0 +1,175 @@
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import type { VaultItemSummary, VaultState } from "@openbot/contracts/ipc";
+import { VaultPanel } from "@openbot/ui/features/vault/VaultPanel";
+import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ServerVaultPanel } from "./ServerVaultPanel";
+import type { LinkAccountStore } from "./stores/link-account-store";
+import { createVaultStore } from "./stores/vault-store";
+
+const items: VaultItemSummary[] = [
+  {
+    id: "login-1",
+    kind: "login",
+    website: "github.com",
+    username: "ada",
+    notes: "",
+    hasPassword: true,
+    hasTwoStep: false,
+  },
+  {
+    id: "card-1",
+    kind: "card",
+    label: "Company card",
+    nameOnCard: "Ada Lovelace",
+    brand: "visa",
+    last4: "4242",
+    expMonth: 8,
+    expYear: 2040,
+    billingContactId: null,
+    fillSites: [],
+  },
+  {
+    id: "contact-1",
+    kind: "contact",
+    label: "Office",
+    fullName: "Ada Lovelace",
+    address: "",
+    address2: "",
+    city: "London",
+    region: "",
+    postalCode: "",
+    country: "GB",
+    phone: "",
+    email: "ada@example.com",
+  },
+];
+const state: VaultState = { status: "ready", items };
+const link = {
+  status: { state: "disconnected", email: null, error: null } as const,
+  onConnect: async () => undefined,
+  onCancel: async () => undefined,
+  onDisconnect: async () => undefined,
+};
+
+function panel(cards: boolean | undefined) {
+  render(() => (
+    <VaultPanel
+      state={state}
+      apiKeys={false}
+      onSave={vi.fn(async () => undefined)}
+      onDelete={vi.fn(async () => undefined)}
+      onReveal={vi.fn(async () => "")}
+      onCopy={vi.fn(async () => undefined)}
+      onCopyText={vi.fn(async () => undefined)}
+      onReset={vi.fn(async () => undefined)}
+      link={link}
+      cards={cards}
+    />
+  ));
+}
+
+const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent?.trim() ?? "");
+
+async function newItemChoices(): Promise<string[]> {
+  const trigger = screen.getByRole("button", { name: /new item/iu });
+  fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  await waitFor(() => expect(screen.getAllByRole("menuitem").length).toBeGreaterThan(0));
+  return screen.getAllByRole("menuitem").map((item) => item.textContent?.trim() ?? "");
+}
+
+describe("the Vault panel while payment cards are hidden", () => {
+  afterEach(cleanup);
+
+  it("shows the All, Logins and Contacts tabs with exact counts, and no Cards tab", () => {
+    panel(false);
+    expect(tabs()).toEqual(["All 2", "Logins 1", "Contact info 1"]);
+  });
+
+  it("shows no card in the All tab and no Link row", () => {
+    panel(false);
+    expect(screen.queryByText("Company card")).toBeNull();
+    expect(screen.queryByText(/4242/u)).toBeNull();
+    expect(screen.getAllByText("github.com").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/link/iu)).toBeNull();
+  });
+
+  it("offers Login and Contact, not Card, in the new item menu", async () => {
+    panel(false);
+    expect(await newItemChoices()).toEqual(["Login", "Contact info"]);
+  });
+
+  it("shows the Cards tab, the card and the new Card choice again when cards are shown", async () => {
+    panel(true);
+    expect(tabs()).toEqual(["All 3", "Logins 1", "Cards 1", "Contact info 1"]);
+    expect(screen.getAllByText("Company card").length).toBeGreaterThan(0);
+    expect(await newItemChoices()).toEqual(["Login", "Card", "Contact info"]);
+  });
+
+  it("shows cards when no value is given (the panel itself is not told what to hide)", () => {
+    panel(undefined);
+    expect(tabs()).toContain("Cards 1");
+  });
+});
+
+describe("the server Vault panel and the Link account", () => {
+  afterEach(cleanup);
+
+  const none = {
+    crm: false,
+    "chat-bridges": false,
+    "hosted-sites": false,
+    "image-generation": false,
+    "vault-cards": false,
+  } as const;
+
+  async function mount(hiddenFeatures: HiddenFeatures) {
+    const calls: string[] = [];
+    const vault = createVaultStore({
+      list: async () => state,
+      save: async () => state,
+      remove: async () => state,
+      reveal: async () => "",
+      copy: async () => undefined,
+      reset: async () => state,
+      codes: async () => ({ codes: [] }),
+      onChanged: () => () => undefined,
+    });
+    const linkStore: LinkAccountStore = {
+      state: { status: { state: "disconnected", email: null, error: null } },
+      refresh: async () => void calls.push("refresh"),
+      subscribe: () => {
+        calls.push("subscribe");
+        return () => undefined;
+      },
+      connect: async () => void calls.push("connect"),
+      cancel: async () => void calls.push("cancel"),
+      disconnect: async () => void calls.push("disconnect"),
+    };
+    render(() => (
+      <ServerVaultPanel
+        store={vault}
+        apiKeys={false}
+        twoStep={false}
+        link={linkStore}
+        hiddenFeatures={hiddenFeatures}
+        menuMount={undefined}
+      />
+    ));
+    await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
+    return { calls, tabs: screen.getAllByRole("tab").map((tab) => tab.textContent?.trim() ?? "") };
+  }
+
+  it("never reads or subscribes to the Link account while the cards are hidden, and shows no Cards tab", async () => {
+    const { calls, tabs: shown } = await mount({ ...none, "vault-cards": true });
+    expect(calls).toEqual([]);
+    expect(shown).toEqual(["All 2", "Logins 1", "Contact info 1"]);
+  });
+
+  it("reads and subscribes to the Link account again when the entry is flipped", async () => {
+    const { calls, tabs: shown } = await mount(none);
+    expect(calls.sort()).toEqual(["refresh", "subscribe"]);
+    expect(shown).toContain("Cards 1");
+  });
+});

@@ -51,4 +51,14 @@ describe("how the HIDE-1 table reaches the services of the desktop app (source g
     expect(runtime).toMatch(/capabilities = withoutHiddenCapabilities\(support\.capabilities\)/u);
     expect(connections).toMatch(/entry\.capabilities = withoutHiddenCapabilities\(support\.capabilities\)/u);
   });
+
+  it("starts the Link account only through startLinkAccount, hands the table to the Vault and the IPC group", () => {
+    const services = read("application-services.ts");
+    expect(services).toMatch(/const linkAccount = await startLinkAccount\(\{\s*hiddenFeatures,/u);
+    expect(services).not.toMatch(/linkAccount\.load\(\)/u);
+    expect(services).toMatch(/new VaultService\(\{[^}]*hiddenFeatures,/u);
+    expect(services).toMatch(/if \(linkAccount !== null\) \{\s*teardown\.push\(TEARDOWN_ORDER\.linkAccount/u);
+    expect(read("index.ts")).toMatch(/linkAccountIpcHandlers\(\{ linkAccount, hiddenFeatures: HIDDEN_FEATURES \}\)/u);
+    expect(read("index.ts")).toMatch(/vaultIpcHandlers\(\{\s*vault,\s*hiddenFeatures: HIDDEN_FEATURES,/u);
+  });
 });

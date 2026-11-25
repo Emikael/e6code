@@ -1,0 +1,218 @@
+// @vitest-environment node
+
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import type { VaultSaveInput } from "@openbot/contracts/ipc";
+import { redactText } from "@openbot/logging";
+import { Effect } from "effect";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { VaultService } from "./vault-service";
+import { VaultStore } from "./vault-store";
+
+const cipher = {
+  encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
+  decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
+};
+const none: HiddenFeatures = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+};
+const hidden: HiddenFeatures = { ...none, "vault-cards": true };
+
+const AGENT = { id: "agent-1", name: "Ada" };
+const LOGIN = {
+  kind: "login" as const,
+  id: null,
+  website: "https://example.com",
+  username: "ada",
+  notes: "",
+  password: "vault-login-secret-9",
+};
+const CONTACT = {
+  kind: "contact" as const,
+  id: null,
+  label: "Home",
+  fullName: "Ada Lovelace",
+  address: "1 Main St",
+  address2: "",
+  city: "London",
+  region: "",
+  postalCode: "N1",
+  country: "GB",
+  phone: "",
+  email: "ada@example.com",
+};
+const CARD: Extract<VaultSaveInput, { kind: "card" }> = {
+  kind: "card",
+  id: null,
+  label: "Work",
+  nameOnCard: "Ada Lovelace",
+  expMonth: 12,
+  expYear: 2034,
+  billingContactId: null,
+  number: "4000056655665556",
+  securityCode: "123",
+};
+
+let directory: string;
+let path: string;
+const hash = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), "openbot-vault-hidden-"));
+  path = join(directory, "openbot-vault-v1.json");
+});
+
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+async function open(hiddenFeatures: HiddenFeatures): Promise<VaultService> {
+  const vault = new VaultService({ store: new VaultStore(path, cipher), canPersist: () => true, hiddenFeatures });
+  await Effect.runPromise(vault.load());
+  return vault;
+}
+
+/** A vault file with a login, a contact and a card that is billed to the contact, written while cards were not hidden. */
+async function seeded(): Promise<{ cardId: string; contactId: string; loginId: string }> {
+  const vault = await open(none);
+  await Effect.runPromise(vault.save(LOGIN));
+  const afterContact = await Effect.runPromise(vault.save(CONTACT));
+  const contactId = afterContact.items.find((item) => item.kind === "contact")?.id ?? "";
+  const afterCard = await Effect.runPromise(vault.save({ ...CARD, billingContactId: contactId }));
+  return {
+    cardId: afterCard.items.find((item) => item.kind === "card")?.id ?? "",
+    contactId,
+    loginId: afterCard.items.find((item) => item.kind === "login")?.id ?? "",
+  };
+}
+
+const bytes = () => readFile(path);
+/** What the file holds, decrypted: the proof that a card is still there. */
+async function stored(): Promise<{ cards: unknown[]; logins: unknown[]; contacts: unknown[] }> {
+  const envelope = JSON.parse(await readFile(path, "utf8"));
+  return JSON.parse(cipher.decrypt(Buffer.from(envelope.record, "base64")));
+}
+
+describe("the Vault service while payment cards are hidden", () => {
+  it("shows the card everywhere before (the control): list, list_vault_items, cardSecret, hasCards and reveal", async () => {
+    const { cardId } = await seeded();
+    const vault = await open(none);
+    expect(vault.state().items.map((item) => item.kind)).toEqual(["login", "card", "contact"]);
+    expect(vault.items.listForAgent(AGENT.id).cards.map((card) => card.id)).toEqual([cardId]);
+    expect(vault.items.hasCards(AGENT.id)).toBe(true);
+    expect(vault.items.cardSecret(cardId, AGENT.id)?.number).toBe("4000056655665556");
+    expect(vault.reveal({ id: cardId, field: "number" })).toBe("4000056655665556");
+    expect(vault.reveal({ id: cardId, field: "securityCode" })).toBe("123");
+  });
+
+  it("shows no card anywhere, and logins and contacts as before", async () => {
+    const { cardId, loginId } = await seeded();
+    const vault = await open(hidden);
+    expect(vault.state().items.map((item) => item.kind)).toEqual(["login", "contact"]);
+    expect(JSON.stringify(vault.state())).not.toContain("4000056655665556");
+    expect(vault.items.listForAgent(AGENT.id).cards).toEqual([]);
+    expect(vault.items.listForAgent(AGENT.id).logins.map((login) => login.id)).toEqual([loginId]);
+    expect(vault.items.listForAgent(AGENT.id).contacts).toHaveLength(1);
+    expect(vault.items.hasCards(AGENT.id)).toBe(false);
+    expect(vault.items.hasContacts(AGENT.id)).toBe(true);
+    expect(vault.items.cardSecret(cardId, AGENT.id)).toBeNull();
+    expect(vault.items.cardFillApproved(cardId, "https://shop.example", ["main"])).toBe(false);
+    expect(vault.reveal({ id: loginId, field: "password" })).toBe("vault-login-secret-9");
+  });
+
+  it("refuses to reveal the card number or security code, as for an item that is not there", async () => {
+    const { cardId } = await seeded();
+    const vault = await open(hidden);
+    expect(() => vault.reveal({ id: cardId, field: "number" })).toThrow();
+    expect(() => vault.reveal({ id: cardId, field: "securityCode" })).toThrow();
+  });
+
+  it("refuses to save, edit, enter or approve a card, and to delete it by its id, for a person and for an agent", async () => {
+    const { cardId } = await seeded();
+    const vault = await open(hidden);
+    await expect(Effect.runPromise(vault.save(CARD))).rejects.toThrow();
+    await expect(Effect.runPromise(vault.save({ ...CARD, id: cardId, label: "Renamed" }))).rejects.toThrow();
+    await expect(Effect.runPromise(vault.delete(cardId))).rejects.toThrow();
+    await expect(
+      Effect.runPromise(vault.items.save({ kind: "card", id: cardId, label: "Renamed" }, AGENT)),
+    ).rejects.toThrow();
+    await expect(
+      Effect.runPromise(vault.items.addEntered({ ...CARD, label: "New", id: null }, AGENT)),
+    ).rejects.toThrow();
+    expect(await Effect.runPromise(vault.items.delete(cardId, AGENT.id))).toBeNull();
+    await expect(
+      Effect.runPromise(vault.items.approveCardFill(cardId, "https://shop.example", ["main"])),
+    ).rejects.toThrow();
+  });
+
+  it("leaves the stored vault bytes exactly as they were (hash before and after every read and every refused write)", async () => {
+    const { cardId } = await seeded();
+    const before = hash(await bytes());
+    const vault = await open(hidden);
+    vault.state();
+    vault.items.listForAgent(AGENT.id);
+    vault.items.cardSecret(cardId, AGENT.id);
+    expect(() => vault.reveal({ id: cardId, field: "number" })).toThrow();
+    await Effect.runPromise(vault.save(CARD)).catch(() => undefined);
+    await Effect.runPromise(vault.delete(cardId)).catch(() => undefined);
+    await Effect.runPromise(vault.items.approveCardFill(cardId, "https://shop.example", ["main"])).catch(
+      () => undefined,
+    );
+    expect(hash(await bytes())).toBe(before);
+  });
+
+  it("does not touch a card when a contact is deleted (the card keeps its billing contact link)", async () => {
+    const { contactId } = await seeded();
+    const cardsBefore = (await stored()).cards;
+    const vault = await open(hidden);
+    await Effect.runPromise(vault.delete(contactId));
+    expect((await stored()).cards).toEqual(cardsBefore);
+  });
+
+  it("keeps the cards when the Vault is reset, and everything else is gone", async () => {
+    await seeded();
+    const cardsBefore = (await stored()).cards;
+    const vault = await open(hidden);
+    await Effect.runPromise(vault.reset());
+    const after = await stored();
+    expect(after.cards).toEqual(cardsBefore);
+    expect(after.logins).toEqual([]);
+    expect(after.contacts).toEqual([]);
+  });
+
+  it("brings the card back unchanged when the entry is flipped", async () => {
+    const { cardId } = await seeded();
+    const before = await stored();
+    await open(hidden);
+    const vault = await open(none);
+    expect(vault.items.cardSecret(cardId, AGENT.id)?.number).toBe("4000056655665556");
+    expect((await stored()).cards).toEqual(before.cards);
+  });
+
+  it("still scrubs the card number from text (secret scrubbing is kept for logins and cards)", async () => {
+    await seeded();
+    await open(hidden);
+    const redacted = redactText("typed vault-login-secret-9 and 4000056655665556 and 4000 0566 5566 5556");
+    expect(redacted).not.toContain("vault-login-secret-9");
+    expect(redacted).not.toContain("4000056655665556");
+    expect(redacted).not.toContain("4000 0566 5566 5556");
+  });
+
+  it("saves, lists and deletes a login and a contact exactly as before", async () => {
+    const vault = await open(hidden);
+    await Effect.runPromise(vault.save(LOGIN));
+    const state = await Effect.runPromise(vault.save(CONTACT));
+    expect(state.items.map((item) => item.kind)).toEqual(["login", "contact"]);
+    const id = state.items[0]?.id ?? "";
+    expect(vault.reveal({ id, field: "password" })).toBe("vault-login-secret-9");
+    const after = await Effect.runPromise(vault.delete(id));
+    expect(after.items.map((item) => item.kind)).toEqual(["contact"]);
+  });
+});

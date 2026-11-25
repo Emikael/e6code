@@ -1,3 +1,4 @@
+import { isHidden } from "@openbot/contracts/hidden-features";
 import { INSTALL_SERVER_SCRIPT_URL } from "@openbot/contracts/hosted-servers";
 import { type CentralAuthUser, LOCAL_SERVER_ID, LOCAL_SERVER_LIMIT, type ServerSummary } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
@@ -485,7 +486,8 @@ function ServerSettings() {
       store: createVaultStore(local ? desktopVaultCalls() : hostVaultCalls(serverId, vaultImport())),
       apiKeys: vaultApiKeys(),
       twoStep: vaultTwoStep(),
-      link: local ? createLinkAccountStore() : undefined,
+      // HIDE-1: no Link account store (and so no Link IPC call) while payment cards are hidden.
+      link: local && !isHidden("vault-cards") ? createLinkAccountStore() : undefined,
       listAgents: () => appPort().agent.listAgents(serverId),
     };
   });

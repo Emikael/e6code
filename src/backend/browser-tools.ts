@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, isHidden } from "@openbot/contracts/hidden-features";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_TAKEOVER_REASONS,
@@ -16,8 +17,17 @@ import {
   BROWSER_FILL_FIELDS_MAX_TIMEOUT_MS,
 } from "./browser-fill-fields";
 import { repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
+import { visibleSchema, withoutHiddenTools } from "./hidden-tools";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
+
+/**
+ * HIDE-1: while payment cards are hidden, the tools say nothing about cards: no card kind, no card field and no
+ * sentence about them. The two card tools are taken out of the catalog by the policy table; this keeps the wording of
+ * the tools that stay free of them. Read once, when the module loads, like the catalog itself.
+ */
+const CARDS_HIDDEN = isHidden("vault-cards", HIDDEN_FEATURES);
+const withCards = (text: string, without = ""): string => (CARDS_HIDDEN ? without : text);
 
 const identifier = z.string().min(1).max(INPUT_LIMITS.identifier);
 const requiredString = (max: number) =>
@@ -229,7 +239,8 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "submit_secret",
     description:
-      "Request the secret card for the active authentication step found in a fresh page snapshot. Identify password, email/SMS code, or authenticator-app code from the page. Select any login-method option first. The user authorizes one fill-and-submit action to the shown origin. Never pass a secret as an argument. Use takeover if the method or (without loginId) code length is unclear, for nonnumeric/recovery codes, CAPTCHA, passkeys, or bank app approval. Fill saved cards with fill_card.",
+      "Request the secret card for the active authentication step found in a fresh page snapshot. Identify password, email/SMS code, or authenticator-app code from the page. Select any login-method option first. The user authorizes one fill-and-submit action to the shown origin. Never pass a secret as an argument. Use takeover if the method or (without loginId) code length is unclear, for nonnumeric/recovery codes, CAPTCHA, passkeys, or bank app approval." +
+      withCards(" Fill saved cards with fill_card."),
     shape: {
       tabId,
       method: z
@@ -289,17 +300,28 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "list_vault_items",
     description:
-      "List what the user saved in the OpenBot Vault, not a password manager. A login shows id, website, username and hasTwoStepKey; its secrets and notes are never returned, so sign in with list_logins and submit_secret. A card shows id, label, nameOnCard, brand, last4, expiry and hasSecurityCode; its number and security code are never returned, so fill card fields with fill_card. A contact shows every field: type them with fill_fields, type, or select_option. addedBy, when present, names the agent that added the item.",
+      "List what the user saved in the OpenBot Vault, not a password manager. A login shows id, website, username and hasTwoStepKey; its secrets and notes are never returned, so sign in with list_logins and submit_secret. " +
+      withCards(
+        "A card shows id, label, nameOnCard, brand, last4, expiry and hasSecurityCode; its number and security code are never returned, so fill card fields with fill_card. ",
+      ) +
+      "A contact shows every field: type them with fill_fields, type, or select_option. addedBy, when present, names the agent that added the item.",
     shape: {},
   }),
   browserTool({
     name: "save_vault_item",
     description:
-      "Add contact info or a login to the OpenBot Vault, or change a saved item. Without id, the item is new; a login needs website, username and password, and a saved login for that site and username gets it. With an id from list_vault_items (not list_logins), a login changes its username, password and twoStepKey, and a card only fields that are not secret. An omitted field keeps its value. Returns status, id, kind and name. Do not repeat a secret. A password or twoStepKey needs a request of a person in your OpenBot chat.",
+      "Add contact info or a login to the OpenBot Vault, or change a saved item. Without id, the item is new; a login needs website, username and password, and a saved login for that site and username gets it. With an id from list_vault_items (not list_logins), a login changes its username, password and twoStepKey" +
+      withCards(", and a card only fields that are not secret") +
+      ". An omitted field keeps its value. Returns status, id, kind and name. Do not repeat a secret. A password or twoStepKey needs a request of a person in your OpenBot chat.",
     shape: {
       kind: z.enum(["contact", "login", "card"]),
       id: identifier.optional().describe("The item to change. Omit it to add a contact or a login."),
-      label: vaultText.describe("Contact or card: a short name, such as Home or Work card."),
+      label: vaultText.describe(
+        withCards(
+          "Contact or card: a short name, such as Home or Work card.",
+          "Contact: a short name, such as Home or Work.",
+        ),
+      ),
       ...vaultContactShape,
       website: vaultText.describe("New login: the website URL."),
       username: vaultText.describe("Login: the username or email."),
@@ -323,13 +345,26 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "request_vault_item",
     description:
-      'Ask the user to add a login, card or contact info to the Vault, and wait. The chat shows a card that opens the Vault form with the fields that you give. The user types the password, card number and security code; you never see them. Use it when a task needs an item that list_vault_items does not have. Result JSON: {"status":"saved","id","kind","name"}, {"status":"skipped"}, or {"status":"expired"}. Only the owner or an admin can save. Not in a Slack, Discord or Telegram chat.',
+      "Ask the user to add a login" +
+      withCards(", card") +
+      " or contact info to the Vault, and wait. The chat shows a " +
+      withCards("card", "prompt") +
+      " that opens the Vault form with the fields that you give. The user types the password" +
+      withCards(", card number and security code") +
+      "; you never see " +
+      withCards("them", "it") +
+      '. Use it when a task needs an item that list_vault_items does not have. Result JSON: {"status":"saved","id","kind","name"}, {"status":"skipped"}, or {"status":"expired"}. Only the owner or an admin can save. Not in a Slack, Discord or Telegram chat.',
     shape: {
       kind: z.enum(UI_VAULT_REQUEST_KINDS),
       title: requiredString(UI_BLOCK_LIMITS.title).describe(
-        "What the item is for, in the user's language, such as Card for the flight to Lisbon.",
+        `What the item is for, in the user's language, such as ${withCards("Card for the flight to Lisbon", "Address for the parcel")}.`,
       ),
-      label: vaultText.describe("Contact or card: a short name, such as Home or Work card."),
+      label: vaultText.describe(
+        withCards(
+          "Contact or card: a short name, such as Home or Work card.",
+          "Contact: a short name, such as Home or Work.",
+        ),
+      ),
       ...vaultContactShape,
       website: vaultText.describe("Login: the website URL."),
       username: vaultText.describe("Login: the username or email."),
@@ -341,7 +376,11 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "delete_vault_item",
     description:
-      "Delete a login, card or contact from the OpenBot Vault by its id from list_vault_items (not from list_logins). A card that uses a deleted contact for billing keeps no billing address. This cannot be undone: ask first unless you added the item or the user asked for the delete.",
+      "Delete a login" +
+      withCards(", card") +
+      " or contact from the OpenBot Vault by its id from list_vault_items (not from list_logins). " +
+      withCards("A card that uses a deleted contact for billing keeps no billing address. ") +
+      "This cannot be undone: ask first unless you added the item or the user asked for the delete.",
     shape: { id: identifier },
   }),
   browserTool({
@@ -397,7 +436,9 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "request_takeover",
     description:
-      "Ask the user to take over a tab for unclear OAuth account selection, CAPTCHA, passkeys, a payment step that you cannot complete, or when secure password/code handoff or card fill is unavailable.",
+      "Ask the user to take over a tab for unclear OAuth account selection, CAPTCHA, passkeys, a payment step that you cannot complete, or when secure password/code handoff" +
+      withCards(" or card fill") +
+      " is unavailable.",
     shape: {
       tabId,
       reason: z
@@ -425,7 +466,9 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "fill_fields",
     description:
-      "Replace 1 to 16 already inspected ordinary main-frame text fields from one fresh snapshot, with at most 16 KiB combined UTF-8 text. Performs one queued operation and returns one final snapshot. Does not submit. Refuses known password, code, and payment fields: use fill_card for card fields. Partial results report confirmed and uncertain zero-based indices. Read the page before continuing; never automatically retry or undo a partial fill.",
+      "Replace 1 to 16 already inspected ordinary main-frame text fields from one fresh snapshot, with at most 16 KiB combined UTF-8 text. Performs one queued operation and returns one final snapshot. Does not submit. Refuses known password, code, and payment fields" +
+      withCards(": use fill_card for card fields") +
+      ". Partial results report confirmed and uncertain zero-based indices. Read the page before continuing; never automatically retry or undo a partial fill.",
     shape: {
       tabId,
       revision,
@@ -571,11 +614,11 @@ export const BROWSER_DYNAMIC_TOOLS = [
     type: "namespace" as const,
     name: OPENBOT_BROWSER_NAMESPACE,
     description: "Operate OpenBot's private, persistent native Electron/CDP browser.",
-    tools: BROWSER_TOOL_DEFINITIONS.map((definition) => ({
+    tools: withoutHiddenTools("openbot_browser", BROWSER_TOOL_DEFINITIONS).map((definition) => ({
       type: "function" as const,
       name: definition.name,
       description: definition.description,
-      inputSchema: advertisedJsonSchema(definition.schema),
+      inputSchema: advertisedJsonSchema(visibleSchema(definition.name, definition.shape)),
     })),
   },
 ];

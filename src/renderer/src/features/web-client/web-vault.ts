@@ -1,3 +1,5 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
+import { resetWithoutCards, vaultCardGuard } from "@openbot/contracts/hidden-vault";
 import {
   decodeHostVaultCodes,
   decodeHostVaultSecret,
@@ -23,13 +25,18 @@ export function webVaultCalls(
   onHostEvent: WebWorkspace["onHostEvent"],
   version: 1 | 2 | 3 | 4,
   importable = false,
+  hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES,
 ): VaultCalls {
   const routes =
     version === 4 ? VAULT_V4_ROUTES : version === 3 ? VAULT_V3_ROUTES : version === 2 ? VAULT_V2_ROUTES : VAULT_ROUTES;
-  const state = (value: unknown) => decodeHostVaultState(value, version === 4);
+  const guard = vaultCardGuard(hiddenFeatures);
+  const refused = () => Promise.reject(new Error(currentText().t("error.app.featureHidden")));
+  /** The state as this build shows it: without payment cards while they are hidden. */
+  const state = (value: unknown) => guard.filter(decodeHostVaultState(value, version === 4));
   const post = <T>(path: string, decode: (value: unknown) => T, body: Parameters<TeamApiRequest>[3] = {}) =>
     request()("POST", path, decode, body);
-  const reveal: VaultCalls["reveal"] = (secret) => post(routes.reveal, decodeHostVaultSecret, { ...secret });
+  const reveal: VaultCalls["reveal"] = (secret) =>
+    guard.refusesReveal(secret) ? refused() : post(routes.reveal, decodeHostVaultSecret, { ...secret });
   const importCsv = async () => {
     const send = request();
     const [file] = await chooseFiles({ multiple: false, accept: ".csv,text/csv" });
@@ -45,16 +52,25 @@ export function webVaultCalls(
   return remoteVaultCalls(
     {
       list: () => post(routes.list, state),
-      save: (input) => post(routes.save, state, saveBody(input)),
-      remove: (id) => post(routes.delete, state, { id }),
+      save: (input) => (guard.refusesSave(input) ? refused() : post(routes.save, state, saveBody(input))),
+      remove: (id) => (guard.refusesRemove(id) ? refused() : post(routes.delete, state, { id })),
       reveal,
       copy: (secret) =>
-        navigator.clipboard.write([
-          new ClipboardItem({
-            "text/plain": reveal(secret).then((value) => new Blob([value], { type: "text/plain" })),
-          }),
-        ]),
-      reset: () => post(routes.reset, state),
+        guard.refusesReveal(secret)
+          ? refused()
+          : navigator.clipboard.write([
+              new ClipboardItem({
+                "text/plain": reveal(secret).then((value) => new Blob([value], { type: "text/plain" })),
+              }),
+            ]),
+      // A peer's own reset would delete its cards too. While they are hidden each visible item is deleted by id.
+      reset: () =>
+        isHidden("vault-cards", hiddenFeatures)
+          ? resetWithoutCards(guard, {
+              list: () => post(routes.list, state),
+              remove: (id) => post(routes.delete, state, { id }),
+            })
+          : post(routes.reset, state),
       codes: async () =>
         version >= 3
           ? post(version === 4 ? VAULT_V4_ROUTES.codes : VAULT_V3_ROUTES.codes, decodeHostVaultCodes)

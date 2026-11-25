@@ -97,7 +97,7 @@ import { centralToolRefusal } from "../central-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
-import { hiddenToolRefusal } from "../hidden-tools";
+import { hiddenArgumentRefusal, hiddenToolRefusal } from "../hidden-tools";
 import type { MailboxStore } from "../mailbox-store";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
@@ -769,7 +769,11 @@ export class OpenBotToolRouter {
             // A tool that needs OpenBot's online services, or that a hidden feature takes away, is refused here,
             // before any approval, coordinator, argument decoding or other side effect, whether it was called
             // directly or through tool_call.
-            const refusal = toolRefusal(params.namespace ?? "", params.tool);
+            const refusal =
+              toolRefusal(params.namespace ?? "", params.tool) ??
+              (params.namespace === OPENBOT_BROWSER_NAMESPACE
+                ? hiddenArgumentRefusal("openbot_browser", params.tool, params.arguments)
+                : null);
             if (refusal !== null) {
               client.respond(request.id, openBotToolFailure(refusal));
               return;

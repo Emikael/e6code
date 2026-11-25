@@ -32,7 +32,7 @@ git grep -n -i -E 'stripe|billing|credits?|pricing|referral|hosted.?server|paywa
 | `credit-step-refusal` | 14 | 175 | The T9 removal itself: the code that refuses to write, shows as unavailable and never runs a workflow step on a credit model, and the tests that prove it and that guard the removals. |
 | `crm-stripe` | 20 | 91 | The CRM page's Stripe connector and customer fields: it reads the user's own Stripe account with the user's own read-only key. Not E6 billing. |
 | `marketplace-apps` | 3 | 75 | Marketplace entries for third-party apps (Stripe, RevenueCat, Higgsfield, Sunra and others) whose own description uses these words, and the MCP server list that offers Stripe's server. Not E6 features. |
-| `vault-billing-contact` | 19 | 54 | A vault card's billing-address contact: the user's own card autofill, not a purchase flow. |
+| `vault-billing-contact` | 26 | 67 | A vault card's billing-address contact: the user's own card autofill, not a purchase flow. |
 | `other-meaning` | 19 | 42 | The word means something else: a WebSocket or SQLite upgrade, a database upgrade note, a model's list price in a cost estimate, a feedback or channel icon name, a browser flow-control credit, a docs comment. |
 | `stored-history` | 43 | 186 | History that must stay readable: database migrations, released schemas and their tests, and the release notes of past versions in 15 languages. A past note is not an offer in this build. |
 | `fixtures` | 41 | 232 | Stories, preview and mock data: sample text and fake rows, no behaviour. |
