@@ -22,6 +22,13 @@ const only = (id: keyof HiddenFeatures): HiddenFeatures => ({ ...none, [id]: tru
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
 const CRM_TOOLS = ["crm_find", "crm_customer", "crm_payments", "crm_propose"];
 const CARD_BROWSER_TOOLS = ["fill_card", "request_link_payment"];
+const MESSAGING_TOOLS = [
+  "messaging_remember",
+  "messaging_forget_memory",
+  "messaging_history",
+  "messaging_list_places",
+  "messaging_post",
+];
 
 describe("the HIDE-1 policy table", () => {
   it("has exactly the five features, each with a surfaces entry", () => {
@@ -30,10 +37,10 @@ describe("the HIDE-1 policy table", () => {
     expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
   });
 
-  it("hides hosted sites, the CRM and the Vault cards in this build (the other two are switched on in their own stages)", () => {
+  it("hides hosted sites, the CRM, the Vault cards and the chat bridges in this build (image generation is switched on in its own stage)", () => {
     expect(isHidden("hosted-sites")).toBe(true);
     expect(isHidden("crm")).toBe(true);
-    expect(isHidden("chat-bridges")).toBe(false);
+    expect(isHidden("chat-bridges")).toBe(true);
     expect(isHidden("image-generation")).toBe(false);
     expect(isHidden("vault-cards")).toBe(true);
   });
@@ -69,6 +76,26 @@ describe("the HIDE-1 policy table", () => {
     expect(surfaces.capabilities).toEqual([]);
   });
 
+  it("lists, for the chat bridges, the five messaging tools, the four apps, the two install links, the IPC group, the four bridge capabilities and the bridge workflow choices, and nothing else", () => {
+    const surfaces = HIDDEN_FEATURE_SURFACES["chat-bridges"];
+    expect(surfaces.openbotTools).toEqual(MESSAGING_TOOLS);
+    expect(surfaces.browserTools).toEqual([]);
+    expect(surfaces.marketplaceAppIds).toEqual(["slack", "discord", "telegram", "whatsapp"]);
+    expect(surfaces.deepLinkKinds).toEqual(["slack-workspace", "discord-guild"]);
+    expect(surfaces.ipcGroups).toEqual(["messaging"]);
+    expect(surfaces.capabilities).toEqual([
+      "discord-access-v1",
+      "whatsapp-connector-v1",
+      "whatsapp-working-message-v1",
+      "whatsapp-status-reactions-v1",
+    ]);
+    expect(surfaces.workflowTriggers).toEqual(["discord", "telegram", "slack"]);
+    expect(surfaces.workflowOutputs).toEqual(["discord", "telegram", "slack", "channel"]);
+    expect(surfaces.serverSettingsSections).toEqual([]);
+    expect(surfaces.railPages).toEqual([]);
+    expect(surfaces.managedSkills).toEqual([]);
+  });
+
   it("unions the surfaces of the features that are hidden, and nothing when none is", () => {
     expect(hiddenValues("openbotTools", none)).toEqual([]);
     expect(hiddenValues("openbotTools", only("hosted-sites"))).toEqual(SITE_TOOLS);
@@ -77,16 +104,26 @@ describe("the HIDE-1 policy table", () => {
 });
 
 describe("the tools that a hidden feature takes away", () => {
-  const tools = [...SITE_TOOLS, ...CRM_TOOLS, "list_agents", "send_message"].map((name) => ({ name }));
+  const tools = [...SITE_TOOLS, ...CRM_TOOLS, ...MESSAGING_TOOLS, "list_agents", "send_message"].map((name) => ({
+    name,
+  }));
 
   it("are removed from a namespace list, in that namespace only", () => {
     expect(withoutHiddenTools("openbot", tools, only("hosted-sites")).map((tool) => tool.name)).toEqual([
       ...CRM_TOOLS,
+      ...MESSAGING_TOOLS,
       "list_agents",
       "send_message",
     ]);
     expect(withoutHiddenTools("openbot", tools, only("crm")).map((tool) => tool.name)).toEqual([
       ...SITE_TOOLS,
+      ...MESSAGING_TOOLS,
+      "list_agents",
+      "send_message",
+    ]);
+    expect(withoutHiddenTools("openbot", tools, only("chat-bridges")).map((tool) => tool.name)).toEqual([
+      ...SITE_TOOLS,
+      ...CRM_TOOLS,
       "list_agents",
       "send_message",
     ]);
@@ -140,6 +177,31 @@ describe("the tool catalog while central services are available (so T7's rule is
     return BUILTIN_TOOL_CATALOG.map((entry) => entry.name);
   }
 
+  it("does not know the four chat apps as Marketplace apps for suggest_marketplace_app while they are hidden, and keeps the others", async () => {
+    async function appIds(table: HiddenFeatures): Promise<readonly string[]> {
+      vi.resetModules();
+      vi.doMock("@openbot/contracts/hidden-features", async (original) => ({
+        ...(await original<typeof import("@openbot/contracts/hidden-features")>()),
+        HIDDEN_FEATURES: table,
+      }));
+      return (await import("./openbot-tools")).MARKETPLACE_APP_IDS;
+    }
+    const hidden = await appIds(only("chat-bridges"));
+    for (const id of ["slack", "discord", "telegram", "whatsapp"]) expect(hidden, id).not.toContain(id);
+    for (const id of ["github", "onepassword", "bitwarden", "protonpass", "notion"]) expect(hidden, id).toContain(id);
+    const shown = await appIds(none);
+    expect(shown.filter((id) => !hidden.includes(id))).toEqual(["slack", "discord", "telegram", "whatsapp"]);
+  });
+
+  it("lacks the messaging tools when the chat bridges are hidden, and keeps every other tool", async () => {
+    const hidden = await catalogNames(only("chat-bridges"));
+    for (const tool of MESSAGING_TOOLS) expect(hidden).not.toContain(`openbot.${tool}`);
+    for (const tool of [...SITE_TOOLS, ...CRM_TOOLS, "channel_history", "list_agents", "send_message"])
+      expect(hidden, tool).toContain(`openbot.${tool}`);
+    const shown = await catalogNames(none);
+    expect(shown.filter((name) => !hidden.includes(name))).toEqual(MESSAGING_TOOLS.map((tool) => `openbot.${tool}`));
+  });
+
   it("lacks the site tools when hosted sites are hidden, and the crm tools when the CRM is", async () => {
     const sites = await catalogNames(only("hosted-sites"));
     for (const tool of SITE_TOOLS) expect(sites).not.toContain(`openbot.${tool}`);
@@ -174,6 +236,7 @@ describe("the tool catalog while central services are available (so T7's rule is
     for (const [id, tools] of [
       ["hosted-sites", SITE_TOOLS],
       ["crm", CRM_TOOLS],
+      ["chat-bridges", MESSAGING_TOOLS],
     ] as const) {
       const hidden = await catalogNames(only(id));
       for (const tool of tools) expect(shown, `${id} ${tool}`).toContain(`openbot.${tool}`);
@@ -270,6 +333,7 @@ describe("the router while central services are available", () => {
   for (const [id, tools] of [
     ["hosted-sites", SITE_TOOLS],
     ["crm", CRM_TOOLS],
+    ["chat-bridges", MESSAGING_TOOLS],
   ] as const) {
     for (const tool of tools) {
       it(`refuses ${tool} by name, before it uses any dependency, because ${id} is hidden`, async () => {

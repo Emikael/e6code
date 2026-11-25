@@ -43,6 +43,7 @@ import { openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import { ToolOperationFailed, toolStep } from "../agent/tool-operation";
 import { githubTriggerRepositories } from "./github-matching";
 import { WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
+import { chatBridgeWriteRefusal } from "./workflow-bridge-policy";
 import { creditStepWriteRefusal } from "./workflow-credit-policy";
 import { runtimeFields } from "./workflow-graph";
 import { WorkflowStoreError } from "./workflow-store";
@@ -776,6 +777,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         graphProblem(applied.graph) ??
         answers.refusal ??
         webhookWriteRefusal(detail.graph, applied.graph, centralAvailable) ??
+        chatBridgeWriteRefusal(detail.graph, applied.graph) ??
         creditStepWriteRefusal(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
@@ -830,6 +832,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           graphProblem(applied.graph) ??
           answers.refusal ??
           webhookWriteRefusal(null, applied.graph, centralAvailable) ??
+          chatBridgeWriteRefusal(null, applied.graph) ??
           creditStepWriteRefusal(null, applied.graph);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);

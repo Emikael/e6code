@@ -61,4 +61,18 @@ describe("how the HIDE-1 table reaches the services of the desktop app (source g
     expect(read("index.ts")).toMatch(/linkAccountIpcHandlers\(\{ linkAccount, hiddenFeatures: HIDDEN_FEATURES \}\)/u);
     expect(read("index.ts")).toMatch(/vaultIpcHandlers\(\{\s*vault,\s*hiddenFeatures: HIDDEN_FEATURES,/u);
   });
+
+  it("starts the chat bridges apart from the Signal ingress, only through startChatBridges, and passes the table on", () => {
+    const services = read("application-services.ts");
+    expect(services).toMatch(/const signalIngress = createSignalIngress\(\{/u);
+    expect(services).toMatch(/const messaging = await startChatBridges\(\{\s*hiddenFeatures,/u);
+    expect(services).not.toMatch(/createMessagingServices\(\{[^}]*\}\);\s*\n\s*githubConnector/u);
+    expect(services).toMatch(/chatBridgesHidden: isHidden\("chat-bridges", hiddenFeatures\),/u);
+    expect(services).toMatch(/createRoutineResults\(\{\s*hidden: isHidden\("chat-bridges", hiddenFeatures\),/u);
+    expect(services).toMatch(/connectors: \{ github: githubConnector, messaging: messaging \?\? undefined \},/u);
+    const index = read("index.ts");
+    expect(index).toMatch(/messagingIpcHandlers\(\{\s*messaging,\s*hiddenFeatures: HIDDEN_FEATURES,/u);
+    expect(index).toMatch(/deepLinkRoute\(link, CENTRAL_SERVICES_AVAILABLE, HIDDEN_FEATURES\)/u);
+    expect(index).not.toMatch(/built\.messaging\.resume/u);
+  });
 });

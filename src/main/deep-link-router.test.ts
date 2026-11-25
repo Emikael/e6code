@@ -1,8 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { createOpenBotInviteUrl } from "@openbot/contracts/invite-links";
 import { describe, expect, it } from "vitest";
 import { type DeepLink, deepLinkRoute, parseDeepLink } from "./deep-link-router";
+
+const none: HiddenFeatures = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+};
+const hidden: HiddenFeatures = { ...none, "chat-bridges": true };
 
 const INVITE = createOpenBotInviteUrl({
   apiUrl: "https://api.openbot.run",
@@ -24,7 +34,31 @@ describe("deepLinkRoute while central services are available", () => {
     expect(deepLinkRoute({ kind: "agent-template", id: "a1" }, true)).toBe("renderer");
     expect(deepLinkRoute({ kind: "marketplace", link: { kind: "skill", id: "s1" } }, true)).toBe("renderer");
     expect(deepLinkRoute({ kind: "mcp-auth", state: "s", code: "c" }, true)).toBe("mcp-auth");
-    expect(deepLinkRoute({ kind: "slack-workspace", nonce: "n", grant: "g" }, true)).toBe("messaging");
+    expect(deepLinkRoute({ kind: "slack-workspace", nonce: "n", grant: "g" }, true, none)).toBe("messaging");
+    expect(deepLinkRoute({ kind: "discord-guild", nonce: "n", grant: "g" }, true, none)).toBe("messaging");
+  });
+});
+
+describe("deepLinkRoute while the chat bridges are hidden", () => {
+  it("ignores the two install links, with central services on or off, and nothing is handed to the renderer", () => {
+    for (const central of [true, false]) {
+      expect(deepLinkRoute({ kind: "slack-workspace", nonce: "n", grant: "g" }, central, hidden)).toBe("ignored");
+      expect(deepLinkRoute({ kind: "discord-guild", nonce: "n", grant: "g" }, central, hidden)).toBe("ignored");
+    }
+  });
+
+  it("ignores a plugin link for each of the four apps, and keeps the others", () => {
+    for (const slug of ["slack", "discord", "telegram", "whatsapp"])
+      expect(deepLinkRoute({ kind: "plugin", slug }, true, hidden), slug).toBe("ignored");
+    expect(deepLinkRoute({ kind: "plugin", slug: "notion" }, true, hidden)).toBe("renderer");
+    expect(deepLinkRoute({ kind: "plugin", slug: "github" }, true, hidden)).toBe("renderer");
+    expect(deepLinkRoute({ kind: "mcp-auth", state: "s", code: "c" }, true, hidden)).toBe("mcp-auth");
+    expect(deepLinkRoute({ kind: "invite", url: INVITE }, true, hidden)).toBe("renderer");
+  });
+
+  it("hands the plugin links back when the entry is flipped", () => {
+    for (const slug of ["slack", "discord", "telegram", "whatsapp"])
+      expect(deepLinkRoute({ kind: "plugin", slug }, true, none), slug).toBe("renderer");
   });
 });
 

@@ -18,11 +18,11 @@ export async function routeWhatsAppWorkingMessage(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   if (method !== "POST" || !ROUTES.has(url.pathname)) return "unmatched";
-  if (!connectors || !capabilities.has(WHATSAPP_WORKING_MESSAGE_CAPABILITY))
+  const messaging = connectors?.messaging;
+  if (!messaging || !capabilities.has(WHATSAPP_WORKING_MESSAGE_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  const { messaging } = connectors;
   if (url.pathname === WHATSAPP_WORKING_MESSAGE_ROUTES.list)
     return json(200, {
       numbers: messaging.whatsappOverview().accounts.map((account) => ({

@@ -15,7 +15,7 @@ export type HiddenFeatures = Readonly<Record<HiddenFeatureId, boolean>>;
  */
 export const HIDDEN_FEATURES: HiddenFeatures = {
   crm: true,
-  "chat-bridges": false,
+  "chat-bridges": true,
   "hosted-sites": true,
   "image-generation": false,
   "vault-cards": true,
@@ -40,6 +40,10 @@ export interface HiddenFeatureSurfaces {
   readonly deepLinkKinds: readonly string[];
   /** Managed skills (app-owned copies in agent workspaces) that are not kept in workspaces. */
   readonly managedSkills: readonly string[];
+  /** Workflow trigger types that the editor does not offer (stored workflows keep them). */
+  readonly workflowTriggers: readonly string[];
+  /** Workflow output targets that the editor does not offer (stored workflows keep them). */
+  readonly workflowOutputs: readonly string[];
 }
 
 const NOTHING: HiddenFeatureSurfaces = {
@@ -52,6 +56,8 @@ const NOTHING: HiddenFeatureSurfaces = {
   ipcGroups: [],
   deepLinkKinds: [],
   managedSkills: [],
+  workflowTriggers: [],
+  workflowOutputs: [],
 };
 
 export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFeatureSurfaces>> = {
@@ -64,7 +70,30 @@ export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFea
     capabilities: ["crm-v1"],
     ipcGroups: ["crm"],
   },
-  "chat-bridges": NOTHING,
+  // The GitHub connector, the webhook relay and the shared Signal ingress are not part of this entry; the routine
+  // result destinations are bridge places but the feature (and its capability) stays, with no places to offer.
+  "chat-bridges": {
+    ...NOTHING,
+    openbotTools: [
+      "messaging_remember",
+      "messaging_forget_memory",
+      "messaging_history",
+      "messaging_list_places",
+      "messaging_post",
+    ],
+    marketplaceAppIds: ["slack", "discord", "telegram", "whatsapp"],
+    capabilities: [
+      "discord-access-v1",
+      "whatsapp-connector-v1",
+      "whatsapp-working-message-v1",
+      "whatsapp-status-reactions-v1",
+    ],
+    ipcGroups: ["messaging"],
+    deepLinkKinds: ["slack-workspace", "discord-guild"],
+    workflowTriggers: ["discord", "telegram", "slack"],
+    // `channel` is the output to a place of a connected chat app; `chat-channel` (an OpenBot channel) stays.
+    workflowOutputs: ["discord", "telegram", "slack", "channel"],
+  },
   "hosted-sites": {
     ...NOTHING,
     openbotTools: ["list_sites", "publish_site", "replace_site", "delete_site"],

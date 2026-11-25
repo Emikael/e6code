@@ -7,6 +7,8 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, stringField } from "./request-helpers";
 
+const MESSAGING_ROUTE_PREFIX = "/v1/admin/connectors/messaging/";
+
 const ROUTES: ReadonlySet<string> = new Set(Object.values(CONNECTORS_ROUTES));
 
 const page = (opened: MessagingConnectPage | null) => ({ url: opened?.url ?? null, nonce: opened?.nonce ?? null });
@@ -20,8 +22,15 @@ export async function routeConnectors(
   if (!connectors || !capabilities.has(CONNECTORS_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
   requireAdmin(member);
-  const body = await readJson(request);
   const { github, messaging } = connectors;
+  // HIDE-1: with the chat bridges hidden no messaging connector is passed, so only the GitHub routes answer.
+  if (!messaging && url.pathname.startsWith(MESSAGING_ROUTE_PREFIX))
+    throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
+  const body = await readJson(request);
+  const bridge = () => {
+    if (!messaging) throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
+    return messaging;
+  };
   const status = (current: ReturnType<typeof github.status>) => ({ ...current, ...github.pages() });
   const platform = CONNECTOR_MESSAGING_PLATFORMS.find((id) => id === body.platform) ?? "telegram";
   const workspaceId = () => stringField(body, "workspaceId", false, 128);
@@ -40,18 +49,18 @@ export async function routeConnectors(
       return json(
         200,
         platform === "slack"
-          ? messaging.slackOverview()
+          ? bridge().slackOverview()
           : platform === "discord"
-            ? messaging.discordOverview()
-            : messaging.telegramOverview(),
+            ? bridge().discordOverview()
+            : bridge().telegramOverview(),
       );
     case CONNECTORS_ROUTES.messagingConnect: {
       const opened =
         platform === "slack"
-          ? messaging.connectSlackWorkspace(false)
+          ? bridge().connectSlackWorkspace(false)
           : platform === "discord"
-            ? messaging.connectDiscordGuild(false)
-            : messaging.connectTelegramChat(body.place === "direct" ? "direct" : "group", false);
+            ? bridge().connectDiscordGuild(false)
+            : bridge().connectTelegramChat(body.place === "direct" ? "direct" : "group", false);
       return json(200, page(await runCauseEffect(opened)));
     }
     case CONNECTORS_ROUTES.messagingComplete: {
@@ -59,30 +68,30 @@ export async function routeConnectors(
       const grant = stringField(body, "grant", false, 16_384);
       const accepted = await runCauseEffect(
         platform === "slack"
-          ? messaging.completeSlackWorkspace(nonce, grant)
-          : messaging.completeDiscordGuild(nonce, grant),
+          ? bridge().completeSlackWorkspace(nonce, grant)
+          : bridge().completeDiscordGuild(nonce, grant),
       );
       return json(200, { accepted });
     }
     case CONNECTORS_ROUTES.messagingDisconnect:
       await runCauseEffect(
         platform === "slack"
-          ? messaging.disconnectSlackWorkspace(workspaceId())
+          ? bridge().disconnectSlackWorkspace(workspaceId())
           : platform === "discord"
-            ? messaging.disconnectDiscordGuild(workspaceId())
-            : messaging.disconnectTelegramChat(workspaceId()),
+            ? bridge().disconnectDiscordGuild(workspaceId())
+            : bridge().disconnectTelegramChat(workspaceId()),
       );
       return json(200, {});
     case CONNECTORS_ROUTES.messagingReconnect:
-      return json(200, page(await runCauseEffect(messaging.reconnect(platform, workspaceId(), false))));
+      return json(200, page(await runCauseEffect(bridge().reconnect(platform, workspaceId(), false))));
     case CONNECTORS_ROUTES.messagingEnabled:
-      await runCauseEffect(messaging.setEnabled(platform, workspaceId(), body.enabled === true));
+      await runCauseEffect(bridge().setEnabled(platform, workspaceId(), body.enabled === true));
       return json(200, {});
     default: {
       const added =
         platform === "telegram" || body.workspaceId === null
-          ? messaging.addTelegramOrchestrator({})
-          : messaging.addOrchestrator(platform, { workspaceId: workspaceId() });
+          ? bridge().addTelegramOrchestrator({})
+          : bridge().addOrchestrator(platform, { workspaceId: workspaceId() });
       return json(200, await runCauseEffect(added));
     }
   }

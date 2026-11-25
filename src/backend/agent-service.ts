@@ -427,6 +427,8 @@ export interface AgentServiceOptions {
   bundledExecutables?: BundledProviderExecutables;
   prepareAgentWorkspace?: (agent: AgentSummary) => Effect.Effect<void, AgentLifecycleFailed>;
   hostedSites?: AgentHostedSites | null;
+  /** HIDE-1: the chat bridges are hidden, so their stored rows are not read, listed or written. */
+  chatBridgesHidden?: boolean;
   visualPreview?: ChatVisualPreviewHost | null;
   setCommitCoAuthor?: SetCommitCoAuthor | undefined;
   clearPictureBackground?: ((bytes: Uint8Array) => Uint8Array | null) | undefined;
@@ -626,6 +628,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       bundledExecutables = DEFAULT_BUNDLED_EXECUTABLES,
       prepareAgentWorkspace = () => Effect.void,
       hostedSites = null,
+      chatBridgesHidden = false,
       sidebarLayout = null,
       libraryFolders = null,
       credentials = NO_PROVIDER_CREDENTIALS,
@@ -1656,28 +1659,34 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       channelRoutinesChanged: (channelId) => this.#emit({ type: "channel-routines-changed", channelId }),
       routinesHeld: () => this.#routineTimer.held,
     });
-    this.messaging = new MessagingThreads(store.database, mailbox, {
-      schedule: (agentId) => this.#drain.scheduleDrain(agentId),
-      queueChanged: (agentId) => this.#mailboxSync.emitQueue(agentId),
-      busy: (agentId, linkId) =>
-        this.#mailbox.inMessagingLane(agentId, linkId)
-          ? this.#mailbox.laneActive(agentId, MESSAGING_LANE) ||
-            this.#mailbox.laneQueuedIds(agentId, MESSAGING_LANE).length > 0 ||
-            this.#drain.messagingTurnActive(agentId)
-          : Boolean(this.#conversation.workingSnapshot(agentId)?.activeTurnId || this.#mailbox.nextQueued(agentId)),
-      interrupt: (agentId, turnId, threadId) => this.interrupt(agentId, turnId, threadId).pipe(toMessagingThreadFailed),
-      forgetThread: (threadId) => this.#forgetExecutionThread(threadId).pipe(toMessagingThreadFailed),
-      ownChat: (threadId) => this.#store.ownsThread(threadId),
-      contextSession: (agentId, threadId) => {
-        const agent = this.#store.get(agentId);
-        if (!agent || !this.#reportsCompactions(agentId)) return null;
-        return this.#store.database.activeProviderSession(threadId, agent.provider)?.externalSessionId ?? null;
+    this.messaging = new MessagingThreads(
+      store.database,
+      mailbox,
+      {
+        schedule: (agentId) => this.#drain.scheduleDrain(agentId),
+        queueChanged: (agentId) => this.#mailboxSync.emitQueue(agentId),
+        busy: (agentId, linkId) =>
+          this.#mailbox.inMessagingLane(agentId, linkId)
+            ? this.#mailbox.laneActive(agentId, MESSAGING_LANE) ||
+              this.#mailbox.laneQueuedIds(agentId, MESSAGING_LANE).length > 0 ||
+              this.#drain.messagingTurnActive(agentId)
+            : Boolean(this.#conversation.workingSnapshot(agentId)?.activeTurnId || this.#mailbox.nextQueued(agentId)),
+        interrupt: (agentId, turnId, threadId) =>
+          this.interrupt(agentId, turnId, threadId).pipe(toMessagingThreadFailed),
+        forgetThread: (threadId) => this.#forgetExecutionThread(threadId).pipe(toMessagingThreadFailed),
+        ownChat: (threadId) => this.#store.ownsThread(threadId),
+        contextSession: (agentId, threadId) => {
+          const agent = this.#store.get(agentId);
+          if (!agent || !this.#reportsCompactions(agentId)) return null;
+          return this.#store.database.activeProviderSession(threadId, agent.provider)?.externalSessionId ?? null;
+        },
+        progressUpdates: (agentId) =>
+          (options.responseStyle?.() ?? DEFAULT_RESPONSE_STYLE) === "natural"
+            ? (this.#store.get(agentId)?.provider ?? null)
+            : null,
       },
-      progressUpdates: (agentId) =>
-        (options.responseStyle?.() ?? DEFAULT_RESPONSE_STYLE) === "natural"
-          ? (this.#store.get(agentId)?.provider ?? null)
-          : null,
-    });
+      { hidden: chatBridgesHidden },
+    );
     this.#memoryHold = new MemoryHold({
       memory: hostMemory,
       chosenTurnLimit: () => hostTurnLimits?.turnLimit() ?? null,

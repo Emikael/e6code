@@ -132,3 +132,28 @@ describe("the descriptions and schemas of the Vault tools while payment cards ar
     expect(tools.find((tool) => tool.name === "list_vault_items")?.description).toMatch(/fill_card/u);
   });
 });
+
+describe("the workflow guidance while the chat bridges are hidden", () => {
+  const BRIDGE_WORDING = /discord|telegram|slack|whatsapp|messaging_list_places|connectionId/iu;
+  const workflowTools = ["edit_workflow", "run_workflow", "read_workflow_runs", "delete_workflow"];
+  const hiddenBridges: HiddenFeatures = { ...none, "chat-bridges": true };
+
+  it("names no chat app, no place and no messaging tool, for every workflow tool", () => {
+    for (const tool of workflowTools) {
+      const text = toolGuidance("openbot", tool, { hiddenFeatures: hiddenBridges }).join("\\n");
+      expect(text, tool).not.toMatch(BRIDGE_WORDING);
+    }
+    expect(toolGuidance("openbot", "edit_workflow", { hiddenFeatures: hiddenBridges }).join("\\n")).toContain(
+      "trigger trigger (manual|schedule|webhook|github)",
+    );
+    expect(toolGuidance("openbot", "edit_workflow", { hiddenFeatures: hiddenBridges }).join("\\n")).toContain(
+      "output target notify|chat-channel channelId|github",
+    );
+  });
+
+  it("names them again when the entry is flipped", () => {
+    const text = toolGuidance("openbot", "edit_workflow", { hiddenFeatures: none }).join("\\n");
+    expect(text).toContain("discord|telegram|slack");
+    expect(text).toContain("openbot.messaging_list_places");
+  });
+});

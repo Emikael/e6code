@@ -7,7 +7,7 @@ import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "./openbot-tools
 
 /**
  * Every tool of the openbot namespace that an agent is offered while central services are off. The crm tools are not in
- * it: HIDE-1 hides the CRM (hosted sites too, which central services take away as well).
+ * it: HIDE-1 hides the CRM, the chat bridges (the messaging tools) and hosted sites (which central services take away as well).
  */
 const LOCAL_ONLY_TOOL_LIST = [
   "acknowledge_request",
@@ -71,11 +71,6 @@ const LOCAL_ONLY_TOOL_LIST = [
   "list_waits",
   "list_workflows",
   "message_task",
-  "messaging_forget_memory",
-  "messaging_history",
-  "messaging_list_places",
-  "messaging_post",
-  "messaging_remember",
   "organize_library",
   "pin_message",
   "query_data",

@@ -30,6 +30,11 @@ export class RoutineResultError extends Error {}
 
 export interface RoutineResultsDependencies {
   store: RoutineResultStore;
+  /**
+   * HIDE-1: the chat bridges are hidden, and a result destination is a place of a chat app. Nothing is offered,
+   * shown, delivered or recovered, the store is not touched and the stored destinations stay as they are.
+   */
+  hidden?: boolean;
   runTurns(deliveryId: string): { turnIds: string[]; waiting: boolean } | null;
   turnAnswer(agentId: string, turnId: string): string | null;
   connection(connectionId: string): { platform: MessagingPlatform; name: string } | null;
@@ -283,6 +288,22 @@ class RoutineResults extends Context.Service<RoutineResults, RoutineResultsShape
           if (!routineResultNoticeEvent(event)) return;
           yield* Effect.forkIn(sweep(), scope);
         });
+
+        if (dependencies.hidden === true) {
+          const hiddenFailure = Effect.fail(
+            new RoutineResultFailed({ cause: new Error(sourceText("error.app.featureHidden")) }),
+          );
+          return RoutineResults.of({
+            options: () => Effect.succeed([]),
+            destination: () => Effect.succeed(null),
+            setDestination: () => hiddenFailure,
+            deliveries: () => Effect.succeed([]),
+            resend: () => hiddenFailure,
+            recover: () => Effect.void,
+            sweep: () => Effect.void,
+            notice: () => Effect.void,
+          });
+        }
 
         return RoutineResults.of({
           options: () => dependencies.options(),

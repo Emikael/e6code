@@ -204,6 +204,7 @@ import {
 import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-manager";
 import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
+import { startChatBridges } from "./chat-bridges-startup";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
   type ClaudeCompactWindowControl,
@@ -669,7 +670,7 @@ export interface ApplicationServices {
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
-  messaging: MessagingService;
+  messaging: MessagingService | null;
   teamWebRtcBridge: TeamWebRtcBridge;
   mcpOAuth: McpOAuth;
   signInRelayClient: SignInRelayClient;
@@ -791,38 +792,25 @@ function computerUseCapability(state: ComputerUseState): CapabilityState {
   return "unavailable";
 }
 
-interface MessagingServicesContext {
+interface SignalIngressContext {
   teardown: TeardownRegistry;
   secretCipher: SecretStorageCipher;
   centralAuth: CentralAuthManager;
-  accountSession: Pick<CentralAuthManager, "requestAuthorized">;
-  service: AgentService;
-  sidebarLayout: SidebarLayoutStore;
   readHostId: () => string | null;
   issueGitHubRoute: (hostId: string) => Effect.Effect<string, RemoteWorkflowError>;
-  openLink: (url: string) => Promise<void>;
 }
 
-async function createMessagingServices({
+/**
+ * The Signal ingress socket. It serves the GitHub relay and the webhook relay as well as the chat bridges, so it is
+ * built whether or not the bridges are hidden, and keeps T7's rules (no socket while central services are off).
+ */
+function createSignalIngress({
   teardown,
   secretCipher,
   centralAuth,
-  accountSession,
-  service,
-  sidebarLayout,
   readHostId,
   issueGitHubRoute,
-  openLink,
-}: MessagingServicesContext): Promise<{ messaging: MessagingService; signalIngress: SignalIngress }> {
-  const messagingCredentials = new MessagingCredentialStore(
-    join(app.getPath("userData"), MESSAGING_CREDENTIAL_FILE),
-    secretCipher,
-  );
-  const messagingCredentialLoadError = await Effect.runPromise(messagingCredentials.load());
-  if (messagingCredentialLoadError)
-    logger.warn(
-      `OpenBot could not read the messaging token file (${messagingCredentialLoadError.name}). It was left unchanged.`,
-    );
+}: SignalIngressContext): SignalIngress {
   const signalIngress = new SignalIngress({
     hostId: readHostId,
     signedIn: () => {
@@ -846,6 +834,41 @@ async function createMessagingServices({
   teardown.push(TEARDOWN_ORDER.signalIngress, "the Signal ingress socket", () =>
     Effect.runPromise(signalIngress.dispose()),
   );
+  return signalIngress;
+}
+
+interface MessagingServicesContext {
+  teardown: TeardownRegistry;
+  secretCipher: SecretStorageCipher;
+  centralAuth: CentralAuthManager;
+  accountSession: Pick<CentralAuthManager, "requestAuthorized">;
+  service: AgentService;
+  sidebarLayout: SidebarLayoutStore;
+  readHostId: () => string | null;
+  signalIngress: SignalIngress;
+  openLink: (url: string) => Promise<void>;
+}
+
+async function createMessagingServices({
+  teardown,
+  secretCipher,
+  centralAuth,
+  accountSession,
+  service,
+  sidebarLayout,
+  readHostId,
+  signalIngress,
+  openLink,
+}: MessagingServicesContext): Promise<MessagingService> {
+  const messagingCredentials = new MessagingCredentialStore(
+    join(app.getPath("userData"), MESSAGING_CREDENTIAL_FILE),
+    secretCipher,
+  );
+  const messagingCredentialLoadError = await Effect.runPromise(messagingCredentials.load());
+  if (messagingCredentialLoadError)
+    logger.warn(
+      `OpenBot could not read the messaging token file (${messagingCredentialLoadError.name}). It was left unchanged.`,
+    );
   const developmentSlackCallbackPort = app.isPackaged ? 0 : Number(process.env.OPENBOT_DEV_SLACK_CALLBACK_PORT ?? 0);
   const whatsapp = new WhatsAppRuntime({
     root: join(app.getPath("userData"), "whatsapp"),
@@ -986,7 +1009,7 @@ async function createMessagingServices({
     });
     teardown.push(TEARDOWN_ORDER.signalIngress, "the Slack development callback", () => callback.close());
   }
-  return { messaging, signalIngress };
+  return messaging;
 }
 
 export async function createApplicationServices({
@@ -2034,6 +2057,7 @@ export async function createApplicationServices({
   });
   let hostedStorageGb: number | null = null;
   const service: AgentService = new AgentService({
+    chatBridgesHidden: isHidden("chat-bridges", hiddenFeatures),
     store,
     mailbox,
     browser,
@@ -2512,6 +2536,7 @@ export async function createApplicationServices({
   }
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
+      hidden: isHidden("chat-bridges", hiddenFeatures),
       store: new RoutineResultStore(store.database),
       runTurns: (deliveryId) => mailbox.routineRunTurns(deliveryId),
       turnAnswer,
@@ -2552,16 +2577,30 @@ export async function createApplicationServices({
     (line) => process.stdout.write(line),
     (path) => centralAuth.resolveApiUrl(path),
   );
-  const { messaging, signalIngress } = await createMessagingServices({
+  const signalIngress = createSignalIngress({
     teardown,
     secretCipher,
     centralAuth,
-    accountSession: localServerChild ? localServerMarketplace : centralAuth,
-    service,
-    sidebarLayout,
     readHostId: () => ingressHostId(),
     issueGitHubRoute: (hostId) => githubRelay.issueRoute(hostId),
-    openLink,
+  });
+  // HIDE-1: the chat bridges start apart from the Signal ingress above (which the GitHub and webhook relays share).
+  // While they are hidden nothing of theirs is opened or started: no token file, no WhatsApp runtime, no prune loop,
+  // no ingress holder, no development callback.
+  const messaging = await startChatBridges({
+    hiddenFeatures,
+    start: () =>
+      createMessagingServices({
+        teardown,
+        secretCipher,
+        centralAuth,
+        accountSession: localServerChild ? localServerMarketplace : centralAuth,
+        service,
+        sidebarLayout,
+        readHostId: () => ingressHostId(),
+        signalIngress,
+        openLink,
+      }),
   });
   githubConnector.onAgentAccessChanged(() => {
     void runCauseEffect(service.notifyGitHubConnectorChanged()).catch((error) =>
@@ -3197,7 +3236,9 @@ export async function createApplicationServices({
     mcpAccess,
     mcpSignIns: mcpHostSignIns,
     signInRelay: signInRelayHost,
-    connectors: { github: githubConnector, messaging },
+    // HIDE-1: with the chat bridges hidden there is no messaging connector, so only the GitHub routes are served and
+    // the bridge capabilities are not advertised.
+    connectors: { github: githubConnector, messaging: messaging ?? undefined },
     onePasswordConnector,
     bitwardenConnector,
     passwordManagers,
@@ -4180,7 +4221,7 @@ export async function createApplicationServices({
       hostId: hostedServer.hostId,
       inUse: () =>
         service.hasActiveWork().length > 0 ||
-        (messaging.hasLiveConnection() && !signalIngress.queueReady()) ||
+        (messaging?.hasLiveConnection() === true && !signalIngress.queueReady()) ||
         host.describeRestartBlockers().some((reason) => reason !== "browser-view") ||
         clientInUse(),
       nextRunAt: () => {

@@ -12,6 +12,7 @@ import {
   FEEDBACK_FINDERS,
   FEEDBACK_SURFACES,
 } from "@openbot/contracts/feedback";
+import { HIDDEN_FEATURES, hiddenValues } from "@openbot/contracts/hidden-features";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
@@ -273,10 +274,11 @@ export const sendToChannelToolSchema = z.strictObject({
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
 });
 
+/** The apps that `suggest_marketplace_app` knows. An app that a hidden feature takes away (the chat bridges) is not one. */
 export const MARKETPLACE_APP_IDS: readonly string[] = [
   ...pluginCatalog.plugins.map((plugin) => plugin.slug),
   ...CONNECTOR_IDS,
-];
+].filter((id) => !hiddenValues("marketplaceAppIds", HIDDEN_FEATURES).includes(id));
 
 const ALL_OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   ...CHANNEL_TOOL_DEFINITIONS,
@@ -765,8 +767,7 @@ const ALL_OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   },
   {
     name: "suggest_marketplace_app",
-    description:
-      "Call this when the user needs an outside service, such as Notion or Slack, and your shell or browser cannot do it. It shows a card in the chat to connect the app; only the user connects it. For an installed app, it tests it and returns the fix, such as a Sign in card or setup steps. An unknown name returns the list of apps.",
+    description: `Call this when the user needs an outside service, such as Notion or ${hiddenValues("marketplaceAppIds", HIDDEN_FEATURES).includes("slack") ? "Linear" : "Slack"}, and your shell or browser cannot do it. It shows a card in the chat to connect the app; only the user connects it. For an installed app, it tests it and returns the fix, such as a Sign in card or setup steps. An unknown name returns the list of apps.`,
     shape: {
       app: z.string().min(1).max(63).describe("The app id, such as notion or brave-search."),
     },

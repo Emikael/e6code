@@ -1,4 +1,5 @@
 import { parseAgentTemplateUrl } from "@openbot/contracts/agent-template-links";
+import { HIDDEN_FEATURES, type HiddenFeatures, hiddenValues } from "@openbot/contracts/hidden-features";
 import { type InviteLinkOptions, parseInviteUrl } from "@openbot/contracts/invite-links";
 import { type MarketplaceListingLink, parseMarketplaceUrl } from "@openbot/contracts/marketplace-links";
 import { parsePluginUrl } from "@openbot/contracts/plugin-links";
@@ -12,13 +13,20 @@ export type DeepLink =
   | { kind: "slack-workspace"; nonce: string; grant: string }
   | { kind: "discord-guild"; nonce: string; grant: string };
 
-export type DeepLinkRoute = "renderer" | "mcp-auth" | "messaging" | "unavailable";
+export type DeepLinkRoute = "renderer" | "mcp-auth" | "messaging" | "unavailable" | "ignored";
 
 /**
  * Invites, shared agents and agent or skill listings need OpenBot's online services. A build without them answers
  * those links with "not available" and does not store or forward them. The MCP OAuth callback and plugin links do not.
  */
-export function deepLinkRoute(link: DeepLink, centralServicesAvailable: boolean): DeepLinkRoute {
+export function deepLinkRoute(
+  link: DeepLink,
+  centralServicesAvailable: boolean,
+  hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES,
+): DeepLinkRoute {
+  // HIDE-1: a link of a hidden feature is dropped without a word: not stored, not forwarded, not announced.
+  if (hiddenValues("deepLinkKinds", hiddenFeatures).includes(link.kind)) return "ignored";
+  if (link.kind === "plugin" && hiddenValues("marketplaceAppIds", hiddenFeatures).includes(link.slug)) return "ignored";
   switch (link.kind) {
     case "mcp-auth":
       return "mcp-auth";

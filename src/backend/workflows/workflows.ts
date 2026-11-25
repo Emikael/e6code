@@ -150,6 +150,7 @@ import {
   withRunAnswerSpec,
   workflowAnswerJsonSchema,
 } from "./workflow-answers";
+import { chatBridgeWriteRefusal } from "./workflow-bridge-policy";
 import { creditStepWriteRefusal, isCreditStepRecord } from "./workflow-credit-policy";
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
@@ -1529,7 +1530,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
 
         const create = Effect.fn("Workflows.create")(function* (input: CreateWorkflowInput, agentId?: string) {
           const unavailable = input.graph
-            ? (webhookWriteRefusal(null, input.graph) ?? creditStepWriteRefusal(null, input.graph))
+            ? (webhookWriteRefusal(null, input.graph) ??
+              chatBridgeWriteRefusal(null, input.graph) ??
+              creditStepWriteRefusal(null, input.graph))
             : null;
           if (unavailable !== null) return yield* refuse("refused", unavailable);
           const detail = yield* attempt(() =>
@@ -1581,7 +1584,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               input.baseRevision,
               prepared,
               now(),
-              (replaced) => webhookWriteRefusal(replaced, prepared) ?? creditStepWriteRefusal(replaced, prepared),
+              (replaced) =>
+                webhookWriteRefusal(replaced, prepared) ??
+                chatBridgeWriteRefusal(replaced, prepared) ??
+                creditStepWriteRefusal(replaced, prepared),
             ),
           );
           if (result.ok) {

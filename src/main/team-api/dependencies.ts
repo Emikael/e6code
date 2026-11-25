@@ -222,40 +222,43 @@ export type TeamApiMcpSignIns = Pick<
 
 export interface TeamApiConnectors {
   github: Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">;
-  messaging: Pick<
-    MessagingService,
-    | "slackOverview"
-    | "discordOverview"
-    | "telegramOverview"
-    | "connectSlackWorkspace"
-    | "connectDiscordGuild"
-    | "connectTelegramChat"
-    | "completeSlackWorkspace"
-    | "completeDiscordGuild"
-    | "disconnectSlackWorkspace"
-    | "disconnectDiscordGuild"
-    | "disconnectTelegramChat"
-    | "reconnect"
-    | "setEnabled"
-    | "addOrchestrator"
-    | "addTelegramOrchestrator"
-    | "discordAccess"
-    | "listDiscordRoles"
-    | "setDiscordAccess"
-    | "whatsappOverview"
-    | "whatsappLinkState"
-    | "startWhatsAppLink"
-    | "cancelWhatsAppLink"
-    | "disconnectWhatsAppNumber"
-    | "addWhatsAppOrchestrator"
-    | "listWhatsAppGroups"
-    | "addWhatsAppSender"
-    | "removeWhatsAppSender"
-    | "answerWhatsAppRequest"
-    | "setWhatsAppOwnNumber"
-    | "setWhatsAppWorkingMessage"
-    | "setWhatsAppStatusReactions"
-  >;
+  /** Undefined while the chat bridges are hidden: only the GitHub routes are served then. */
+  messaging?:
+    | Pick<
+        MessagingService,
+        | "slackOverview"
+        | "discordOverview"
+        | "telegramOverview"
+        | "connectSlackWorkspace"
+        | "connectDiscordGuild"
+        | "connectTelegramChat"
+        | "completeSlackWorkspace"
+        | "completeDiscordGuild"
+        | "disconnectSlackWorkspace"
+        | "disconnectDiscordGuild"
+        | "disconnectTelegramChat"
+        | "reconnect"
+        | "setEnabled"
+        | "addOrchestrator"
+        | "addTelegramOrchestrator"
+        | "discordAccess"
+        | "listDiscordRoles"
+        | "setDiscordAccess"
+        | "whatsappOverview"
+        | "whatsappLinkState"
+        | "startWhatsAppLink"
+        | "cancelWhatsAppLink"
+        | "disconnectWhatsAppNumber"
+        | "addWhatsAppOrchestrator"
+        | "listWhatsAppGroups"
+        | "addWhatsAppSender"
+        | "removeWhatsAppSender"
+        | "answerWhatsAppRequest"
+        | "setWhatsAppOwnNumber"
+        | "setWhatsAppWorkingMessage"
+        | "setWhatsAppStatusReactions"
+      >
+    | undefined;
 }
 
 export type TeamApiSignInRelay = Pick<

@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   type AddMessagingOrchestratorResult,
   type ConnectorMessagingPlatform,
@@ -44,7 +45,7 @@ import type { RelayedMessagingInstalls } from "../relayed-messaging-installs";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { handler, type IpcGroupHandlers, payloadHandler, refusedGroup } from "./define-ipc-group";
 import {
   parseAddMessagingOrchestratorInput,
   parseAddTelegramOrchestratorInput,
@@ -67,7 +68,8 @@ import {
 } from "./messaging-inputs";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
-interface MessagingIpcDependencies {
+export interface MessagingIpcDependencies {
+  /** Null while the chat bridges are hidden: the bridges are not started, so there is nothing to reach. */
   messaging: Pick<
     MessagingService,
     | "slackOverview"
@@ -99,7 +101,9 @@ interface MessagingIpcDependencies {
     | "setWhatsAppOwnNumber"
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
-  >;
+  > | null;
+  /** The HIDE-1 table of this build. Hidden chat bridges answer every channel, local or remote, with a refusal. */
+  hiddenFeatures?: HiddenFeatures;
   remoteServers: {
     supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
     request<T>(
@@ -153,7 +157,9 @@ export function messagingIpcHandlers({
   remoteServers,
   relayedInstalls,
   openExternal,
+  hiddenFeatures = HIDDEN_FEATURES,
 }: MessagingIpcDependencies): Pick<IpcGroupHandlers, "messaging"> {
+  if (messaging === null || isHidden("chat-bridges", hiddenFeatures)) return { messaging: refusedGroup<"messaging">() };
   function post<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: TeamProtocolV2Json): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, CONNECTORS_CAPABILITY))
       throw new Error(sourceText("error.team.connectorsUnsupported"));

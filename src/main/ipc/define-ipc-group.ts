@@ -5,6 +5,7 @@ import {
   type RequestEndpoint,
   type Untyped,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { IpcMainInvokeEvent } from "electron";
 import {
   type AuthorizeSender,
@@ -76,6 +77,17 @@ export type GroupHandlers<Group extends IpcEndpointGroup> = {
 };
 
 export type IpcGroupHandlers = { readonly [Group in keyof IpcEndpoints]: GroupHandlers<IpcEndpoints[Group]> };
+
+/**
+ * The handlers of a whole group while a hidden feature takes it away: every request channel of the group answers with
+ * "not available in this build" before it reaches a service or a store. The group's own handlers are not built.
+ */
+export function refusedGroup<Name extends keyof IpcEndpoints>(): GroupHandlers<IpcEndpoints[Name]> {
+  const refused = handler(() => {
+    throw new Error(sourceText("error.app.featureHidden"));
+  });
+  return Object.create(new Proxy({}, { get: (_target, key) => (typeof key === "symbol" ? undefined : refused) }));
+}
 
 function bindGroup(group: IpcEndpointGroup, handlers: Readonly<Record<string, UntypedHandler>>): void {
   for (const [name, endpoint] of Object.entries(group)) {

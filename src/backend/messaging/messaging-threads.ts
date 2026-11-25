@@ -286,8 +286,13 @@ export class MessagingThreads {
   #telegramMentionHandler: ((mention: MessagingTelegramMention) => Effect.Effect<MessagingMentionResult>) | null = null;
   #slackMentionHandler: ((mention: MessagingSlackMention) => Effect.Effect<MessagingMentionResult>) | null = null;
 
-  constructor(database: OpenBotDatabase, mailbox: MailboxStore, hooks: MessagingThreadsHooks) {
-    this.store = new MessagingStore(database);
+  constructor(
+    database: OpenBotDatabase,
+    mailbox: MailboxStore,
+    hooks: MessagingThreadsHooks,
+    options: { hidden?: boolean } = {},
+  ) {
+    this.store = new MessagingStore(database, { hidden: options.hidden === true });
     this.memories = new MessagingMemoryStore(database);
     this.history = new MessagingHistoryStore(database);
     this.#database = database;

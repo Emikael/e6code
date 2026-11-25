@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { MESSAGING_PLATFORMS, type MessagingPlatform } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { deleteAggregateHistory, deleteThreadAttachments } from "../database/database-core";
 import {
   databaseRow,
@@ -76,20 +77,37 @@ export interface MessagingLinkInput {
 
 const LINK_LIST_LIMIT = 200;
 
+export interface MessagingStoreOptions {
+  /**
+   * HIDE-1: while the chat bridges are hidden the stored rows are neither listed nor read nor written: every read
+   * answers as if there were none and every write that would add or change a bridge row is refused. The rows stay
+   * exactly as they are. Removing an agent still deletes that agent's rows, so no row outlives its agent.
+   */
+  hidden?: boolean;
+}
+
+function refuseHidden(): never {
+  throw new Error(sourceText("error.app.featureHidden"));
+}
+
 export class MessagingStore {
   readonly #database: OpenBotDatabase;
+  readonly #hidden: boolean;
 
-  constructor(database: OpenBotDatabase) {
+  constructor(database: OpenBotDatabase, options: MessagingStoreOptions = {}) {
     this.#database = database;
+    this.#hidden = options.hidden === true;
   }
 
   connections(): MessagingConnectionRecord[] {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection.prepare("SELECT * FROM projection_messaging_connections ORDER BY created_at").all(),
     ).flatMap(decodeConnection);
   }
 
   connectionForWorkspace(platform: MessagingPlatform, workspaceId: string): MessagingConnectionRecord | null {
+    if (this.#hidden) return null;
     const row = databaseRow(
       this.#database.connection
         .prepare("SELECT * FROM projection_messaging_connections WHERE platform = ? AND workspace_id = ?")
@@ -99,6 +117,7 @@ export class MessagingStore {
   }
 
   connection(connectionId: string): MessagingConnectionRecord | null {
+    if (this.#hidden) return null;
     const row = databaseRow(
       this.#database.connection
         .prepare("SELECT * FROM projection_messaging_connections WHERE connection_id = ?")
@@ -108,6 +127,7 @@ export class MessagingStore {
   }
 
   ensureConnection(platform: MessagingPlatform, workspaceId: string, workspaceName: string): MessagingConnectionRecord {
+    if (this.#hidden) return refuseHidden();
     const existing = this.connectionForWorkspace(platform, workspaceId);
     if (existing) return existing;
     const now = new Date().toISOString();
@@ -150,6 +170,7 @@ export class MessagingStore {
   }
 
   allowedRoles(connectionId: string): MessagingAllowedRole[] {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -161,6 +182,7 @@ export class MessagingStore {
   }
 
   replaceAllowedRoles(connectionId: string, roles: readonly MessagingAllowedRole[]): void {
+    if (this.#hidden) refuseHidden();
     const db = this.#database.connection;
     withTransaction(db, () => {
       const kept = new Set(roles.map((role) => role.id));
@@ -181,6 +203,7 @@ export class MessagingStore {
   }
 
   allowedSenders(connectionId: string): MessagingAllowedSender[] {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -196,6 +219,7 @@ export class MessagingStore {
   }
 
   addAllowedSender(connectionId: string, sender: MessagingAllowedSender): void {
+    if (this.#hidden) refuseHidden();
     this.#database.connection
       .prepare(
         `INSERT INTO projection_messaging_allowed_senders (connection_id, sender_id, kind, name, created_at)
@@ -206,12 +230,14 @@ export class MessagingStore {
   }
 
   removeAllowedSender(connectionId: string, senderId: string): void {
+    if (this.#hidden) refuseHidden();
     this.#database.connection
       .prepare("DELETE FROM projection_messaging_allowed_senders WHERE connection_id = ? AND sender_id = ?")
       .run(connectionId, senderId);
   }
 
   savePings(input: MessagingPingInput): void {
+    if (this.#hidden) refuseHidden();
     const db = this.#database.connection;
     withTransaction(db, () => {
       const upsert = db.prepare(
@@ -236,6 +262,7 @@ export class MessagingStore {
   }
 
   pings(connectionId: string, platformChannelId: string, threadKey: string): MessagingPing[] {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -252,6 +279,7 @@ export class MessagingStore {
   }
 
   link(linkId: string): MessagingLink | null {
+    if (this.#hidden) return null;
     const row = databaseRow(
       this.#database.connection.prepare("SELECT * FROM projection_messaging_threads WHERE link_id = ?").get(linkId),
     );
@@ -259,6 +287,7 @@ export class MessagingStore {
   }
 
   linkByKey(connectionId: string, platformChannelId: string, threadKey: string): MessagingLink | null {
+    if (this.#hidden) return null;
     const row = databaseRow(
       this.#database.connection
         .prepare(
@@ -271,6 +300,7 @@ export class MessagingStore {
   }
 
   linkForThread(threadId: string): MessagingLink | null {
+    if (this.#hidden) return null;
     const row = databaseRow(
       cachedStatement(this.#database.connection, "SELECT * FROM projection_messaging_threads WHERE thread_id = ?").get(
         threadId,
@@ -280,6 +310,7 @@ export class MessagingStore {
   }
 
   links(agentId: string): MessagingLink[] {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection
         .prepare(
@@ -290,12 +321,14 @@ export class MessagingStore {
   }
 
   executionThreads(): Array<{ id: string; threadId: string }> {
+    if (this.#hidden) return [];
     return databaseRows(
       this.#database.connection.prepare("SELECT agent_id, thread_id FROM projection_messaging_threads").all(),
     ).map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
   }
 
   ensureLink(input: MessagingLinkInput): MessagingLink {
+    if (this.#hidden) return refuseHidden();
     const existing = this.linkByKey(input.connectionId, input.platformChannelId, input.threadKey);
     if (existing) return existing;
     const linkId = `messaging-link-${randomUUID()}`;
@@ -346,6 +379,7 @@ export class MessagingStore {
   }
 
   touch(linkId: string, historyCursor?: string): void {
+    if (this.#hidden) return;
     const now = new Date().toISOString();
     if (historyCursor === undefined)
       this.#database.connection

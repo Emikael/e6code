@@ -2696,10 +2696,12 @@ export class TeamApiServer {
             this.#options.providerAccounts !== undefined
           );
         if (capability === CONNECTORS_CAPABILITY) return this.#options.connectors !== undefined;
-        if (capability === DISCORD_ACCESS_CAPABILITY) return this.#options.connectors !== undefined;
-        if (capability === WHATSAPP_CONNECTOR_CAPABILITY) return this.#options.connectors !== undefined;
-        if (capability === WHATSAPP_WORKING_MESSAGE_CAPABILITY) return this.#options.connectors !== undefined;
-        if (capability === WHATSAPP_STATUS_REACTIONS_CAPABILITY) return this.#options.connectors !== undefined;
+        if (capability === DISCORD_ACCESS_CAPABILITY) return this.#options.connectors?.messaging !== undefined;
+        if (capability === WHATSAPP_CONNECTOR_CAPABILITY) return this.#options.connectors?.messaging !== undefined;
+        if (capability === WHATSAPP_WORKING_MESSAGE_CAPABILITY)
+          return this.#options.connectors?.messaging !== undefined;
+        if (capability === WHATSAPP_STATUS_REACTIONS_CAPABILITY)
+          return this.#options.connectors?.messaging !== undefined;
         if (capability === ONEPASSWORD_CONNECTOR_CAPABILITY) return this.#options.onePasswordConnector !== undefined;
         if (capability === BITWARDEN_CONNECTOR_CAPABILITY) return this.#options.bitwardenConnector !== undefined;
         if (capability === PASSWORD_MANAGERS_CAPABILITY) return this.#options.passwordManagers !== undefined;

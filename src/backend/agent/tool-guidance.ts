@@ -1,4 +1,4 @@
-import { type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
+import { type HiddenFeatures, hiddenValues, isHidden } from "@openbot/contracts/hidden-features";
 import { SIDEBAR_FOLDER_LEVELS, workflowTriggerFields } from "@openbot/contracts/ipc";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { centralToolRefusal } from "../central-tools";
@@ -13,16 +13,20 @@ export interface ToolGuidanceOptions {
 const RECIPIENT_RULE =
   "Choose recipients for new work from your own sidebar section first: a section_teammates block in your instructions, or the latest openbot_section_teammates block in a user message, lists them. Go outside it only when no section teammate fits, more expertise is needed, or the user names another agent. With no section list, choose by name, title, and description, and give ungrouped agents no priority. Recipients that the user names and replies to existing messages come first. Use openbot.list_agents to compare descriptions and status, and openbot.list_sections only to see other sections. Send only to the selected stable ids.";
 
-const TRIGGER_FIELD_RULE = `A trigger with no answer gives fixed fields: ${(
-  ["schedule", "github", "discord", "telegram", "slack"] as const
-)
-  .map(
-    (trigger) =>
-      `${trigger} ${workflowTriggerFields({ kind: "trigger", fields: { trigger } })
-        .map((field) => field.name)
-        .join(" ")}`,
+function triggerFieldRule(table: HiddenFeatures | undefined): string {
+  const hiddenTriggers = hiddenValues("workflowTriggers", table);
+  return `A trigger with no answer gives fixed fields: ${(
+    ["schedule", "github", "discord", "telegram", "slack"] as const
   )
-  .join("; ")}.`;
+    .filter((trigger) => !hiddenTriggers.includes(trigger))
+    .map(
+      (trigger) =>
+        `${trigger} ${workflowTriggerFields({ kind: "trigger", fields: { trigger } })
+          .map((field) => field.name)
+          .join(" ")}`,
+    )
+    .join("; ")}.`;
+}
 
 export function toolGuidance(
   namespace: string,
@@ -30,7 +34,7 @@ export function toolGuidance(
   options: ToolGuidanceOptions = { passwordVault: true },
 ): string[] {
   if (namespace === OPENBOT_BROWSER_NAMESPACE) return browserGuidance(tool, options);
-  const guidance = openbotGuidance(namespace, tool);
+  const guidance = openbotGuidance(namespace, tool, options.hiddenFeatures);
   return guidance ? [guidance] : [];
 }
 
@@ -84,7 +88,7 @@ function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
   ];
 }
 
-function openbotGuidance(namespace: string, tool: string): string {
+function openbotGuidance(namespace: string, tool: string, table: HiddenFeatures | undefined): string {
   if (namespace !== "openbot") return "";
   switch (tool) {
     case "list_tables":
@@ -149,8 +153,17 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "read_workflow_runs":
       return [
         "Read a workflow, change it in one openbot.edit_workflow call: give each new node a ref; add with from also connects. To insert: disconnect, add with from, connect on. Send no at; move if asked; tidy cleans up. The result maps refs to ids; do not reread.",
-        "Fields by kind: trigger trigger (manual|schedule|webhook|github|discord|telegram|slack), schedule {kind:daily|weekdays|weekly|hourly|custom,time:HH:mm,weekday:0-6,minute,expression:cron}; agent agentId (openbot.list_agents), task; llm prompt, system; condition rule (yes/no) or check (priority = high and count > 2), edges branch yes|no; both: provider, model, effort only if asked; approval question; output target notify|chat-channel channelId|channel connectionId, placeId (openbot.messaging_list_places)|github|discord|telegram|slack, message (sent in place of the input); prompt text; image prompt, media image|video, model only if asked. text, note, shape have no edges. answer on agent, llm, webhook trigger: lines name: text|number|yes/no|list|a|b, name? optional. {{name}} gives an earlier field in task, prompt, system, question and output message, title, labels, person.",
-        TRIGGER_FIELD_RULE,
+        `Fields by kind: trigger trigger (${["manual", "schedule", "webhook", "github", "discord", "telegram", "slack"].filter((value) => !hiddenValues("workflowTriggers", table).includes(value)).join("|")}), schedule {kind:daily|weekdays|weekly|hourly|custom,time:HH:mm,weekday:0-6,minute,expression:cron}; agent agentId (openbot.list_agents), task; llm prompt, system; condition rule (yes/no) or check (priority = high and count > 2), edges branch yes|no; both: provider, model, effort only if asked; approval question; output target notify|chat-channel channelId|${hiddenValues("workflowOutputs", table).includes("channel") ? "" : "channel connectionId, placeId (openbot.messaging_list_places)|"}github${[
+          "discord",
+          "telegram",
+          "slack",
+        ]
+          .filter((value) => !hiddenValues("workflowOutputs", table).includes(value))
+          .map((value) => `|${value}`)
+          .join(
+            "",
+          )}, message (sent in place of the input); prompt text; image prompt, media image|video, model only if asked. text, note, shape have no edges. answer on agent, llm, webhook trigger: lines name: text|number|yes/no|list|a|b, name? optional. {{name}} gives an earlier field in task, prompt, system, question and output message, title, labels, person.`,
+        triggerFieldRule(table),
         "Only a person-started turn can change, delete or run a workflow; OpenBot confirms deletes. Run one only if asked or to test a build, with a case as input. No tool waits for a run: read it once; report what ran and runs.",
       ].join("\n");
     case "crm_find":

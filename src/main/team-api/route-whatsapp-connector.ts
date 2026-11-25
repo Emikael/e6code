@@ -35,11 +35,11 @@ export async function routeWhatsAppConnector(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   if (method !== "POST" || !ROUTES.has(url.pathname)) return "unmatched";
-  if (!connectors || !capabilities.has(WHATSAPP_CONNECTOR_CAPABILITY))
+  const messaging = connectors?.messaging;
+  if (!messaging || !capabilities.has(WHATSAPP_CONNECTOR_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  const { messaging } = connectors;
   switch (url.pathname) {
     case WHATSAPP_CONNECTOR_ROUTES.overview:
       return json(200, messaging.whatsappOverview());

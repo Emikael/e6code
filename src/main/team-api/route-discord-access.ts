@@ -15,11 +15,11 @@ export async function routeDiscordAccess(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   if (method !== "POST" || !ROUTES.has(url.pathname)) return "unmatched";
-  if (!connectors || !capabilities.has(DISCORD_ACCESS_CAPABILITY))
+  const messaging = connectors?.messaging;
+  if (!messaging || !capabilities.has(DISCORD_ACCESS_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.discordAccessUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  const { messaging } = connectors;
   const workspaceId = stringField(body, "workspaceId", false, 128);
   switch (url.pathname) {
     case DISCORD_ACCESS_ROUTES.access:

@@ -1070,6 +1070,7 @@ function registerIpcHandlers({
     }),
     ...messagingIpcHandlers({
       messaging,
+      hiddenFeatures: HIDDEN_FEATURES,
       remoteServers,
       relayedInstalls: relayedMessagingInstalls,
       openExternal: openLink,
@@ -1334,7 +1335,8 @@ function announceLinkUnavailable(): void {
 }
 
 function acceptDeepLink(link: DeepLink): void {
-  const route = deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE);
+  const route = deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE, HIDDEN_FEATURES);
+  if (route === "ignored") return;
   if (route === "unavailable") {
     announceLinkUnavailable();
     return;
@@ -1387,7 +1389,9 @@ function isDeepLinkKind<Kind extends RendererDeepLink["kind"]>(
 function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
   if (!link || link.kind === "mcp-auth" || link.kind === "slack-workspace" || link.kind === "discord-guild")
     return null;
-  if (deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE) === "unavailable") {
+  const route = deepLinkRoute(link, CENTRAL_SERVICES_AVAILABLE, HIDDEN_FEATURES);
+  if (route === "ignored") return null;
+  if (route === "unavailable") {
     announceLinkUnavailable();
     return null;
   }
@@ -1396,12 +1400,13 @@ function takeRendererDeepLink(link: DeepLink | null): RendererDeepLink | null {
 
 function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspace" | "discord-guild" }>): void {
   const current = services;
-  if (!current) return;
+  const messaging = current?.messaging;
+  if (!current || !messaging) return;
   const platform = link.kind === "slack-workspace" ? "slack" : "discord";
   const completed =
     platform === "slack"
-      ? current.messaging.completeSlackWorkspace(link.nonce, link.grant)
-      : current.messaging.completeDiscordGuild(link.nonce, link.grant);
+      ? messaging.completeSlackWorkspace(link.nonce, link.grant)
+      : messaging.completeDiscordGuild(link.nonce, link.grant);
   void Effect.runPromise(
     completed.pipe(
       Effect.flatMap((accepted) =>
@@ -1715,7 +1720,7 @@ if (!hasSingleInstanceLock) {
         const childRoutineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
         powerMonitor.on("resume", () => childRoutineWake.resume());
-        powerMonitor.on("resume", () => built.messaging.resume());
+        powerMonitor.on("resume", () => built.messaging?.resume());
         powerMonitor.on("resume", renewHostSignal);
         teardown.push(0, "routine wake", () => childRoutineWake.dispose());
         void runCauseEffect(built.agentInitialization.start()).catch((error) => {
@@ -1852,7 +1857,7 @@ if (!hasSingleInstanceLock) {
       screen.on("display-metrics-changed", reconcileAgentDock);
       powerMonitor.on("resume", reconcileAgentDock);
       powerMonitor.on("resume", () => void Effect.runPromise(remoteServers.wake()));
-      powerMonitor.on("resume", () => built.messaging.resume());
+      powerMonitor.on("resume", () => built.messaging?.resume());
       powerMonitor.on("resume", renewHostSignal);
       const routineWake = new RoutineWake({ routines: service, isOnline: () => net.isOnline() });
       powerMonitor.on("suspend", () => routineWake.suspend());
