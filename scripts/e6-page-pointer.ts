@@ -8,7 +8,8 @@ import { z } from "zod";
  */
 export const PAGE_REGIONS: Readonly<Record<string, readonly string[]>> = {
   Marketplace: [".marketplace-nav", ".skills-marketplace-body"],
-  Schedule: [".routine-planner-toolbar", ".routine-planner-body"],
+  // A profile with no routines (a fresh one) shows the empty pitch instead of the toolbar and the body.
+  Schedule: [".routine-planner-toolbar, .routine-planner-empty", ".routine-planner-body, .routine-planner-empty"],
   Usage: [".agent-usage-body"],
 };
 

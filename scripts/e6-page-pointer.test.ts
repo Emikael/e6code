@@ -128,6 +128,22 @@ describe("the pages that are checked", () => {
     for (const regions of Object.values(PAGE_REGIONS)) expect(regions.length).toBeGreaterThan(0);
   });
 
+  it("name, for Schedule, a region that a profile with no routines also shows (a fresh profile has none)", () => {
+    const ui = (file: string) =>
+      readFileSync(join(import.meta.dirname, "..", "packages/ui/src/features/conversation", file), "utf8");
+    const calendar = ui("RoutineCalendar.tsx");
+    const empty = ui("RoutineCalendarEmpty.tsx");
+    // The toolbar is shown only when there are routines; the empty pitch is shown only when there are none.
+    expect(calendar).toMatch(/<Show when=\{!empty\(\)\}>\s*<div class="routine-planner-toolbar">/u);
+    expect(empty).toContain('class="routine-planner-empty"');
+    for (const region of PAGE_REGIONS.Schedule ?? []) {
+      expect(
+        region.split(",").map((part) => part.trim()),
+        region,
+      ).toContain(".routine-planner-empty");
+    }
+  });
+
   const e2e = () => readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
   /** The code of the page-pointer step itself, from its comment to the step that reports it. */
   const pointerStep = () => {
