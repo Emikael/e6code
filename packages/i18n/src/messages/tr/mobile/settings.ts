@@ -212,9 +212,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Android ayarlarını aç",
   "mobile.settings.notifications.preview": "Yanıt önizlemesini göster",
   "mobile.settings.notifications.previewFooter":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Apple ve OpenBot hesap hizmeti bunu okuyamaz.",
+    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Apple ve hesap hizmeti bunu okuyamaz.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Google ve OpenBot hesap hizmeti bunu okuyamaz.",
+    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Google ve hesap hizmeti bunu okuyamaz.",
   "mobile.settings.notifications.threadReplies": "Dizi yanıtları",
   "mobile.settings.notifications.threadRepliesFooter":
     "Dizi yanıtları, bir ajan bir mesaj dizisinde işi bitirdiğinde veya bir hatayla durduğunda size haber verir. Kapalıyken de bir dizi, girdinize veya bir onaya ihtiyaç duyduğunda haber verir.",
@@ -352,7 +352,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Etkinliğinizi paylaşın",
   "mobile.settings.profile.share.caption": "E6 Code ile son altı ayım",
   "mobile.settings.profile.share.createFailed": "Görüntü oluşturulamadı.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Ses",
   "mobile.settings.voice.sample": "Merhaba. Yanıtlarımı sana böyle okuyacağım.",
   "mobile.settings.voice.voice": "Ses",

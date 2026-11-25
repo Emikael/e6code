@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code yükleniyor",
   "app.link.unavailable.title": "Bu bağlantı bu sürümde kullanılamıyor",
   "app.link.unavailable.body":
-    "Bu sürüm yalnızca bu bilgisayarda çalışır. Davetler, paylaşılan ajanlar ve pazar yeri girişleri OpenBot’un çevrimiçi hizmetlerini gerektirir; bu sürüm onları kullanmaz.",
+    "Bu sürüm yalnızca bu bilgisayarda çalışır. Davetler, paylaşılan ajanlar ve pazar yeri kayıtları çevrimiçi hizmetler gerektirir, bu sürüm ise onları kullanmaz.",
   "app.leftPanel.resize": "Sol kenar çubuğunu yeniden boyutlandır",
   "app.host.thisMac": "Bu Mac",
   "app.host.thisComputer": "Bu bilgisayar",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "{name} için her zaman izin verilsin mi?",
   "app.standingApproval.titleUnnamed": "Bu ajan için her zaman izin verilsin mi?",
   "app.rail.label": "Sayfalar",
-  "app.rail.website": "OpenBot web sitesi",
+  "app.rail.website": "Web sitesi",
   "app.rail.agents": "Ajanlar",
   "app.rail.schedule": "Zamanlama",
   "app.rail.tasks": "Görevler",

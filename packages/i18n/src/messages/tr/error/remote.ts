@@ -96,7 +96,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code bu sunucuyla bağlantıyı başlatamadı. Sorun devam ederse E6 Code'dan çıkın ve yeniden açın.",
   "error.remote.connectionServiceUnreachable":
-    "Bu bilgisayar OpenBot bağlantı hizmetine ulaşamıyor. İnternet bağlantısını kontrol edin. OpenBot otomatik olarak yeniden bağlanır.",
+    "Bu bilgisayar bağlantı hizmetine ulaşamıyor. İnternet bağlantısını kontrol edin. E6 Code otomatik olarak yeniden bağlanır.",
   "error.remote.serverAnswerTimeout": "Sunucu zamanında yanıt vermedi. E6 Code otomatik olarak yeniden bağlanır.",
   "error.remote.connectionCancelled": "Uzak bağlantı iptal edildi.",
   "error.remote.hostDisconnected":
@@ -149,11 +149,11 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Kalıcı davetler e-posta ile gönderilemez.",
   "error.remote.selfHostedInviteNoEmail":
     "Kendi kendine barındırılan bir hesap hizmetinden gelen bir davet e-posta ile gönderilemez. Bağlantıyı kopyalayın.",
-  "error.remote.inviteOtherService": "Bu davet başka bir OpenBot hizmetine ait.",
+  "error.remote.inviteOtherService": "Bu davet başka bir bağlantı hizmeti için.",
   "error.remote.inviteFingerprintMismatch": "Davet ana makine kimliği parmak iziyle eşleşmiyor.",
   "error.remote.inviteHostKeyMissing": "Davet ana makine anahtarı eksik.",
   "error.remote.inviteKeyConflict": "Davet güvenilen ana makine anahtarıyla çakışıyor.",
-  "error.remote.serviceRequestFailed": "OpenBot hizmet isteği başarısız oldu.",
+  "error.remote.serviceRequestFailed": "Bağlantı hizmetine yapılan istek başarısız oldu. Tekrar deneyin.",
   "error.remote.downloadTimeout": "Ek indirme zaman aşımına uğradı. Tekrar deneyin.",
   "error.remote.attachmentConnectionClosed": "Ek bağlantısı kapandı.",
   "error.remote.tooManyDownloads": "Çok fazla ek indirmesi.",
@@ -198,20 +198,20 @@ export const messages = {
   "error.remote.iceDisconnected": "Ana makineyle doğrudan bağlantı kesildi.",
   "error.remote.webrtcBlocked":
     "Bu cihaz E6 Code'un ihtiyaç duyduğu bağlantıyı engelliyor. Kilitlenme Modu açıksa Ayarlar > Gizlilik ve Güvenlik > Kilitlenme Modu'nda E6 Code için kapatın.",
-  "error.remote.directoryUnreachable": "OpenBot, OpenBot hizmetine ulaşamadı. Bağlantınızı kontrol edin.",
-  "error.remote.directoryTimeout": "OpenBot hizmeti zamanında yanıt vermedi. Tekrar deneyin.",
+  "error.remote.directoryUnreachable": "E6 Code bağlantı hizmetine ulaşamadı. İnternet bağlantınızı kontrol edin.",
+  "error.remote.directoryTimeout": "Bağlantı hizmeti zamanında yanıt vermedi. Tekrar deneyin.",
   "error.remote.inviteAlreadyUsed": "Bu davet zaten kullanıldı. Yeni bir davet isteyin.",
   "error.remote.inviteNotFound": "Bu davet yok veya süresi doldu. Yeni bir davet isteyin.",
   "error.remote.licenseUsersFull":
     "Sunucu sahibinin lisansında boş kullanıcı yok. Sahibinden lisansa kullanıcı eklemesini isteyin.",
   "error.remote.memberLimitReached": "Bu ana makine üye sınırına ulaştı. Sahibinden yer açmasını isteyin.",
-  "error.remote.hostNotRegistered": "Bu ana makine artık OpenBot hizmetine kayıtlı değil.",
+  "error.remote.hostNotRegistered": "Bu ana makine artık bağlantı hizmetine kayıtlı değil.",
   "error.remote.membershipEnded": "Artık bu ana makinenin üyesi değilsiniz. Sahibinden yeni bir davet isteyin.",
   "error.remote.membershipChanged":
     "Başka biri bu üyeyi aynı anda değiştirdi. Üyeleri yeniden yükleyin ve tekrar deneyin.",
   "error.remote.accountSessionInactive": "Oturumunuz artık etkin değil. Tekrar oturum açın.",
   "error.remote.hostOtherAccount": "Bu ana makine başka bir hesaba ait.",
-  "error.remote.remoteNotConfigured": "Bu OpenBot hizmetinde uzak bağlantılar ayarlanmamış.",
+  "error.remote.remoteNotConfigured": "Bu bağlantı hizmetinde uzak bağlantılar kurulmamış.",
   "error.remote.hostRefused": "Ana makine isteği reddetti ({status}).",
   "error.remote.formUnavailable": "Bu form artık kullanılamıyor.",
   "error.remote.hostedServerRemoval": "Barındırılan bir sunucuyu silmek için Faturalandırma'yı kullanın.",

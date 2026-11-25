@@ -80,7 +80,7 @@ export const messages = {
   "webClient.error.identityChanged": "Sunucu kimliği değişti. Bağlantı reddedildi.",
   "webClient.error.connectionUnavailable": "Sunucu bağlantısı kullanılamıyor.",
   "webClient.error.incompatible":
-    "Bu sunucu OpenBot web ile uyumlu değil. Sunucuyu güncelleyin ve bu sayfayı yeniden yükleyin.",
+    "Bu sunucu web uygulamasıyla uyumlu değil. Sunucuyu güncelleyin ve bu sayfayı yeniden yükleyin.",
   "webClient.error.sendUnconfirmed": "Mesaj teslimatı doğrulanmadı. Tekrar göndermeden önce sayfayı yenileyin.",
   "webClient.error.fileType": "Bu dosya türünü eklemek için sunucuyu güncelleyin.",
   "webClient.error.uploadCancelled": "Ek yüklemesi iptal edildi.",

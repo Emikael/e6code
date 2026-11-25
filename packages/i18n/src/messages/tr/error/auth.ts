@@ -8,7 +8,7 @@ export const messages = {
     "E6 Code zamanında yanıt vermedi. İnternet bağlantınızı kontrol edin, ardından yeniden deneyin.",
   "error.auth.networkBlocked":
     "Bu ağdaki bir güvenlik duvarı veya proxy, E6 Code'un {host} adresine ulaşmasını engelledi. Ağ yöneticinizden {host} adresine izin vermesini isteyin, ardından tekrar deneyin.",
-  "error.auth.signInFirst": "Önce OpenBot'ta oturum açın.",
+  "error.auth.signInFirst": "Önce oturum açın.",
   "error.auth.signInRequired": "Oturum açılması gerekiyor.",
   "error.auth.localOnly": "Hesaplar ve çevrimiçi hizmetler, E6 Code'nin bu sürümünde kullanılamıyor.",
   "error.auth.chatColorUnavailable": "Hesap hizmeti henüz sohbet renklerini desteklemiyor. Daha sonra yeniden deneyin.",

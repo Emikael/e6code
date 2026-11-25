@@ -195,7 +195,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "İşlem durdurulamadı.",
   "settings.keepRemoteSessions.title": "Sunuculara hızlı bağlantı",
   "settings.keepRemoteSessions.description":
-    "Katıldığınız sunuculara olan bağlantıyı açılışlar arasında koruyun. OpenBot yaklaşık bir saniye daha hızlı başlar. OpenBot'tan çıktığınızda OpenBot hizmeti bağlantıyı kapatmaz.",
+    "Katıldığınız sunucularla bağlantıyı açılışlar arasında koruyun. E6 Code yaklaşık bir saniye daha hızlı başlar. E6 Code'dan çıktığınızda bağlantı hizmeti bağlantıyı açık tutar.",
   "settings.notifications.whatYouHear": "Neler hakkında bildirim alırsın",
   "settings.notifications.allDevices": "Tüm cihazlarım",
   "settings.notifications.thisComputer": "Bu bilgisayar",
@@ -462,7 +462,7 @@ export const messages = {
   "settings.profile.share.copied": "Görüntü kopyalandı",
   "settings.profile.share.copyFailed": "Görüntü kopyalanamadı.",
   "settings.profile.share.createFailed": "Görüntü oluşturulamadı.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "E6 Code ile son altı ayım",
   "settings.profile.activity.title": "Bu bilgisayardaki etkinlik",
   "settings.profile.activity.activeDays": {
@@ -501,7 +501,7 @@ export const messages = {
   "settings.profile.models.title": "Model kullanımı",
   "settings.profile.account.title": "Hesap",
   "settings.profile.email.title": "E-posta",
-  "settings.profile.email.description": "OpenBot'ta oturum açmak için kullanılır.",
+  "settings.profile.email.description": "Oturum açmak için kullanılır.",
   "settings.profile.sessions.title": "Hesap oturumları",
   "settings.profile.sessions.description":
     "Oturumlar siz oturumu kapatana veya bağlantılarını kesene kadar açık kalır. Bağlantıyı kesmek bu hesabın etkin uzak bağlantılarını da sonlandırır.",

@@ -57,11 +57,11 @@ export const messages = {
   "account.update.ready": "Güncelleme hazır",
   "account.update.notInstalled": "Yükleme başarısız",
   "account.update.progress": "Güncelleme indirme ilerlemesi",
-  "account.login.connectingTitle": "OpenBot'a bağlanılıyor",
+  "account.login.connectingTitle": "Bağlanıyor",
   "account.login.unavailableTitle": "Hizmet kullanılamıyor",
   "account.login.signedInTitle": "Oturum açtınız",
   "account.login.checkInboxTitle": "Gelen kutunuzu kontrol edin",
-  "account.login.signInTitle": "OpenBot'ta oturum açın",
+  "account.login.signInTitle": "Oturum aç",
   "account.login.connectingDescription": "Hesap hizmeti başlatılıyor. Bu genellikle kısa sürer.",
   "account.login.unavailableDescription": "E6 Code şu anda hesap hizmetine ulaşamıyor.",
   "account.login.signInDescription":

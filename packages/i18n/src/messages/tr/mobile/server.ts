@@ -655,7 +655,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "{host} üzerindeki tarayıcı girişlerini Bitwarden veya Vaultwarden'dan doldurun.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} kendi Bitwarden CLI'si ile oturum açar. Kasanızda Shared with OpenBot adlı bir klasör oluşturun ve içine yalnızca ajanların kullanabileceği girişleri koyun. Web kasasında Ayarlar › Güvenlik › Anahtarlar'ı açın ve API anahtarınızı görüntüleyin.",
+    "{host} kendi Bitwarden CLI'siyle oturum açar. Kasanızda “Shared with E6 Code” adlı bir klasör oluşturun ve içine yalnızca ajanların kullanabileceği girişleri koyun. Web kasasında Ayarlar › Güvenlik › Anahtarlar bölümünü açıp API anahtarınızı görüntüleyin.",
   "mobile.server.connectors.bitwarden.serverUrl": "Sunucu adresi",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden veya Vaultwarden sunucunuzun adresi. {host} bu adrese HTTPS ile ulaşabilmelidir.",
@@ -690,11 +690,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "@{login} olarak bağlandı",
   "mobile.server.connectors.github.chooseRepositories": "Depoları seç",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Ajanlar yalnızca OpenBot GitHub Uygulamasının yüklü olduğu depoları kullanabilir.",
+    "Ajanlar yalnızca GitHub App'in kurulu olduğu depoları kullanabilir.",
   "mobile.server.connectors.github.repositoriesTitle": "Depolar",
   "mobile.server.connectors.github.repositoriesLoading": "Depolar GitHub'dan okunuyor",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code depoları GitHub'dan okuyamadı.",
-  "mobile.server.connectors.github.noRepositories": "OpenBot GitHub Uygulaması henüz bir depoya yüklenmedi.",
+  "mobile.server.connectors.github.noRepositories": "GitHub App henüz hiçbir depoya kurulmadı.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "Ve {count} depo daha",
     other: "Ve {count} depo daha",
@@ -773,7 +773,7 @@ export const messages = {
     "{host} kendi erişim anahtarını siler. Kasa ve içindeki girişler {name} hesabınızda kalır.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "Kullanıcılar Slack'te @OpenBot'tan bahseder veya doğrudan mesaj gönderir. Slack Düzenleyicisi doğru ajana sorar ve yanıtlar.",
+    "Kullanıcılar Slack'te botu etiketler veya ona doğrudan mesaj gönderir. Slack Düzenleyicisi doğru ajana sorar ve yanıtlar.",
   "mobile.server.connectors.slack.attention": {
     one: "{count} çalışma alanı için işlem gerekiyor",
     other: "{count} çalışma alanı için işlem gerekiyor",
@@ -788,7 +788,7 @@ export const messages = {
   },
   "mobile.server.connectors.slack.workspaceTitle": "Çalışma alanı",
   "mobile.server.connectors.slack.workspaceDescription":
-    "Kullanıcılar @OpenBot'tan bahseder veya doğrudan mesaj gönderir.",
+    "Kullanıcılar botu etiketler veya ona doğrudan mesaj gönderir.",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code Slack'te şu izinlere sahip değil: {scopes}. Çalışma alanı bağlantısını kesin, ardından tekrar bağlayın.",
   "mobile.server.connectors.slack.retryAt": "Slack E6 Code'dan beklemesini istedi. {time} saatinde tekrar deneyecek.",
@@ -806,7 +806,7 @@ export const messages = {
   "mobile.server.connectors.slack.orchestratorNone": "Slack Düzenleyicisini ekleyin, aksi takdirde Slack yanıt alamaz.",
   "mobile.server.connectors.slack.addAgent": "Slack Düzenleyicisini ekle",
   "mobile.server.connectors.slack.note":
-    "OpenBot her genel kanala ve her yeni kanala kendiliğinden katılır. Özel bir kanal için onu davet edin: /invite @OpenBot.",
+    "Bot, yenileri de dahil tüm herkese açık kanallara kendiliğinden katılır. Özel bir kanal için onu /invite ve botun adıyla davet edin.",
   "mobile.server.connectors.slack.disconnectTitle": "{workspace} bağlantısı kesilsin mi?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code {workspace} içinde yanıt vermeyi durdurur ve Slack belirtecini {host} sunucusundan kaldırır.",
@@ -814,11 +814,11 @@ export const messages = {
   "mobile.server.connectors.slack.disconnectDeleted": "Slack Düzenleyicisi ve konuşmaları E6 Code'dan silinir.",
   "mobile.server.connectors.slack.agentPromptTitle": "Slack Düzenleyicisi eklensin mi?",
   "mobile.server.connectors.slack.agentPromptBody":
-    "Bu yeni ajan, {workspace} içinde @OpenBot'a gönderilen her şeyi yanıtlar.",
+    "Bu yeni ajan, kullanıcıların {workspace} içinde bota gönderdiği her şeye yanıt verir.",
   "mobile.server.connectors.slack.installFailed": "Slack yüklemeyi tamamlamadı. Tekrar deneyin.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "Kullanıcılar bir Discord sunucusunun kanalında @OpenBot'tan bahseder. Discord Düzenleyicisi doğru ajana sorar ve yanıtlar.",
+    "Kullanıcılar bir Discord sunucusunun kanalında botu etiketler. Discord Düzenleyicisi doğru ajana sorar ve yanıtlar.",
   "mobile.server.connectors.discord.attention": {
     one: "{count} Discord sunucusu için işlem gerekiyor",
     other: "{count} Discord sunucusu için işlem gerekiyor",
@@ -833,7 +833,7 @@ export const messages = {
   },
   "mobile.server.connectors.discord.workspaceTitle": "Discord sunucusu",
   "mobile.server.connectors.discord.workspaceDescription":
-    "Bir kanalda @OpenBot'tan bahsedin. Devam etmek için OpenBot'a yanıt verin.",
+    "Botu bir kanalda etiketleyin. Devam etmek için ona yanıt verin.",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code Discord'da şu izinlere sahip değil: {scopes}. Discord sunucusu bağlantısını kesin, ardından tekrar bağlayın.",
   "mobile.server.connectors.discord.retryAt":
@@ -860,7 +860,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectDeleted": "Discord Düzenleyicisi ve konuşmaları E6 Code'dan silinir.",
   "mobile.server.connectors.discord.agentPromptTitle": "Discord Düzenleyicisi eklensin mi?",
   "mobile.server.connectors.discord.agentPromptBody":
-    "Bu yeni ajan, {workspace} içinde @OpenBot'a gönderilen her şeyi yanıtlar.",
+    "Bu yeni ajan, kullanıcıların {workspace} içinde bota gönderdiği her şeye yanıt verir.",
   "mobile.server.connectors.discord.installFailed": "Discord yetkilendirmeyi tamamlamadı. Tekrar deneyin.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1367,7 +1367,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker ana makinesinde yeni E6 Code görüntüsünü çekin ve kapsayıcıyı aynı veri birimleriyle yeniden oluşturun. Önce etkin çalışmanın bitmesini bekleyin. Verilerinizi korumak için mevcut birimleri saklayın.",
   "mobile.server.update.path.manual":
-    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/nightly-labs/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
+    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü kurmasını isteyin. Mevcut E6 Code verilerini koruyun.",
   "mobile.server.update.path.unavailable":
     "Bu bir geliştirme derlemesidir. Güncellemeleri denetlemek için yüklü bir E6 Code sürümü kullanın.",
   "mobile.server.update.check": "Güncellemeleri denetle",
@@ -1387,7 +1387,7 @@ export const messages = {
   "mobile.server.update.disabledTitle": "Uzaktan güncellemeler kapalı",
   "mobile.server.update.disabledDescription":
     "{name} kullanıcısı sunucu üyelerinin güncelleme yapmasını kapattı. E6 Code uygulamasını güncellemesini veya o bilgisayarda Ayarlar > Güncellemeler bölümünü açıp “Sunucu üyelerinin güncelleme yapmasına izin ver” seçeneğini açmasını isteyin.",
-  "mobile.server.update.managedTitle": "Güncellemeleri OpenBot Host Manager yönetiyor",
+  "mobile.server.update.managedTitle": "Güncellemeleri bir Host Manager yönetiyor",
   "mobile.server.update.managedDescription":
     "E6 Code Host Manager, {name} sunucusunu günceller. Ana makine yöneticisiyle iletişime geçin.",
   "mobile.server.update.unsupportedTitle": "{name} kendini güncelleyemiyor",
@@ -1698,7 +1698,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "Devir iptal edilmedi.",
   "mobile.server.ownerTransfer.incomingTitle": "{server} sunucusunun sahibi olunsun mu?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} sizi {server} sunucusunun sahibi yapmak istiyor. Sunucunun tam denetimini alırsınız; ajanları, sohbetleri, rutinleri ve kayıtlı oturumları sunucuda kalır. {name} erişimi kaybeder. Sunucuyu çalıştıran bilgisayarda hâlâ oturum açabilen herkes OpenBot hesabınızı kullanabilir. O bilgisayarın parolalarını ve SSH anahtarlarını değiştirin.",
+    "{name}, sizi {server} sunucusunun sahibi yapmak istiyor. Sunucunun tam denetimini alırsınız; ajanları, sohbetleri, rutinleri ve kayıtlı oturum açma bilgileri sunucuda kalır. {name} erişimini kaybeder. Sunucuyu çalıştıran bilgisayarda hâlâ oturum açabilen herkes orada sizin adınıza işlem yapabilir. O bilgisayarın parolalarını ve SSH anahtarlarını değiştirin.",
   "mobile.server.ownerTransfer.accept": "Kabul et",
   "mobile.server.ownerTransfer.decline": "Reddet",
   "mobile.server.ownerTransfer.accepted": "Artık {server} sunucusunun sahibisiniz.",

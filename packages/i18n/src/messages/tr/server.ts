@@ -112,7 +112,7 @@ export const messages = {
   "server.install.offline": "{name} çevrimdışı.",
   "server.install.expired": "Bu komutun süresi doldu. Yeni bir komut oluşturun.",
   "server.install.agentPrompt":
-    'OpenBot\'u bu Linux sunucuya kur ve OpenBot hesabımda oturum aç.\nBu komutu root olarak çalıştır. Soru sormaz ve birkaç dakika sürer:\n\n{command}\n\n"OpenBot is connected to your account." satırı ve 0 çıkış koduyla biter.\nKomut 15 dakika boyunca bir kez çalışır. Hiçbir yere kaydetme.',
+    "E6 Code'u bu Linux sunucuya kur ve hesabımla oturum aç.\nBu komutu root olarak çalıştır. Soru sormaz ve birkaç dakika sürer:\n\n{command}\n\nSunucunun hesabına bağlandığını söyleyen bir satırla ve 0 çıkış koduyla biter.\nKomut 15 dakika boyunca bir kez çalışır. Hiçbir yere kaydetme.",
   "server.install.setUpWithAgent": "Bir ajanla kur",
   "server.install.sshAgentPrompt":
     "Linux sunucuma SSH ile bağlan ve E6 Code'u sunucu olarak oraya kur.\n\nSSH adresi (user@host):",
@@ -201,7 +201,7 @@ export const messages = {
   "server.settings.storageTitle": "Depolama",
   "server.settings.storageDescription": "E6 Code'un bu sunucunun diskinde ne sakladığını ve boş alanı görün.",
   "server.settings.hostedSitesTitle": "Siteler",
-  "server.settings.hostedSitesDescription": "Bu sunucudaki ajanların openbot.site üzerinde yayımladığı statik siteler.",
+  "server.settings.hostedSitesDescription": "Bu sunucudaki ajanların yayımladığı statik siteler.",
   "server.settings.importTitle": "İçe aktar",
   "server.settings.importDescription": "Ajanlarınızı Grok Bot'tan veya Hermes Agent'tan bu sunucuya taşıyın.",
   "server.settings.transferTitle": "Aktarım",
@@ -524,7 +524,7 @@ export const messages = {
   "server.update.path.container":
     "Docker ana makinesinde yeni E6 Code görüntüsünü çekin ve kapsayıcıyı aynı veri birimleriyle yeniden oluşturun. Önce etkin çalışmanın bitmesini bekleyin. Verilerinizi korumak için mevcut birimleri saklayın.",
   "server.update.path.manual":
-    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü github.com/nightly-labs/openbot/releases adresinden yüklemesini isteyin. Mevcut OpenBot verilerini saklayın.",
+    "Bu kurulum kendini değiştiremez. Ana makine yöneticisinden uyumlu sürümü kurmasını isteyin. Mevcut E6 Code verilerini koruyun.",
   "server.update.path.unavailable":
     "Bu bir geliştirme derlemesidir. Güncellemeleri denetlemek için yüklü bir E6 Code sürümü kullanın.",
   "server.update.check": "Güncellemeleri denetle",
@@ -544,7 +544,7 @@ export const messages = {
   "server.update.disabledTitle": "Uzaktan güncellemeler kapalı",
   "server.update.disabledDescription":
     "{name} kullanıcısı sunucu üyelerinin güncelleme yapmasını kapattı. E6 Code uygulamasını güncellemesini veya o bilgisayarda Ayarlar > Güncellemeler bölümünü açıp “Sunucu üyelerinin güncelleme yapmasına izin ver” seçeneğini açmasını isteyin.",
-  "server.update.managedTitle": "Güncellemeleri OpenBot Host Manager yönetiyor",
+  "server.update.managedTitle": "Güncellemeleri bir Host Manager yönetiyor",
   "server.update.managedDescription":
     "E6 Code Host Manager, {name} sunucusunu günceller. Ana makine yöneticisiyle iletişime geçin.",
   "server.update.unsupportedTitle": "{name} kendini güncelleyemiyor",
@@ -648,7 +648,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "Sunucudaki sağlayıcı oturumları, kayıtlı anahtarlar, Vault girişleri, tarayıcı oturumları ve bağlı uygulamalar orada kalır ve bunları kullanabilirsiniz.",
   "server.ownerTransfer.incomingMachine":
-    "Sunucuyu çalıştıran bilgisayarda hâlâ oturum açabilen herkes OpenBot hesabınızı kullanabilir. O bilgisayarın parolalarını ve SSH anahtarlarını değiştirin.",
+    "Sunucuyu çalıştıran bilgisayarda hâlâ oturum açabilen herkes orada sizin adınıza işlem yapabilir. O bilgisayarın parolalarını ve SSH anahtarlarını değiştirin.",
   "server.ownerTransfer.later": "Sonra",
   "server.ownerTransfer.decline": "Reddet",
   "server.ownerTransfer.accept": "Kabul et",

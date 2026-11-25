@@ -512,7 +512,7 @@ export const messages = {
   "chat.reference.open.thread": "{name} mesaj dizisini aç",
   "chat.feedbackSent.title": "Geri bildirimin için teşekkürler 🙏",
   "chat.feedbackSent.badge": "Gönderildi",
-  "chat.feedbackSent.body": "OpenBot ekibi okuyup ilgilenecek 💜",
+  "chat.feedbackSent.body": "Geliştiriciler bunu okuyup ilgilenecek 💜",
   "chat.feedbackSent.openNamed": "GitHub'da #{number} numaralı issue'yu aç",
   "chat.feedbackSent.remove": "Kaldır",
   "chat.feedbackSent.removeConfirm":
@@ -528,14 +528,14 @@ export const messages = {
   "chat.feedbackSent.keep": "Kalsın",
   "chat.feedbackSent.removing": "Kaldırılıyor…",
   "chat.feedbackSent.removeFailed": "E6 Code raporu kaldıramadı. Bağlantınızı kontrol edip tekrar deneyin.",
-  "chat.feedbackSent.removeSignedOut": "Kaldırmak için OpenBot'a giriş yapın.",
+  "chat.feedbackSent.removeSignedOut": "Kaldırmak için oturum açın.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code bu raporu kaldıramıyor. Rapor, kaldırma özelliğinden önce veya başka bir hesapla gönderildi.",
   "chat.feedbackSent.removeUnavailable": "E6 Code şu anda rapor kaldıramıyor. Daha sonra tekrar deneyin.",
   "chat.feedbackSent.removeLimited": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.",
   "chat.feedbackSent.removeNotFound": "E6 Code bu raporu sohbette bulamıyor.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot bu raporu kaldıramıyor. Rapor GitHub'da başka bir yere taşındı. OpenBot ekibinden kaldırmasını isteyin.",
+    "E6 Code bu raporu kaldıramaz. Rapor GitHub'da başka bir yere taşındı. Geliştiricilerden kaldırmalarını isteyin.",
   "chat.feedbackWithdrawn.title": "Rapor kaldırıldı",
   "chat.feedbackWithdrawn.badge": "Kaldırıldı",
   "chat.feedbackWithdrawn.body":

@@ -126,7 +126,7 @@ export const messages = {
   "error.backend.memoryGone": "Bu bellek artık mevcut değil.",
   "error.backend.routineGone": "Bu rutin artık mevcut değil.",
   "error.backend.webhookUnavailable":
-    "Webhook rutini bu sürümde kullanılamıyor: OpenBot’un çevrimiçi hizmetlerini gerektirir, bu sürüm onları kullanmaz. Yine de duraklatabilir veya silebilirsiniz.",
+    "Bu sürümde webhook rutini kullanılamıyor: çevrimiçi hizmetler gerektiriyor, bu sürüm ise onları kullanmıyor. Yine de duraklatabilir veya silebilirsiniz.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",

@@ -30,7 +30,7 @@ export const messages = {
   "prompt.approval.report.bugHeadline": "Bir hata mı buldun? Hadi düzeltelim.",
   "prompt.approval.report.ideaHeadline": "Bir fikrin mi var? Hadi hayata geçirelim.",
   "prompt.approval.report.dontSend": "Şimdi değil",
-  "prompt.approval.report.send": "OpenBot ekibine gönder",
+  "prompt.approval.report.send": "Geliştiricilere gönder",
   "prompt.approval.report.phoneOnly":
     "Bu sohbeti E6 Code telefon uygulamasında açın ve raporu oradan gönderin. Telefon kendi sürümünü, sistemini ve destek günlüğünü ekler. Telefon bağlanamıyorsa telefon uygulamasında Ayarlar > Destek bölümünü açın ve sorunu GitHub'da bildirin.",
   "prompt.approval.title.command": "Bir komut çalıştır",

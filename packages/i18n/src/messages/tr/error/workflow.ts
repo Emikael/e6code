@@ -17,7 +17,7 @@ export const messages = {
     "Bu iş akışında daha yeni bir E6 Code sürümünden adımlar var. Değiştirmek için E6 Code'u güncelleyin.",
   "error.workflow.nodeUnsupported": "E6 Code'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
   "error.workflow.webhookUnavailable":
-    "Bu sürümde webhook tetikleyicisi kullanılamıyor: OpenBot’un çevrimiçi hizmetlerini gerektirir, bu sürüm onları kullanmaz. Bir zamanlama ya da elle tetikleyici kullanın.",
+    "Bu sürümde webhook tetikleyicisi kullanılamıyor: çevrimiçi hizmetler gerektiriyor, bu sürüm ise onları kullanmıyor. Bir zamanlama veya elle tetikleme kullanın.",
   "error.workflow.creditStepUnavailable":
     "Bu adım bir kredi modeli kullanıyor. E6 Code’de kredi olmadığı için adımı oluşturamaz veya çalıştıramaz. Giriş yaptığınız bir hizmetin modelini seçin ya da adımı kaldırın.",
   "error.workflow.interrupted": "Bu adım çalışırken E6 Code durdu. Adımı yeniden çalıştırın.",
@@ -98,9 +98,8 @@ export const messages = {
   "error.workflow.githubChoseNothing": "Model bu depodan hiçbir etiket veya kişi seçmedi.",
   "error.workflow.githubNotConnected": "Bu iş akışını çalıştıran bilgisayarda GitHub'ı bağlayın.",
   "error.workflow.githubNoAccess":
-    "OpenBot GitHub Uygulaması bu depoyu veya öğeyi göremiyor. GitHub'ı açın ve uygulamaya erişim verin.",
-  "error.workflow.githubNoWrite":
-    "OpenBot GitHub Uygulaması bu depoyu değiştiremiyor. GitHub'ı açın ve uygulamaya erişim verin.",
+    "GitHub App bu depoyu veya öğeyi göremiyor. GitHub'ı açın ve uygulamaya erişim verin.",
+  "error.workflow.githubNoWrite": "GitHub App bu depoyu değiştiremiyor. GitHub'ı açın ve uygulamaya erişim verin.",
   "error.workflow.githubLocked": "Bu konuşma GitHub'da kilitli.",
   "error.workflow.githubRefused": "GitHub değişikliği reddetti: {detail}",
   "error.workflow.githubUnreachable": "E6 Code GitHub'a ulaşamadı. Adımı yeniden çalıştırın.",

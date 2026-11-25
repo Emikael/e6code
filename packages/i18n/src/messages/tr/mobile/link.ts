@@ -12,10 +12,10 @@ export const messages = {
     "Zaten oturum açtınız. Başka bir hesap bağlamadan önce Ayarlar'dan oturumu kapatın.",
   "mobile.link.pairing.description": "Yalnızca bu Mobile Connect bağlantısını masaüstünüzden istediyseniz devam edin.",
   "mobile.link.pairing.accountService":
-    "Bu bağlantı OpenBot hesap hizmetine değil, {origin} adresindeki hesap hizmetine bağlanır.",
+    "Bu bağlantı, bu uygulamanın normalde kullandığı hizmete değil, {origin} adresindeki hesap hizmetine bağlanır.",
   "mobile.link.pairing.connect": "Bağlan",
   "mobile.link.plugin.title": "Eklenti sayfasını aç",
-  "mobile.link.plugin.description": "Bu eklentiyi OpenBot web sitesinde görüntüleyin.",
+  "mobile.link.plugin.description": "Bu eklentiyi web sitesinde görüntüleyin.",
   "mobile.link.plugin.openFailed": "Eklenti sayfası açılamadı.",
   "mobile.link.plugin.view": "Eklentiyi görüntüle",
   "mobile.link.unavailable.title": "Bağlantı kullanılamıyor",

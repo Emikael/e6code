@@ -478,7 +478,7 @@ export const messages = {
   "mobile.chat.approval.report.bugHeadline": "Bir hata mı buldun? Hadi düzeltelim.",
   "mobile.chat.approval.report.ideaHeadline": "Bir fikrin mi var? Hadi hayata geçirelim.",
   "mobile.chat.approval.report.dontSend": "Şimdi değil",
-  "mobile.chat.approval.report.send": "OpenBot ekibine gönder",
+  "mobile.chat.approval.report.send": "Geliştiricilere gönder",
   "mobile.chat.approval.report.phoneAdds": "Bu telefon rapora şunları ekler:",
   "mobile.chat.approval.allow": "İzin ver",
   "mobile.chat.approval.deny": "Reddet",

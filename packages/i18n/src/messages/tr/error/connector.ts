@@ -2,11 +2,11 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "E6 Code'un bu derlemesinde GitHub Uygulaması yok.",
+  "error.connector.githubUnavailable": "E6 Code'un bu derlemesinde GitHub App yok.",
   "error.connector.githubDenied": "GitHub oturum açma isteği reddedildi.",
   "error.connector.githubCodeExpired": "GitHub kodunun süresi doldu. GitHub'a tekrar bağlanın.",
-  "error.connector.githubDeviceFlowDisabled": "GitHub Uygulaması cihazla oturum açmaya izin vermiyor.",
-  "error.connector.githubClientUnknown": "GitHub bu GitHub Uygulamasının İstemci Kimliğini (Client ID) bilmiyor.",
+  "error.connector.githubDeviceFlowDisabled": "GitHub App cihazla oturum açmaya izin vermiyor.",
+  "error.connector.githubClientUnknown": "GitHub bu GitHub Appnın İstemci Kimliğini (Client ID) bilmiyor.",
   "error.connector.githubUnexpected": "GitHub beklenmeyen bir yanıt gönderdi: {detail}",
   "error.connector.githubUnreachable": "E6 Code GitHub'a ulaşamıyor: {detail}",
   "error.connector.githubOffline":
@@ -38,15 +38,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "1Password bağlantı dosyası okunamıyor.",
   "error.connector.onePasswordFileTooLarge": "1Password bağlantı dosyası çok büyük.",
   "error.connector.bitwardenFailed":
-    "Bitwarden okunamadı. bw CLI'yi yükleyin, oturum açın, kilidini açın ve Shared with OpenBot adlı bir klasör oluşturun. Yeni bir oturum anahtarıyla bağlanın.",
+    "Bitwarden okunamadı. bw CLI'yi kurun, oturum açın, kilidini açın ve “Shared with E6 Code” adlı tek bir klasör oluşturun. Yeni bir oturum anahtarıyla bağlanın.",
   "error.connector.bitwardenCliMissing":
     "E6 Code, Bitwarden CLI'yı bulamıyor. bw'yi kurun, yeni bir terminalde çalıştığından emin olun ve yeniden bağlanın.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden'da Shared with OpenBot adında tam olarak bir klasör olmalı. Klasörü oluşturun veya fazla olanı kaldırın, ardından yeniden bağlanın.",
+    "Bitwarden'da “Shared with E6 Code” adlı tam olarak bir klasör olmalı. Onu oluşturun veya fazlalığı silin, sonra yeniden bağlanın.",
   "error.connector.bitwardenHostInput":
     "Bir HTTPS sunucu adresi, API anahtarının client_id ve client_secret değerlerini ve ana parolayı girin.",
   "error.connector.bitwardenHostFailed":
-    "Bu sunucuda Bitwarden açılamadı. Sunucu adresini, API anahtarını ve ana parolayı kontrol edin ve bir klasörün adının Shared with OpenBot olduğundan emin olun. Sonra tekrar bağlanın.",
+    "Bitwarden bu sunucuda açılamadı. Sunucu adresini, API anahtarını ve ana parolayı kontrol edin ve yalnızca bir klasörün adının “Shared with E6 Code” olduğundan emin olun. Sonra yeniden bağlanın.",
   "error.connector.bitwardenHostSignInFailed":
     "Bu sunucuda Bitwarden'da oturum açılamadı. Sunucu adresini ve API anahtarını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -71,5 +71,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "Proton Pass bağlantı dosyası okunamıyor.",
   "error.connector.protonPassSignInTimeout": "Proton oturum açma işlemi çok uzun sürdü. Yeniden bağlanın.",
   "error.connector.protonPassSetupFailed":
-    "Proton Pass'te Shared with OpenBot kasası veya erişim anahtarı oluşturulamadı. Yeniden bağlanın.",
+    "Proton Pass'te “Shared with E6 Code” kasası veya erişim anahtarı oluşturulamadı. Yeniden bağlanın.",
 } as const satisfies PartialTranslation<typeof source>;
