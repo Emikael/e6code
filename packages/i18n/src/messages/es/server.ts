@@ -111,7 +111,7 @@ export const messages = {
   "server.install.offline": "{name} está sin conexión.",
   "server.install.expired": "Este comando caducó. Crea uno nuevo.",
   "server.install.agentPrompt":
-    'Instala OpenBot en este servidor Linux e inicia sesión en mi cuenta de OpenBot.\nEjecuta este comando como root. No hace preguntas y tarda unos minutos:\n\n{command}\n\nTermina con la línea "OpenBot is connected to your account." y el código de salida 0.\nEl comando funciona una vez, durante 15 minutos. No lo guardes en ningún sitio.',
+    "Instala E6 Code en este servidor Linux e inicia sesión con mi cuenta.\nEjecuta este comando como root. No hace preguntas y tarda unos minutos:\n\n{command}\n\nTermina con una línea que dice que el servidor está conectado a tu cuenta, y con el código de salida 0.\nEl comando funciona una vez, durante 15 minutos. No lo guardes en ningún sitio.",
   "server.install.setUpWithAgent": "Configurar con un agente",
   "server.install.sshAgentPrompt":
     "Conéctate por SSH a mi servidor Linux e instala E6 Code en él como servidor.\n\nDirección SSH (user@host):",
@@ -200,8 +200,7 @@ export const messages = {
   "server.settings.storageTitle": "Almacenamiento",
   "server.settings.storageDescription": "Consulta qué guarda E6 Code en el disco de este servidor y libera espacio.",
   "server.settings.hostedSitesTitle": "Sitios",
-  "server.settings.hostedSitesDescription":
-    "Los sitios estáticos que los agentes de este servidor publicaron en openbot.site.",
+  "server.settings.hostedSitesDescription": "Los sitios estáticos que publicaron los agentes de este servidor.",
   "server.settings.importTitle": "Importar",
   "server.settings.importDescription": "Traslada tus agentes de Grok Bot o Hermes Agent a este servidor.",
   "server.settings.transferTitle": "Transferir",
@@ -523,11 +522,11 @@ export const messages = {
   "server.update.path.hosted":
     "El servicio alojado descarga actualizaciones en segundo plano. Una actualización descargada se inicia cuando el servidor vuelve a iniciarse. Espera a que termine el trabajo activo antes de detener y reanudar el servidor. Si continúa con una versión antigua, contacta con el administrador del host.",
   "server.update.path.system":
-    "En el host, ejecuta sudo openbot update para instalar la versión más reciente. Este comando detiene OpenBot. Espera primero a que termine el trabajo activo. Las descargas automáticas se instalan en el siguiente arranque.",
+    "En el host, ejecuta sudo openbot update para instalar la versión más reciente. Este comando detiene E6 Code. Espera primero a que termine el trabajo activo. Las descargas automáticas se instalan en el siguiente arranque.",
   "server.update.path.container":
     "En el host de Docker, descarga la nueva imagen de E6 Code y vuelve a crear el contenedor con los mismos volúmenes de datos. Espera primero a que termine el trabajo activo. Conserva los volúmenes existentes para preservar tus datos.",
   "server.update.path.manual":
-    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/nightly-labs/openbot/releases. Conserva los datos existentes de OpenBot.",
+    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible. Conserva los datos existentes de E6 Code.",
   "server.update.path.unavailable":
     "Esta es una versión de desarrollo. Usa una versión instalada de E6 Code para buscar actualizaciones.",
   "server.update.check": "Buscar actualizaciones",
@@ -650,7 +649,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "Los inicios de sesión de proveedores, claves guardadas, accesos de Vault, inicios de sesión del navegador y apps conectadas del servidor se quedan allí y puedes usarlos.",
   "server.ownerTransfer.incomingMachine":
-    "Quien todavía pueda iniciar sesión en el ordenador que ejecuta el servidor puede usar tu cuenta de OpenBot. Cambia sus contraseñas y claves SSH.",
+    "Cualquiera que aún pueda iniciar sesión en el ordenador que ejecuta el servidor puede actuar como tú en él. Cambia las contraseñas y las claves SSH de ese ordenador.",
   "server.ownerTransfer.later": "Más tarde",
   "server.ownerTransfer.decline": "Rechazar",
   "server.ownerTransfer.accept": "Aceptar",

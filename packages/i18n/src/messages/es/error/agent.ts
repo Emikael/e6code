@@ -21,7 +21,7 @@ export const messages = {
   "error.agent.toolCallUnknownToolSuggest":
     "La herramienta no se ejecutó. tool_call no encontró ninguna herramienta con este nombre. Es posible que el nombre calificado sea {name}. Si lo es, vuelve a enviar la llamada con ese nombre.",
   "error.agent.toolDescribeUnknownNames":
-    "tool_describe no encontró ninguna herramienta de OpenBot llamada {names}. Solo describe las herramientas de OpenBot y del navegador que lista openbot.tool_search, no las herramientas MCP.",
+    "tool_describe no encontró ninguna herramienta de E6 Code llamada {names}. Solo describe las herramientas de E6 Code y del navegador que lista openbot.tool_search, no las herramientas MCP.",
   "error.agent.toolDescribeDiscoveryNames":
     "Llama a {names} directamente. tool_describe no describe las herramientas de búsqueda.",
   "error.agent.routineScheduleArgumentsInvalid":

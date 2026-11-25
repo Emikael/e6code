@@ -518,7 +518,7 @@ export const messages = {
   "chat.reference.open.thread": "Abrir el hilo {name}",
   "chat.feedbackSent.title": "Gracias por tus comentarios 🙏",
   "chat.feedbackSent.badge": "Enviado",
-  "chat.feedbackSent.body": "El equipo de OpenBot lo leerá y se encargará 💜",
+  "chat.feedbackSent.body": "Los desarrolladores lo leerán y se ocuparán de ello 💜",
   "chat.feedbackSent.openNamed": "Abrir el issue #{number} en GitHub",
   "chat.feedbackSent.remove": "Eliminar",
   "chat.feedbackSent.removeConfirm": "¿Eliminar este informe de GitHub? Se elimina para todos y no puedes deshacerlo.",
@@ -533,14 +533,14 @@ export const messages = {
   "chat.feedbackSent.keep": "Conservar",
   "chat.feedbackSent.removing": "Eliminando…",
   "chat.feedbackSent.removeFailed": "E6 Code no pudo eliminarlo. Comprueba tu conexión y vuelve a intentarlo.",
-  "chat.feedbackSent.removeSignedOut": "Inicia sesión en OpenBot para eliminarlo.",
+  "chat.feedbackSent.removeSignedOut": "Inicia sesión para eliminarlo.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code no puede eliminar este informe. Se envió antes de que se pudieran eliminar informes, o con otra cuenta.",
   "chat.feedbackSent.removeUnavailable": "E6 Code no puede eliminar informes ahora. Inténtalo más tarde.",
   "chat.feedbackSent.removeLimited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
   "chat.feedbackSent.removeNotFound": "E6 Code no encuentra este informe en el chat.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot no puede eliminar este informe. Se movió a otro lugar de GitHub. Pide al equipo de OpenBot que lo elimine.",
+    "E6 Code no puede eliminar este informe. Se movió a otro lugar de GitHub. Pide a los desarrolladores que lo eliminen.",
   "chat.feedbackWithdrawn.title": "Informe eliminado",
   "chat.feedbackWithdrawn.badge": "Eliminado",
   "chat.feedbackWithdrawn.body":

@@ -16,11 +16,11 @@ export const messages = {
   "connector.github.connectedAs": "Conectado como @{login}",
   "connector.github.repositoriesTitle": "Repositorios",
   "connector.github.repositoriesDescription":
-    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub de OpenBot.",
+    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub.",
   "connector.github.chooseRepositories": "Elegir repositorios",
   "connector.github.repositoriesLoading": "Leyendo los repositorios de GitHub",
   "connector.github.repositoriesFailed": "E6 Code no pudo leer los repositorios de GitHub.",
-  "connector.github.noRepositories": "La aplicación de GitHub de OpenBot aún no está instalada en ningún repositorio.",
+  "connector.github.noRepositories": "La aplicación de GitHub aún no está instalada en ningún repositorio.",
   "connector.github.moreRepositories": {
     one: "Y {count} repositorio más",
     other: "Y {count} repositorios más",
@@ -81,7 +81,7 @@ export const messages = {
   "connector.readFailed": "E6 Code no pudo leer el estado de esta conexión.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
-    "Las personas mencionan a @OpenBot en Slack o le envían un mensaje directo. El Orquestador de Slack consulta al agente adecuado y responde.",
+    "Las personas mencionan al bot en Slack o le envían un mensaje directo. El Orquestador de Slack consulta al agente adecuado y responde.",
   "connector.slack.statusConnected": "Conectado",
   "connector.slack.statusAttention": "Requiere atención",
   "connector.slack.summaryConnected": "{workspace} · Responde el Orquestador de Slack",
@@ -95,11 +95,11 @@ export const messages = {
   "connector.slack.addAgent": "Añadir agente",
   "connector.slack.actionFailed": "Slack no aceptó el cambio",
   "connector.slack.workspaceTitle": "Espacios de trabajo",
-  "connector.slack.workspaceDescription": "Las personas mencionan a @OpenBot o le envían un mensaje directo.",
+  "connector.slack.workspaceDescription": "Las personas mencionan al bot o le envían un mensaje directo.",
   "connector.slack.disconnectWorkspace": "Desconectar",
   "connector.slack.disconnectAllTitle": "Desconectar Slack",
   "connector.slack.disconnectAllSummary":
-    "Se desconectan todos los espacios de trabajo. Nadie podrá contactar con tus agentes a través de @OpenBot.",
+    "Todos los espacios de trabajo se desconectan. Las personas ya no pueden llegar a tus agentes a través del bot.",
   "connector.slack.disconnectAllSummaryOrchestrator":
     "Se desconectan todos los espacios de trabajo. El Orquestador de Slack y sus conversaciones se eliminan de E6 Code.",
   "connector.slack.missingScopes":
@@ -115,7 +115,7 @@ export const messages = {
   "connector.slack.orchestratorNone": "Aún no responde ningún agente",
   "connector.slack.orchestratorNoneDescription": "Añade el Orquestador de Slack o Slack no recibirá respuesta.",
   "connector.slack.inviteNote":
-    "OpenBot se une automáticamente a todos los canales públicos y a los nuevos. Para un canal privado, invítalo: /invite @OpenBot.",
+    "El bot se une por sí solo a todos los canales públicos, también a los nuevos. Para un canal privado, invítalo con /invite y el nombre del bot.",
   "connector.slack.stepWorkspace": "Espacio de trabajo",
   "connector.slack.stepAgent": "Agente",
   "connector.slack.connectTitle": "Conectar un espacio de trabajo de Slack",
@@ -129,7 +129,7 @@ export const messages = {
   "connector.slack.connectWaiting": "Esperando a Slack. Termina la instalación en tu navegador.",
   "connector.slack.agentStepTitle": "Añadir el Orquestador de Slack",
   "connector.slack.agentStepDescription":
-    "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
+    "Este nuevo agente responde a todo lo que las personas envían al bot en {workspace}.",
   "connector.slack.orchestratorName": "Orquestador de Slack",
   "connector.slack.orchestratorRole": "Responde en Slack y consulta al equipo",
   "connector.slack.orchestratorDoesReceive": "Recibe primero todas las solicitudes de Slack",
@@ -137,15 +137,14 @@ export const messages = {
   "connector.slack.orchestratorDoesAnswer": "Publica la respuesta en el hilo de Slack",
   "connector.slack.orchestratorModel": "Modelo",
   "connector.slack.doneTitle": "E6 Code está en {workspace}",
-  "connector.slack.doneDescription": "Menciona a @OpenBot en cualquier canal público o envíale un mensaje directo.",
+  "connector.slack.doneDescription": "Menciona al bot en cualquier canal público o envíale un mensaje directo.",
   "connector.slack.done": "Listo",
   "connector.slack.disconnectTitle": "¿Desconectar {workspace}?",
   "connector.slack.disconnectDescription":
     "E6 Code deja de responder en {workspace} y elimina su token de Slack de este equipo.",
   "connector.slack.disconnectDescriptionHost":
     "E6 Code deja de responder en {workspace} y elimina su token de Slack de {host}.",
-  "connector.slack.disconnectEffect":
-    "Las personas de {workspace} ya no podrán contactar con tus agentes a través de @OpenBot.",
+  "connector.slack.disconnectEffect": "Las personas de {workspace} ya no pueden llegar a tus agentes a través del bot.",
   "connector.slack.removeEffectKept": "Las conversaciones y el Orquestador de Slack permanecen en E6 Code.",
   "connector.slack.removeEffectDeleted": "El Orquestador de Slack y sus conversaciones se eliminan de E6 Code.",
   "connector.slack.keep": "Mantener la conexión",
@@ -161,7 +160,7 @@ export const messages = {
   },
   "connector.discord.title": "Discord",
   "connector.discord.description":
-    "Las personas mencionan a @OpenBot en un canal de un servidor de Discord. El Orquestador de Discord consulta al agente adecuado y responde.",
+    "Las personas mencionan al bot en un canal de un servidor de Discord. El Orquestador de Discord consulta al agente adecuado y responde.",
   "connector.discord.statusConnected": "Conectado",
   "connector.discord.statusAttention": "Requiere atención",
   "connector.discord.summaryConnected": "{workspace} · Responde el Orquestador de Discord",
@@ -175,11 +174,11 @@ export const messages = {
   "connector.discord.addAgent": "Añadir agente",
   "connector.discord.actionFailed": "Discord no aceptó el cambio",
   "connector.discord.workspaceTitle": "Servidores de Discord",
-  "connector.discord.workspaceDescription": "Menciona a @OpenBot en un canal. Responde a OpenBot para continuar.",
+  "connector.discord.workspaceDescription": "Menciona al bot en un canal. Respóndele para continuar.",
   "connector.discord.disconnectWorkspace": "Desconectar",
   "connector.discord.disconnectAllTitle": "Desconectar Discord",
   "connector.discord.disconnectAllSummary":
-    "Se desconectan todos los servidores. Nadie podrá contactar con tus agentes a través de @OpenBot.",
+    "Todos los servidores se desconectan. Las personas ya no pueden llegar a tus agentes a través del bot.",
   "connector.discord.disconnectAllSummaryOrchestrator":
     "Se desconectan todos los servidores. El Orquestador de Discord y sus conversaciones se eliminan de E6 Code.",
   "connector.discord.missingScopes":
@@ -206,7 +205,7 @@ export const messages = {
   "connector.discord.connectWaiting": "Esperando a Discord. Termina la autorización en tu navegador.",
   "connector.discord.agentStepTitle": "Añadir el Orquestador de Discord",
   "connector.discord.agentStepDescription":
-    "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
+    "Este nuevo agente responde a todo lo que las personas envían al bot en {workspace}.",
   "connector.discord.orchestratorName": "Orquestador de Discord",
   "connector.discord.orchestratorRole": "Responde en Discord y consulta al equipo",
   "connector.discord.orchestratorDoesReceive": "Recibe primero todas las solicitudes de Discord",
@@ -214,7 +213,7 @@ export const messages = {
   "connector.discord.orchestratorDoesAnswer": "Responde en el canal de Discord",
   "connector.discord.orchestratorModel": "Modelo",
   "connector.discord.doneTitle": "E6 Code está en {workspace}",
-  "connector.discord.doneDescription": "Menciona a @OpenBot en un canal. Responde a OpenBot para continuar.",
+  "connector.discord.doneDescription": "Menciona al bot en un canal. Respóndele para continuar.",
   "connector.discord.done": "Listo",
   "connector.discord.disconnectTitle": "¿Desconectar {workspace}?",
   "connector.discord.disconnectDescription":
@@ -222,7 +221,7 @@ export const messages = {
   "connector.discord.disconnectDescriptionHost":
     "E6 Code deja de responder en {workspace} y elimina la conexión de Discord de {host}.",
   "connector.discord.disconnectEffect":
-    "Las personas de {workspace} ya no podrán contactar con tus agentes a través de @OpenBot.",
+    "Las personas de {workspace} ya no pueden llegar a tus agentes a través del bot.",
   "connector.discord.removeEffectKept": "Las conversaciones y el Orquestador de Discord permanecen en E6 Code.",
   "connector.discord.removeEffectDeleted": "El Orquestador de Discord y sus conversaciones se eliminan de E6 Code.",
   "connector.discord.keep": "Mantener la conexión",
@@ -552,9 +551,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Rellena los inicios de sesión del navegador desde Bitwarden.",
   "connector.bitwarden.setup":
-    "Instala la CLI de Bitwarden e inicia sesión con bw login. Crea una carpeta llamada Shared with OpenBot y guarda en ella solo los inicios de sesión que puedan usar los agentes. Ejecuta bw unlock --raw y pega la clave de sesión abajo. No pegues tu contraseña maestra.",
+    "Instala la CLI de Bitwarden e inicia sesión con bw login. Crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. Ejecuta bw unlock --raw y pega abajo la clave de sesión. No pegues tu contraseña maestra.",
   "connector.bitwarden.scope":
-    "Todos los agentes de este equipo pueden usar los inicios de sesión coincidentes de Shared with OpenBot. OpenBot usa orígenes HTTPS exactos. No usa elementos que requieran solicitar la contraseña maestra ni una regla personalizada de coincidencia de URI.",
+    "Todos los agentes de este ordenador pueden usar los inicios de sesión que coincidan en “Shared with E6 Code”. E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
   "connector.bitwarden.session":
     "La clave de sesión permanece en memoria. Vuelve a conectarte tras 8 horas sin usar la bóveda o después de cerrar E6 Code. Desconectar detiene el acceso de E6 Code; no bloquea otros clientes de Bitwarden.",
   "connector.bitwarden.sessionKey": "Clave de sesión de Bitwarden",
@@ -570,9 +569,9 @@ export const messages = {
   "connector.bitwarden.descriptionHost":
     "Rellena los inicios de sesión del navegador en {host} desde Bitwarden o Vaultwarden.",
   "connector.bitwarden.setupHost":
-    "{host} inicia sesión con su propia CLI de Bitwarden. En tu caja fuerte, crea una carpeta llamada Shared with OpenBot y pon en ella solo los inicios de sesión que los agentes pueden usar. En la caja fuerte web, abre Configuración › Seguridad › Claves y muestra tu clave de API. Introduce abajo la dirección del servidor, client_id, client_secret y tu contraseña maestra.",
+    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API. Introduce abajo la dirección del servidor, client_id, client_secret y tu contraseña maestra.",
   "connector.bitwarden.scopeHost":
-    "Todos los agentes de {host} pueden usar los inicios de sesión coincidentes de Shared with OpenBot. OpenBot usa orígenes HTTPS exactos. No usa elementos que piden la contraseña maestra ni los que tienen una regla de coincidencia de URI personalizada.",
+    "Todos los agentes de {host} pueden usar los inicios de sesión que coincidan en “Shared with E6 Code”. E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
   "connector.bitwarden.sessionHost":
     "{host} guarda la clave de API y la contraseña maestra cifradas, para poder desbloquear de nuevo después de reiniciarse. Este ordenador no las guarda. Desconectar las elimina de {host}. {host} debe llegar a la dirección del servidor por HTTPS.",
   "connector.bitwarden.serverUrl": "Dirección del servidor",

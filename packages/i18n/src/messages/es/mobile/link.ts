@@ -12,10 +12,10 @@ export const messages = {
     "Ya iniciaste sesión. Cierra la sesión en Ajustes antes de conectar otra cuenta.",
   "mobile.link.pairing.description": "Continúa solo si solicitaste este enlace de conexión móvil desde tu escritorio.",
   "mobile.link.pairing.accountService":
-    "Este enlace se conecta al servicio de cuentas en {origin}, no al servicio de cuentas de OpenBot.",
+    "Este enlace se conecta al servicio de cuentas en {origin}, no al que esta aplicación usa normalmente.",
   "mobile.link.pairing.connect": "Conectar",
   "mobile.link.plugin.title": "Abrir página del plugin",
-  "mobile.link.plugin.description": "Ver este plugin en el sitio web de OpenBot.",
+  "mobile.link.plugin.description": "Ver este plugin en el sitio web.",
   "mobile.link.plugin.openFailed": "No se pudo abrir la página del plugin.",
   "mobile.link.plugin.view": "Ver plugin",
   "mobile.link.unavailable.title": "Enlace no disponible",

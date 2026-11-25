@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "Esta versión de E6 Code aún no puede ejecutar pasos de imagen, archivo ni mensaje.",
   "error.workflow.webhookUnavailable":
-    "Un disparador de webhook no está disponible en esta versión: necesita los servicios en línea de OpenBot, que esta versión no usa. Usa una programación o un disparador manual.",
+    "Un disparador de webhook no está disponible en esta versión: necesita servicios en línea, que esta versión no usa. Usa una programación o un disparador manual.",
   "error.workflow.creditStepUnavailable":
     "Este paso usa un modelo de créditos. E6 Code no tiene créditos, por lo que no puede crearlo ni ejecutarlo. Elige un modelo de un servicio en el que hayas iniciado sesión o quita el paso.",
   "error.workflow.interrupted": "E6 Code se detuvo mientras se ejecutaba este paso. Ejecútalo de nuevo.",
@@ -101,9 +101,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "El modelo no eligió ninguna etiqueta ni persona de este repositorio.",
   "error.workflow.githubNotConnected": "Conecta GitHub en el ordenador que ejecuta este flujo de trabajo.",
   "error.workflow.githubNoAccess":
-    "La aplicación de GitHub de OpenBot no puede ver este repositorio ni este elemento. Abre GitHub y dale acceso.",
+    "La aplicación de GitHub no puede ver este repositorio ni este elemento. Abre GitHub y dale acceso.",
   "error.workflow.githubNoWrite":
-    "La aplicación de GitHub de OpenBot no puede cambiar este repositorio. Abre GitHub y dale acceso.",
+    "La aplicación de GitHub no puede modificar este repositorio. Abre GitHub y dale acceso.",
   "error.workflow.githubLocked": "Esta conversación está bloqueada en GitHub.",
   "error.workflow.githubRefused": "GitHub rechazó el cambio: {detail}",
   "error.workflow.githubUnreachable": "E6 Code no pudo conectar con GitHub. Ejecuta el paso de nuevo.",

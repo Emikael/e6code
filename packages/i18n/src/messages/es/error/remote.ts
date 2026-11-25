@@ -98,7 +98,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code no pudo iniciar la conexión con este servidor. Si continúa, cierra E6 Code y vuelve a abrirlo.",
   "error.remote.connectionServiceUnreachable":
-    "Este ordenador no puede acceder al servicio de conexión de OpenBot. Comprueba su conexión a internet. OpenBot se vuelve a conectar automáticamente.",
+    "Este ordenador no puede acceder al servicio de conexión. Comprueba su conexión a internet. E6 Code se vuelve a conectar automáticamente.",
   "error.remote.serverAnswerTimeout":
     "El servidor no respondió a tiempo. E6 Code se vuelve a conectar automáticamente.",
   "error.remote.connectionCancelled": "Se canceló la conexión remota.",
@@ -152,11 +152,11 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Las invitaciones permanentes no se pueden enviar por correo.",
   "error.remote.selfHostedInviteNoEmail":
     "Una invitación de un servicio de cuentas autoalojado no se puede enviar por correo. Copia el enlace.",
-  "error.remote.inviteOtherService": "Esta invitación pertenece a otro servicio de OpenBot.",
+  "error.remote.inviteOtherService": "Esta invitación es para otro servicio de conexión.",
   "error.remote.inviteFingerprintMismatch": "La identidad del host de la invitación no coincide con su huella.",
   "error.remote.inviteHostKeyMissing": "Falta la clave del host de la invitación.",
   "error.remote.inviteKeyConflict": "La invitación entra en conflicto con la clave del host de confianza.",
-  "error.remote.serviceRequestFailed": "La solicitud al servicio de OpenBot falló.",
+  "error.remote.serviceRequestFailed": "La solicitud al servicio de conexión ha fallado. Inténtalo de nuevo.",
   "error.remote.downloadTimeout": "Se agotó el tiempo de descarga del archivo adjunto. Inténtalo de nuevo.",
   "error.remote.attachmentConnectionClosed": "La conexión de archivos adjuntos se cerró.",
   "error.remote.tooManyDownloads": "Hay demasiadas descargas de archivos adjuntos.",
@@ -203,20 +203,21 @@ export const messages = {
   "error.remote.iceDisconnected": "Se perdió la conexión directa con el host.",
   "error.remote.webrtcBlocked":
     "Este dispositivo bloquea la conexión que necesita E6 Code. Si el modo de aislamiento está activado, desactívalo para E6 Code en Ajustes > Privacidad y seguridad > Modo de aislamiento.",
-  "error.remote.directoryUnreachable": "OpenBot no pudo acceder al servicio de OpenBot. Comprueba tu conexión.",
-  "error.remote.directoryTimeout": "El servicio de OpenBot no respondió a tiempo. Inténtalo de nuevo.",
+  "error.remote.directoryUnreachable":
+    "E6 Code no pudo acceder al servicio de conexión. Comprueba tu conexión a internet.",
+  "error.remote.directoryTimeout": "El servicio de conexión no respondió a tiempo. Inténtalo de nuevo.",
   "error.remote.inviteAlreadyUsed": "Esta invitación ya se usó. Pide una nueva invitación.",
   "error.remote.inviteNotFound": "Esta invitación no existe o caducó. Pide una nueva invitación.",
   "error.remote.licenseUsersFull":
     "La licencia del propietario del servidor no tiene usuarios libres. Pide al propietario que añada un usuario a la licencia.",
   "error.remote.memberLimitReached": "Este host alcanzó su límite de miembros. Pide al propietario que libere espacio.",
-  "error.remote.hostNotRegistered": "Este host ya no está registrado en el servicio de OpenBot.",
+  "error.remote.hostNotRegistered": "Este host ya no está registrado en el servicio de conexión.",
   "error.remote.membershipEnded": "Ya no eres miembro de este host. Pide al propietario una nueva invitación.",
   "error.remote.membershipChanged":
     "Otra persona cambió este miembro al mismo tiempo. Vuelve a cargar los miembros e inténtalo de nuevo.",
   "error.remote.accountSessionInactive": "Tu sesión ya no está activa. Inicia sesión de nuevo.",
   "error.remote.hostOtherAccount": "Este host pertenece a otra cuenta.",
-  "error.remote.remoteNotConfigured": "Las conexiones remotas no están configuradas en este servicio de OpenBot.",
+  "error.remote.remoteNotConfigured": "Las conexiones remotas no están configuradas en este servicio de conexión.",
   "error.remote.hostRefused": "El host rechazó la solicitud ({status}).",
   "error.remote.formUnavailable": "Este formulario ya no está disponible.",
   "error.remote.hostedServerRemoval": "Usa Facturación para eliminar un servidor alojado.",

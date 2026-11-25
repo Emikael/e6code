@@ -655,7 +655,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "Rellena los inicios de sesión del navegador en {host} desde Bitwarden o Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} inicia sesión con su propia CLI de Bitwarden. En tu caja fuerte, crea una carpeta llamada Shared with OpenBot y pon en ella solo los inicios de sesión que los agentes pueden usar. En la caja fuerte web, abre Configuración › Seguridad › Claves y muestra tu clave de API.",
+    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API.",
   "mobile.server.connectors.bitwarden.serverUrl": "Dirección del servidor",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden, o la dirección de tu servidor Vaultwarden. {host} debe llegar a ella por HTTPS.",
@@ -690,12 +690,12 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "Conectado como @{login}",
   "mobile.server.connectors.github.chooseRepositories": "Elegir repositorios",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub de OpenBot.",
+    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub.",
   "mobile.server.connectors.github.repositoriesTitle": "Repositorios",
   "mobile.server.connectors.github.repositoriesLoading": "Leyendo los repositorios de GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code no pudo leer los repositorios de GitHub.",
   "mobile.server.connectors.github.noRepositories":
-    "La aplicación de GitHub de OpenBot aún no está instalada en ningún repositorio.",
+    "La aplicación de GitHub aún no está instalada en ningún repositorio.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "Y {count} repositorio más",
     other: "Y {count} repositorios más",
@@ -781,7 +781,7 @@ export const messages = {
     "{host} elimina su clave de acceso. La bóveda y sus inicios de sesión permanecen en tu cuenta de {name}.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "Las personas mencionan a @OpenBot en Slack o le envían un mensaje directo. El Orquestador de Slack consulta al agente adecuado y responde.",
+    "Las personas mencionan al bot en Slack o le envían un mensaje directo. El Orquestador de Slack consulta al agente adecuado y responde.",
   "mobile.server.connectors.slack.attention": {
     one: "{count} espacio de trabajo requiere atención",
     other: "{count} espacios de trabajo requieren atención",
@@ -796,7 +796,7 @@ export const messages = {
   },
   "mobile.server.connectors.slack.workspaceTitle": "Espacio de trabajo",
   "mobile.server.connectors.slack.workspaceDescription":
-    "Las personas mencionan a @OpenBot o le envían un mensaje directo.",
+    "Las personas mencionan al bot o le envían un mensaje directo.",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code no tiene estos permisos en Slack: {scopes}. Desconecta el espacio de trabajo y vuelve a conectarlo.",
   "mobile.server.connectors.slack.retryAt": "Slack pidió a E6 Code que esperara. Lo intentará de nuevo a las {time}.",
@@ -814,7 +814,7 @@ export const messages = {
   "mobile.server.connectors.slack.orchestratorNone": "Añade el Orquestador de Slack o Slack no recibirá respuesta.",
   "mobile.server.connectors.slack.addAgent": "Añadir Orquestador de Slack",
   "mobile.server.connectors.slack.note":
-    "OpenBot se une automáticamente a todos los canales públicos y a los nuevos. Para un canal privado, invítalo: /invite @OpenBot.",
+    "El bot se une por sí solo a todos los canales públicos, también a los nuevos. Para un canal privado, invítalo con /invite y el nombre del bot.",
   "mobile.server.connectors.slack.disconnectTitle": "¿Desconectar {workspace}?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code deja de responder en {workspace} y elimina su token de Slack de {host}.",
@@ -824,11 +824,11 @@ export const messages = {
     "El Orquestador de Slack y sus conversaciones se eliminan de E6 Code.",
   "mobile.server.connectors.slack.agentPromptTitle": "¿Añadir el Orquestador de Slack?",
   "mobile.server.connectors.slack.agentPromptBody":
-    "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
+    "Este nuevo agente responde a todo lo que las personas envían al bot en {workspace}.",
   "mobile.server.connectors.slack.installFailed": "Slack no terminó la instalación. Inténtalo de nuevo.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "Las personas mencionan a @OpenBot en un canal de un servidor de Discord. El Orquestador de Discord consulta al agente adecuado y responde.",
+    "Las personas mencionan al bot en un canal de un servidor de Discord. El Orquestador de Discord consulta al agente adecuado y responde.",
   "mobile.server.connectors.discord.attention": {
     one: "{count} servidor de Discord requiere atención",
     other: "{count} servidores de Discord requieren atención",
@@ -842,8 +842,7 @@ export const messages = {
     other: "Puedes conectar como máximo {count} servidores de Discord.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "Servidor de Discord",
-  "mobile.server.connectors.discord.workspaceDescription":
-    "Menciona a @OpenBot en un canal. Responde a OpenBot para continuar.",
+  "mobile.server.connectors.discord.workspaceDescription": "Menciona al bot en un canal. Respóndele para continuar.",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code no tiene estos permisos en Discord: {scopes}. Desconecta el servidor de Discord y vuelve a conectarlo.",
   "mobile.server.connectors.discord.retryAt":
@@ -872,7 +871,7 @@ export const messages = {
     "El Orquestador de Discord y sus conversaciones se eliminan de E6 Code.",
   "mobile.server.connectors.discord.agentPromptTitle": "¿Añadir el Orquestador de Discord?",
   "mobile.server.connectors.discord.agentPromptBody":
-    "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
+    "Este nuevo agente responde a todo lo que las personas envían al bot en {workspace}.",
   "mobile.server.connectors.discord.installFailed": "Discord no terminó la autorización. Inténtalo de nuevo.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1384,11 +1383,11 @@ export const messages = {
   "mobile.server.update.path.hosted":
     "El servicio alojado descarga actualizaciones en segundo plano. Una actualización descargada se inicia cuando el servidor vuelve a iniciarse. Espera a que termine el trabajo activo antes de detener y reanudar el servidor. Si continúa con una versión antigua, contacta con el administrador del host.",
   "mobile.server.update.path.system":
-    "En el host, ejecuta sudo openbot update para instalar la versión más reciente. Este comando detiene OpenBot. Espera primero a que termine el trabajo activo. Las descargas automáticas se instalan en el siguiente arranque.",
+    "En el host, ejecuta sudo openbot update para instalar la versión más reciente. Este comando detiene E6 Code. Espera primero a que termine el trabajo activo. Las descargas automáticas se instalan en el siguiente arranque.",
   "mobile.server.update.path.container":
     "En el host de Docker, descarga la nueva imagen de E6 Code y vuelve a crear el contenedor con los mismos volúmenes de datos. Espera primero a que termine el trabajo activo. Conserva los volúmenes existentes para preservar tus datos.",
   "mobile.server.update.path.manual":
-    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible de github.com/nightly-labs/openbot/releases. Conserva los datos existentes de OpenBot.",
+    "Esta instalación no puede reemplazarse a sí misma. Pide al administrador del host que instale la versión compatible. Conserva los datos existentes de E6 Code.",
   "mobile.server.update.path.unavailable":
     "Esta es una versión de desarrollo. Usa una versión instalada de E6 Code para buscar actualizaciones.",
   "mobile.server.update.check": "Buscar actualizaciones",
@@ -1723,7 +1722,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "No se canceló la transferencia.",
   "mobile.server.ownerTransfer.incomingTitle": "¿Ser propietario de {server}?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} quiere hacerte propietario de {server}. Tendrás control total del servidor, y sus agentes, chats, rutinas e inicios de sesión guardados se quedan en él. {name} pierde el acceso. Quien todavía pueda iniciar sesión en el ordenador que ejecuta el servidor puede usar tu cuenta de OpenBot. Cambia sus contraseñas y claves SSH.",
+    "{name} quiere hacerte propietario de {server}. Obtienes el control total del servidor, y sus agentes, chats, rutinas e inicios de sesión guardados permanecen en él. {name} pierde el acceso. Cualquiera que aún pueda iniciar sesión en el ordenador que ejecuta el servidor puede actuar como tú en él. Cambia las contraseñas y las claves SSH de ese ordenador.",
   "mobile.server.ownerTransfer.accept": "Aceptar",
   "mobile.server.ownerTransfer.decline": "Rechazar",
   "mobile.server.ownerTransfer.accepted": "Ahora eres propietario de {server}.",
