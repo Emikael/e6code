@@ -380,7 +380,7 @@ is one folder per plugin in [`marketplace/plugin-catalog/`](../../marketplace/pl
    names how the user connects:
    - `link`: a browser sign-in. OpenBot is the OAuth client (`McpOAuth` in
      [`mcp-oauth-provider.ts`](../../src/backend/mcp-oauth-provider.ts)): discovery, dynamic
-     registration or a client metadata document, PKCE and refresh. The tokens stay in encrypted
+     registration, PKCE and refresh. The tokens stay in encrypted
      storage. No bridge program.
    - `key`: one or two fields that go into a `header` (http) or an `env` value (stdio).
    - `local`: steps that the user does on the computer that runs the server.
@@ -412,39 +412,30 @@ only when the smoke passes for it:
 | `auth` | The server must |
 | --- | --- |
 | None | Answer `initialize` with no credential. |
-| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
+| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
 
 A `link` server with neither fails: each user would have to register a sign-in app first. Use a `key`
 flow for it, or leave it out. The smoke reads metadata only. It never registers a client and never
 sends a credential.
 
-A server with no `registration_endpoint` that sets `client_id_metadata_document_supported` gets
-OpenBot's client metadata document (CIMD, SEP-991) as the `client_id`:
-`https://openbot.run/oauth/mcp-client.json`, which `apps/auth-api` serves
-([`mcp-client[.]json.ts`](../../apps/auth-api/src/routes/oauth/mcp-client%5B.%5Djson.ts)). Its
-`redirect_uris` holds only `http://127.0.0.1:28417/mcp-auth`: ElevenLabs refuses a document that
-also lists a custom scheme such as `openbot://mcp-auth` (#5748). A server that
-offers registration keeps it. ElevenLabs accepts only the document. When port 28417 is in use, the
-loopback address has another port, and a server that compares ports refuses it.
+**E6 signs in to MCP servers on this computer only (T8, decision D3).** The app registers itself with the
+server (dynamic client registration) with the redirect `http://127.0.0.1:28417/mcp-auth`. Two earlier paths are
+removed because they led back to OpenBot's service:
 
-A server that registers only the clients it approved, and that approved OpenBot's own app, gets a
-**built-in client** (`BUILT_IN_MCP_CLIENTS` in
-[`mcp-oauth-provider.ts`](../../src/backend/mcp-oauth-provider.ts)), chosen by the MCP server
-address and the issuer that discovery finds. Both must match: any server can name an issuer in its
-metadata, and the token goes to the server that asked for it. Meta Ads (`https://www.facebook.com/ads`) is one: its registration endpoint answers
-"Dynamic registration is not available for this client", and it refuses every `http` redirect,
-loopback too. Its client is the OpenBot Meta app 1479376854168579, with no secret. Its redirect is
-`https://openbot.run/oauth/mcp-callback`
-([`mcp-callback.ts`](../../apps/auth-api/src/routes/oauth/mcp-callback.ts)), which answers 302 to
-`http://127.0.0.1:28417/mcp-auth` with the query unchanged. So the grant still arrives at the MCP
-listener of the computer where the browser runs, and a joined server uses the
-[callback relay](#remote-sign-in-the-callback-relay) as before. The relay always names port 28417:
-when another program holds that port, the sign-in cannot finish. A sign-in app that the admin saves
-replaces the built-in client, but it keeps the built-in client's redirect: Meta refuses the loopback
-address for every app (#13663). The "Sign-in app" section shows that redirect as its callback URL.
-The Meta app must list the relay address in "Valid OAuth Redirect URIs", and a user who has no role on the app can sign in only after Meta's
-App Review puts the app in Live mode. `bun run test:mcp-sign-in-https-relay` checks the Meta page,
-the relay, and that another server that names Meta's issuer does not get the app.
+- The hosted client metadata document (CIMD, SEP-991: `https://openbot.run/oauth/mcp-client.json`, served by
+  `apps/auth-api`). A server with no `registration_endpoint`, or one that refuses to register the app, now needs a
+  sign-in app of the user's own (below). A client that an earlier build saved with a web address as its `client_id` is
+  dropped, and the app registers itself again.
+- The relay page (`https://openbot.run/oauth/mcp-callback`) and the built-in client for it. Meta Ads
+  (`https://mcp.facebook.com/ads`) was the one server that needed it: it refuses every `http` redirect, loopback too
+  (#13663), and accepted only OpenBot's own Meta app. E6 hosts no such page, so signing in to it is **not available in
+  this build**: no sign-in is offered, and starting one fails with that message before any request is made. A sign-in
+  app saved for it names the loopback redirect.
+
+The registration also no longer sends OpenBot's `logo_uri`; its `client_uri` is E6's home page. Tests:
+[`mcp-oauth-loopback.test.ts`](../../src/backend/mcp-oauth-loopback.test.ts). The remote-sign-in callback relay
+between a host and a joined client (below) is not an OpenBot service and is unchanged. `apps/auth-api` still has the
+two routes; that application is not part of E6's release.
 
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the

@@ -29,6 +29,7 @@ import {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { checkResourceAllowed, resourceUrlFromServerUrl } from "@modelcontextprotocol/sdk/shared/auth-utils.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { E6_HOME_URL } from "@openbot/contracts/e6-links";
 import { MCP_SIGN_IN_TIMEOUT_MS, relayCallbackQuery } from "@openbot/contracts/ipc";
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { sourceText } from "@openbot/i18n/source";
@@ -48,47 +49,31 @@ import {
 } from "./network-address";
 import { withTimeout } from "./with-timeout";
 
-const MCP_CLIENT_METADATA_URL = "https://openbot.run/oauth/mcp-client.json";
-
 const MCP_CLIENT_NAME = "E6 Code 2";
 
-export const MCP_OAUTH_RELAY_URL = "https://openbot.run/oauth/mcp-callback";
+/**
+ * MCP sign-in is loopback only (T8, D3): the app registers itself with the server, with a redirect address on this
+ * computer. There is no client metadata document hosted for E6 and no relay page, so a server that cannot register the
+ * app is not signed in to without an app registration of the user's own.
+ *
+ * Meta's ads server is the one server that only accepted a relay redirect (an https page that forwards to this
+ * computer), because Meta refuses a loopback address for every app. E6 hosts no such page, so signing in to it is not
+ * available in this build.
+ */
+const RELAY_ONLY_RESOURCES: readonly string[] = ["https://mcp.facebook.com/ads"];
 
-interface BuiltInMcpClient {
-  resource: string;
-  issuer: string;
-  clientId: string;
-  redirectUrl: string;
-}
-
-const BUILT_IN_MCP_CLIENTS: readonly BuiltInMcpClient[] = [
-  {
-    resource: "https://mcp.facebook.com/ads",
-    issuer: "https://www.facebook.com/ads",
-    clientId: "1479376854168579",
-    redirectUrl: MCP_OAUTH_RELAY_URL,
-  },
-];
-
-function builtInResourceKey(url: string): string | null {
+function relayOnlyResource(url: string): boolean {
   const resource = normalizeResource(url);
-  if (!resource) return null;
+  if (!resource) return false;
   const parsed = new URL(resource);
-  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  const key = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  return RELAY_ONLY_RESOURCES.includes(key);
 }
 
-function builtInMcpClients(resource: string): readonly BuiltInMcpClient[] {
-  const key = builtInResourceKey(resource);
-  return key === null ? [] : BUILT_IN_MCP_CLIENTS.filter((client) => builtInResourceKey(client.resource) === key);
-}
-
-function builtInMcpClient(resource: string, issuer: string | undefined): BuiltInMcpClient | undefined {
-  if (!issuer) return undefined;
-  return builtInMcpClients(resource).find((client) => issuersMatch(client.issuer, issuer));
-}
-
-function signInAppRedirectUrl(resource: string, own: string): string {
-  return builtInMcpClients(resource)[0]?.redirectUrl ?? own;
+/** A client id that is a web address names a client metadata document that someone hosts: E6 hosts none. */
+function namesHostedDocument(clientId: string): boolean {
+  const url = URL.parse(clientId);
+  return url?.protocol === "https:" || url?.protocol === "http:";
 }
 
 export const MCP_OAUTH_CALLBACK_PATH = "/callback";
@@ -380,6 +365,8 @@ export class McpOAuth implements McpOAuthAuthority {
       begin: () =>
         Effect.gen({ self: this }, function* () {
           if (cancelled || abandoned || this.#options.storage.read(key)?.tokens) return false;
+          if (relayOnlyResource(resource))
+            return yield* mcpFailure(new Error(sourceText("error.backend.mcpSignInRelayOnly")));
           const controller = new AbortController();
           const fetchFn = provider.watchRegistration(this.#fetch(key, controller.signal));
           return yield* withTimeout(
@@ -532,7 +519,7 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly signInOffer = Effect.fn("McpOAuth.signInOffer")(function* (this: McpOAuth, url: string) {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
-    if (!key || record?.tokens) return "none";
+    if (!key || record?.tokens || relayOnlyResource(key)) return "none";
     const controller = new AbortController();
     const fetchFn = this.#fetch(key, controller.signal);
     const timeoutMs = this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS;
@@ -553,8 +540,8 @@ export class McpOAuth implements McpOAuthAuthority {
     return this.#options.redirectUrl;
   }
 
-  signInAppRedirectUrl(url: string): string {
-    return signInAppRedirectUrl(url, this.#options.redirectUrl);
+  signInAppRedirectUrl(_url: string): string {
+    return this.#options.redirectUrl;
   }
 
   readonly forget = Effect.fn("McpOAuth.forget")(function* (this: McpOAuth, url: string) {
@@ -752,7 +739,6 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   #registeredClient: OAuthClientInformationFull | undefined;
   #activeIssuer: string | undefined;
   #discoveryState: OAuthDiscoveryState | undefined;
-  clientMetadataUrl?: string;
   #registrationPending = false;
   #registrationStatus: number | null = null;
   #redirectRefused = false;
@@ -784,9 +770,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     if (this.#exchangingCode && this.#openedRedirectUrl) return this.#openedRedirectUrl;
     const record = this.#record();
     const own = this.#options.redirectUrl;
-    if (record.app) return signInAppRedirectUrl(this.#options.resource, own);
-    const builtIn = builtInMcpClient(this.#options.resource, this.#activeIssuer);
-    if (builtIn) return builtIn.redirectUrl;
+    if (record.app) return own;
     const client = this.#registeredClient ?? record.client;
     if (!client) return own;
     const deepLink = this.#deepLinkRedirectUrl;
@@ -807,8 +791,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const methods = this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
     return {
       client_name: MCP_CLIENT_NAME,
-      client_uri: "https://openbot.run",
-      logo_uri: "https://openbot.run/icon-512x512.png",
+      client_uri: E6_HOME_URL,
       redirect_uris: [this.#retryRedirectUrl ?? this.#options.redirectUrl],
       application_type: "native",
       grant_types: ["authorization_code", "refresh_token"],
@@ -841,20 +824,14 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       return {
         client_id: record.app.clientId,
         ...(record.app.clientSecret ? { client_secret: record.app.clientSecret } : {}),
-        redirect_uris: [signInAppRedirectUrl(this.#options.resource, this.#options.redirectUrl)],
+        redirect_uris: [this.#options.redirectUrl],
         ...(issuer ? { issuer } : {}),
       };
     }
-    const builtIn = builtInMcpClient(this.#options.resource, this.#activeIssuer);
-    if (builtIn)
-      return {
-        client_id: builtIn.clientId,
-        redirect_uris: [builtIn.redirectUrl],
-        token_endpoint_auth_method: "none",
-        issuer: builtIn.issuer,
-      };
     const authorized = this.#exchangingCode ? this.#authorizedClient : undefined;
-    const client = this.#registeredClient ?? authorized ?? this.#credential(record.client);
+    // A client that an earlier build saved as a hosted metadata document is not used: the app registers itself.
+    const saved = record.client && namesHostedDocument(record.client.client_id) ? undefined : record.client;
+    const client = this.#registeredClient ?? authorized ?? this.#credential(saved);
     this.recordSecret(record.client?.client_secret);
     if (!client) {
       if (this.#exchangingCode) throw new Error(sourceText("error.backend.mcpSignInClientRefused"));
@@ -862,11 +839,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     }
     if (!this.#options.state || this.#exchangingCode) return client;
     const discovery = this.#discoveryState;
-    if (client.client_id === MCP_CLIENT_METADATA_URL && discovery?.authorizationServerMetadata?.registration_endpoint)
-      return this.#register();
     const retry = this.#retryRedirectUrl;
-    if (retry && client.client_id !== MCP_CLIENT_METADATA_URL && !registersAddress(client.redirect_uris, retry))
-      return this.#register();
+    if (retry && !registersAddress(client.redirect_uris, retry)) return this.#register();
     const scopeAllowed =
       !client.scope ||
       !discovery?.resourceMetadata?.scopes_supported?.length ||
@@ -952,17 +926,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       this.#registrationStatus = response.status;
       const redirectRefused = (await registrationErrorCode(response)) === "invalid_redirect_uri";
       this.#redirectRefused = redirectRefused;
-      if (!this.#documentReplacesRefusal(response.status)) return response;
-      this.#redirectRefused = false;
-      await response.body?.cancel();
-      return Response.json(
-        {
-          client_id: MCP_CLIENT_METADATA_URL,
-          redirect_uris: [this.#options.redirectUrl],
-          token_endpoint_auth_method: "none",
-        },
-        { status: 201 },
-      );
+      return response;
     };
   }
 
@@ -973,15 +937,6 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const own = sent === this.#options.redirectUrl || sent === this.#localhostRedirectUrl;
     const callback = sent && own ? callbackRedirectUrl(sent) : null;
     return callback ? { ...init, body: JSON.stringify({ ...body, redirect_uris: [callback] }) } : null;
-  }
-
-  #documentReplacesRefusal(status: number): boolean {
-    if (status !== 401 && status !== 403) return false;
-    const metadata = this.#discoveryState?.authorizationServerMetadata;
-    return (
-      metadata?.client_id_metadata_document_supported === true &&
-      (metadata.token_endpoint_auth_methods_supported?.includes("none") ?? false)
-    );
   }
 
   #withOtherRedirectNames(init: RequestInit): RequestInit[] {
@@ -1034,14 +989,12 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           return;
         }
         const client: OAuthClientInformationFull =
-          information.client_id === MCP_CLIENT_METADATA_URL
-            ? { ...information, redirect_uris: [this.#options.redirectUrl], token_endpoint_auth_method: "none" }
-            : information.client_id === stored?.client_id
-              ? information
-              : withIssuedSecretMethod(
-                  information,
-                  this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported,
-                );
+          information.client_id === stored?.client_id
+            ? information
+            : withIssuedSecretMethod(
+                information,
+                this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported,
+              );
         if (this.#options.state && !this.#exchangingCode && this.#record().tokens) {
           this.#registeredClient = client;
           return;
@@ -1179,8 +1132,6 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       Effect.gen({ self: this }, function* () {
         this.#activeIssuer = discovery.authorizationServerUrl;
         this.#discoveryState = discovery;
-        const metadata = discovery.authorizationServerMetadata;
-        if (metadata && !metadata.registration_endpoint) this.clientMetadataUrl = MCP_CLIENT_METADATA_URL;
         if (
           this.#options.hasUnboundCredentials &&
           (!this.#options.legacyIssuer || !issuersMatch(this.#options.legacyIssuer, discovery.authorizationServerUrl))

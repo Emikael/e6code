@@ -924,6 +924,22 @@
     "zh"
   ],
   "error.backend.mcpServerSignInPage": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "ru", "tr", "zh"],
+  "error.backend.mcpSignInRelayOnly": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
   "error.backend.replyReferenceRequests": [
     "ar",
     "de",
