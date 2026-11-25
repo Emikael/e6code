@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES } from "@openbot/contracts/hidden-features";
 import {
   type AgentAccessChange,
   decodeWorkflowFile,
@@ -713,13 +714,36 @@ type RefusalKey =
   | "error.team.agentManageDenied"
   | "error.workflow.stepMissing"
   | "error.workflow.runMissing"
-  | "error.team.adminRequired";
+  | "error.team.adminRequired"
+  | "error.app.featureHidden";
 
 async function refused(path: string, token: string, body: unknown, status: number, key: RefusalKey) {
   const response = await wire(path, token, body);
   assert.equal(response.status, status, `${path} returned ${response.status}: ${JSON.stringify(response.body)}`);
   assert.ok(JSON.stringify(response.body).includes(sourceText(key)), JSON.stringify(response.body));
   return response.status;
+}
+
+/**
+ * While the chat bridges are hidden (HIDE-1), a graph with a chat-bridge trigger or output (Discord, Telegram, Slack, or
+ * the place output of a connected chat) is refused by the host for everyone, and nothing of it is saved. The expected
+ * status and text are this script's own literals; the revision and the node ids prove that nothing was stored.
+ */
+const BRIDGES_HIDDEN = HIDDEN_FEATURES["chat-bridges"];
+async function refusedAsHidden(token: string, workflowId: string, graph: WorkflowGraph, absent: readonly string[]) {
+  const before = await ok(WORKFLOWS_ROUTES.get, token, { workflowId });
+  const status = await refused(
+    WORKFLOWS_ROUTES.saveGraph,
+    token,
+    { workflowId, baseRevision: Number(before.revision), graph },
+    400,
+    "error.app.featureHidden",
+  );
+  const after = await ok(WORKFLOWS_ROUTES.get, token, { workflowId });
+  assert.equal(after.revision, before.revision, "A refused graph moved the revision.");
+  const nodes = JSON.stringify(record(after.graph, "graph").nodes);
+  for (const id of absent) assert.ok(!nodes.includes(id), `The refused graph left ${id} behind.`);
+  return status;
 }
 
 function answer<T>(path: string, body: unknown, decode: (value: unknown) => T): T {
@@ -1161,6 +1185,23 @@ try {
   });
 
   await step("place output: only an owner or admin adds one or moves it; a member keeps it", async () => {
+    if (BRIDGES_HIDDEN) {
+      const posting = withOutput(agentGraph(open), channelOutput("C-first"));
+      const owner = await refusedAsHidden(ownerToken, ids.open, posting, ["messaging-e2e", "C-first"]);
+      // The administrator check comes first: a member still gets the administrator refusal, as when the bridges show.
+      const denied = await refused(
+        WORKFLOWS_ROUTES.saveGraph,
+        member,
+        {
+          workflowId: ids.open,
+          baseRevision: Number((await ok(WORKFLOWS_ROUTES.get, member, { workflowId: ids.open })).revision),
+          graph: posting,
+        },
+        403,
+        "error.team.adminRequired",
+      );
+      return { hidden: true, owner, denied };
+    }
     const before = Number((await ok(WORKFLOWS_ROUTES.get, member, { workflowId: ids.open })).revision);
     const posting = withOutput(agentGraph(open), channelOutput("C-first"));
     const denied = await refused(
@@ -1230,6 +1271,10 @@ try {
         fields: { target: "slack", connectionId: "slack-workspace", action: "post", placeId: "C-slack" },
       },
     );
+    if (BRIDGES_HIDDEN) {
+      const owner = await refusedAsHidden(ownerToken, ids.open, chats, ["telegram-chat", "C-slack"]);
+      return { hidden: true, owner, capability: WORKFLOWS_CHATS_CAPABILITY };
+    }
     const denied = await refused(
       WORKFLOWS_ROUTES.saveGraph,
       member,
