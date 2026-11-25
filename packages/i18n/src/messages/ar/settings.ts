@@ -198,7 +198,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "تعذّر إيقاف العملية.",
   "settings.keepRemoteSessions.title": "اتصال سريع بالخوادم",
   "settings.keepRemoteSessions.description":
-    "الإبقاء على الاتصال بالخوادم المنضم إليها بين مرات التشغيل. يبدأ OpenBot أسرع بنحو ثانية. عند إنهاء OpenBot، لا تغلق خدمة OpenBot الاتصال.",
+    "أبقِ الاتصال بالخوادم التي انضممت إليها بين مرات التشغيل. يبدأ E6 Code أسرع بنحو ثانية. عند إغلاق E6 Code تُبقي خدمة الاتصال الاتصال مفتوحًا.",
   "settings.notifications.whatYouHear": "ما تُبلَّغ به",
   "settings.notifications.allDevices": "كل أجهزتي",
   "settings.notifications.thisComputer": "هذا الحاسوب",
@@ -465,7 +465,7 @@ export const messages = {
   "settings.profile.share.copied": "تم نسخ الصورة",
   "settings.profile.share.copyFailed": "تعذّر نسخ الصورة.",
   "settings.profile.share.createFailed": "تعذّر إنشاء الصورة.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "أشهري الستة الأخيرة مع E6 Code",
   "settings.profile.activity.title": "النشاط على هذا الحاسوب",
   "settings.profile.activity.activeDays": {
@@ -516,7 +516,7 @@ export const messages = {
   "settings.profile.models.title": "استخدام النماذج",
   "settings.profile.account.title": "الحساب",
   "settings.profile.email.title": "البريد الإلكتروني",
-  "settings.profile.email.description": "يُستخدم لتسجيل الدخول إلى OpenBot.",
+  "settings.profile.email.description": "يُستخدم لتسجيل الدخول.",
   "settings.profile.sessions.title": "جلسات الحساب",
   "settings.profile.sessions.description":
     "تبقى الجلسات مسجّلة الدخول حتى تسجّل الخروج أو تقطع اتصالها. يُنهي قطع الاتصال أيضًا الاتصالات البعيدة النشطة لهذا الحساب.",

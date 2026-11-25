@@ -77,7 +77,7 @@ export const messages = {
   "webClient.error.connectionChanging": "الاتصال بالخادم يتغيّر.",
   "webClient.error.identityChanged": "تغيّرت هوية الخادم. تم رفض الاتصال.",
   "webClient.error.connectionUnavailable": "الاتصال بالخادم غير متاح.",
-  "webClient.error.incompatible": "هذا الخادم غير متوافق مع OpenBot web. حدّث الخادم وأعد تحميل هذه الصفحة.",
+  "webClient.error.incompatible": "هذا الخادم غير متوافق مع تطبيق الويب. حدّث الخادم وأعد تحميل هذه الصفحة.",
   "webClient.error.sendUnconfirmed": "تسليم الرسالة غير مؤكد. حدّث الصفحة قبل إرسالها مرة أخرى.",
   "webClient.error.fileType": "حدّث الخادم لإرفاق هذا النوع من الملفات.",
   "webClient.error.uploadCancelled": "تم إلغاء رفع المرفق.",

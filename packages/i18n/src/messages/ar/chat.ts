@@ -662,7 +662,7 @@ export const messages = {
   "chat.reference.open.thread": "فتح السلسلة {name}",
   "chat.feedbackSent.title": "شكرًا على ملاحظاتك 🙏",
   "chat.feedbackSent.badge": "تم الإرسال",
-  "chat.feedbackSent.body": "سيقرأها فريق OpenBot ويتولى أمرها 💜",
+  "chat.feedbackSent.body": "سيقرأه المطورون ويتولّون أمره 💜",
   "chat.feedbackSent.openNamed": "فتح المشكلة #{number} على GitHub",
   "chat.feedbackSent.remove": "إزالة",
   "chat.feedbackSent.removeConfirm":
@@ -678,14 +678,14 @@ export const messages = {
   "chat.feedbackSent.keep": "الإبقاء عليه",
   "chat.feedbackSent.removing": "جارٍ الإزالة…",
   "chat.feedbackSent.removeFailed": "تعذّر على E6 Code إزالته. تحقّق من اتصالك، ثم حاول مرة أخرى.",
-  "chat.feedbackSent.removeSignedOut": "سجّل الدخول إلى OpenBot لإزالته.",
+  "chat.feedbackSent.removeSignedOut": "سجّل الدخول لإزالته.",
   "chat.feedbackSent.removeNotYours":
     "لا يمكن لـ E6 Code إزالة هذا البلاغ. أُرسل قبل إتاحة إزالة البلاغات، أو من حساب آخر.",
   "chat.feedbackSent.removeUnavailable": "لا يمكن لـ E6 Code إزالة البلاغات الآن. حاول لاحقًا.",
   "chat.feedbackSent.removeLimited": "محاولات كثيرة جدًا. انتظر دقيقة، ثم حاول مرة أخرى.",
   "chat.feedbackSent.removeNotFound": "لا يجد E6 Code هذا البلاغ في الدردشة.",
   "chat.feedbackSent.removeMoved":
-    "لا يستطيع OpenBot إزالة هذا البلاغ. لقد نُقل إلى مكان آخر على GitHub. اطلب من فريق OpenBot إزالته.",
+    "لا يستطيع E6 Code إزالة هذا البلاغ. فقد نُقل إلى مكان آخر على GitHub. اطلب من المطورين إزالته.",
   "chat.feedbackWithdrawn.title": "أُزيل البلاغ",
   "chat.feedbackWithdrawn.badge": "أُزيل",
   "chat.feedbackWithdrawn.body": "لم يعد بلاغك على GitHub. لإرسال بلاغ مصحَّح، اطلب ذلك من الوكيل.",

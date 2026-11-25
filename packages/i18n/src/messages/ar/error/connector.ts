@@ -45,15 +45,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "ملف اتصال 1Password غير قابل للقراءة.",
   "error.connector.onePasswordFileTooLarge": "ملف اتصال 1Password كبير جدًا.",
   "error.connector.bitwardenFailed":
-    "تعذّرت قراءة Bitwarden. ثبّت bw CLI، وسجّل الدخول، وافتح قفله، وأنشئ مجلدًا واحدًا باسم Shared with OpenBot. اتصل بمفتاح جلسة جديد.",
+    "تعذّرت قراءة Bitwarden. ثبّت bw CLI وسجّل الدخول وافتح قفله، ثم أنشئ مجلدًا واحدًا فقط باسم «Shared with E6 Code». اتصل بمفتاح جلسة جديد.",
   "error.connector.bitwardenCliMissing":
     "لا يجد E6 Code واجهة سطر أوامر Bitwarden. ثبّت bw وتأكد أنه يعمل في طرفية جديدة، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenFolderMissing":
-    "يجب أن يحتوي Bitwarden على مجلد واحد فقط باسم Shared with OpenBot. أنشئه أو احذف المجلد الزائد، ثم اتصل مرة أخرى.",
+    "يجب أن يحتوي Bitwarden على مجلد واحد بالضبط باسم «Shared with E6 Code». أنشئه أو احذف المجلد الزائد، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostInput":
     "أدخل عنوان خادم HTTPS، وclient_id وclient_secret لمفتاح API، وكلمة المرور الرئيسية.",
   "error.connector.bitwardenHostFailed":
-    "تعذّر فتح Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API وكلمة المرور الرئيسية، وتأكد من وجود مجلد واحد باسم Shared with OpenBot. ثم اتصل مرة أخرى.",
+    "تعذّر فتح Bitwarden على هذا الخادم. تحقّق من عنوان الخادم ومفتاح API وكلمة المرور الرئيسية، وتأكد من أن مجلدًا واحدًا فقط اسمه «Shared with E6 Code». ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostSignInFailed":
     "تعذّر تسجيل الدخول إلى Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -77,5 +77,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "ملف اتصال Proton Pass غير قابل للقراءة.",
   "error.connector.protonPassSignInTimeout": "استغرق تسجيل الدخول إلى Proton وقتًا طويلاً. اتصل مرة أخرى.",
   "error.connector.protonPassSetupFailed":
-    "تعذّر إنشاء الخزنة Shared with OpenBot أو مفتاح الوصول الخاص بها في Proton Pass. اتصل مرة أخرى.",
+    "تعذّر إنشاء الخزنة «Shared with E6 Code» أو مفتاح الوصول الخاص بها في Proton Pass. اتصل مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

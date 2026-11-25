@@ -919,7 +919,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "املأ بيانات تسجيل الدخول في المتصفح على {host} من Bitwarden أو Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "يسجّل {host} الدخول باستخدام Bitwarden CLI الخاص به. في خزنتك، أنشئ مجلدًا باسم Shared with OpenBot وضع فيه فقط بيانات تسجيل الدخول التي يجوز للوكلاء استخدامها. في خزنة الويب، افتح Settings › Security › Keys واعرض مفتاح API.",
+    "يسجّل {host} الدخول باستخدام Bitwarden CLI الخاص به. في خزنتك، أنشئ مجلدًا باسم «Shared with E6 Code» وضع فيه فقط بيانات الدخول التي يجوز للوكلاء استخدامها. في خزنة الويب افتح الإعدادات › الأمان › المفاتيح واعرض مفتاح API الخاص بك.",
   "mobile.server.connectors.bitwarden.serverUrl": "عنوان الخادم",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden، أو عنوان خادم Vaultwarden الخاص بك. يجب أن يصل إليه {host} عبر HTTPS.",
@@ -954,11 +954,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "متصل باسم @{login}",
   "mobile.server.connectors.github.chooseRepositories": "اختيار المستودعات",
   "mobile.server.connectors.github.repositoriesFooter":
-    "يمكن للوكلاء استخدام المستودعات المثبّت عليها OpenBot GitHub App فقط.",
+    "يستطيع الوكلاء استخدام المستودعات التي ثُبّت فيها GitHub App فقط.",
   "mobile.server.connectors.github.repositoriesTitle": "المستودعات",
   "mobile.server.connectors.github.repositoriesLoading": "جارٍ قراءة المستودعات من GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "تعذّر على E6 Code قراءة المستودعات من GitHub.",
-  "mobile.server.connectors.github.noRepositories": "لم يُثبّت OpenBot GitHub App على أي مستودع بعد.",
+  "mobile.server.connectors.github.noRepositories": "لم يُثبَّت GitHub App على أي مستودع بعد.",
   "mobile.server.connectors.github.moreRepositories": {
     zero: "ولا مستودعات أخرى",
     one: "ومستودع واحد آخر",
@@ -1053,7 +1053,7 @@ export const messages = {
     "يحذف {host} مفتاح الوصول الخاص به. تبقى الخزنة وبيانات تسجيل الدخول فيها في حساب {name} الخاص بك.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "يذكر الأشخاص @OpenBot في Slack أو يرسلون إليه رسالة مباشرة. يسأل Slack Orchestrator الوكيل المناسب ويرد.",
+    "يذكر الأشخاص البوت في Slack أو يرسلون إليه رسالة مباشرة. يسأل Slack Orchestrator الوكيل المناسب ويجيب.",
   "mobile.server.connectors.slack.attention": {
     zero: "لا توجد مساحات عمل تحتاج إلى انتباه",
     one: "مساحة عمل واحدة تحتاج إلى انتباه",
@@ -1075,7 +1075,7 @@ export const messages = {
     other: "يمكنك ربط {count} مساحة عمل كحد أقصى.",
   },
   "mobile.server.connectors.slack.workspaceTitle": "مساحة العمل",
-  "mobile.server.connectors.slack.workspaceDescription": "يذكر الأشخاص @OpenBot أو يرسلون إليه رسالة مباشرة.",
+  "mobile.server.connectors.slack.workspaceDescription": "يذكر الأشخاص البوت أو يرسلون إليه رسالة مباشرة.",
   "mobile.server.connectors.slack.missingScopes":
     "لا يملك E6 Code هذه الأذونات في Slack: {scopes}. اقطع اتصال مساحة العمل، ثم اربطها مجددًا.",
   "mobile.server.connectors.slack.retryAt": "طلب Slack من E6 Code الانتظار. سيعيد المحاولة في {time}.",
@@ -1092,7 +1092,7 @@ export const messages = {
   "mobile.server.connectors.slack.orchestratorNone": "أضف Slack Orchestrator، وإلا فلن يتلقى Slack أي إجابة.",
   "mobile.server.connectors.slack.addAgent": "إضافة Slack Orchestrator",
   "mobile.server.connectors.slack.note":
-    "ينضم OpenBot إلى كل قناة عامة بنفسه، وإلى كل قناة جديدة. للقناة الخاصة، ادعه: /invite @OpenBot.",
+    "ينضم البوت بنفسه إلى كل القنوات العامة، بما فيها الجديدة. للقناة الخاصة، ادعُه باستخدام /invite واسم البوت.",
   "mobile.server.connectors.slack.disconnectTitle": "هل تريد قطع اتصال {workspace}؟",
   "mobile.server.connectors.slack.disconnectBody":
     "يتوقف E6 Code عن الرد في {workspace} ويزيل رمز Slack المميز من {host}.",
@@ -1100,11 +1100,11 @@ export const messages = {
   "mobile.server.connectors.slack.disconnectDeleted": "يُحذف Slack Orchestrator ومحادثاته من E6 Code.",
   "mobile.server.connectors.slack.agentPromptTitle": "هل تريد إضافة Slack Orchestrator؟",
   "mobile.server.connectors.slack.agentPromptBody":
-    "يرد هذا الوكيل الجديد على كل ما يرسله الأشخاص إلى @OpenBot في {workspace}.",
+    "يجيب هذا الوكيل الجديد عن كل ما يرسله الأشخاص إلى البوت في {workspace}.",
   "mobile.server.connectors.slack.installFailed": "لم يُكمل Slack التثبيت. أعد المحاولة.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "يذكر الأشخاص @OpenBot في قناة على خادم Discord. يسأل Discord Orchestrator الوكيل المناسب ويرد.",
+    "يذكر الأشخاص البوت في قناة على خادم Discord. يسأل Discord Orchestrator الوكيل المناسب ويجيب.",
   "mobile.server.connectors.discord.attention": {
     zero: "لا توجد خوادم Discord تحتاج إلى انتباه",
     one: "خادم Discord واحد يحتاج إلى انتباه",
@@ -1126,7 +1126,7 @@ export const messages = {
     other: "يمكنك ربط {count} خادم Discord كحد أقصى.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "خادم Discord",
-  "mobile.server.connectors.discord.workspaceDescription": "اذكر @OpenBot في قناة. رد على OpenBot للمتابعة.",
+  "mobile.server.connectors.discord.workspaceDescription": "اذكر البوت في قناة. ردّ عليه للمتابعة.",
   "mobile.server.connectors.discord.missingScopes":
     "لا يملك E6 Code هذه الأذونات في Discord: {scopes}. اقطع اتصال خادم Discord، ثم اربطه مجددًا.",
   "mobile.server.connectors.discord.retryAt": "طلب Discord من E6 Code الانتظار. سيعيد المحاولة في {time}.",
@@ -1150,7 +1150,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectDeleted": "يُحذف Discord Orchestrator ومحادثاته من E6 Code.",
   "mobile.server.connectors.discord.agentPromptTitle": "هل تريد إضافة Discord Orchestrator؟",
   "mobile.server.connectors.discord.agentPromptBody":
-    "يرد هذا الوكيل الجديد على كل ما يرسله الأشخاص إلى @OpenBot في {workspace}.",
+    "يجيب هذا الوكيل الجديد عن كل ما يرسله الأشخاص إلى البوت في {workspace}.",
   "mobile.server.connectors.discord.installFailed": "لم يُكمل Discord التفويض. أعد المحاولة.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1860,7 +1860,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "على مضيف Docker، اسحب صورة E6 Code الجديدة وأنشئ الحاوية مجددًا بوحدات تخزين البيانات نفسها. انتظر انتهاء العمل النشط أولًا. أبقِ وحدات التخزين الحالية للحفاظ على بياناتك.",
   "mobile.server.update.path.manual":
-    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/nightly-labs/openbot/releases. أبقِ بيانات OpenBot الحالية.",
+    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق. احتفظ ببيانات E6 Code الحالية.",
   "mobile.server.update.path.unavailable": "هذا إصدار تطوير. استخدم إصدار E6 Code مثبّتًا للتحقق من وجود تحديثات.",
   "mobile.server.update.check": "التحقق من وجود تحديثات",
   "mobile.server.update.start": "التحديث عند الخمول",
@@ -2278,7 +2278,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "لم يُلغَ النقل.",
   "mobile.server.ownerTransfer.incomingTitle": "هل تصبح مالك {server}؟",
   "mobile.server.ownerTransfer.incomingBody":
-    "يريد {name} أن يجعلك مالك {server}. ستتحكم في الخادم بالكامل، وتبقى عليه وكلاؤه ودردشاته ومهامه الدورية وتسجيلات الدخول المحفوظة. ويفقد {name} الوصول. يمكن لأي شخص لا يزال يستطيع تسجيل الدخول إلى الكمبيوتر الذي يشغّل الخادم أن يستخدم حسابك في OpenBot. غيّر كلمات المرور ومفاتيح SSH على ذلك الكمبيوتر.",
+    "يريد {name} أن يجعلك مالك {server}. ستحصل على التحكم الكامل في الخادم، وتبقى وكلاؤه ومحادثاته وروتيناته وعمليات تسجيل الدخول المحفوظة عليه. سيفقد {name} الوصول. يستطيع أي شخص ما زال قادرًا على تسجيل الدخول إلى الكمبيوتر الذي يشغّل الخادم أن يتصرف عليه بصفتك. غيّر كلمات مرور هذا الكمبيوتر ومفاتيح SSH الخاصة به.",
   "mobile.server.ownerTransfer.accept": "قبول",
   "mobile.server.ownerTransfer.decline": "رفض",
   "mobile.server.ownerTransfer.accepted": "أنت الآن مالك {server}.",

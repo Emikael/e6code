@@ -7,7 +7,7 @@ export const messages = {
   "error.auth.sessionTimeout": "لم يستجب E6 Code في الوقت المحدد. تحقق من اتصالك بالإنترنت، ثم حاول مرة أخرى.",
   "error.auth.networkBlocked":
     "منع جدار حماية أو وكيل شبكة في هذه الشبكة E6 Code من الوصول إلى {host}. اطلب من مسؤول الشبكة السماح بـ {host}، ثم أعد المحاولة.",
-  "error.auth.signInFirst": "سجّل الدخول إلى OpenBot أولًا.",
+  "error.auth.signInFirst": "سجّل الدخول أولًا.",
   "error.auth.signInRequired": "تسجيل الدخول مطلوب.",
   "error.auth.localOnly": "الحسابات والخدمات عبر الإنترنت غير متاحة في هذا الإصدار من E6 Code.",
   "error.auth.chatColorUnavailable": "خدمة الحساب لا تدعم ألوان الدردشة بعد. حاول مرة أخرى لاحقًا.",

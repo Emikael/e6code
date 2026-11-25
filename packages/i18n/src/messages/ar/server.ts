@@ -108,7 +108,7 @@ export const messages = {
   "server.install.offline": "{name} غير متصل.",
   "server.install.expired": "انتهت صلاحية هذا الأمر. أنشئ أمرًا جديدًا.",
   "server.install.agentPrompt":
-    'ثبّت OpenBot على خادم Linux هذا وسجّل دخوله إلى حسابي في OpenBot.\nشغّل هذا الأمر بصلاحيات root. لا يطرح أسئلة ويستغرق بضع دقائق:\n\n{command}\n\nينتهي بالسطر "OpenBot is connected to your account." ورمز الخروج 0.\nيعمل الأمر مرة واحدة، لمدة 15 دقيقة. لا تحفظه في أي مكان.',
+    "ثبّت E6 Code على خادم Linux هذا وسجّل دخوله إلى حسابي.\nشغّل هذا الأمر بصلاحيات root. لا يطرح أسئلة ويستغرق بضع دقائق:\n\n{command}\n\nينتهي بسطر يفيد بأن الخادم متصل بحسابك وبرمز الخروج 0.\nيعمل الأمر مرة واحدة لمدة 15 دقيقة. لا تحفظه في أي مكان.",
   "server.install.setUpWithAgent": "الإعداد باستخدام وكيل",
   "server.install.sshAgentPrompt":
     "اتصل عبر SSH بخادم Linux الخاص بي وثبّت E6 Code عليه كخادم.\n\nعنوان SSH (user@host):",
@@ -197,7 +197,7 @@ export const messages = {
   "server.settings.storageTitle": "التخزين",
   "server.settings.storageDescription": "اطّلع على ما يحتفظ به E6 Code على قرص هذا الخادم، وحرّر المساحة.",
   "server.settings.hostedSitesTitle": "المواقع",
-  "server.settings.hostedSitesDescription": "المواقع الثابتة التي نشرها وكلاء هذا الخادم على openbot.site.",
+  "server.settings.hostedSitesDescription": "المواقع الثابتة التي نشرها وكلاء هذا الخادم.",
   "server.settings.importTitle": "الاستيراد",
   "server.settings.importDescription": "انقل وكلاءك من Grok Bot أو Hermes Agent إلى هذا الخادم.",
   "server.settings.transferTitle": "النقل",
@@ -644,7 +644,7 @@ export const messages = {
   "server.update.path.container":
     "على مضيف Docker، اسحب صورة E6 Code الجديدة وأنشئ الحاوية مرة أخرى بأحجام البيانات نفسها. انتظر انتهاء العمل النشط أولًا. احتفظ بالأحجام الحالية للحفاظ على بياناتك.",
   "server.update.path.manual":
-    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق من github.com/nightly-labs/openbot/releases. احتفظ ببيانات OpenBot الحالية.",
+    "لا يستطيع هذا التثبيت استبدال نفسه. اطلب من مسؤول المضيف تثبيت الإصدار المتوافق. احتفظ ببيانات E6 Code الحالية.",
   "server.update.path.unavailable": "هذا إصدار تطوير. استخدم إصدارًا مثبّتًا من E6 Code للتحقق من وجود تحديثات.",
   "server.update.check": "التحقق من وجود تحديثات",
   "server.update.start": "التحديث عند الخمول",
@@ -764,7 +764,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "تبقى تسجيلات الدخول إلى المزوّدين والمفاتيح المحفوظة وبيانات دخول الخزنة وتسجيلات الدخول في المتصفح والتطبيقات المتصلة على الخادم، ويمكنك استخدامها.",
   "server.ownerTransfer.incomingMachine":
-    "يمكن لأي شخص لا يزال يستطيع تسجيل الدخول إلى الكمبيوتر الذي يشغّل الخادم أن يستخدم حسابك في OpenBot. غيّر كلمات المرور ومفاتيح SSH على ذلك الكمبيوتر.",
+    "يستطيع أي شخص ما زال قادرًا على تسجيل الدخول إلى الكمبيوتر الذي يشغّل الخادم أن يتصرف عليه بصفتك. غيّر كلمات مرور هذا الكمبيوتر ومفاتيح SSH الخاصة به.",
   "server.ownerTransfer.later": "لاحقًا",
   "server.ownerTransfer.decline": "رفض",
   "server.ownerTransfer.accept": "قبول",

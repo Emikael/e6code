@@ -14,7 +14,7 @@ export const messages = {
   "error.workflow.newerSteps": "يحتوي سير العمل هذا على خطوات من إصدار أحدث من E6 Code. حدّث E6 Code لتغييره.",
   "error.workflow.nodeUnsupported": "لا يستطيع هذا الإصدار من E6 Code تشغيل خطوات الصور والملفات والرسائل بعد.",
   "error.workflow.webhookUnavailable":
-    "مشغّل webhook غير متاح في هذا الإصدار: فهو يحتاج إلى خدمات OpenBot عبر الإنترنت التي لا يستخدمها هذا الإصدار. استخدم جدولًا زمنيًا أو مشغّلًا يدويًا.",
+    "مشغّل webhook غير متاح في هذا الإصدار: فهو يحتاج إلى خدمات عبر الإنترنت لا يستخدمها هذا الإصدار. استخدم جدولًا زمنيًا أو مشغّلًا يدويًا.",
   "error.workflow.creditStepUnavailable":
     "تستخدم هذه الخطوة نموذج رصيد. لا يوجد رصيد في E6 Code، لذا لا يمكنه إنشاء هذه الخطوة أو تشغيلها. اختر نموذجًا من خدمة سجّلت الدخول إليها، أو أزل الخطوة.",
   "error.workflow.interrupted": "توقف E6 Code أثناء تشغيل هذه الخطوة. شغّلها مرة أخرى.",
@@ -85,9 +85,8 @@ export const messages = {
   "error.workflow.githubChoiceMissing": "اختر التسميات أو الشخص لهذا المُخرَج.",
   "error.workflow.githubChoseNothing": "لم يختر النموذج أي تسمية أو شخص من هذا المستودع.",
   "error.workflow.githubNotConnected": "اربط GitHub على الحاسوب الذي يشغّل سير العمل هذا.",
-  "error.workflow.githubNoAccess":
-    "لا يستطيع تطبيق OpenBot على GitHub رؤية هذا المستودع أو العنصر. افتح GitHub وامنحه الوصول.",
-  "error.workflow.githubNoWrite": "لا يستطيع تطبيق OpenBot على GitHub تغيير هذا المستودع. افتح GitHub وامنحه الوصول.",
+  "error.workflow.githubNoAccess": "لا يستطيع GitHub App رؤية هذا المستودع أو العنصر. افتح GitHub وامنحه الوصول.",
+  "error.workflow.githubNoWrite": "لا يستطيع GitHub App تعديل هذا المستودع. افتح GitHub وامنحه الوصول.",
   "error.workflow.githubLocked": "هذه المحادثة مقفلة على GitHub.",
   "error.workflow.githubRefused": "رفض GitHub التغيير: {detail}",
   "error.workflow.githubUnreachable": "تعذّر على E6 Code الوصول إلى GitHub. شغّل الخطوة مرة أخرى.",

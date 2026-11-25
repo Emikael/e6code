@@ -224,9 +224,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "فتح إعدادات Android",
   "mobile.settings.notifications.preview": "عرض معاينة الرد",
   "mobile.settings.notifications.previewFooter":
-    "تعرض بداية الرد، أو السؤال، أو الإجراء المطلوب الموافقة عليه. لا تستطيع Apple ولا خدمة حساب OpenBot قراءتها.",
+    "تعرض بداية الرد أو السؤال أو الإجراء المطلوب الموافقة عليه. لا تستطيع Apple ولا خدمة الحساب قراءتها.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "تعرض بداية الرد، أو السؤال، أو الإجراء المطلوب الموافقة عليه. لا تستطيع Google ولا خدمة حساب OpenBot قراءتها.",
+    "تعرض بداية الرد أو السؤال أو الإجراء المطلوب الموافقة عليه. لا تستطيع Google ولا خدمة الحساب قراءتها.",
   "mobile.settings.notifications.threadReplies": "ردود السلاسل",
   "mobile.settings.notifications.threadRepliesFooter":
     "ردود السلاسل تُعلمك عندما ينتهي وكيل أو يتوقف بسبب خطأ في سلسلة. من دونها، تبقى السلسلة تُعلمك عندما تحتاج إلى إدخالك أو موافقتك.",
@@ -378,7 +378,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "مشاركة نشاطك",
   "mobile.settings.profile.share.caption": "أشهري الستة الأخيرة مع E6 Code",
   "mobile.settings.profile.share.createFailed": "تعذّر إنشاء الصورة.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "الصوت",
   "mobile.settings.voice.sample": "مرحبًا. هكذا سأقرأ ردودي عليك.",
   "mobile.settings.voice.voice": "الصوت",

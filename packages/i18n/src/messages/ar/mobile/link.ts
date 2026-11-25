@@ -9,10 +9,11 @@ export const messages = {
   "mobile.link.pairing.title": "ربط هذا الهاتف",
   "mobile.link.pairing.alreadySignedIn": "سجّلت الدخول بالفعل. سجّل الخروج من الإعدادات قبل ربط حساب آخر.",
   "mobile.link.pairing.description": "تابع فقط إذا طلبت رابط Mobile Connect هذا من حاسوبك المكتبي.",
-  "mobile.link.pairing.accountService": "يتصل هذا الرابط بخدمة الحسابات على {origin}، وليس بخدمة حسابات OpenBot.",
+  "mobile.link.pairing.accountService":
+    "يتصل هذا الرابط بخدمة الحساب على {origin}، وليس بالخدمة التي يستخدمها هذا التطبيق عادةً.",
   "mobile.link.pairing.connect": "ربط",
   "mobile.link.plugin.title": "فتح صفحة الإضافة",
-  "mobile.link.plugin.description": "اعرض هذه الإضافة على موقع OpenBot.",
+  "mobile.link.plugin.description": "اعرض هذه الإضافة على الموقع.",
   "mobile.link.plugin.openFailed": "تعذّر فتح صفحة الإضافة.",
   "mobile.link.plugin.view": "عرض الإضافة",
   "mobile.link.unavailable.title": "الرابط غير متاح",

@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "جارٍ تحميل E6 Code",
   "app.link.unavailable.title": "هذا الرابط غير متاح في هذا الإصدار",
   "app.link.unavailable.body":
-    "يعمل هذا الإصدار على هذا الحاسوب فقط. تحتاج الدعوات والوكلاء المشتركون وقوائم المتجر إلى خدمات OpenBot عبر الإنترنت، وهذا الإصدار لا يستخدمها.",
+    "يعمل هذا الإصدار على هذا الكمبيوتر فقط. تحتاج الدعوات والوكلاء المشتركون وقوائم المتجر إلى خدمات عبر الإنترنت لا يستخدمها هذا الإصدار.",
   "app.leftPanel.resize": "تغيير حجم الشريط الجانبي الأيسر",
   "app.host.thisMac": "جهاز Mac هذا",
   "app.host.thisComputer": "هذا الحاسوب",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "السماح دائمًا لـ {name}؟",
   "app.standingApproval.titleUnnamed": "السماح دائمًا لهذا الوكيل؟",
   "app.rail.label": "الصفحات",
-  "app.rail.website": "موقع OpenBot",
+  "app.rail.website": "الموقع",
   "app.rail.agents": "الوكلاء",
   "app.rail.schedule": "الجدول",
   "app.rail.tasks": "المهام",
