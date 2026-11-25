@@ -246,6 +246,16 @@ Five false passes in the check were fixed, each shown first with Reviewer's repr
 
 Final precision round (Reviewer at `78ce16b6`): any Unicode dash (`\p{Pd}`) and NFKC normalisation in the forms; the long-string hash is over UTF-16 code units; a catalog hit is identified by family, key, form and a hash of its text. Further precision items go to a follow-up issue unless they hide a string that is really shown.
 
+## 10c. Stage 10c, what was done
+
+- **Code strings** (commit "the code strings say E6 Code"): about 1,200 strings in about 460 files (logs, error texts, notices, the renderer page titles, `resources/cli`, the contracts and `packages/ui` constants). "E6 Code 2" only where the installed app is named (notification titles, window and tray names, the default server name, paths, User-Agent). Online services, accounts and the website use neutral wording (D2). Identifiers stay and are listed exactly in `allowedCode` (939 strings, each with a reason): headers, paths, file names, tool names, environment variables, the GitHub App slug `openbotgit`. The 19 roots of agent-facing text are excluded for T16 (ENG-361). The check passes with no pending code or page string.
+- **Q2, the vault name**: Bitwarden, 1Password and Proton Pass find and make only "Shared with E6 Code"; a vault with the old name is neither found nor used (`src/main/shared-vault-name.test.ts`, red first).
+- **English copy review**: the Designer's 34 replacements, applied exactly, and the Marketplace badges "In catalog".
+- **sitePage**: 86 website-only keys are excluded (section 11).
+- **T7 follow-up, feedback**: nothing to change. The feedback and withdraw tools are already in `CENTRAL_ONLY_TOOL_NAMES` (`src/backend/central-tools.ts`), so an agent is not offered them and the router refuses them while central services are off; the instructions drop the line that tells an agent to call `send_feedback`; there is no other feedback entry in the app (the approval prompt and the "sent" card only appear after that tool runs). Tests: `src/backend/central-tools.test.ts`, `developer-instructions.test.ts`.
+- **e2e**: `server-setup-page` passes (it expected the server name "OpenBot" and a link that T8 removed; both updated). `landing-demo` runs the OpenBot website demo (`apps/auth-api`, excluded): it loads the page and finds the renamed iframe title, but timed out at different steps in three runs while the machine was overloaded (load average about 100), so it is not confirmed.
+- Not changed: `PRIVACY.md`, `CHANGELOG.md`, `docs/architecture/integrations.md` and the auth-api email templates still say "Shared with OpenBot" or "OpenBot account"; they are documents or website text, outside the stages 10a to 10f.
+
 ## 11. Glossary and copy decisions for the translations (10d, 10e)
 
 Source: the Designer's review of the 147 English rewrites (`Shared/e6/design/copy/t10-english-rewrites-review.md`): 113 entries were OK and 34 were replaced; the 34 replacements are applied exactly in the English catalogs (commit "English copy review").
