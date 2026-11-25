@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import type { AppInfo, CentralAuthUser } from "@openbot/contracts/ipc";
 import { usePlatform } from "./platform";
 
@@ -19,8 +20,12 @@ export function centralServicesOff(appInfo: AppInfo | null | undefined): boolean
  * A hosted-site event in chat history (imported history, an archive) names a site on OpenBot's hosting. With central
  * services off there is no opener, so the host name is plain text and the rest of the event is kept.
  */
-export function hostedSiteOpener<Open extends (url: string) => void>(off: boolean, open: Open): Open | undefined {
-  return off ? undefined : open;
+export function hostedSiteOpener<Open extends (url: string) => void>(
+  off: boolean,
+  open: Open,
+  hidden: HiddenFeatures = HIDDEN_FEATURES,
+): Open | undefined {
+  return off || isHidden("hosted-sites", hidden) ? undefined : open;
 }
 
 export function useCentralServicesOff(): () => boolean {

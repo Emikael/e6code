@@ -9,6 +9,7 @@
     "./agent-mention-rank": "./src/agent-mention-rank.ts",
     "./agent-providers": "./src/agent-providers.ts",
     "./feedback": "./src/feedback.ts",
+    "./hidden-features": "./src/hidden-features.ts",
     "./agent-welcome": "./src/agent-welcome.ts",
     "./development-defaults": "./src/development-defaults.ts",
     "./dev-bind-hosts": "./src/dev-bind-hosts.ts",

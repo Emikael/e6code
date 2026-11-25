@@ -6,6 +6,14 @@ import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
 import { hostedSiteOpener } from "../../central-services";
 
+const NONE_HIDDEN = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+} as const;
+
 /**
  * A stored hosted-site publish event (from imported history or an archive) must not become a link to an OpenBot site
  * while central services are off (T8): the host name stays as plain text and the rest of the event is shown.
@@ -42,10 +50,16 @@ describe("a stored hosted-site publish event", () => {
     expect(open).toHaveBeenCalledWith(marker.url);
   });
 
-  it("gets no opener while central services are off, and the opener otherwise", () => {
+  it("gets no opener while central services are off, and the opener otherwise (with hosted sites shown)", () => {
     const open = vi.fn();
-    expect(hostedSiteOpener(true, open)).toBeUndefined();
-    expect(hostedSiteOpener(false, open)).toBe(open);
+    expect(hostedSiteOpener(true, open, NONE_HIDDEN)).toBeUndefined();
+    expect(hostedSiteOpener(false, open, NONE_HIDDEN)).toBe(open);
+  });
+
+  it("gets no opener while hosted sites are hidden, whatever central services are (HIDE-1's own rule)", () => {
+    const open = vi.fn();
+    expect(hostedSiteOpener(false, open, { ...NONE_HIDDEN, "hosted-sites": true })).toBeUndefined();
+    expect(hostedSiteOpener(false, open)).toBeUndefined();
   });
 
   it("is wired through that gate in the conversation timeline", () => {

@@ -15,6 +15,7 @@ import {
 import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
 import { runCauseEffect } from "./effect-boundary";
+import { withoutHiddenNamespaceTools } from "./hidden-tools";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
 import { type DynamicToolResult, PROVIDER_STOPPED_WAITING } from "./protocol";
 import type { ProviderClientOperationError } from "./provider-client-effects";
@@ -128,12 +129,15 @@ export class LocalMcpBridge {
     if (this.#closing) return yield* mcpFailure(new Error("The local OpenBot MCP bridge closed."));
     yield* this.#listen();
     if (closes !== this.#closes) return yield* mcpFailure(new Error("The local OpenBot MCP bridge closed."));
+    // A tool that a hidden feature takes away is not in the session at all: not listed, and a stale call of it is an
+    // unknown tool before the router sees it.
+    const offered = withoutHiddenNamespaceTools(namespaces);
     const member: BridgeMember = {
       threadId,
       activeTurnId,
-      namespaces: new Map(namespaces.map((namespace) => [namespace.name, namespace])),
+      namespaces: new Map(offered.map((namespace) => [namespace.name, namespace])),
     };
-    const routes = namespaces.map((namespace) => {
+    const routes = offered.map((namespace) => {
       const shareKey = directory === undefined ? null : JSON.stringify([directory, namespace.name]);
       const sharedToken = shareKey === null ? undefined : this.#shared.get(shareKey);
       const shared = sharedToken === undefined ? undefined : this.#routes.get(sharedToken);

@@ -1,0 +1,231 @@
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import {
+  HIDDEN_FEATURE_IDS,
+  HIDDEN_FEATURE_SURFACES,
+  HIDDEN_FEATURES,
+  hiddenValues,
+  isHidden,
+} from "@openbot/contracts/hidden-features";
+import { Effect } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CENTRAL_ONLY_TOOL_NAMES } from "./central-tools";
+import { hiddenToolRefusal, withoutHiddenTools } from "./hidden-tools";
+
+const none: HiddenFeatures = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+};
+const only = (id: keyof HiddenFeatures): HiddenFeatures => ({ ...none, [id]: true });
+const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
+
+describe("the HIDE-1 policy table", () => {
+  it("has exactly the five features, each with a surfaces entry", () => {
+    expect([...HIDDEN_FEATURE_IDS]).toEqual(["crm", "chat-bridges", "hosted-sites", "image-generation", "vault-cards"]);
+    expect(Object.keys(HIDDEN_FEATURES)).toEqual([...HIDDEN_FEATURE_IDS]);
+    expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
+  });
+
+  it("hides hosted sites in this build (the other four are switched on in their own stages)", () => {
+    expect(isHidden("hosted-sites")).toBe(true);
+  });
+
+  it("lists, for hosted sites, the four site tools, the Sites section, the IPC group and the capability, and nothing else", () => {
+    const surfaces = HIDDEN_FEATURE_SURFACES["hosted-sites"];
+    expect(surfaces.openbotTools).toEqual(SITE_TOOLS);
+    expect(surfaces.browserTools).toEqual([]);
+    expect(surfaces.serverSettingsSections).toEqual(["sites"]);
+    expect(surfaces.ipcGroups).toEqual(["hostedSites"]);
+    expect(surfaces.capabilities).toEqual(["hosted-sites-v1"]);
+    expect(surfaces.managedSkills).toEqual(["openbot-site-hosting"]);
+  });
+
+  it("unions the surfaces of the features that are hidden, and nothing when none is", () => {
+    expect(hiddenValues("openbotTools", none)).toEqual([]);
+    expect(hiddenValues("openbotTools", only("hosted-sites"))).toEqual(SITE_TOOLS);
+    expect(hiddenValues("serverSettingsSections", { ...none, "hosted-sites": true })).toEqual(["sites"]);
+  });
+});
+
+describe("the tools that a hidden feature takes away", () => {
+  const tools = [...SITE_TOOLS, "list_agents", "send_message"].map((name) => ({ name }));
+
+  it("are removed from a namespace list, in that namespace only", () => {
+    expect(withoutHiddenTools("openbot", tools, only("hosted-sites")).map((tool) => tool.name)).toEqual([
+      "list_agents",
+      "send_message",
+    ]);
+    expect(withoutHiddenTools("openbot_browser", tools, only("hosted-sites"))).toEqual(tools);
+  });
+
+  it("come back when the entry is flipped", () => {
+    expect(withoutHiddenTools("openbot", tools, none)).toEqual(tools);
+  });
+
+  it("are refused by name, with the same answer for a padded name, and not refused in another namespace", () => {
+    for (const tool of SITE_TOOLS) {
+      const refusal = hiddenToolRefusal("openbot", tool, only("hosted-sites"));
+      expect(refusal, tool).toMatch(/not available in this build/u);
+      expect(refusal).toMatch(/Do not call it again/u);
+      expect(hiddenToolRefusal("openbot", `  ${tool}\n`, only("hosted-sites"))).toBe(refusal);
+      expect(hiddenToolRefusal("openbot", tool, none)).toBeNull();
+      expect(hiddenToolRefusal("openbot_browser", tool, only("hosted-sites"))).toBeNull();
+    }
+    expect(hiddenToolRefusal("openbot", "list_agents", only("hosted-sites"))).toBeNull();
+  });
+
+  it("leave T7's own list untouched: the four site tools are still central-only", () => {
+    for (const tool of SITE_TOOLS) expect(CENTRAL_ONLY_TOOL_NAMES).toContain(tool);
+  });
+});
+
+describe("the tool catalog while central services are available (so T7's rule is not what hides the tools)", () => {
+  afterEach(() => {
+    vi.doUnmock("../main/central-services-policy");
+    vi.doUnmock("@openbot/contracts/hidden-features");
+    vi.resetModules();
+  });
+
+  async function catalogNames(table: HiddenFeatures): Promise<string[]> {
+    vi.resetModules();
+    vi.doMock("../main/central-services-policy", () => ({ CENTRAL_SERVICES_AVAILABLE: true }));
+    vi.doMock("@openbot/contracts/hidden-features", async (original) => ({
+      ...(await original<typeof import("@openbot/contracts/hidden-features")>()),
+      HIDDEN_FEATURES: table,
+    }));
+    const { BUILTIN_TOOL_CATALOG } = await import("./agent/tool-catalog");
+    return BUILTIN_TOOL_CATALOG.map((entry) => entry.name);
+  }
+
+  it("lacks the site tools when hosted sites are hidden", async () => {
+    const names = await catalogNames(only("hosted-sites"));
+    for (const tool of SITE_TOOLS) expect(names).not.toContain(`openbot.${tool}`);
+    expect(names).toContain("openbot.list_agents");
+  });
+
+  it("has them again when the entry is flipped, and nothing else changes", async () => {
+    const hidden = await catalogNames(only("hosted-sites"));
+    const shown = await catalogNames(none);
+    for (const tool of SITE_TOOLS) expect(shown).toContain(`openbot.${tool}`);
+    expect(shown.filter((name) => !hidden.includes(name))).toEqual(SITE_TOOLS.map((tool) => `openbot.${tool}`));
+    expect(hidden.filter((name) => !shown.includes(name))).toEqual([]);
+  });
+});
+
+describe("the router while central services are available", () => {
+  afterEach(() => {
+    vi.doUnmock("../main/central-services-policy");
+    vi.doUnmock("@openbot/contracts/hidden-features");
+    vi.resetModules();
+  });
+
+  type Call = { path: string };
+  function standIn(path: string, calls: Call[]): () => undefined {
+    const target = () => undefined;
+    return new Proxy(target, {
+      get: (_target, key) =>
+        key === "then" || typeof key === "symbol" ? undefined : standIn(`${path}.${String(key)}`, calls),
+      apply: () => {
+        calls.push({ path });
+        return undefined;
+      },
+    });
+  }
+
+  async function answer(
+    table: HiddenFeatures,
+    namespace: string,
+    tool: string,
+    browserTools: readonly string[] = [],
+    argumentsOf: object = {},
+    outer?: string,
+  ): Promise<{ text: string; used: string[] }> {
+    vi.resetModules();
+    vi.doMock("../main/central-services-policy", () => ({ CENTRAL_SERVICES_AVAILABLE: true }));
+    vi.doMock("@openbot/contracts/hidden-features", async (original) => {
+      const real = await original<typeof import("@openbot/contracts/hidden-features")>();
+      const surfaces = {
+        ...real.HIDDEN_FEATURE_SURFACES,
+        "vault-cards": { ...real.HIDDEN_FEATURE_SURFACES["vault-cards"], browserTools },
+      };
+      return {
+        ...real,
+        HIDDEN_FEATURES: table,
+        HIDDEN_FEATURE_SURFACES: surfaces,
+        hiddenValues: (kind: keyof (typeof surfaces)["crm"], at: HiddenFeatures = table) =>
+          real.HIDDEN_FEATURE_IDS.filter((id) => at[id]).flatMap((id) => [...surfaces[id][kind]]),
+      };
+    });
+    const { OpenBotToolRouter } = await import("./agent/openbot-tool-router");
+    const calls: Call[] = [];
+    const options: ConstructorParameters<typeof OpenBotToolRouter>[0] = Object.create(
+      new Proxy({}, { get: (_t, key) => (typeof key === "symbol" ? undefined : standIn(String(key), calls)) }),
+    );
+    const respond = vi.fn();
+    const client = { running: true, provider: "claude", respond, respondError: vi.fn() };
+    const request = {
+      id: 9,
+      method: "item/tool/call",
+      params:
+        outer === undefined
+          ? { threadId: "t1", turnId: "u1", callId: "c1", namespace, tool, arguments: argumentsOf }
+          : {
+              threadId: "t1",
+              turnId: "u1",
+              callId: "c1",
+              namespace: "openbot",
+              tool: "tool_call",
+              arguments: { name: outer, arguments: argumentsOf },
+            },
+    };
+    await Effect.runPromise(
+      new OpenBotToolRouter(options).handle(Object.create(client), Object.create(request)).pipe(Effect.ignore),
+    );
+    return {
+      text: JSON.stringify(respond.mock.calls[0]?.[1] ?? null),
+      used: calls.map((call) => call.path).filter((path) => !/^(?:conversation|hooks|codexSubagentParent)/u.test(path)),
+    };
+  }
+
+  for (const tool of SITE_TOOLS) {
+    it(`refuses ${tool} by name, before it uses any dependency, because the feature is hidden`, async () => {
+      const result = await answer(only("hosted-sites"), "openbot", tool);
+      expect(result.text).toMatch(/not available in this build/iu);
+      expect(result.text).not.toMatch(/online services/iu);
+      expect(result.used).toEqual([]);
+    });
+
+    it(`does not refuse ${tool} on the hidden-feature rule once the entry is flipped (and central services are available)`, async () => {
+      const result = await answer(none, "openbot", tool);
+      expect(result.text).not.toMatch(/not available in this build/iu);
+    });
+  }
+
+  it("refuses a hidden tool of the browser namespace by name, called directly, before it uses any dependency", async () => {
+    const result = await answer({ ...none, "vault-cards": true }, "openbot_browser", "fill_card", ["fill_card"]);
+    expect(result.text).toMatch(/not available in this build/iu);
+    expect(result.used).toEqual([]);
+  });
+
+  it("refuses it the same way through openbot.tool_call, and lets a browser tool that is not hidden through to dispatch", async () => {
+    const through = await answer(
+      { ...none, "vault-cards": true },
+      "openbot",
+      "tool_call",
+      ["fill_card"],
+      {},
+      "openbot_browser.fill_card",
+    );
+    expect(through.text).toMatch(/not available in this build/iu);
+    expect(through.used).toEqual([]);
+    const other = await answer({ ...none, "vault-cards": true }, "openbot_browser", "list_tabs", ["fill_card"]);
+    expect(other.text).not.toMatch(/not available in this build/iu);
+  });
+
+  it("does not refuse the browser tool once its feature is flipped back", async () => {
+    const result = await answer(none, "openbot_browser", "fill_card", ["fill_card"]);
+    expect(result.text).not.toMatch(/not available in this build/iu);
+  });
+});

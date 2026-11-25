@@ -70,6 +70,7 @@ import {
 } from "./agent-waits/agent-waits";
 import { withoutCentralTools } from "./central-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
+import { withoutHiddenTools } from "./hidden-tools";
 import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
 import {
@@ -873,8 +874,10 @@ const ALL_OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   },
 ];
 
-export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] =
-  withoutCentralTools(ALL_OPENBOT_TOOL_DEFINITIONS);
+export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = withoutHiddenTools(
+  "openbot",
+  withoutCentralTools(ALL_OPENBOT_TOOL_DEFINITIONS),
+);
 
 export const OPENBOT_DYNAMIC_TOOLS = {
   type: "namespace",

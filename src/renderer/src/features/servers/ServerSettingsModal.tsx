@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, hiddenValues } from "@openbot/contracts/hidden-features";
 import type {
   AvatarImageInput,
   HostedSitesDesktopApi,
@@ -109,6 +110,8 @@ export interface ServerSettingsModalProps {
   platform: "darwin" | "win32" | "linux";
   remoteDesktopSupported?: boolean;
   centralServicesUnavailable?: boolean;
+  /** The HIDE-1 table (the build's own by default): a hidden feature has no section in this modal. */
+  hiddenFeatures?: HiddenFeatures;
   server: ServerSummary;
   hostStatus?: HostStatus | null;
   members: TeamPresenceMember[];
@@ -359,7 +362,10 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     return props.crm;
   }
   const availableInitialSection = (): Section | null =>
-    props.initialSection === "updates" && !props.hostUpdate ? null : (props.initialSection ?? null);
+    (props.initialSection === "updates" && !props.hostUpdate) ||
+    (props.initialSection != null && hiddenSections().includes(props.initialSection))
+      ? null
+      : (props.initialSection ?? null);
   const published = () => (local() ? props.hostStatus?.phase === "online" : props.server.state === "online");
 
   async function run(key: string, action: () => Promise<void>): Promise<boolean> {
@@ -403,7 +409,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const agents = createServerAgentsSection(host, () => section() === "agents");
   const memory = createServerMemorySection(host);
 
+  const hiddenSections = () => hiddenValues("serverSettingsSections", props.hiddenFeatures ?? HIDDEN_FEATURES);
   const sectionSupported = (value: Section): boolean => {
+    if (hiddenSections().includes(value)) return false;
     if (props.centralServicesUnavailable === true && CENTRAL_ONLY_SECTIONS.has(value)) return false;
     switch (value) {
       case "general":
@@ -843,7 +851,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             </Tabs.Content>
           )}
         </Show>
-        <Show when={props.hostedSites}>
+        <Show when={sectionSupported("sites") ? props.hostedSites : undefined}>
           {(sites) => (
             <Tabs.Content value="sites" class="settings-modal-tab-panel server-settings-panel" data-tab="sites">
               <SettingsHostedSitesTab

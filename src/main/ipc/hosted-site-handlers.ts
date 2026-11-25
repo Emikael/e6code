@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { parseHostedSiteList } from "@openbot/contracts/hosted-sites";
 import type { HostedSiteList } from "@openbot/contracts/ipc";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
@@ -37,6 +38,8 @@ export interface HostedSiteIpcDependencies {
   remoteServers: HostedSiteRemoteServers;
   getMainWindow: () => BrowserWindow | null;
   translate: AppTranslate;
+  /** The HIDE-1 table of this build. A hidden feature answers every channel with a refusal and touches nothing. */
+  hiddenFeatures?: HiddenFeatures;
 }
 
 export function hostedSiteIpcHandlers({
@@ -44,7 +47,15 @@ export function hostedSiteIpcHandlers({
   remoteServers,
   getMainWindow,
   translate,
+  hiddenFeatures = HIDDEN_FEATURES,
 }: HostedSiteIpcDependencies): Pick<IpcGroupHandlers, "hostedSites"> {
+  if (isHidden("hosted-sites", hiddenFeatures)) {
+    const refused = handler(() => {
+      throw new Error(sourceText("error.team.hostedSitesUnsupported"));
+    });
+    const refuse = (channel: string) => refused(channel);
+    return { hostedSites: { list: refuse, chooseDirectory: refuse, publish: refuse, replace: refuse, delete: refuse } };
+  }
   function requireRemoteSupport(serverId: string): void {
     if (!remoteServers.supportsCapability(serverId, HOSTED_SITES_CAPABILITY))
       throw new Error(sourceText("error.team.hostedSitesUnsupported"));

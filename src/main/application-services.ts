@@ -11,6 +11,7 @@ import {
   type ManagedProviderId,
 } from "@openbot/contracts/agent-providers";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
+import { type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import type {
   AgentProviderStatus,
@@ -626,6 +627,8 @@ const TEARDOWN_ORDER = {
 } as const;
 
 export interface ApplicationServiceContext {
+  /** HIDE-1: the one policy object of this run; the services that a hidden feature owns do not start or are not served. */
+  hiddenFeatures: HiddenFeatures;
   mainWindow: BrowserWindow;
   windows: MainWindowController;
   appIconPath: string;
@@ -984,6 +987,7 @@ async function createMessagingServices({
 }
 
 export async function createApplicationServices({
+  hiddenFeatures,
   mainWindow,
   windows,
   appIconPath,
@@ -1213,6 +1217,10 @@ export async function createApplicationServices({
     app.isPackaged
       ? join(process.resourcesPath, "managed-skills", "openbot-site-hosting", "SKILL.md")
       : resolve(__dirname, "../../resources/managed-skills/openbot-site-hosting/SKILL.md"),
+    undefined,
+    undefined,
+    undefined,
+    isHidden("hosted-sites", hiddenFeatures),
   );
   const skillCreator = new ManagedSkillService(
     app.isPackaged
@@ -3199,7 +3207,8 @@ export async function createApplicationServices({
         return () => service.off("liveVoice", listener);
       },
     },
-    hostedSites,
+    // A hidden feature is not served: with no option the route answers "unsupported" and the capability is not advertised.
+    hostedSites: isHidden("hosted-sites", hiddenFeatures) ? undefined : hostedSites,
     agentImport,
     hermesImport: {
       read: () => hermesImport.stage(hermesRoot()),

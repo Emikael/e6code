@@ -61,11 +61,28 @@ describe("the agent instructions while central services are off", () => {
   });
 });
 
+const NONE_HIDDEN = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": false,
+  "image-generation": false,
+  "vault-cards": false,
+} as const;
+
 describe("the agent instructions while central services are available", () => {
-  it("keep the feedback, webhook and site tools", () => {
+  it("keep the feedback and webhook tools", () => {
     const built = text("claude", { centralServicesAvailable: true });
     expect(built).toContain("openbot.send_feedback");
     expect(built).toContain("openbot.create_webhook_routine");
-    expect(built).toMatch(/OpenBot site tools/iu);
+  });
+
+  it("keep the site tools line only while hosted sites are not hidden (HIDE-1 is its own rule, not T7's)", () => {
+    expect(text("claude", { centralServicesAvailable: true, hiddenFeatures: NONE_HIDDEN })).toMatch(
+      /OpenBot site tools/iu,
+    );
+    expect(text("claude", { centralServicesAvailable: true })).not.toMatch(/OpenBot site tools|ChatGPT Sites/iu);
+    expect(
+      text("claude", { centralServicesAvailable: true, hiddenFeatures: { ...NONE_HIDDEN, "hosted-sites": true } }),
+    ).not.toMatch(/OpenBot site tools|ChatGPT Sites/iu);
   });
 });

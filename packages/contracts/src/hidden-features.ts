@@ -1,0 +1,79 @@
+/**
+ * HIDE-1: features that are not developer work are hidden, not deleted. This table is the one place that says which,
+ * and `HIDDEN_FEATURE_SURFACES` is the one place that says what each one takes away. Every consumer (the tool catalog,
+ * the tool router, Server Settings, the rail, Marketplace, the Team API, background start-up, the managed skills)
+ * reads them, so a test can flip one entry and see the entry points and the tools come back. Nothing here deletes
+ * stored data, a contract, a translation or a style.
+ */
+export const HIDDEN_FEATURE_IDS = ["crm", "chat-bridges", "hosted-sites", "image-generation", "vault-cards"] as const;
+export type HiddenFeatureId = (typeof HIDDEN_FEATURE_IDS)[number];
+export type HiddenFeatures = Readonly<Record<HiddenFeatureId, boolean>>;
+
+/**
+ * Each entry is switched on in the stage that hides that feature (T14, 14b to 14f): an entry that is `false` here has
+ * its surfaces below filled in, but nothing reads it yet.
+ */
+export const HIDDEN_FEATURES: HiddenFeatures = {
+  crm: false,
+  "chat-bridges": false,
+  "hosted-sites": true,
+  "image-generation": false,
+  "vault-cards": false,
+};
+
+export interface HiddenFeatureSurfaces {
+  /** Tools of the `openbot` namespace. */
+  readonly openbotTools: readonly string[];
+  /** Tools of the `openbot_browser` namespace. */
+  readonly browserTools: readonly string[];
+  /** Sections of the Server Settings modal. */
+  readonly serverSettingsSections: readonly string[];
+  /** Pages of the rail and its More menu. */
+  readonly railPages: readonly string[];
+  /** Marketplace app ids. */
+  readonly marketplaceAppIds: readonly string[];
+  /** Team API capabilities that are not advertised. */
+  readonly capabilities: readonly string[];
+  /** Groups of the desktop IPC surface that refuse every call. */
+  readonly ipcGroups: readonly string[];
+  /** `e6code2://` link kinds that are ignored. */
+  readonly deepLinkKinds: readonly string[];
+  /** Managed skills (app-owned copies in agent workspaces) that are not kept in workspaces. */
+  readonly managedSkills: readonly string[];
+}
+
+const NOTHING: HiddenFeatureSurfaces = {
+  openbotTools: [],
+  browserTools: [],
+  serverSettingsSections: [],
+  railPages: [],
+  marketplaceAppIds: [],
+  capabilities: [],
+  ipcGroups: [],
+  deepLinkKinds: [],
+  managedSkills: [],
+};
+
+export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFeatureSurfaces>> = {
+  crm: NOTHING,
+  "chat-bridges": NOTHING,
+  "hosted-sites": {
+    ...NOTHING,
+    openbotTools: ["list_sites", "publish_site", "replace_site", "delete_site"],
+    serverSettingsSections: ["sites"],
+    capabilities: ["hosted-sites-v1"],
+    ipcGroups: ["hostedSites"],
+    managedSkills: ["openbot-site-hosting"],
+  },
+  "image-generation": NOTHING,
+  "vault-cards": NOTHING,
+};
+
+export function isHidden(id: HiddenFeatureId, table: HiddenFeatures | undefined = HIDDEN_FEATURES): boolean {
+  return table[id];
+}
+
+/** The values of one kind of surface, over every feature that is hidden in the table, in the order of the table. */
+export function hiddenValues(kind: keyof HiddenFeatureSurfaces, table: HiddenFeatures = HIDDEN_FEATURES): string[] {
+  return HIDDEN_FEATURE_IDS.filter((id) => table[id]).flatMap((id) => [...HIDDEN_FEATURE_SURFACES[id][kind]]);
+}

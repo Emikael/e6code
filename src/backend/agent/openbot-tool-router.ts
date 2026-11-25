@@ -97,6 +97,7 @@ import { centralToolRefusal } from "../central-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
+import { hiddenToolRefusal } from "../hidden-tools";
 import type { MailboxStore } from "../mailbox-store";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
@@ -509,6 +510,13 @@ export interface OpenBotToolRouterOptions {
   hooks: OpenBotToolRouterHooks;
 }
 
+/** The refusal of a tool that T7 (online services) or HIDE-1 (a hidden feature) takes away, or null. */
+function toolRefusal(namespace: string, tool: string): string | null {
+  if (namespace === "openbot") return centralToolRefusal(tool) ?? hiddenToolRefusal("openbot", tool);
+  if (namespace === OPENBOT_BROWSER_NAMESPACE) return hiddenToolRefusal("openbot_browser", tool);
+  return null;
+}
+
 export class OpenBotToolRouter {
   readonly #history: HistoryTools;
   readonly #store: AgentStore;
@@ -729,7 +737,11 @@ export class OpenBotToolRouter {
             }
             if (params.tool === "tool_call") {
               const named = qualifiedToolName(deferredCall(params)?.name ?? "");
-              const central = named.startsWith("openbot.") ? centralToolRefusal(named.slice("openbot.".length)) : null;
+              const central = named.startsWith("openbot.")
+                ? toolRefusal("openbot", named.slice("openbot.".length))
+                : named.startsWith(`${OPENBOT_BROWSER_NAMESPACE}.`)
+                  ? toolRefusal(OPENBOT_BROWSER_NAMESPACE, named.slice(OPENBOT_BROWSER_NAMESPACE.length + 1))
+                  : null;
               if (central !== null) {
                 client.respond(request.id, openBotToolFailure(central));
                 return;
@@ -753,10 +765,11 @@ export class OpenBotToolRouter {
               params = resolved;
             }
           }
-          if (params.namespace === "openbot") {
-            // A tool that needs OpenBot's online services is refused here, before any approval, coordinator,
-            // argument decoding or other side effect, whether it was called directly or through tool_call.
-            const refusal = centralToolRefusal(params.tool);
+          {
+            // A tool that needs OpenBot's online services, or that a hidden feature takes away, is refused here,
+            // before any approval, coordinator, argument decoding or other side effect, whether it was called
+            // directly or through tool_call.
+            const refusal = toolRefusal(params.namespace ?? "", params.tool);
             if (refusal !== null) {
               client.respond(request.id, openBotToolFailure(refusal));
               return;
@@ -1829,7 +1842,7 @@ export class OpenBotToolRouter {
     const senderAgentId = this.#conversation.agentForThread(params.threadId);
     if (!senderAgentId) throw new Error("The sending OpenBot agent is unknown.");
 
-    const refusal = centralToolRefusal(params.tool);
+    const refusal = centralToolRefusal(params.tool) ?? hiddenToolRefusal("openbot", params.tool);
     if (refusal !== null) return openBotToolFailure(refusal);
 
     if (LOCAL_SKILL_TOOL_DEFINITIONS.some((tool) => tool.name === params.tool)) {

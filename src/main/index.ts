@@ -1,5 +1,6 @@
 import { uptime } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES } from "@openbot/contracts/hidden-features";
 import { parseInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import {
   type AgentEvent,
@@ -924,6 +925,7 @@ function registerIpcHandlers({
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
     ...hostedSiteIpcHandlers({
+      hiddenFeatures: HIDDEN_FEATURES,
       hostedSites,
       remoteServers,
       getMainWindow: getDialogParent,
@@ -1513,6 +1515,7 @@ if (!hasSingleInstanceLock) {
       recovery?.close();
 
       const built = await createApplicationServices({
+        hiddenFeatures: HIDDEN_FEATURES,
         mainWindow,
         windows,
         appIconPath,

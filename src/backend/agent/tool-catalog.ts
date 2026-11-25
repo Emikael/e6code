@@ -4,6 +4,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { z } from "zod";
 import { BROWSER_DYNAMIC_TOOLS, BROWSER_TOOL_DEFINITIONS, OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "../channel-tools";
+import { withoutHiddenNamespaceTools, withoutHiddenTools } from "../hidden-tools";
 import type { DynamicToolNamespace } from "../local-mcp-bridge";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "../openbot-tools";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
@@ -206,13 +207,18 @@ export function toolCatalogNames(provider: AgentProviderId): string {
 }
 
 export function visibleToolDefinitions(provider: AgentProviderId) {
-  return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_TOOL_DEFINITIONS : ALL_TOOL_DEFINITIONS;
+  return withoutHiddenTools(
+    "openbot",
+    OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_TOOL_DEFINITIONS : ALL_TOOL_DEFINITIONS,
+  );
 }
 
 export function visibleDynamicTools(provider: AgentProviderId) {
-  if (provider === "kimi") return KIMI_DYNAMIC_TOOLS;
-  if (provider === "antigravity") return ANTIGRAVITY_DYNAMIC_TOOLS;
-  return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_DYNAMIC_TOOLS : ALL_DYNAMIC_TOOLS;
+  if (provider === "kimi") return withoutHiddenNamespaceTools(KIMI_DYNAMIC_TOOLS);
+  if (provider === "antigravity") return withoutHiddenNamespaceTools(ANTIGRAVITY_DYNAMIC_TOOLS);
+  return withoutHiddenNamespaceTools(
+    OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_DYNAMIC_TOOLS : ALL_DYNAMIC_TOOLS,
+  );
 }
 
 function mcpCatalogTools(catalog: typeof BUILTIN_TOOL_CATALOG): Map<string, DynamicToolNamespace["tools"][number]> {
@@ -243,7 +249,7 @@ export function withCatalogTools(
   const catalog = catalogFor(provider);
   const tools = mcpCatalogs.get(catalog) ?? mcpCatalogTools(catalog);
   mcpCatalogs.set(catalog, tools);
-  return namespaces.map((namespace) => {
+  const withCatalog = namespaces.map((namespace) => {
     const listed = namespace.tools
       .filter((tool) => namespace.name !== OPENBOT_DYNAMIC_TOOLS.name || !OWN_SEARCH_TOOLS.has(tool.name))
       .map((tool) => tools.get(`${namespace.name}.${tool.name}`) ?? tool);
@@ -253,6 +259,8 @@ export function withCatalogTools(
       .flatMap((entry) => tools.get(entry.name) ?? []);
     return { ...namespace, tools: [...listed, ...added] };
   });
+  // The tools that a provider's own list carries (a fallback entry, a stale list) are checked once more here.
+  return withoutHiddenNamespaceTools(withCatalog);
 }
 
 const CHANNEL_TOOL_NAMES: ReadonlySet<string> = new Set(
@@ -263,11 +271,13 @@ export function withChannelTools(namespaces: readonly DynamicToolNamespace[]): D
   const tools = mcpCatalogs.get(BUILTIN_TOOL_CATALOG) ?? mcpCatalogTools(BUILTIN_TOOL_CATALOG);
   mcpCatalogs.set(BUILTIN_TOOL_CATALOG, tools);
   const channelTools = [...tools].flatMap(([name, tool]) => (CHANNEL_TOOL_NAMES.has(name) ? [tool] : []));
-  return namespaces.map((namespace) => {
-    if (namespace.name !== OPENBOT_DYNAMIC_TOOLS.name) return namespace;
-    const names = new Set(namespace.tools.map((tool) => tool.name));
-    return { ...namespace, tools: [...namespace.tools, ...channelTools.filter((tool) => !names.has(tool.name))] };
-  });
+  return withoutHiddenNamespaceTools(
+    namespaces.map((namespace) => {
+      if (namespace.name !== OPENBOT_DYNAMIC_TOOLS.name) return namespace;
+      const names = new Set(namespace.tools.map((tool) => tool.name));
+      return { ...namespace, tools: [...namespace.tools, ...channelTools.filter((tool) => !names.has(tool.name))] };
+    }),
+  );
 }
 
 export function claudeBridgedToolName(name: string, input: unknown): string {
