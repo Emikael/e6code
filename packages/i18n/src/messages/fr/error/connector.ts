@@ -2,11 +2,11 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/connector";
 
 export const messages = {
-  "error.connector.githubUnavailable": "Cette version d’E6 Code n’a pas d’application GitHub.",
+  "error.connector.githubUnavailable": "Cette version d’E6 Code n’a pas de GitHub App.",
   "error.connector.githubDenied": "La connexion à GitHub a été refusée.",
   "error.connector.githubCodeExpired": "Le code GitHub a expiré. Connectez GitHub à nouveau.",
-  "error.connector.githubDeviceFlowDisabled": "L’application GitHub n’autorise pas la connexion par appareil.",
-  "error.connector.githubClientUnknown": "GitHub ne connaît pas le Client ID de cette application GitHub.",
+  "error.connector.githubDeviceFlowDisabled": "La GitHub App n’autorise pas la connexion par appareil.",
+  "error.connector.githubClientUnknown": "GitHub ne connaît pas le Client ID de cette GitHub App.",
   "error.connector.githubUnexpected": "GitHub a envoyé une réponse inattendue : {detail}",
   "error.connector.githubUnreachable": "E6 Code ne peut pas joindre GitHub : {detail}",
   "error.connector.githubOffline":

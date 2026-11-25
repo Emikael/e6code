@@ -17,11 +17,11 @@ export const messages = {
   "connector.github.connectedAs": "Connecté en tant que @{login}",
   "connector.github.repositoriesTitle": "Dépôts",
   "connector.github.repositoriesDescription":
-    "Les agents peuvent utiliser uniquement les dépôts où l’application GitHub est installée.",
+    "Les agents peuvent utiliser uniquement les dépôts où la GitHub App est installée.",
   "connector.github.chooseRepositories": "Choisir les dépôts",
   "connector.github.repositoriesLoading": "Lecture des dépôts depuis GitHub",
   "connector.github.repositoriesFailed": "E6 Code n’a pas pu lire les dépôts depuis GitHub.",
-  "connector.github.noRepositories": "L’application GitHub n’est pas encore installée sur un dépôt.",
+  "connector.github.noRepositories": "La GitHub App n’est pas encore installée sur un dépôt.",
   "connector.github.moreRepositories": { one: "Et {count} autre dépôt", other: "Et {count} autres dépôts" },
   "connector.github.private": "Privé",
   "connector.github.disconnect": "Déconnecter",

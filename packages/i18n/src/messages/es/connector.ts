@@ -16,11 +16,11 @@ export const messages = {
   "connector.github.connectedAs": "Conectado como @{login}",
   "connector.github.repositoriesTitle": "Repositorios",
   "connector.github.repositoriesDescription":
-    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub.",
+    "Los agentes solo pueden usar los repositorios donde está instalada la GitHub App.",
   "connector.github.chooseRepositories": "Elegir repositorios",
   "connector.github.repositoriesLoading": "Leyendo los repositorios de GitHub",
   "connector.github.repositoriesFailed": "E6 Code no pudo leer los repositorios de GitHub.",
-  "connector.github.noRepositories": "La aplicación de GitHub aún no está instalada en ningún repositorio.",
+  "connector.github.noRepositories": "La GitHub App aún no está instalada en ningún repositorio.",
   "connector.github.moreRepositories": {
     one: "Y {count} repositorio más",
     other: "Y {count} repositorios más",
@@ -551,9 +551,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Rellena los inicios de sesión del navegador desde Bitwarden.",
   "connector.bitwarden.setup":
-    "Instala la CLI de Bitwarden e inicia sesión con bw login. Crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. Ejecuta bw unlock --raw y pega abajo la clave de sesión. No pegues tu contraseña maestra.",
+    "Instala la CLI de Bitwarden e inicia sesión con bw login. Crea una carpeta llamada «Shared with E6 Code» y pon en ella solo los inicios de sesión que los agentes puedan usar. Ejecuta bw unlock --raw y pega abajo la clave de sesión. No pegues tu contraseña maestra.",
   "connector.bitwarden.scope":
-    "Todos los agentes de este ordenador pueden usar los inicios de sesión que coincidan en “Shared with E6 Code”. E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
+    "Todos los agentes de este ordenador pueden usar los inicios de sesión que coincidan en «Shared with E6 Code». E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
   "connector.bitwarden.session":
     "La clave de sesión permanece en memoria. Vuelve a conectarte tras 8 horas sin usar la bóveda o después de cerrar E6 Code. Desconectar detiene el acceso de E6 Code; no bloquea otros clientes de Bitwarden.",
   "connector.bitwarden.sessionKey": "Clave de sesión de Bitwarden",
@@ -569,9 +569,9 @@ export const messages = {
   "connector.bitwarden.descriptionHost":
     "Rellena los inicios de sesión del navegador en {host} desde Bitwarden o Vaultwarden.",
   "connector.bitwarden.setupHost":
-    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API. Introduce abajo la dirección del servidor, client_id, client_secret y tu contraseña maestra.",
+    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada «Shared with E6 Code» y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API. Introduce abajo la dirección del servidor, client_id, client_secret y tu contraseña maestra.",
   "connector.bitwarden.scopeHost":
-    "Todos los agentes de {host} pueden usar los inicios de sesión que coincidan en “Shared with E6 Code”. E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
+    "Todos los agentes de {host} pueden usar los inicios de sesión que coincidan en «Shared with E6 Code». E6 Code usa orígenes HTTPS exactos. No usa elementos que exijan pedir la contraseña maestra ni una regla de coincidencia de URI personalizada.",
   "connector.bitwarden.sessionHost":
     "{host} guarda la clave de API y la contraseña maestra cifradas, para poder desbloquear de nuevo después de reiniciarse. Este ordenador no las guarda. Desconectar las elimina de {host}. {host} debe llegar a la dirección del servidor por HTTPS.",
   "connector.bitwarden.serverUrl": "Dirección del servidor",

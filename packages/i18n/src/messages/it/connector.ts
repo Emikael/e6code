@@ -543,9 +543,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Compila gli accessi del browser da Bitwarden.",
   "connector.bitwarden.setup":
-    "Installa la CLI di Bitwarden e accedi con bw login. Crea una cartella chiamata “Shared with E6 Code” e mettici solo gli accessi che gli agenti possono usare. Esegui bw unlock --raw e incolla qui sotto la chiave di sessione. Non incollare la tua password principale.",
+    "Installa la CLI di Bitwarden e accedi con bw login. Crea una cartella chiamata «Shared with E6 Code» e mettici solo gli accessi che gli agenti possono usare. Esegui bw unlock --raw e incolla qui sotto la chiave di sessione. Non incollare la tua password principale.",
   "connector.bitwarden.scope":
-    "Tutti gli agenti su questo computer possono usare gli accessi corrispondenti in “Shared with E6 Code”. E6 Code usa origini HTTPS esatte. Non usa elementi che richiedono la password principale né una regola di corrispondenza URI personalizzata.",
+    "Tutti gli agenti su questo computer possono usare gli accessi corrispondenti in «Shared with E6 Code». E6 Code usa origini HTTPS esatte. Non usa elementi che richiedono la password principale né una regola di corrispondenza URI personalizzata.",
   "connector.bitwarden.session":
     "La chiave di sessione resta in memoria. Connettiti di nuovo dopo 8 ore senza uso del vault o dopo l'uscita da E6 Code. «Disconnetti» interrompe l'accesso di E6 Code; non blocca gli altri client Bitwarden.",
   "connector.bitwarden.sessionKey": "Chiave di sessione Bitwarden",
@@ -560,9 +560,9 @@ export const messages = {
   "connector.bitwarden.actionFailed": "E6 Code non è riuscito a cambiare la connessione a Bitwarden.",
   "connector.bitwarden.descriptionHost": "Compila gli accessi del browser su {host} da Bitwarden o Vaultwarden.",
   "connector.bitwarden.setupHost":
-    "{host} accede con la propria CLI di Bitwarden. Nella tua cassaforte, crea una cartella chiamata “Shared with E6 Code” e mettici solo gli accessi che gli agenti possono usare. Nella cassaforte web, apri Impostazioni › Sicurezza › Chiavi e visualizza la tua chiave API. Inserisci qui sotto l’indirizzo del server, client_id, client_secret e la tua password principale.",
+    "{host} accede con la propria CLI di Bitwarden. Nella tua cassaforte, crea una cartella chiamata «Shared with E6 Code» e mettici solo gli accessi che gli agenti possono usare. Nella cassaforte web, apri Impostazioni › Sicurezza › Chiavi e visualizza la tua chiave API. Inserisci qui sotto l’indirizzo del server, client_id, client_secret e la tua password principale.",
   "connector.bitwarden.scopeHost":
-    "Tutti gli agenti su {host} possono usare gli accessi corrispondenti in “Shared with E6 Code”. E6 Code usa origini HTTPS esatte. Non usa elementi che richiedono la password principale né una regola di corrispondenza URI personalizzata.",
+    "Tutti gli agenti su {host} possono usare gli accessi corrispondenti in «Shared with E6 Code». E6 Code usa origini HTTPS esatte. Non usa elementi che richiedono la password principale né una regola di corrispondenza URI personalizzata.",
   "connector.bitwarden.sessionHost":
     "{host} conserva la chiave API e la password principale cifrate, così può sbloccare di nuovo dopo un riavvio. Questo computer non le conserva. Disconnetti le rimuove da {host}. {host} deve raggiungere l’indirizzo del server tramite HTTPS.",
   "connector.bitwarden.serverUrl": "Indirizzo del server",

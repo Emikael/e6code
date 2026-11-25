@@ -693,11 +693,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "Connecté en tant que @{login}",
   "mobile.server.connectors.github.chooseRepositories": "Choisir les dépôts",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Les agents peuvent utiliser uniquement les dépôts où l’application GitHub est installée.",
+    "Les agents peuvent utiliser uniquement les dépôts où la GitHub App est installée.",
   "mobile.server.connectors.github.repositoriesTitle": "Dépôts",
   "mobile.server.connectors.github.repositoriesLoading": "Lecture des dépôts depuis GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code n’a pas pu lire les dépôts depuis GitHub.",
-  "mobile.server.connectors.github.noRepositories": "L’application GitHub n’est pas encore installée sur un dépôt.",
+  "mobile.server.connectors.github.noRepositories": "La GitHub App n’est pas encore installée sur un dépôt.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "Et {count} autre dépôt",
     other: "Et {count} autres dépôts",

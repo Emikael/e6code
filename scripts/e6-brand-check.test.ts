@@ -19,6 +19,7 @@ import {
   extractStrings,
   type FamilyName,
   flattenMessages,
+  glossaryVerdict,
   hitId,
   licenseVerdict,
   manifestVerdict,
@@ -689,5 +690,58 @@ describe("website-only catalog keys stay out of the apps", () => {
         excluded,
       ).failures,
     ).toEqual([]);
+  });
+});
+
+describe("glossary rules for the locales that are done", () => {
+  const VAULT = "Shared with E6 Code";
+  const base = (locale: string, vault: string, github: string) => [
+    leaf("en", "a.vault", `Create a folder named “${VAULT}”.`),
+    leaf("en", "a.github", "The GitHub App is not installed."),
+    leaf(locale, "a.vault", vault),
+    leaf(locale, "a.github", github),
+  ];
+  const done = manifest({ locales: ["en", "es", "ja"] });
+
+  it("passes when the vault name is in the locale's own marks and GitHub App is kept", () => {
+    const leaves = [
+      ...base("es", `Crea una carpeta «${VAULT}».`, "La GitHub App no está instalada."),
+      ...base("ja", `「${VAULT}」を作成します。`, "GitHub App はありません。").filter((l) => l.locale === "ja"),
+    ];
+    expect(glossaryVerdict(leaves, done).failures).toEqual([]);
+  });
+
+  it("fails a vault name with English curly quotes, with no marks, or with the marks of another locale", () => {
+    for (const vault of [`Crea “${VAULT}”.`, `Crea ${VAULT}.`, `Crea 「${VAULT}」.`])
+      expect(glossaryVerdict(base("es", vault, "La GitHub App no está."), done).failures.join("\n"), vault).toContain(
+        "a.vault",
+      );
+  });
+
+  it("lets a value that is only the vault name (a field label) stand without marks", () => {
+    const leaves = [leaf("en", "a.label", VAULT), leaf("es", "a.label", VAULT)];
+    expect(glossaryVerdict(leaves, done).failures).toEqual([]);
+  });
+
+  it("accepts spaces or no-break spaces inside French marks", () => {
+    const leaves = base("fr", `Créez « ${VAULT} ».`, "La GitHub App n’est pas installée.");
+    expect(glossaryVerdict(leaves, manifest({ locales: ["en", "fr"] })).failures).toEqual([]);
+    expect(
+      glossaryVerdict(base("fr", `Créez «\u00a0${VAULT}\u00a0».`, "La GitHub App"), manifest({ locales: ["en", "fr"] }))
+        .failures,
+    ).toEqual([]);
+  });
+
+  it("fails a translated GitHub App", () => {
+    const failures = glossaryVerdict(
+      base("es", `Crea «${VAULT}».`, "La aplicación de GitHub no está instalada."),
+      done,
+    ).failures.join("\n");
+    expect(failures).toContain("a.github");
+  });
+
+  it("does not check a locale that still has pending entries", () => {
+    const pending = manifest({ locales: ["en", "es"], pendingCatalog: { es: { "app:x@abc": 1 } } });
+    expect(glossaryVerdict(base("es", `Crea “${VAULT}”.`, "aplicación de GitHub"), pending).failures).toEqual([]);
   });
 });

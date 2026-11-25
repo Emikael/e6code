@@ -655,7 +655,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "Rellena los inicios de sesión del navegador en {host} desde Bitwarden o Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada “Shared with E6 Code” y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API.",
+    "{host} inicia sesión con su propia CLI de Bitwarden. En tu bóveda, crea una carpeta llamada «Shared with E6 Code» y pon en ella solo los inicios de sesión que los agentes puedan usar. En la bóveda web, abre Ajustes › Seguridad › Claves y consulta tu clave de API.",
   "mobile.server.connectors.bitwarden.serverUrl": "Dirección del servidor",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden, o la dirección de tu servidor Vaultwarden. {host} debe llegar a ella por HTTPS.",
@@ -690,12 +690,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "Conectado como @{login}",
   "mobile.server.connectors.github.chooseRepositories": "Elegir repositorios",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub.",
+    "Los agentes solo pueden usar los repositorios donde está instalada la GitHub App.",
   "mobile.server.connectors.github.repositoriesTitle": "Repositorios",
   "mobile.server.connectors.github.repositoriesLoading": "Leyendo los repositorios de GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code no pudo leer los repositorios de GitHub.",
-  "mobile.server.connectors.github.noRepositories":
-    "La aplicación de GitHub aún no está instalada en ningún repositorio.",
+  "mobile.server.connectors.github.noRepositories": "La GitHub App aún no está instalada en ningún repositorio.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "Y {count} repositorio más",
     other: "Y {count} repositorios más",

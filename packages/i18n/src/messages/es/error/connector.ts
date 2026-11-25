@@ -38,15 +38,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "El archivo de conexión de 1Password no se puede leer.",
   "error.connector.onePasswordFileTooLarge": "El archivo de conexión de 1Password es demasiado grande.",
   "error.connector.bitwardenFailed":
-    "No se pudo leer Bitwarden. Instala la CLI bw, inicia sesión, desbloquéala y crea una sola carpeta llamada “Shared with E6 Code”. Conecta con una nueva clave de sesión.",
+    "No se pudo leer Bitwarden. Instala la CLI bw, inicia sesión, desbloquéala y crea una sola carpeta llamada «Shared with E6 Code». Conecta con una nueva clave de sesión.",
   "error.connector.bitwardenCliMissing":
     "E6 Code no encuentra la CLI de Bitwarden. Instala bw, comprueba que funciona en una terminal nueva y vuelve a conectar.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden debe tener exactamente una carpeta llamada “Shared with E6 Code”. Créala o elimina la sobrante y vuelve a conectar.",
+    "Bitwarden debe tener exactamente una carpeta llamada «Shared with E6 Code». Créala o elimina la sobrante y vuelve a conectar.",
   "error.connector.bitwardenHostInput":
     "Introduce una dirección de servidor HTTPS, el client_id y el client_secret de la clave de API y la contraseña maestra.",
   "error.connector.bitwardenHostFailed":
-    "No se pudo abrir Bitwarden en este servidor. Comprueba la dirección del servidor, la clave de API y la contraseña maestra, y asegúrate de que una sola carpeta se llame “Shared with E6 Code”. Después vuelve a conectar.",
+    "No se pudo abrir Bitwarden en este servidor. Comprueba la dirección del servidor, la clave de API y la contraseña maestra, y asegúrate de que una sola carpeta se llame «Shared with E6 Code». Después vuelve a conectar.",
   "error.connector.bitwardenHostSignInFailed":
     "No se pudo iniciar sesión en Bitwarden en este servidor. Comprueba la dirección del servidor y la clave de API, y conecta de nuevo.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -71,5 +71,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "El archivo de conexión de Proton Pass no se puede leer.",
   "error.connector.protonPassSignInTimeout": "El inicio de sesión de Proton tardó demasiado. Vuelve a conectar.",
   "error.connector.protonPassSetupFailed":
-    "No se pudo crear la bóveda “Shared with E6 Code” ni su clave de acceso en Proton Pass. Vuelve a conectar.",
+    "No se pudo crear la bóveda «Shared with E6 Code» ni su clave de acceso en Proton Pass. Vuelve a conectar.",
 } as const satisfies PartialTranslation<typeof source>;

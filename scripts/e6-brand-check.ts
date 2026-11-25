@@ -402,6 +402,73 @@ export function catalogVerdict(
   return { failures, report };
 }
 
+/** The name of the vault, folder and share that E6 Code makes in a password manager: never translated. */
+export const SHARED_VAULT_NAME = "Shared with E6 Code";
+
+/** The opening and closing quotation marks of each locale, for the vault name (the glossary of section 11 of the doc). */
+export const LOCALE_QUOTES: Readonly<Record<string, readonly [string, string]>> = {
+  ar: ["«", "»"],
+  de: ["„", "“"],
+  es: ["«", "»"],
+  fr: ["«", "»"],
+  he: ["“", "”"],
+  it: ["«", "»"],
+  ja: ["「", "」"],
+  ko: ["“", "”"],
+  nl: ["“", "”"],
+  pl: ["„", "”"],
+  pt: ["“", "”"],
+  ru: ["«", "»"],
+  tr: ["“", "”"],
+  zh: ["“", "”"],
+};
+
+const GAP = String.raw`[\s\u00a0\u202f]*`;
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/** Whether every mention of the vault name is wrapped in the locale's own marks (spaces allowed inside, as in French). */
+function vaultNameQuoted(value: string, quotes: readonly [string, string]): boolean {
+  const wrapped = new RegExp(
+    `${escapeRegExp(quotes[0])}${GAP}${escapeRegExp(SHARED_VAULT_NAME)}${GAP}${escapeRegExp(quotes[1])}`,
+    "gu",
+  );
+  const all = value.split(SHARED_VAULT_NAME).length - 1;
+  return (value.match(wrapped)?.length ?? 0) === all;
+}
+
+/**
+ * Glossary rules for the locales that are done (no pending entry left): the vault name in a sentence is wrapped in the locale's own
+ * quotation marks, and "GitHub App" (GitHub's product term) is kept in every message that says it in English.
+ */
+export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandManifest): Verdict {
+  const failures: string[] = [];
+  const done = manifest.locales.filter(
+    (locale) =>
+      locale !== "en" &&
+      Object.keys(manifest.pendingCatalog[locale] ?? {}).length === 0 &&
+      !(manifest.pendingAppName[locale]?.length ?? 0),
+  );
+  const githubKeys = new Set(
+    leaves.filter((leaf) => leaf.locale === "en" && leaf.value.includes("GitHub App")).map((leaf) => hitId(leaf)),
+  );
+  for (const leaf of leaves) {
+    if (!done.includes(leaf.locale)) continue;
+    const quotes = LOCALE_QUOTES[leaf.locale];
+    if (
+      quotes &&
+      leaf.value !== SHARED_VAULT_NAME &&
+      leaf.value.includes(SHARED_VAULT_NAME) &&
+      !vaultNameQuoted(leaf.value, quotes)
+    )
+      failures.push(
+        `Catalog of ${leaf.locale} key ${hitId(leaf)}: the vault name is not wrapped in ${quotes[0]} ${quotes[1]}.`,
+      );
+    if (githubKeys.has(hitId(leaf)) && !leaf.value.includes("GitHub App"))
+      failures.push(`Catalog of ${leaf.locale} key ${hitId(leaf)}: "GitHub App" is translated; the glossary keeps it.`);
+  }
+  return { failures };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Strings of code and of pages
 
@@ -787,6 +854,7 @@ export function runBrandCheck(manifest: BrandManifest): BrandRun {
   failures.push(...read.problems);
   const catalogs = catalogVerdict(read.leaves, manifest);
   failures.push(...catalogs.failures);
+  failures.push(...glossaryVerdict(read.leaves, manifest).failures);
 
   const { code, plain } = listScannedFiles(manifest);
   const strings: Record<string, string[]> = {};

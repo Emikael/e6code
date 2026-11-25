@@ -101,9 +101,8 @@ export const messages = {
   "error.workflow.githubChoseNothing": "El modelo no eligió ninguna etiqueta ni persona de este repositorio.",
   "error.workflow.githubNotConnected": "Conecta GitHub en el ordenador que ejecuta este flujo de trabajo.",
   "error.workflow.githubNoAccess":
-    "La aplicación de GitHub no puede ver este repositorio ni este elemento. Abre GitHub y dale acceso.",
-  "error.workflow.githubNoWrite":
-    "La aplicación de GitHub no puede modificar este repositorio. Abre GitHub y dale acceso.",
+    "La GitHub App no puede ver este repositorio ni este elemento. Abre GitHub y dale acceso.",
+  "error.workflow.githubNoWrite": "La GitHub App no puede modificar este repositorio. Abre GitHub y dale acceso.",
   "error.workflow.githubLocked": "Esta conversación está bloqueada en GitHub.",
   "error.workflow.githubRefused": "GitHub rechazó el cambio: {detail}",
   "error.workflow.githubUnreachable": "E6 Code no pudo conectar con GitHub. Ejecuta el paso de nuevo.",

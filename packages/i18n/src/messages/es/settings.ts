@@ -197,7 +197,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "No se pudo detener el proceso.",
   "settings.keepRemoteSessions.title": "Conexión rápida a servidores",
   "settings.keepRemoteSessions.description":
-    "Mantén la conexión con tus servidores unidos entre inicios. E6 Code arranca aproximadamente un segundo más rápido. Cuando cierras E6 Code, el servicio de conexión mantiene la conexión abierta.",
+    "Mantén la conexión con los servidores a los que te has unido entre un inicio y otro. E6 Code arranca aproximadamente un segundo más rápido. Cuando cierras E6 Code, el servicio de conexión mantiene la conexión abierta.",
   "settings.notifications.whatYouHear": "Sobre qué te avisamos",
   "settings.notifications.allDevices": "Todos mis dispositivos",
   "settings.notifications.thisComputer": "Este equipo",
