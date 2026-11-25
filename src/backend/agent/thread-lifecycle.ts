@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   AGENT_INSTRUCTION_FILE_NAMES,
   type AgentInstructionFileName,
@@ -122,6 +123,18 @@ const CODEX_TOOLS_CONFIG = {
 } as const;
 
 export const CODEX_FEATURES_CONFIG = { "features.goals": false, "features.request_permissions_tool": false } as const;
+
+/**
+ * The Codex features of a normal agent thread, on start and on resume. While image generation is hidden (HIDE-1) the
+ * agent's own `image_gen` tool is switched off too: `features.image_generation = false`, a stable key that
+ * `codex features list` shows as off with that override (checked against codex-cli 0.172.0, read-only). The side
+ * thread that the workflow Image and Video steps use has its own config (`toollessConfig`) and is not touched.
+ */
+export function codexFeaturesConfig(table: HiddenFeatures = HIDDEN_FEATURES) {
+  return isHidden("image-generation", table)
+    ? ({ ...CODEX_FEATURES_CONFIG, "features.image_generation": false } as const)
+    : CODEX_FEATURES_CONFIG;
+}
 
 const CODEX_COMPUTER_USE_PLUGINS_OFF = {
   "plugins.computer-use@openai-bundled.enabled": false,
@@ -843,7 +856,7 @@ export class ThreadLifecycle {
       config: {
         ...(Object.keys(mcpServers).length > 0 ? { mcp_servers: mcpServers } : {}),
         tools: CODEX_TOOLS_CONFIG,
-        ...CODEX_FEATURES_CONFIG,
+        ...codexFeaturesConfig(),
         ...codexPromptSettings(own.read),
         ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),
         project_doc_max_bytes: AGENT_INSTRUCTIONS_FILE_BYTES,

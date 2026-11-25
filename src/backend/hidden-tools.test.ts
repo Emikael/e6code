@@ -37,11 +37,11 @@ describe("the HIDE-1 policy table", () => {
     expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
   });
 
-  it("hides hosted sites, the CRM, the Vault cards and the chat bridges in this build (image generation is switched on in its own stage)", () => {
+  it("hides hosted sites, the CRM, the Vault cards, the chat bridges and image generation in this build", () => {
     expect(isHidden("hosted-sites")).toBe(true);
     expect(isHidden("crm")).toBe(true);
     expect(isHidden("chat-bridges")).toBe(true);
-    expect(isHidden("image-generation")).toBe(false);
+    expect(isHidden("image-generation")).toBe(true);
     expect(isHidden("vault-cards")).toBe(true);
   });
 

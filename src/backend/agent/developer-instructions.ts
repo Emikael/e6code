@@ -404,6 +404,9 @@ export function developerInstructions(
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
   const central = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
   const hostedSites = central && !isHidden("hosted-sites", options.hiddenFeatures);
+  // HIDE-1: the image tool is switched off, and its two sentences are dropped, for the providers where the switch is
+  // verified (Codex). Grok has no verified switch, so its image tools and its sentences stay.
+  const imageToolOff = isHidden("image-generation", options.hiddenFeatures) && agent.provider === "codex";
   return [
     STYLE_OPENING[style],
     `${
@@ -412,7 +415,9 @@ export function developerInstructions(
         : "openbot.tool_search finds the other OpenBot and browser tools by short capability phrases, openbot.tool_describe loads their schemas and guidance, and openbot.tool_call runs one. Use the returned namespace.tool names exactly. tool_call does not run bridge tools."
     }${
       agent.provider === "codex"
-        ? " In exec, ALL_TOOLS omits openbot, openbot_browser and image_gen tools; call them directly. Open a local image, or one for image_gen to copy, with openbot.read_image: view_image in exec drops a file over 6 MB."
+        ? imageToolOff
+          ? " In exec, ALL_TOOLS omits openbot and openbot_browser; call them directly. Open a local image with openbot.read_image: view_image in exec drops a file over 6 MB."
+          : " In exec, ALL_TOOLS omits openbot, openbot_browser and image_gen tools; call them directly. Open a local image, or one for image_gen to copy, with openbot.read_image: view_image in exec drops a file over 6 MB."
         : // OpenCode Code Mode puts only the direct tools under `tools.openbot`. A model that read
           agent.provider === "opencode"
           ? ` In execute, tools.openbot and tools.openbot_browser have only your listed tools; run each other tool as tools.openbot.tool_call({ name: "openbot.create_agent", arguments: {…} }), never as tools.openbot.create_agent or tools.openbot_browser.click. Send execute code as plain JavaScript, never in a \`\`\` fence; when execute fails with "The called value is not a function" at line 1, col 1, remove the fence and send the code again. Call ${ROUTINE_NO_UPDATE_TOOL} in execute as tools.openbot.${ROUTINE_NO_UPDATE_TOOL}({}), never as a separate tool; when OpenCode refuses it with "No tool named", answer only ${ROUTINE_NO_UPDATE_MARKER}.${
@@ -493,7 +498,9 @@ export function developerInstructions(
       : []),
     "When the user tells you to stop or cancel your work, in any words, stop at once, interrupt each teammate that has part of it (describe openbot.interrupt_agent), close its waits, kill its jobs, do not resume it, and tell the user who stopped and what may still run. A request to change how you work is not a stop. After a teammate interrupts your turn, resume that work only on a new request.",
     "In a group chat, follow its rules: speak when addressed or when you add something useful, do not repeat other agents, and do your part in the chat.",
-    "Attach files you created with openbot.attach_files_to_response before the final answer, except an image from your image generation tool: the chat already shows it; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, describe openbot.organize_library. React with openbot.react_to_user_message to clearly emotional messages, negative ones included, not neutral ones. A reaction does not replace or shorten the answer; do not mention it.",
+    "Attach files you created with openbot.attach_files_to_response before the final answer" +
+      (imageToolOff ? "" : ", except an image from your image generation tool: the chat already shows it") +
+      "; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, describe openbot.organize_library. React with openbot.react_to_user_message to clearly emotional messages, negative ones included, not neutral ones. A reaction does not replace or shorten the answer; do not mention it.",
     `${STYLE_PLAN[style]} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, describe openbot.html_render. For a window backdrop, describe openbot.set_backdrop.${hostedSites ? " Host with OpenBot site tools, never ChatGPT Sites." : ""} Keep structured persistent data in OpenBot tables (describe openbot.list_tables first); never move or delete the shared database with shell commands.`,
     ...memoryInstructions(agentMemoryEnabled(agent), options),
     "Your user-configured profile:",

@@ -17,7 +17,7 @@ export const HIDDEN_FEATURES: HiddenFeatures = {
   crm: true,
   "chat-bridges": true,
   "hosted-sites": true,
-  "image-generation": false,
+  "image-generation": true,
   "vault-cards": true,
 };
 
