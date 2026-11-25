@@ -459,10 +459,18 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
       )
       .map((leaf) => hitId(leaf)),
   );
+  // A key whose English value is only the name is a label: a finished locale's value equals the name exactly.
+  const labelKeys = new Set(
+    leaves.filter((leaf) => leaf.locale === "en" && leaf.value === SHARED_VAULT_NAME).map((leaf) => hitId(leaf)),
+  );
   for (const leaf of leaves) {
     if (!done.includes(leaf.locale)) continue;
     const quotes = LOCALE_QUOTES[leaf.locale];
     const id = hitId(leaf);
+    if (labelKeys.has(id) && leaf.value !== SHARED_VAULT_NAME)
+      failures.push(
+        `Catalog of ${leaf.locale} key ${id}: a label that is only the vault name must equal it exactly, with no marks.`,
+      );
     if (quotes && vaultKeys.has(id)) {
       if (!leaf.value.includes(SHARED_VAULT_NAME))
         failures.push(

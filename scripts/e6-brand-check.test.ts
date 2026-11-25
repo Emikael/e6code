@@ -741,6 +741,16 @@ describe("glossary rules for the locales that are done", () => {
     expect(spanish).not.toContain("a.label");
   });
 
+  it("requires a bare-label key to equal the name exactly in a finished locale (no translation, no marks)", () => {
+    const english = [leaf("en", "a.label", VAULT)];
+    const itDone = manifest({ locales: ["en", "it"] });
+    expect(glossaryVerdict([...english, leaf("it", "a.label", VAULT)], itDone).failures).toEqual([]);
+    for (const value of ["Condiviso con E6 Code", `«${VAULT}»`, ` ${VAULT}`, `${VAULT}.`])
+      expect(glossaryVerdict([...english, leaf("it", "a.label", value)], itDone).failures.join("\n"), value).toContain(
+        "a.label",
+      );
+  });
+
   it("fails a value that lacks the vault name when the English value has it, and accepts a bare-name label", () => {
     const english = [leaf("en", "a.help", `Use “${VAULT}”.`), leaf("en", "a.label", VAULT)];
     const bare = glossaryVerdict([...english, leaf("es", "a.help", "Úsala."), leaf("es", "a.label", VAULT)], done);
