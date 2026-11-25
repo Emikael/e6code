@@ -7,13 +7,16 @@ import {
   APP_NAME_PLACES_FORMS,
   type BrandManifest,
   type CatalogFamily,
+  catalogId,
   catalogVerdict,
   codeVerdict,
+  computeLedgers,
   countForms,
   decodeEntities,
   entryFor,
   extractPageStrings,
   extractStrings,
+  type FamilyName,
   flattenMessages,
   hitId,
   licenseVerdict,
@@ -23,6 +26,7 @@ import {
   readEffectiveCatalogs,
   removeTokens,
   rootsVerdict,
+  textHash,
 } from "./e6-brand-check";
 
 const LOCALES = ["en", "ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"];
@@ -65,7 +69,13 @@ function manifest(over: Partial<BrandManifest> = {}): BrandManifest {
   };
 }
 
-const leaf = (locale: string, key: string, value: string, leafName = "") => ({ locale, key, leaf: leafName, value });
+const leaf = (locale: string, key: string, value: string, leafName = "", family: FamilyName = "app") => ({
+  locale,
+  family,
+  key,
+  leaf: leafName,
+  value,
+});
 
 describe("the forms of the name", () => {
   it("counts every shown form and nothing else", () => {
@@ -172,28 +182,35 @@ describe("catalogVerdict", () => {
     expect(catalogVerdict(polish, manifest()).failures.join("\n")).toContain("app.x");
   });
 
-  it("accepts the ledger exactly, per locale, key and plural form, and fails any other entry", () => {
+  it("accepts the ledger exactly, per locale, family, key, plural form and text, and fails any other entry", () => {
+    const x = leaf("de", "app.x", "OpenBot und OpenBot");
+    const one = leaf("de", "app.n", "OpenBot", "one");
     const leaves = [
       ...clean,
       leaf("en", "app.x", "E6 Code"),
-      leaf("de", "app.x", "OpenBot und OpenBot"),
+      x,
       leaf("en", "app.n", "x", "one"),
       leaf("en", "app.n", "x", "other"),
-      leaf("de", "app.n", "OpenBot", "one"),
+      one,
       leaf("de", "app.n", "ok", "other"),
     ];
-    const exact = { de: { "app.x": 2, "app.n#one": 1 } };
+    const exact = { de: { [catalogId(x)]: 2, [catalogId(one)]: 1 } };
     expect(catalogVerdict(leaves, manifest({ pendingCatalog: exact })).failures).toEqual([]);
-    const wrongCount = catalogVerdict(leaves, manifest({ pendingCatalog: { de: { ...exact.de, "app.x": 3 } } }));
+    const wrongCount = catalogVerdict(leaves, manifest({ pendingCatalog: { de: { ...exact.de, [catalogId(x)]: 3 } } }));
     expect(wrongCount.failures.join("\n")).toMatch(/mismatch/iu);
-    const wrongForm = catalogVerdict(leaves, manifest({ pendingCatalog: { de: { "app.x": 2, "app.n#other": 1 } } }));
+    const other = { ...one, leaf: "other" };
+    const wrongForm = catalogVerdict(
+      leaves,
+      manifest({ pendingCatalog: { de: { [catalogId(x)]: 2, [catalogId(other)]: 1 } } }),
+    );
     expect(wrongForm.failures.join("\n")).toContain("app.n#one");
     expect(wrongForm.failures.join("\n")).toContain("app.n#other");
-    const stale = catalogVerdict(clean, manifest({ pendingCatalog: { de: { "app.x": 2 } } }));
+    const stale = catalogVerdict(clean, manifest({ pendingCatalog: { de: { [catalogId(x)]: 2 } } }));
     expect(stale.failures.join("\n")).toMatch(/stale/iu);
   });
 
   it("fails when a hit moves from one listed key to another with the same count (swapped hit)", () => {
+    const a = leaf("pl", "app.a", "OpenBot");
     const leaves = [
       ...clean,
       leaf("en", "app.a", "E6 Code"),
@@ -201,16 +218,33 @@ describe("catalogVerdict", () => {
       leaf("pl", "app.a", "E6 Code"),
       leaf("pl", "app.b", "OpenBot"),
     ];
-    const failures = catalogVerdict(leaves, manifest({ pendingCatalog: { pl: { "app.a": 1 } } })).failures.join("\n");
+    const failures = catalogVerdict(leaves, manifest({ pendingCatalog: { pl: { [catalogId(a)]: 1 } } })).failures.join(
+      "\n",
+    );
     expect(failures).toContain("app.a");
     expect(failures).toContain("app.b");
   });
 
+  it("counts the same text under the same key in two families once, and different text in each family twice", () => {
+    const { leaves } = readEffectiveCatalogs(
+      ["en"],
+      [
+        { name: "app", load: () => ({ "a.x": "OpenBot" }) },
+        { name: "source", load: () => ({ "a.x": "OpenBot" }) },
+        { name: "mobile", load: () => ({ "a.x": "OpenBot other" }) },
+      ],
+    );
+    expect(leaves.map((l) => `${l.family}:${l.value}`)).toEqual(["app:OpenBot", "mobile:OpenBot other"]);
+  });
+
   it("never lets the source locale be pending", () => {
     const leaves = [...clean, leaf("en", "app.x", "OpenBot")];
-    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { en: { "app.x": 1 } } })).failures.join("\n")).toMatch(
-      /source locale/iu,
-    );
+    expect(
+      catalogVerdict(
+        leaves,
+        manifest({ pendingCatalog: { en: { [catalogId(leaf("en", "app.x", "OpenBot"))]: 1 } } }),
+      ).failures.join("\n"),
+    ).toMatch(/source locale/iu);
   });
 
   it("allows an identifier only through an exact token entry, with the same count in every locale", () => {
@@ -420,7 +454,7 @@ describe("code strings by hash (long strings)", () => {
   const long = `const slot = Symbol.for("openbot.pi.mcpServers"); ${"x".repeat(450)}`;
   const entry = {
     file: "src/main/a.ts",
-    textSha256: createHash("sha256").update(long).digest("hex"),
+    textSha256: textHash(long),
     textStart: long.slice(0, 40),
     count: 1,
     class: "d-ident" as const,
@@ -567,5 +601,44 @@ describe("the real tree", () => {
   it("never lists the source locale as pending", () => {
     expect(Object.keys(real.pendingCatalog)).not.toContain("en");
     expect(Object.keys(real.pendingAppName)).not.toContain("en");
+  });
+});
+
+describe("the last precision cases of Reviewer's round", () => {
+  it("finds the name written with any Unicode dash, and in compatibility forms (NFKC)", () => {
+    for (const dash of ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\ufe63", "-"])
+      expect(countForms(`Open${dash}Bot`), `U+${dash.codePointAt(0)?.toString(16)}`).toBe(1);
+    expect(countForms("\uff2f\uff50\uff45\uff4e\uff22\uff4f\uff54")).toBe(1);
+    expect(countForms("Open\u2011bottle")).toBe(0);
+  });
+
+  it("fails a page title that spells the name with a Unicode hyphen", () => {
+    for (const title of ["Open&#x2010;Bot", "Open&#8209;Bot", "Open\u2010Bot"]) {
+      const pages = { "src/renderer/index.html": extractPageStrings(`<title>${title}</title>`) };
+      expect(pageVerdict(pages, manifest()).failures.join("\n"), title).toContain("index.html");
+    }
+  });
+
+  it("does not let a changed long string pass when it differs only by a lone surrogate", () => {
+    const long = (unit: string) => `Quit OpenBot ${"x".repeat(450)} ${unit} end`;
+    const listed = manifest({ pendingCode: [entryFor("src/main/a.ts", long("\ud800"), 1)] });
+    expect(codeVerdict({ "src/main/a.ts": [long("\ud800")] }, listed).failures).toEqual([]);
+    const failures = codeVerdict({ "src/main/a.ts": [long("\ud801")] }, listed).failures.join("\n");
+    expect(failures).toMatch(/not listed/iu);
+    expect(failures).toMatch(/stale/iu);
+  });
+
+  it("fails when a hit moves from the app catalog to different phone-app copy under the same locale, key and form", () => {
+    const base = [leaf("en", "app.x", "E6 Code"), ...LOCALES.slice(1).map((l) => leaf(l, "app.x", "x"))];
+    const inApp = [...base.filter((l) => l.locale !== "pl"), leaf("pl", "app.x", "OpenBot app copy")];
+    const listed = computeLedgers(inApp, {}, {}, manifest()).pendingCatalog;
+    expect(catalogVerdict(inApp, manifest({ pendingCatalog: listed })).failures).toEqual([]);
+    const moved = [
+      ...base.filter((l) => l.locale !== "pl"),
+      leaf("pl", "app.x", "OpenBot different phone copy", "", "mobile"),
+    ];
+    expect(catalogVerdict(moved, manifest({ pendingCatalog: listed })).failures.length).toBeGreaterThan(0);
+    const edited = [...base.filter((l) => l.locale !== "pl"), leaf("pl", "app.x", "OpenBot other app copy")];
+    expect(catalogVerdict(edited, manifest({ pendingCatalog: listed })).failures.length).toBeGreaterThan(0);
   });
 });

@@ -42,12 +42,12 @@ const { JSDOM }: { JSDOM: PageDom } = createRequire(import.meta.url)("jsdom");
 export const ROOT = resolve(import.meta.dirname, "..");
 export const MANIFEST_PATH = join(ROOT, "scripts/e6-brand-manifest.json");
 /**
- * The forms that show the old name: the name in any case written together, with whatever is attached before or after
+ * The forms that show the old name (the text is normalised to NFKC first, so fullwidth and other compatibility forms count): the name in any case written together, with whatever is attached before or after
  * it (a case ending such as Polish OpenBota, a suffix, a compound); and the name written apart with a space, a dash or
- * an underscore, when it ends there or is written with capitals (so "open bottle" is not a hit, "Open Bota" is).
+ * an underscore or any Unicode dash, when it ends there or is written with capitals (so "open bottle" is not a hit, "Open Bota" is).
  * Identifiers that stay are listed by exact token in the manifest, never matched here.
  */
-const SEP = String.raw`[\s_\-\u00ad\u200b-\u200d\u2060]`;
+const SEP = String.raw`[\s_\p{Pd}\u00ad\u200b-\u200d\u2060]`;
 const FORM = new RegExp(
   [
     "[Oo][Pp][Ee][Nn][Bb][Oo][Tt]",
@@ -63,7 +63,7 @@ const TEST_FILE = /(\.test\.tsx?|\.dom\.test\.ts|\.d\.ts|\.stories\.tsx)$/u;
 const CLASSES = ["c-license", "d-ident", "f-functional", "b-url", "h-handle", "a-name", "b-service"] as const;
 
 export function countForms(text: string): number {
-  return text.match(FORM)?.length ?? 0;
+  return text.normalize("NFKC").match(FORM)?.length ?? 0;
 }
 
 /** Takes the allowed tokens out of a text, literally, and says how many of each it found. */
@@ -185,8 +185,12 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
 // ---------------------------------------------------------------------------------------------------------------
 // The catalogs, as the app loads them
 
+export type FamilyName = "app" | "mobile" | "source";
+
 export interface CatalogLeaf {
   locale: string;
+  /** The loader the value comes from; the first one that holds the same text under the same key. */
+  family: FamilyName;
   key: string;
   /** "" for a string, "one" or "other" for a plural form. */
   leaf: string;
@@ -205,11 +209,20 @@ const decodeMessageFile = Schema.decodeUnknownExit(MessageFile);
 export const hitId = (leaf: Pick<CatalogLeaf, "key" | "leaf">): string =>
   leaf.leaf === "" ? leaf.key : `${leaf.key}#${leaf.leaf}`;
 
-export function flattenMessages(locale: string, messages: MessageFileValue): CatalogLeaf[] {
+/**
+ * The identity of a hit in a pending ledger: the family, the key and form, and a hash of the effective value, so a hit
+ * that moves to another family, or whose text is replaced by other text, is a different hit. The same text under the
+ * same key in two families is one hit (the first family holds it).
+ */
+export const catalogId = (leaf: Pick<CatalogLeaf, "family" | "key" | "leaf" | "value">): string =>
+  `${leaf.family}:${hitId(leaf)}@${textHash(leaf.value).slice(0, 12)}`;
+
+export function flattenMessages(locale: string, messages: MessageFileValue, family: FamilyName = "app"): CatalogLeaf[] {
   const leaves: CatalogLeaf[] = [];
   for (const [key, value] of Object.entries(messages)) {
-    if (typeof value === "string") leaves.push({ locale, key, leaf: "", value });
-    else for (const [form, text] of Object.entries(value)) leaves.push({ locale, key, leaf: form, value: text });
+    if (typeof value === "string") leaves.push({ locale, family, key, leaf: "", value });
+    else
+      for (const [form, text] of Object.entries(value)) leaves.push({ locale, family, key, leaf: form, value: text });
   }
   return leaves;
 }
@@ -267,7 +280,7 @@ export function readEffectiveCatalogs(
         problems.push(`Catalog of ${locale} (${family.name}): the loader does not return messages of strings.`);
         continue;
       }
-      for (const leaf of flattenMessages(locale, exit.value)) {
+      for (const leaf of flattenMessages(locale, exit.value, family.name)) {
         const id = `${hitId(leaf)}\u0000${leaf.value}`;
         if (seen.has(id)) continue;
         seen.add(id);
@@ -316,7 +329,7 @@ export function measureCatalogs(leaves: readonly CatalogLeaf[], manifest: BrandM
     const n = countForms(rest);
     if (n > 0) {
       const perLocale = out.hits.get(leaf.locale) ?? new Map<string, number>();
-      perLocale.set(hitId(leaf), (perLocale.get(hitId(leaf)) ?? 0) + n);
+      perLocale.set(catalogId(leaf), (perLocale.get(catalogId(leaf)) ?? 0) + n);
       out.hits.set(leaf.locale, perLocale);
     }
   }
@@ -470,12 +483,14 @@ export function extractPageStrings(html: string): string[] {
 
 type Entry = StringEntryValue;
 
+/** The hash of a string over its UTF-16 code units, so that a lone surrogate keeps its identity (UTF-8 would turn it into U+FFFD). */
+export const textHash = (text: string): string =>
+  createHash("sha256").update(Buffer.from(text, "utf16le")).digest("hex");
+
 /** Whether a manifest entry names exactly this string. */
 function entryMatches(entry: Entry, text: string): boolean {
   if (entry.text !== undefined) return text === entry.text;
-  return (
-    createHash("sha256").update(text).digest("hex") === entry.textSha256 && text.startsWith(entry.textStart ?? "\u0000")
-  );
+  return textHash(text) === entry.textSha256 && text.startsWith(entry.textStart ?? "\u0000");
 }
 
 const LONG_TEXT = 400;
@@ -485,7 +500,7 @@ export function entryFor(file: string, text: string, count: number): Entry {
   return text.length > LONG_TEXT
     ? {
         file,
-        textSha256: createHash("sha256").update(text).digest("hex"),
+        textSha256: textHash(text),
         textStart: text.slice(0, 60),
         count,
       }
