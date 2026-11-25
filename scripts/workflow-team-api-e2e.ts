@@ -1273,8 +1273,41 @@ try {
       },
     );
     if (BRIDGES_HIDDEN) {
-      const owner = await refusedAsHidden(ownerToken, ids.open, chats, ["telegram-chat", "C-slack"]);
-      return { hidden: true, owner, capability: WORKFLOWS_CHATS_CAPABILITY };
+      // Each hidden node is tried alone, so the trigger gate and the output gate are each proven by themselves. A
+      // member keeps the administrator refusal, and an owner gets the hidden refusal with the graph unchanged.
+      const triggerAlone: WorkflowGraph = {
+        ...base,
+        nodes: [
+          ...base.nodes,
+          {
+            id: "telegram-trigger",
+            kind: "trigger",
+            at: at(-300),
+            fields: { trigger: "telegram", event: "mention", connectionId: "telegram-chat", text: "deploy" },
+          },
+        ],
+      };
+      const outputAlone = withOutput(base, {
+        id: "slack-output",
+        kind: "output",
+        at: at(600),
+        fields: { target: "slack", connectionId: "slack-workspace", action: "post", placeId: "C-slack" },
+      });
+      const alone = async (graph: WorkflowGraph, absent: readonly string[]) => {
+        const revision = Number((await ok(WORKFLOWS_ROUTES.get, member, { workflowId: ids.open })).revision);
+        const denied = await refused(
+          WORKFLOWS_ROUTES.saveGraph,
+          member,
+          { workflowId: ids.open, baseRevision: revision, graph },
+          403,
+          "error.team.adminRequired",
+        );
+        const owner = await refusedAsHidden(ownerToken, ids.open, graph, absent);
+        return { denied, owner };
+      };
+      const trigger = await alone(triggerAlone, ["telegram-chat", "telegram-trigger"]);
+      const output = await alone(outputAlone, ["slack-workspace", "C-slack"]);
+      return { hidden: true, trigger, output, capability: WORKFLOWS_CHATS_CAPABILITY };
     }
     const denied = await refused(
       WORKFLOWS_ROUTES.saveGraph,

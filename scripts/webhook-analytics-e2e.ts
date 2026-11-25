@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { WEBHOOK_DELIVERY_BODY_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/messages";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { HostOpenPanelClient } from "../src/main/analytics";
@@ -301,6 +302,19 @@ try {
 
   // T8: analytics are inert in this build, so the host receives deliveries but reports none, however many arrive.
   pass("An unknown route is refused", (await deliver("unknownRoute", { route: randomUUID() })) === 404);
+  // The body limit is checked before any route is looked up, so a missing route does not hide a too-large body.
+  pass(
+    "A body over the limit is refused with 413 for a route that does not exist",
+    (await deliver("tooLarge", {
+      route: randomUUID(),
+      body: new Uint8Array(WEBHOOK_DELIVERY_BODY_BYTES_LIMIT + 1),
+    })) === 413,
+  );
+  pass(
+    "A body of exactly the limit is not refused as too large",
+    (await deliver("atLimit", { route: randomUUID(), body: new Uint8Array(WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) })) ===
+      404,
+  );
   principal = null;
   pass("A signed-out host is unavailable", (await deliver("signedOut")) === 503);
   principal = "account-1";
