@@ -124,7 +124,7 @@ export const messages = {
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
   "error.backend.webhookUnavailable":
-    "이 빌드에서는 webhook 루틴을 사용할 수 없습니다. OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다. 일시중지하거나 삭제할 수는 있습니다.",
+    "이 빌드에서는 웹훅 루틴을 사용할 수 없어요. 온라인 서비스가 필요한데 이 빌드는 온라인 서비스를 쓰지 않아요. 일시중지하거나 삭제하는 것은 여전히 가능해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",

@@ -193,7 +193,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "프로세스를 중지할 수 없어요.",
   "settings.keepRemoteSessions.title": "서버에 빠르게 연결",
   "settings.keepRemoteSessions.description":
-    "참여 중인 서버와의 연결을 실행 사이에도 유지해요. OpenBot이 약 1초 더 빨리 시작돼요. OpenBot을 종료해도 OpenBot 서비스가 연결을 닫지 않아요.",
+    "실행 사이에도 참여 중인 서버와의 연결을 유지해요. E6 Code가 약 1초 더 빨리 시작돼요. E6 Code를 종료해도 연결 서비스가 연결을 열어 둬요.",
   "settings.notifications.whatYouHear": "알림 받을 내용",
   "settings.notifications.allDevices": "내 모든 기기",
   "settings.notifications.thisComputer": "이 컴퓨터",
@@ -459,7 +459,7 @@ export const messages = {
   "settings.profile.share.copied": "이미지를 복사했어요",
   "settings.profile.share.copyFailed": "이미지를 복사할 수 없어요.",
   "settings.profile.share.createFailed": "이미지를 만들 수 없어요.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "E6 Code와 함께한 지난 6개월",
   "settings.profile.activity.title": "이 컴퓨터의 활동",
   "settings.profile.activity.activeDays": {
@@ -493,7 +493,7 @@ export const messages = {
   "settings.profile.models.title": "모델 사용량",
   "settings.profile.account.title": "계정",
   "settings.profile.email.title": "이메일",
-  "settings.profile.email.description": "OpenBot에 로그인할 때 사용해요.",
+  "settings.profile.email.description": "로그인에 사용돼요.",
   "settings.profile.sessions.title": "계정 세션",
   "settings.profile.sessions.description":
     "세션은 로그아웃하거나 연결을 해제할 때까지 로그인 상태로 유지돼요. 연결을 해제하면 이 계정의 활성 원격 연결도 종료돼요.",

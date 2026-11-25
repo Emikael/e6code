@@ -470,7 +470,7 @@ export const messages = {
   "mobile.chat.approval.report.bugHeadline": "버그를 찾으셨나요? 고쳐 봅시다.",
   "mobile.chat.approval.report.ideaHeadline": "아이디어가 있나요? 실현해 봅시다.",
   "mobile.chat.approval.report.dontSend": "나중에",
-  "mobile.chat.approval.report.send": "OpenBot 팀에 보내기",
+  "mobile.chat.approval.report.send": "개발자에게 보내기",
   "mobile.chat.approval.report.phoneAdds": "이 휴대폰이 신고에 추가하는 정보:",
   "mobile.chat.approval.allow": "허용",
   "mobile.chat.approval.deny": "거부",

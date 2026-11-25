@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code 불러오는 중",
   "app.link.unavailable.title": "이 링크는 이 빌드에서 사용할 수 없습니다",
   "app.link.unavailable.body":
-    "이 빌드는 이 컴퓨터에서만 작동합니다. 초대, 공유된 에이전트, 마켓플레이스 항목에는 OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다.",
+    "이 빌드는 이 컴퓨터에서만 작동해요. 초대, 공유 에이전트, 마켓플레이스 등록에는 온라인 서비스가 필요한데 이 빌드는 온라인 서비스를 쓰지 않아요.",
   "app.leftPanel.resize": "왼쪽 사이드바 크기 조절",
   "app.host.thisMac": "이 Mac",
   "app.host.thisComputer": "이 컴퓨터",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "{name}을(를) 항상 허용할까요?",
   "app.standingApproval.titleUnnamed": "이 에이전트를 항상 허용할까요?",
   "app.rail.label": "페이지",
-  "app.rail.website": "OpenBot 웹사이트",
+  "app.rail.website": "웹사이트",
   "app.rail.agents": "에이전트",
   "app.rail.schedule": "일정",
   "app.rail.tasks": "작업",

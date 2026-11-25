@@ -16,7 +16,7 @@ export const messages = {
     "이 워크플로에는 최신 버전 E6 Code의 단계가 있어요. 변경하려면 E6 Code를 업데이트하세요.",
   "error.workflow.nodeUnsupported": "이 버전의 E6 Code는 아직 이미지, 파일, 메시지 단계를 실행할 수 없어요.",
   "error.workflow.webhookUnavailable":
-    "이 빌드에서는 webhook 트리거를 사용할 수 없습니다. OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다. 일정이나 수동 트리거를 사용하세요.",
+    "이 빌드에서는 웹훅 트리거를 사용할 수 없어요. 온라인 서비스가 필요한데 이 빌드는 온라인 서비스를 쓰지 않아요. 스케줄이나 수동 트리거를 사용하세요.",
   "error.workflow.creditStepUnavailable":
     "이 단계는 크레딧 모델을 사용합니다. E6 Code에는 크레딧이 없어 이 단계를 만들거나 실행할 수 없습니다. 로그인한 서비스의 모델을 선택하거나 단계를 삭제하세요.",
   "error.workflow.interrupted": "이 단계가 실행되는 동안 E6 Code가 중지됐어요. 다시 실행해 주세요.",
@@ -92,10 +92,8 @@ export const messages = {
   "error.workflow.githubChoiceMissing": "이 출력의 레이블 또는 사용자를 선택하세요.",
   "error.workflow.githubChoseNothing": "모델이 이 저장소의 레이블이나 사용자를 하나도 선택하지 않았어요.",
   "error.workflow.githubNotConnected": "이 워크플로를 실행하는 컴퓨터에서 GitHub를 연결하세요.",
-  "error.workflow.githubNoAccess":
-    "OpenBot GitHub App이 이 저장소나 항목을 볼 수 없어요. GitHub를 열고 액세스 권한을 주세요.",
-  "error.workflow.githubNoWrite":
-    "OpenBot GitHub App이 이 저장소를 변경할 수 없어요. GitHub를 열고 액세스 권한을 주세요.",
+  "error.workflow.githubNoAccess": "GitHub App이 이 저장소나 항목을 볼 수 없어요. GitHub를 열고 액세스 권한을 주세요.",
+  "error.workflow.githubNoWrite": "GitHub App이 이 저장소를 변경할 수 없어요. GitHub를 열고 액세스 권한을 주세요.",
   "error.workflow.githubLocked": "이 대화는 GitHub에서 잠겨 있어요.",
   "error.workflow.githubRefused": "GitHub가 변경을 거부했어요: {detail}",
   "error.workflow.githubUnreachable": "E6 Code가 GitHub에 연결하지 못했어요. 단계를 다시 실행해 주세요.",

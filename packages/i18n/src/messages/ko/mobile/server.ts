@@ -622,7 +622,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "Bitwarden 또는 Vaultwarden에서 {host}의 브라우저 로그인 정보를 입력해요.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host}은(는) 자체 Bitwarden CLI로 로그인해요. 보관함에 Shared with OpenBot이라는 폴더를 만들고 에이전트가 사용해도 되는 로그인 정보만 넣으세요. 웹 보관함에서 설정 › 보안 › 키를 열어 API 키를 확인하세요.",
+    "{host}은(는) 자체 Bitwarden CLI로 로그인해요. 보관함에 “Shared with E6 Code”라는 폴더를 만들고 에이전트가 사용해도 되는 로그인 정보만 넣으세요. 웹 보관함에서 설정 › 보안 › 키를 열어 API 키를 확인하세요.",
   "mobile.server.connectors.bitwarden.serverUrl": "서버 주소",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden 또는 Vaultwarden 서버의 주소예요. {host}이(가) 이 주소에 HTTPS로 접근할 수 있어야 해요.",
@@ -656,12 +656,11 @@ export const messages = {
   "mobile.server.connectors.github.accountTitle": "계정",
   "mobile.server.connectors.github.connectedAs": "@{login}(으)로 연결됨",
   "mobile.server.connectors.github.chooseRepositories": "저장소 선택",
-  "mobile.server.connectors.github.repositoriesFooter":
-    "에이전트는 OpenBot GitHub 앱이 설치된 저장소만 사용할 수 있어요.",
+  "mobile.server.connectors.github.repositoriesFooter": "에이전트는 GitHub App이 설치된 저장소만 사용할 수 있어요.",
   "mobile.server.connectors.github.repositoriesTitle": "저장소",
   "mobile.server.connectors.github.repositoriesLoading": "GitHub에서 저장소를 읽는 중",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code에서 GitHub의 저장소를 읽지 못했어요.",
-  "mobile.server.connectors.github.noRepositories": "OpenBot GitHub 앱이 설치된 저장소가 아직 없어요.",
+  "mobile.server.connectors.github.noRepositories": "GitHub App이 아직 어떤 저장소에도 설치되지 않았어요.",
   "mobile.server.connectors.github.moreRepositories": {
     other: "저장소 {count}개 더 있음",
   },
@@ -739,7 +738,7 @@ export const messages = {
     "{host}에서 액세스 키가 삭제돼요. 보관함과 로그인 항목은 {name} 계정에 남아 있어요.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "Slack에서 @OpenBot을 멘션하거나 다이렉트 메시지를 보낼 수 있어요. Slack Orchestrator가 알맞은 에이전트에게 물어보고 답변해요.",
+    "사람들이 Slack에서 봇을 멘션하거나 다이렉트 메시지를 보내면 Slack 오케스트레이터가 알맞은 에이전트에게 물어보고 답해요.",
   "mobile.server.connectors.slack.attention": {
     other: "워크스페이스 {count}개 확인 필요",
   },
@@ -751,7 +750,7 @@ export const messages = {
     other: "워크스페이스는 최대 {count}개까지 연결할 수 있어요.",
   },
   "mobile.server.connectors.slack.workspaceTitle": "워크스페이스",
-  "mobile.server.connectors.slack.workspaceDescription": "@OpenBot을 멘션하거나 다이렉트 메시지를 보내세요.",
+  "mobile.server.connectors.slack.workspaceDescription": "사람들이 봇을 멘션하거나 다이렉트 메시지를 보내요.",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code에 Slack에서 다음 권한이 없어요: {scopes}. 워크스페이스 연결을 해제한 다음 다시 연결해 주세요.",
   "mobile.server.connectors.slack.retryAt": "Slack이 E6 Code에 대기를 요청했어요. {time}에 다시 시도해요.",
@@ -770,7 +769,7 @@ export const messages = {
     "Slack Orchestrator를 추가하지 않으면 Slack에서 답변을 받을 수 없어요.",
   "mobile.server.connectors.slack.addAgent": "Slack Orchestrator 추가",
   "mobile.server.connectors.slack.note":
-    "OpenBot은 모든 공개 채널과 새로 생기는 채널에 자동으로 참여해요. 비공개 채널에는 /invite @OpenBot으로 초대하세요.",
+    "봇은 새 채널을 포함해 모든 공개 채널에 스스로 참여해요. 비공개 채널에는 /invite와 봇의 이름으로 초대하세요.",
   "mobile.server.connectors.slack.disconnectTitle": "{workspace} 연결을 해제할까요?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code가 {workspace}에서 답변을 중지하고 {host}에서 Slack 토큰을 삭제해요.",
@@ -778,11 +777,11 @@ export const messages = {
   "mobile.server.connectors.slack.disconnectDeleted": "Slack Orchestrator와 해당 대화가 E6 Code에서 삭제돼요.",
   "mobile.server.connectors.slack.agentPromptTitle": "Slack Orchestrator를 추가할까요?",
   "mobile.server.connectors.slack.agentPromptBody":
-    "이 새 에이전트가 {workspace}에서 @OpenBot에게 보내는 모든 요청에 답변해요.",
+    "이 새 에이전트는 {workspace}에서 사람들이 봇에게 보내는 모든 메시지에 답해요.",
   "mobile.server.connectors.slack.installFailed": "Slack 설치가 완료되지 않았어요. 다시 시도해 주세요.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "Discord 서버의 채널에서 @OpenBot을 멘션할 수 있어요. Discord Orchestrator가 알맞은 에이전트에게 물어보고 답변해요.",
+    "사람들이 Discord 서버의 채널에서 봇을 멘션하면 Discord 오케스트레이터가 알맞은 에이전트에게 물어보고 답해요.",
   "mobile.server.connectors.discord.attention": {
     other: "Discord 서버 {count}개 확인 필요",
   },
@@ -794,8 +793,7 @@ export const messages = {
     other: "Discord 서버는 최대 {count}개까지 연결할 수 있어요.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "Discord 서버",
-  "mobile.server.connectors.discord.workspaceDescription":
-    "채널에서 @OpenBot을 멘션하세요. 이어가려면 OpenBot의 메시지에 답장하세요.",
+  "mobile.server.connectors.discord.workspaceDescription": "채널에서 봇을 멘션하세요. 계속하려면 봇에게 답장하세요.",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code에 Discord에서 다음 권한이 없어요: {scopes}. Discord 서버 연결을 해제한 다음 다시 연결해 주세요.",
   "mobile.server.connectors.discord.retryAt": "Discord가 E6 Code에 대기를 요청했어요. {time}에 다시 시도해요.",
@@ -821,7 +819,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectDeleted": "Discord Orchestrator와 해당 대화가 E6 Code에서 삭제돼요.",
   "mobile.server.connectors.discord.agentPromptTitle": "Discord Orchestrator를 추가할까요?",
   "mobile.server.connectors.discord.agentPromptBody":
-    "이 새 에이전트가 {workspace}에서 @OpenBot에게 보내는 모든 요청에 답변해요.",
+    "이 새 에이전트는 {workspace}에서 사람들이 봇에게 보내는 모든 메시지에 답해요.",
   "mobile.server.connectors.discord.installFailed": "Discord 승인이 완료되지 않았어요. 다시 시도해 주세요.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1315,7 +1313,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker 호스트에서 새 E6 Code 이미지를 가져오고 같은 데이터 볼륨으로 컨테이너를 다시 만드세요. 먼저 진행 중인 작업이 끝나기를 기다리세요. 데이터를 보존하려면 기존 볼륨을 유지하세요.",
   "mobile.server.update.path.manual":
-    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/nightly-labs/openbot/releases에서 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
+    "이 설치는 스스로 교체할 수 없어요. 호스트 관리자에게 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 E6 Code 데이터는 그대로 두세요.",
   "mobile.server.update.path.unavailable": "개발 빌드예요. 업데이트를 확인하려면 설치된 E6 Code 릴리스를 사용하세요.",
   "mobile.server.update.check": "업데이트 확인",
   "mobile.server.update.start": "대기 상태일 때 업데이트",
@@ -1637,7 +1635,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "이전을 취소하지 못했어요.",
   "mobile.server.ownerTransfer.incomingTitle": "{server}의 소유자가 될까요?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name}님이 나를 {server}의 소유자로 지정하려고 해요. 서버를 완전히 관리할 수 있고, 에이전트, 채팅, 루틴, 저장된 로그인은 그대로 남아요. {name}님은 접근 권한을 잃어요. 서버를 실행하는 컴퓨터에 아직 로그인할 수 있는 사람은 회원님의 OpenBot 계정을 사용할 수 있어요. 그 컴퓨터의 비밀번호와 SSH 키를 바꾸세요.",
+    "{name}이(가) 나를 {server}의 소유자로 만들려고 해요. 서버에 대한 전체 권한을 얻고, 서버의 에이전트, 채팅, 루틴, 저장된 로그인 정보는 서버에 그대로 남아요. {name}은(는) 접근 권한을 잃어요. 서버를 실행하는 컴퓨터에 아직 로그인할 수 있는 사람은 누구든 그 컴퓨터에서 나처럼 행동할 수 있어요. 그 컴퓨터의 비밀번호와 SSH 키를 바꾸세요.",
   "mobile.server.ownerTransfer.accept": "수락",
   "mobile.server.ownerTransfer.decline": "거절",
   "mobile.server.ownerTransfer.accepted": "이제 {server}의 소유자예요.",

@@ -78,8 +78,7 @@ export const messages = {
   "webClient.error.connectionChanging": "서버 연결이 변경되고 있어요.",
   "webClient.error.identityChanged": "서버 ID가 바뀌어 연결을 거부했어요.",
   "webClient.error.connectionUnavailable": "서버 연결을 사용할 수 없어요.",
-  "webClient.error.incompatible":
-    "이 서버는 OpenBot 웹과 호환되지 않아요. 서버를 업데이트한 후 이 페이지를 새로 고쳐 주세요.",
+  "webClient.error.incompatible": "이 서버는 웹 앱과 호환되지 않아요. 서버를 업데이트하고 이 페이지를 다시 불러오세요.",
   "webClient.error.sendUnconfirmed": "메시지 전달을 확인하지 못했어요. 다시 보내기 전에 새로 고쳐 주세요.",
   "webClient.error.fileType": "이 파일 형식을 첨부하려면 서버를 업데이트해 주세요.",
   "webClient.error.uploadCancelled": "첨부 파일 업로드가 취소되었어요.",

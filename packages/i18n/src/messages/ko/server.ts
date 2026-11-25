@@ -107,7 +107,7 @@ export const messages = {
   "server.install.offline": "{name}이(가) 오프라인이에요.",
   "server.install.expired": "이 명령은 만료됐어요. 새 명령을 만드세요.",
   "server.install.agentPrompt":
-    '이 Linux 서버에 OpenBot을 설치하고 내 OpenBot 계정에 로그인시켜 줘.\n이 명령을 root로 실행해. 질문은 없고 몇 분 걸려:\n\n{command}\n\n"OpenBot is connected to your account." 줄과 종료 코드 0으로 끝나.\n이 명령은 15분 동안 한 번만 작동해. 어디에도 저장하지 마.',
+    "이 Linux 서버에 E6 Code를 설치하고 내 계정으로 로그인시켜 줘.\n이 명령을 root로 실행해. 질문은 없고 몇 분 걸려:\n\n{command}\n\n서버가 네 계정에 연결됐다는 줄과 종료 코드 0으로 끝나.\n이 명령은 15분 동안 한 번만 작동해. 어디에도 저장하지 마.",
   "server.install.setUpWithAgent": "에이전트로 설정",
   "server.install.sshAgentPrompt":
     "SSH로 내 Linux 서버에 연결하고 E6 Code를 서버로 설치해 주세요.\n\nSSH 주소 (user@host):",
@@ -194,7 +194,7 @@ export const messages = {
   "server.settings.storageTitle": "저장 공간",
   "server.settings.storageDescription": "E6 Code가 이 서버의 디스크에 보관하는 항목을 확인하고 공간을 확보해요.",
   "server.settings.hostedSitesTitle": "사이트",
-  "server.settings.hostedSitesDescription": "이 서버의 에이전트가 openbot.site에 게시한 정적 사이트예요.",
+  "server.settings.hostedSitesDescription": "이 서버의 에이전트가 게시한 정적 사이트예요.",
   "server.settings.importTitle": "가져오기",
   "server.settings.importDescription": "Grok Bot이나 Hermes Agent의 에이전트를 이 서버로 옮겨요.",
   "server.settings.transferTitle": "이전",
@@ -552,7 +552,7 @@ export const messages = {
   "server.update.path.container":
     "Docker 호스트에서 새 E6 Code 이미지를 가져온 후 같은 데이터 볼륨으로 컨테이너를 다시 만드세요. 먼저 진행 중인 작업이 끝나기를 기다려 주세요. 데이터를 보존하려면 기존 볼륨을 유지하세요.",
   "server.update.path.manual":
-    "이 설치본은 스스로 교체할 수 없어요. 호스트 관리자에게 github.com/nightly-labs/openbot/releases의 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 OpenBot 데이터는 유지하세요.",
+    "이 설치는 스스로 교체할 수 없어요. 호스트 관리자에게 호환되는 릴리스를 설치해 달라고 요청하세요. 기존 E6 Code 데이터는 그대로 두세요.",
   "server.update.path.unavailable": "개발 빌드예요. 업데이트를 확인하려면 설치된 E6 Code 릴리스를 사용하세요.",
   "server.update.check": "업데이트 확인",
   "server.update.start": "대기 상태일 때 업데이트",
@@ -673,7 +673,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "서버의 제공자 로그인, 저장된 키, Vault 로그인, 브라우저 로그인, 연결된 앱은 그대로 남고 회원님이 사용할 수 있어요.",
   "server.ownerTransfer.incomingMachine":
-    "서버를 실행하는 컴퓨터에 아직 로그인할 수 있는 사람은 회원님의 OpenBot 계정을 사용할 수 있어요. 그 컴퓨터의 비밀번호와 SSH 키를 바꾸세요.",
+    "서버를 실행하는 컴퓨터에 아직 로그인할 수 있는 사람은 누구든 그 컴퓨터에서 나처럼 행동할 수 있어요. 그 컴퓨터의 비밀번호와 SSH 키를 바꾸세요.",
   "server.ownerTransfer.later": "나중에",
   "server.ownerTransfer.decline": "거절",
   "server.ownerTransfer.accept": "수락",

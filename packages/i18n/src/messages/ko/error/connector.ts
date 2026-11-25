@@ -37,15 +37,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "1Password 연결 파일을 읽을 수 없어요.",
   "error.connector.onePasswordFileTooLarge": "1Password 연결 파일이 너무 커요.",
   "error.connector.bitwardenFailed":
-    "Bitwarden을 읽을 수 없어요. bw CLI를 설치하고, 로그인한 후 잠금을 해제하고, Shared with OpenBot이라는 폴더를 하나 만들어 주세요. 새 세션 키로 연결해 주세요.",
+    "Bitwarden을 읽을 수 없었어요. bw CLI를 설치하고 로그인한 뒤 잠금을 해제하고, “Shared with E6 Code”라는 폴더를 하나만 만드세요. 새 세션 키로 연결하세요.",
   "error.connector.bitwardenCliMissing":
     "E6 Code가 Bitwarden CLI를 찾을 수 없습니다. bw를 설치하고 새 터미널에서 작동하는지 확인한 다음 다시 연결하세요.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden에는 Shared with OpenBot이라는 폴더가 정확히 하나 있어야 합니다. 폴더를 만들거나 추가 폴더를 삭제한 다음 다시 연결하세요.",
+    "Bitwarden에는 “Shared with E6 Code”라는 폴더가 정확히 하나 있어야 해요. 폴더를 만들거나 남는 폴더를 삭제한 뒤 다시 연결하세요.",
   "error.connector.bitwardenHostInput":
     "HTTPS 서버 주소, API 키의 client_id와 client_secret, 마스터 비밀번호를 입력해 주세요.",
   "error.connector.bitwardenHostFailed":
-    "이 서버에서 Bitwarden을 열 수 없어요. 서버 주소, API 키, 마스터 비밀번호를 확인하고 Shared with OpenBot이라는 폴더가 하나 있는지 확인해 주세요. 그런 다음 다시 연결해 주세요.",
+    "이 서버에서 Bitwarden을 열 수 없었어요. 서버 주소, API 키, 마스터 비밀번호를 확인하고 “Shared with E6 Code”라는 폴더가 하나뿐인지 확인하세요. 그런 다음 다시 연결하세요.",
   "error.connector.bitwardenHostSignInFailed":
     "이 서버에서 Bitwarden에 로그인할 수 없어요. 서버 주소와 API 키를 확인한 후 다시 연결해 주세요.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -70,5 +70,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "Proton Pass 연결 파일을 읽을 수 없습니다.",
   "error.connector.protonPassSignInTimeout": "Proton 로그인이 너무 오래 걸렸습니다. 다시 연결하세요.",
   "error.connector.protonPassSetupFailed":
-    "Proton Pass에서 Shared with OpenBot 보관함이나 해당 액세스 키를 만들지 못했습니다. 다시 연결하세요.",
+    "Proton Pass에서 “Shared with E6 Code” 보관함이나 그 액세스 키를 만들 수 없었어요. 다시 연결하세요.",
 } as const satisfies PartialTranslation<typeof source>;
