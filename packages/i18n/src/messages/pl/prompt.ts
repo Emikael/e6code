@@ -30,7 +30,7 @@ export const messages = {
   "prompt.approval.report.bugHeadline": "Znalazłeś błąd? Naprawmy go.",
   "prompt.approval.report.ideaHeadline": "Masz pomysł? Zróbmy to.",
   "prompt.approval.report.dontSend": "Nie teraz",
-  "prompt.approval.report.send": "Wyślij do zespołu OpenBot",
+  "prompt.approval.report.send": "Wyślij deweloperom",
   "prompt.approval.report.phoneOnly":
     "Otwórz ten czat w aplikacji E6 Code na telefonie i wyślij zgłoszenie stamtąd. Telefon dodaje swoją wersję, system i dziennik pomocy. Jeśli telefon nie może się połączyć, otwórz Ustawienia > Pomoc w aplikacji na telefonie i zgłoś problem na GitHubie.",
   "prompt.approval.title.command": "Uruchom polecenie",

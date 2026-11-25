@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/team";
 
 export const messages = {
-  "error.team.ownerNotLinked": "Этот хост не связан с аккаунтом владельца OpenBot.",
-  "error.team.ownerEmailRequired": "Войдите с адресом электронной почты OpenBot, который создал этот хост.",
+  "error.team.ownerNotLinked": "Этот хост не привязан к аккаунту владельца.",
+  "error.team.ownerEmailRequired": "Войдите с адресом электронной почты, который создал этот хост.",
   "error.team.hostNotConfigured": "Хост команды не настроен.",
   "error.team.alreadyConfigured": "Сервер команды уже настроен.",
   "error.team.identityCreateFailed": "Не удалось создать идентификатор команды.",
@@ -22,9 +22,9 @@ export const messages = {
   "error.team.inviteEmailMismatch": "Это приглашение относится к другому адресу электронной почты.",
   "error.team.memberDisabled": "Этот участник команды отключён.",
   "error.team.memberLimit": "У хоста может быть не более {limit} участников.",
-  "error.team.accountNotMember": "Этот аккаунт OpenBot не входит в команду.",
+  "error.team.accountNotMember": "Этот аккаунт не входит в команду.",
   "error.team.usernameTaken": "Это имя пользователя уже занято.",
-  "error.team.inviteRequiresAccount": "Для этого приглашения нужен подтверждённый аккаунт OpenBot.",
+  "error.team.inviteRequiresAccount": "Для этого приглашения нужен подтверждённый аккаунт.",
   "error.team.loginIncorrect": "Неверное имя пользователя или пароль.",
   "error.team.currentPasswordIncorrect": "Текущий пароль неверен.",
   "error.team.memberNotFound": "Участник команды не найден.",
@@ -46,7 +46,7 @@ export const messages = {
     "Имя пользователя должно содержать от 3 до 32 букв, цифр, точек, дефисов или подчёркиваний.",
   "error.team.passwordLength": "Пароль должен содержать от 12 до 256 символов.",
   "error.team.bindFailed": "Не удалось привязать API команды.",
-  "error.team.signInRequired": "Требуется вход в OpenBot.",
+  "error.team.signInRequired": "Войдите, чтобы продолжить.",
   "error.team.authenticationRequired": "Требуется аутентификация.",
   "error.team.agentNotFound": "Агент не найден.",
   "error.team.routeNotFound": "Маршрут не найден.",
@@ -162,7 +162,8 @@ export const messages = {
   "error.team.machineAlertMemberInvalid":
     "Оповещения о машине может получать только владелец или администратор этого сервера.",
   "error.team.hostedSitesUnsupported": "Это подключение не поддерживает сайты.",
-  "error.team.hostedSitesUnregistered": "Этот сервер не зарегистрирован в OpenBot, поэтому у него нет сайтов.",
+  "error.team.hostedSitesUnregistered":
+    "У этого сервера нет размещённых сайтов, потому что он не зарегистрирован в онлайн-сервисах.",
   "error.team.hostedSiteNotFound": "Сайт не найден.",
   "error.team.markUnreadUnsupported": "Этот клиент не поддерживает отметку диалогов как непрочитанных.",
   "error.team.inviteServiceUnavailable": "Служба приглашений недоступна.",

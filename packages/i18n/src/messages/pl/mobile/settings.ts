@@ -222,9 +222,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Otwórz ustawienia Androida",
   "mobile.settings.notifications.preview": "Pokazuj podgląd odpowiedzi",
   "mobile.settings.notifications.previewFooter":
-    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Apple i usługa kont OpenBot nie mogą go odczytać.",
+    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Apple i usługa kont nie mogą tego odczytać.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Google i usługa kont OpenBot nie mogą go odczytać.",
+    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Google i usługa kont nie mogą tego odczytać.",
   "mobile.settings.notifications.threadReplies": "Odpowiedzi w wątkach",
   "mobile.settings.notifications.threadRepliesFooter":
     "Odpowiedzi w wątkach powiadomią cię, gdy agent skończy albo zatrzyma się z błędem w wątku. Bez nich wątek nadal powiadomi cię, gdy będzie potrzebować twojej odpowiedzi lub zatwierdzenia.",
@@ -372,7 +372,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Udostępnij swoją aktywność",
   "mobile.settings.profile.share.caption": "Moje ostatnie pół roku z E6 Code",
   "mobile.settings.profile.share.createFailed": "Nie udało się utworzyć obrazu.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Głos",
   "mobile.settings.voice.sample": "Cześć. Tak będę czytać Ci moje odpowiedzi.",
   "mobile.settings.voice.voice": "Głos",

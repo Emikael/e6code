@@ -199,7 +199,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "Не удалось остановить процесс.",
   "settings.keepRemoteSessions.title": "Быстрое подключение к серверам",
   "settings.keepRemoteSessions.description":
-    "Сохранять подключение к серверам между запусками. OpenBot запускается примерно на секунду быстрее. При выходе из OpenBot сервис OpenBot не закрывает подключение.",
+    "Сохраняйте соединение с присоединёнными серверами между запусками. E6 Code запускается примерно на секунду быстрее. Когда вы закрываете E6 Code, сервис соединений держит соединение открытым.",
   "settings.notifications.whatYouHear": "О чём вы получаете уведомления",
   "settings.notifications.allDevices": "Все мои устройства",
   "settings.notifications.thisComputer": "Этот компьютер",
@@ -471,7 +471,7 @@ export const messages = {
   "settings.profile.share.copied": "Изображение скопировано",
   "settings.profile.share.copyFailed": "Не удалось скопировать изображение.",
   "settings.profile.share.createFailed": "Не удалось создать изображение.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "Мои последние полгода с E6 Code",
   "settings.profile.activity.title": "Активность на этом компьютере",
   "settings.profile.activity.activeDays": {
@@ -516,7 +516,7 @@ export const messages = {
   "settings.profile.models.title": "Использование моделей",
   "settings.profile.account.title": "Аккаунт",
   "settings.profile.email.title": "Почта",
-  "settings.profile.email.description": "Используется для входа в OpenBot.",
+  "settings.profile.email.description": "Используется для входа.",
   "settings.profile.sessions.title": "Сеансы аккаунта",
   "settings.profile.sessions.description":
     "Сеансы остаются активными, пока вы не выйдете или не отключите их. Отключение также завершает активные удалённые подключения этого аккаунта.",
@@ -578,7 +578,7 @@ export const messages = {
   "settings.updates.idleRestart.update": "Установить при простое",
   "settings.updates.allowRemote.title": "Разрешить обновления от участников сервера",
   "settings.updates.allowRemote.description":
-    "Все вошедшие участники сервера могут запросить обновление, когда этот компьютер простаивает. Владельцы и администраторы могут также принудительно перезапустить OpenBot.",
+    "Все вошедшие участники сервера могут запросить обновление, когда этот компьютер простаивает. Владельцы и администраторы также могут принудительно перезапустить приложение.",
   "settings.hostedSites.title": "Опубликованные сайты",
   "settings.hostedSites.unavailable": "Размещение сайтов недоступно.",
   "settings.hostedSites.usage": {

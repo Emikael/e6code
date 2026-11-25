@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/team";
 
 export const messages = {
-  "error.team.ownerNotLinked": "Ten host nie jest powiązany z kontem właściciela OpenBot.",
-  "error.team.ownerEmailRequired": "Zaloguj się adresem e-mail OpenBot, którym utworzono tego hosta.",
+  "error.team.ownerNotLinked": "Ten host nie jest powiązany z kontem właściciela.",
+  "error.team.ownerEmailRequired": "Zaloguj się adresem e-mail, który utworzył ten host.",
   "error.team.hostNotConfigured": "Host zespołu nie jest skonfigurowany.",
   "error.team.alreadyConfigured": "Serwer zespołu jest już skonfigurowany.",
   "error.team.identityCreateFailed": "Nie udało się utworzyć tożsamości zespołu.",
@@ -21,9 +21,9 @@ export const messages = {
   "error.team.inviteEmailMismatch": "To zaproszenie należy do innego adresu e-mail.",
   "error.team.memberDisabled": "Ten członek zespołu jest wyłączony.",
   "error.team.memberLimit": "Host może mieć maksymalnie {limit} członków.",
-  "error.team.accountNotMember": "To konto OpenBot nie jest członkiem zespołu.",
+  "error.team.accountNotMember": "To konto nie jest członkiem zespołu.",
   "error.team.usernameTaken": "Ta nazwa użytkownika jest już zajęta.",
-  "error.team.inviteRequiresAccount": "To zaproszenie wymaga zweryfikowanego konta OpenBot.",
+  "error.team.inviteRequiresAccount": "To zaproszenie wymaga zweryfikowanego konta.",
   "error.team.loginIncorrect": "Nazwa użytkownika lub hasło są nieprawidłowe.",
   "error.team.currentPasswordIncorrect": "Bieżące hasło jest nieprawidłowe.",
   "error.team.memberNotFound": "Nie znaleziono członka zespołu.",
@@ -45,7 +45,7 @@ export const messages = {
     "Nazwa użytkownika musi mieć od 3 do 32 znaków: liter, cyfr, kropek, myślników lub podkreśleń.",
   "error.team.passwordLength": "Hasło musi mieć od 12 do 256 znaków.",
   "error.team.bindFailed": "Nie udało się uruchomić API zespołu.",
-  "error.team.signInRequired": "Wymagane jest zalogowanie do OpenBot.",
+  "error.team.signInRequired": "Zaloguj się, aby kontynuować.",
   "error.team.authenticationRequired": "Wymagane uwierzytelnienie.",
   "error.team.agentNotFound": "Nie znaleziono agenta.",
   "error.team.routeNotFound": "Nie znaleziono ścieżki.",
@@ -161,7 +161,8 @@ export const messages = {
   "error.team.machineAlertMemberInvalid":
     "Alerty maszyny może otrzymywać tylko właściciel lub administrator tego serwera.",
   "error.team.hostedSitesUnsupported": "To połączenie nie obsługuje witryn.",
-  "error.team.hostedSitesUnregistered": "Ten serwer nie jest zarejestrowany w OpenBot, więc nie ma witryn.",
+  "error.team.hostedSitesUnregistered":
+    "Ten serwer nie ma hostowanych witryn, ponieważ nie jest zarejestrowany w usługach internetowych.",
   "error.team.hostedSiteNotFound": "Nie znaleziono witryny.",
   "error.team.markUnreadUnsupported": "Ten klient nie obsługuje oznaczania rozmów jako nieprzeczytane.",
   "error.team.inviteServiceUnavailable": "Usługa zaproszeń jest niedostępna.",

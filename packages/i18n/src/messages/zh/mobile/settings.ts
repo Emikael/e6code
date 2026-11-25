@@ -199,10 +199,9 @@ export const messages = {
   "mobile.settings.notifications.openSettings": "打开 iOS 设置",
   "mobile.settings.notifications.openSettingsAndroid": "打开 Android 设置",
   "mobile.settings.notifications.preview": "显示回复预览",
-  "mobile.settings.notifications.previewFooter":
-    "显示回复的开头、问题内容或待批准的操作。Apple 与 OpenBot 账号服务都无法读取。",
+  "mobile.settings.notifications.previewFooter": "显示回复的开头、问题或待批准的操作。Apple 和账户服务都无法读取。",
   "mobile.settings.notifications.previewFooterAndroid":
-    "显示回复的开头、问题内容或待批准的操作。Google 与 OpenBot 账号服务都无法读取。",
+    "显示回复的开头、问题或待批准的操作。Google 和账户服务都无法读取。",
   "mobile.settings.notifications.threadReplies": "话题回复",
   "mobile.settings.notifications.threadRepliesFooter":
     "开启话题回复后，助手在话题中完成或出错停止时会通知你。关闭后，话题需要你输入或审批时仍会通知你。",
@@ -330,7 +329,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "分享你的活动",
   "mobile.settings.profile.share.caption": "我与 E6 Code 的过去六个月",
   "mobile.settings.profile.share.createFailed": "无法生成图片。",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "语音",
   "mobile.settings.voice.sample": "你好。我会这样为你朗读回复。",
   "mobile.settings.voice.voice": "声音",

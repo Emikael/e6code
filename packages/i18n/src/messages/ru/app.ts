@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "Загрузка E6 Code",
   "app.link.unavailable.title": "Эта ссылка недоступна в этой сборке",
   "app.link.unavailable.body":
-    "Эта сборка работает только на этом компьютере. Приглашениям, общим агентам и записям каталога нужны онлайн-сервисы OpenBot, которые она не использует.",
+    "Эта сборка работает только на этом компьютере. Приглашения, общие агенты и карточки маркетплейса требуют онлайн-сервисов, которые эта сборка не использует.",
   "app.leftPanel.resize": "Изменить размер левой боковой панели",
   "app.host.thisMac": "Этот Mac",
   "app.host.thisComputer": "Этот компьютер",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "Всегда разрешать {name}?",
   "app.standingApproval.titleUnnamed": "Всегда разрешать этому агенту?",
   "app.rail.label": "Страницы",
-  "app.rail.website": "Сайт OpenBot",
+  "app.rail.website": "Сайт",
   "app.rail.agents": "Агенты",
   "app.rail.schedule": "Расписание",
   "app.rail.tasks": "Задачи",

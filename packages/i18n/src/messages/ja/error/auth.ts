@@ -8,7 +8,7 @@ export const messages = {
     "E6 Code が時間内に応答しませんでした。インターネット接続を確認してから、もう一度お試しください。",
   "error.auth.networkBlocked":
     "このネットワークのファイアウォールまたはプロキシが、E6 Code から {host} への接続をブロックしました。ネットワーク管理者に {host} の許可を依頼してから、再試行してください。",
-  "error.auth.signInFirst": "先に OpenBot にサインインしてください。",
+  "error.auth.signInFirst": "先にサインインしてください。",
   "error.auth.signInRequired": "サインインが必要です。",
   "error.auth.localOnly": "このバージョンの E6 Code では、アカウントとオンラインサービスは利用できません。",
   "error.auth.chatColorUnavailable":

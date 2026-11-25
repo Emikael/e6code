@@ -8,7 +8,7 @@ export const messages = {
     "E6 Code не ответил вовремя. Проверьте подключение к интернету, затем повторите попытку.",
   "error.auth.networkBlocked":
     "Брандмауэр или прокси в этой сети не дал E6 Code подключиться к {host}. Попросите сетевого администратора разрешить {host} и повторите попытку.",
-  "error.auth.signInFirst": "Сначала войдите в OpenBot.",
+  "error.auth.signInFirst": "Сначала войдите.",
   "error.auth.signInRequired": "Требуется вход.",
   "error.auth.localOnly": "Учётные записи и онлайн-сервисы недоступны в этой сборке E6 Code.",
   "error.auth.chatColorUnavailable": "Служба учётных записей пока не поддерживает цвета чата. Повторите попытку позже.",

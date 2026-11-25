@@ -96,7 +96,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code не удалось начать подключение к этому серверу. Если проблема повторяется, закройте E6 Code и откройте его снова.",
   "error.remote.connectionServiceUnreachable":
-    "Этот компьютер не может подключиться к сервису соединений OpenBot. Проверьте его подключение к интернету. OpenBot подключится снова автоматически.",
+    "Этот компьютер не может подключиться к сервису соединений. Проверьте его подключение к интернету. E6 Code подключится снова автоматически.",
   "error.remote.serverAnswerTimeout": "Сервер не ответил вовремя. E6 Code подключится снова автоматически.",
   "error.remote.connectionCancelled": "Удалённое подключение отменено.",
   "error.remote.hostDisconnected":
@@ -149,11 +149,11 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Постоянные приглашения нельзя отправить по электронной почте.",
   "error.remote.selfHostedInviteNoEmail":
     "Приглашение от собственной службы аккаунтов нельзя отправить по электронной почте. Скопируйте ссылку.",
-  "error.remote.inviteOtherService": "Это приглашение относится к другой службе OpenBot.",
+  "error.remote.inviteOtherService": "Это приглашение предназначено для другого сервиса соединений.",
   "error.remote.inviteFingerprintMismatch": "Идентификатор хоста приглашения не соответствует его отпечатку.",
   "error.remote.inviteHostKeyMissing": "Ключ хоста приглашения отсутствует.",
   "error.remote.inviteKeyConflict": "Приглашение противоречит доверенному ключу хоста.",
-  "error.remote.serviceRequestFailed": "Запрос к службе OpenBot не удался.",
+  "error.remote.serviceRequestFailed": "Запрос к сервису соединений не выполнен. Повторите попытку.",
   "error.remote.downloadTimeout": "Время загрузки вложения истекло. Повторите попытку.",
   "error.remote.attachmentConnectionClosed": "Подключение для вложений закрыто.",
   "error.remote.tooManyDownloads": "Слишком много загрузок вложений.",
@@ -200,20 +200,21 @@ export const messages = {
   "error.remote.iceDisconnected": "Прямое подключение к хосту потеряно.",
   "error.remote.webrtcBlocked":
     "Это устройство блокирует подключение, которое нужно E6 Code. Если включен режим блокировки, выключите его для E6 Code в Настройки > Конфиденциальность и безопасность > Режим блокировки.",
-  "error.remote.directoryUnreachable": "OpenBot не смог связаться со службой OpenBot. Проверьте подключение.",
-  "error.remote.directoryTimeout": "Служба OpenBot не ответила вовремя. Повторите попытку.",
+  "error.remote.directoryUnreachable":
+    "E6 Code не смог подключиться к сервису соединений. Проверьте подключение к интернету.",
+  "error.remote.directoryTimeout": "Сервис соединений не ответил вовремя. Повторите попытку.",
   "error.remote.inviteAlreadyUsed": "Это приглашение уже использовано. Попросите новое приглашение.",
   "error.remote.inviteNotFound": "Это приглашение не существует или истекло. Попросите новое приглашение.",
   "error.remote.licenseUsersFull":
     "В лицензии владельца сервера нет свободных пользователей. Попросите владельца добавить пользователя в лицензию.",
   "error.remote.memberLimitReached": "На этом хосте достигнут лимит участников. Попросите владельца освободить место.",
-  "error.remote.hostNotRegistered": "Этот хост больше не зарегистрирован в службе OpenBot.",
+  "error.remote.hostNotRegistered": "Этот хост больше не зарегистрирован в сервисе соединений.",
   "error.remote.membershipEnded": "Вы больше не участник этого хоста. Попросите у владельца новое приглашение.",
   "error.remote.membershipChanged":
     "Кто-то другой изменил этого участника в то же время. Загрузите участников заново и повторите попытку.",
   "error.remote.accountSessionInactive": "Ваш вход больше не активен. Войдите снова.",
   "error.remote.hostOtherAccount": "Этот хост принадлежит другому аккаунту.",
-  "error.remote.remoteNotConfigured": "Удалённые подключения не настроены в этой службе OpenBot.",
+  "error.remote.remoteNotConfigured": "Удалённые подключения не настроены в этом сервисе соединений.",
   "error.remote.hostRefused": "Хост отклонил запрос ({status}).",
   "error.remote.formUnavailable": "Эта форма больше недоступна.",
   "error.remote.hostedServerRemoval": "Чтобы удалить размещённый сервер, используйте раздел «Оплата».",

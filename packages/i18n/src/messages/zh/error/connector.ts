@@ -33,14 +33,14 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "1Password 连接文件无法读取。",
   "error.connector.onePasswordFileTooLarge": "1Password 连接文件过大。",
   "error.connector.bitwardenFailed":
-    "无法读取 Bitwarden。请安装 bw CLI、登录并解锁，然后创建一个名为 Shared with OpenBot 的文件夹，用新的会话密钥连接。",
+    "无法读取 Bitwarden。请安装 bw CLI，登录并解锁，然后只创建一个名为“Shared with E6 Code”的文件夹。再用新的会话密钥连接。",
   "error.connector.bitwardenCliMissing":
     "E6 Code 找不到 Bitwarden CLI。请安装 bw，确认它在新终端中可以运行，然后重新连接。",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden 必须只有一个名为 Shared with OpenBot 的文件夹。请创建它或删除多余的文件夹，然后重新连接。",
+    "Bitwarden 中必须恰好有一个名为“Shared with E6 Code”的文件夹。请创建它或删除多余的文件夹，然后重新连接。",
   "error.connector.bitwardenHostInput": "请填写 HTTPS 服务器地址、API 密钥的 client_id 和 client_secret，以及主密码。",
   "error.connector.bitwardenHostFailed":
-    "无法在该服务器上打开 Bitwarden。请检查服务器地址、API 密钥和主密码，并确认有一个文件夹名为 Shared with OpenBot，然后重新连接。",
+    "无法在此服务器上打开 Bitwarden。请检查服务器地址、API 密钥和主密码，并确认只有一个文件夹名为“Shared with E6 Code”。然后重新连接。",
   "error.connector.bitwardenHostSignInFailed":
     "无法在该服务器上登录 Bitwarden。请检查服务器地址和 API 密钥，然后重新连接。",
   "error.connector.bitwardenHostUnlockFailed": "无法在该服务器上解锁 Bitwarden。请检查主密码，然后重新连接。",
@@ -61,5 +61,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "无法读取 Proton Pass 连接文件。",
   "error.connector.protonPassSignInTimeout": "Proton 登录用时过长。请重新连接。",
   "error.connector.protonPassSetupFailed":
-    "无法在 Proton Pass 中创建保管库 Shared with OpenBot 或其访问密钥。请重新连接。",
+    "无法在 Proton Pass 中创建保险库“Shared with E6 Code”或其访问密钥。请重新连接。",
 } as const satisfies PartialTranslation<typeof source>;

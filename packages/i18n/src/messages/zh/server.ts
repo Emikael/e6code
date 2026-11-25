@@ -104,7 +104,7 @@ export const messages = {
   "server.install.offline": "{name} 已离线。",
   "server.install.expired": "此命令已过期。请生成新命令。",
   "server.install.agentPrompt":
-    '在这台 Linux 服务器上安装 OpenBot，并将其登录到我的 OpenBot 账号。\n以 root 身份运行此命令。它不会提问，需要几分钟：\n\n{command}\n\n最后输出 "OpenBot is connected to your account." 这一行，退出码为 0。\n此命令仅可使用一次，有效期 15 分钟。不要把它保存在任何地方。',
+    "在这台 Linux 服务器上安装 E6 Code，并用我的账户登录。\n请以 root 身份运行此命令。它不会提问，需要几分钟：\n\n{command}\n\n它会以一行说明服务器已连接到你的账户的文字结束，退出码为 0。\n该命令只能使用一次，有效期 15 分钟。不要把它保存在任何地方。",
   "server.install.setUpWithAgent": "用代理设置",
   "server.install.sshAgentPrompt":
     "通过 SSH 连接到我的 Linux 服务器，并在上面把 E6 Code 安装为服务器。\n\nSSH 地址（user@host）：",
@@ -192,7 +192,7 @@ export const messages = {
   "server.settings.storageTitle": "存储",
   "server.settings.storageDescription": "查看 E6 Code 在该服务器磁盘上保存的内容，并释放空间。",
   "server.settings.hostedSitesTitle": "站点",
-  "server.settings.hostedSitesDescription": "该服务器上的助手发布到 openbot.site 的静态站点。",
+  "server.settings.hostedSitesDescription": "此服务器上的助手发布的静态站点。",
   "server.settings.importTitle": "导入",
   "server.settings.importDescription": "把 Grok Bot 或 Hermes Agent 中的助手迁移到该服务器。",
   "server.settings.transferTitle": "迁移",
@@ -536,8 +536,7 @@ export const messages = {
     "在主机上运行 sudo openbot update 以安装最新版本。该命令会停止 E6 Code，请先等待进行中的工作结束。自动下载的更新会在下次启动时安装。",
   "server.update.path.container":
     "在 Docker 主机上拉取新的 E6 Code 镜像，并使用相同的数据卷重新创建容器。请先等待进行中的工作结束。保留原有数据卷，以免数据丢失。",
-  "server.update.path.manual":
-    "该安装方式无法自我更新。请联系主机管理员从 github.com/nightly-labs/openbot/releases 安装兼容版本，并保留现有的 OpenBot 数据。",
+  "server.update.path.manual": "此安装无法自行替换。请让主机管理员安装兼容的版本，并保留现有的 E6 Code 数据。",
   "server.update.path.unavailable": "这是开发构建。请使用已安装的 E6 Code 正式版本检查更新。",
   "server.update.check": "检查更新",
   "server.update.start": "空闲时更新",
@@ -653,7 +652,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "服务器上的服务商登录、已保存的密钥、Vault 登录、浏览器登录和已连接的应用会保留，你可以使用它们。",
   "server.ownerTransfer.incomingMachine":
-    "仍能登录运行该服务器的计算机的任何人都可以使用你的 OpenBot 账户。请更改该计算机的密码和 SSH 密钥。",
+    "任何仍能登录运行该服务器的计算机的人，都可以在该计算机上以你的身份操作。请更改该计算机的密码和 SSH 密钥。",
   "server.ownerTransfer.later": "稍后",
   "server.ownerTransfer.decline": "拒绝",
   "server.ownerTransfer.accept": "接受",

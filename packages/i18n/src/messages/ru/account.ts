@@ -62,11 +62,11 @@ export const messages = {
   "account.update.ready": "Обновление готово",
   "account.update.notInstalled": "Ошибка установки",
   "account.update.progress": "Ход загрузки обновления",
-  "account.login.connectingTitle": "Подключение к OpenBot",
+  "account.login.connectingTitle": "Подключение",
   "account.login.unavailableTitle": "Сервис недоступен",
   "account.login.signedInTitle": "Вы вошли",
   "account.login.checkInboxTitle": "Проверьте почту",
-  "account.login.signInTitle": "Вход в OpenBot",
+  "account.login.signInTitle": "Войти",
   "account.login.connectingDescription": "Запускаем сервис аккаунтов. Обычно это занимает немного времени.",
   "account.login.unavailableDescription": "E6 Code сейчас не может связаться с сервисом аккаунтов.",
   "account.login.signInDescription":

@@ -647,7 +647,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.description":
     "{host} のブラウザーのログインを Bitwarden または Vaultwarden から入力します。",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} は自分の Bitwarden CLI でサインインします。保管庫に Shared with OpenBot という名前のフォルダーを作成し、エージェントが使ってよいログインだけを入れてください。ウェブ保管庫で 設定 › セキュリティ › キー を開き、API キーを表示します。",
+    "{host} は独自の Bitwarden CLI でサインインします。保管庫に「Shared with E6 Code」という名前のフォルダを作成し、エージェントが使ってよいログインだけを入れてください。ウェブ保管庫で「設定」›「セキュリティ」›「キー」を開き、API キーを表示します。",
   "mobile.server.connectors.bitwarden.serverUrl": "サーバーのアドレス",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden、または Vaultwarden サーバーのアドレスです。{host} は HTTPS でこのアドレスに接続できる必要があります。",
@@ -682,12 +682,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "@{login} として接続済み",
   "mobile.server.connectors.github.chooseRepositories": "リポジトリを選ぶ",
   "mobile.server.connectors.github.repositoriesFooter":
-    "エージェントが使えるのは、OpenBot GitHub App がインストールされたリポジトリだけです。",
+    "エージェントが使えるのは、GitHub App がインストールされたリポジトリだけです。",
   "mobile.server.connectors.github.repositoriesTitle": "リポジトリ",
   "mobile.server.connectors.github.repositoriesLoading": "GitHub からリポジトリを読み込んでいます",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code は GitHub からリポジトリを読み込めませんでした。",
-  "mobile.server.connectors.github.noRepositories":
-    "OpenBot GitHub App はまだどのリポジトリにもインストールされていません。",
+  "mobile.server.connectors.github.noRepositories": "GitHub App はまだどのリポジトリにもインストールされていません。",
   "mobile.server.connectors.github.moreRepositories": { other: "ほか {count} 件のリポジトリ" },
   "mobile.server.connectors.github.private": "非公開",
   "mobile.server.connectors.github.filterLabel": "リポジトリを絞り込む",
@@ -764,7 +763,7 @@ export const messages = {
     "{host} はアクセスキーを削除します。保管庫とそのログインは {name} アカウントに残ります。",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "Slack で @OpenBot をメンションするか、ダイレクトメッセージを送ります。Slack Orchestrator が適切なエージェントに依頼して回答します。",
+    "Slack でボットをメンションするか、ダイレクトメッセージを送ります。Slack Orchestrator が適切なエージェントに依頼して回答します。",
   "mobile.server.connectors.slack.attention": { other: "{count} 件のワークスペースに対応が必要です" },
   "mobile.server.connectors.slack.connect": "Slack を接続",
   "mobile.server.connectors.slack.connectFooter":
@@ -772,8 +771,7 @@ export const messages = {
   "mobile.server.connectors.slack.add": "ワークスペースを追加",
   "mobile.server.connectors.slack.limit": { other: "接続できるワークスペースは最大 {count} 件です。" },
   "mobile.server.connectors.slack.workspaceTitle": "ワークスペース",
-  "mobile.server.connectors.slack.workspaceDescription":
-    "@OpenBot をメンションするか、ダイレクトメッセージを送ります。",
+  "mobile.server.connectors.slack.workspaceDescription": "ボットをメンションするか、ダイレクトメッセージを送ります。",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code には Slack で次の権限がありません: {scopes}。ワークスペースを切断してから、もう一度接続してください。",
   "mobile.server.connectors.slack.retryAt": "Slack から待機するよう求められました。{time} に再試行します。",
@@ -792,7 +790,7 @@ export const messages = {
     "Slack Orchestrator を追加してください。追加しないと、Slack に回答が届きません。",
   "mobile.server.connectors.slack.addAgent": "Slack Orchestrator を追加",
   "mobile.server.connectors.slack.note":
-    "OpenBot はすべての公開チャンネルと新しいチャンネルに自動で参加します。非公開チャンネルには招待してください: /invite @OpenBot",
+    "ボットは、新しいチャンネルを含むすべてのパブリックチャンネルに自動で参加します。プライベートチャンネルでは、/invite とボットの名前で招待してください。",
   "mobile.server.connectors.slack.disconnectTitle": "{workspace} を切断しますか？",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code は {workspace} での回答を停止し、Slack のトークンを {host} から削除します。",
@@ -800,11 +798,11 @@ export const messages = {
   "mobile.server.connectors.slack.disconnectDeleted": "Slack Orchestrator とその会話は E6 Code から削除されます。",
   "mobile.server.connectors.slack.agentPromptTitle": "Slack Orchestrator を追加しますか？",
   "mobile.server.connectors.slack.agentPromptBody":
-    "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
+    "この新しいエージェントは、{workspace} でボットに送られるすべてのメッセージに回答します。",
   "mobile.server.connectors.slack.installFailed": "Slack でインストールが完了しませんでした。もう一度お試しください。",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "Discord サーバーのチャンネルで @OpenBot をメンションします。Discord Orchestrator が適切なエージェントに依頼して回答します。",
+    "Discord サーバーのチャンネルでボットをメンションします。Discord Orchestrator が適切なエージェントに依頼して回答します。",
   "mobile.server.connectors.discord.attention": { other: "{count} 件の Discord サーバーに対応が必要です" },
   "mobile.server.connectors.discord.connect": "Discord を接続",
   "mobile.server.connectors.discord.connectFooter":
@@ -813,7 +811,7 @@ export const messages = {
   "mobile.server.connectors.discord.limit": { other: "接続できる Discord サーバーは最大 {count} 件です。" },
   "mobile.server.connectors.discord.workspaceTitle": "Discord サーバー",
   "mobile.server.connectors.discord.workspaceDescription":
-    "チャンネルで @OpenBot をメンションします。続けるには OpenBot に返信します。",
+    "チャンネルでボットをメンションします。続けるには返信してください。",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code には Discord で次の権限がありません: {scopes}。Discord サーバーを切断してから、もう一度接続してください。",
   "mobile.server.connectors.discord.retryAt": "Discord から待機するよう求められました。{time} に再試行します。",
@@ -839,7 +837,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectDeleted": "Discord Orchestrator とその会話は E6 Code から削除されます。",
   "mobile.server.connectors.discord.agentPromptTitle": "Discord Orchestrator を追加しますか？",
   "mobile.server.connectors.discord.agentPromptBody":
-    "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
+    "この新しいエージェントは、{workspace} でボットに送られるすべてのメッセージに回答します。",
   "mobile.server.connectors.discord.installFailed": "Discord で認証が完了しませんでした。もう一度お試しください。",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1345,7 +1343,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Docker ホストで新しい E6 Code イメージを pull し、同じデータボリュームでコンテナーを再作成してください。先に実行中の作業が終わるのを待ってください。データを保持するため、既存のボリュームはそのまま残してください。",
   "mobile.server.update.path.manual":
-    "このインストールは自分自身を置き換えられません。github.com/nightly-labs/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
+    "このインストールは自分自身を置き換えることができません。ホスト管理者に互換性のあるリリースのインストールを依頼してください。既存の E6 Code のデータは残してください。",
   "mobile.server.update.path.unavailable":
     "これは開発ビルドです。アップデートを確認するには、インストール済みの E6 Code リリースを使用してください。",
   "mobile.server.update.check": "アップデートを確認",
@@ -1679,7 +1677,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "移行を取り消せませんでした。",
   "mobile.server.ownerTransfer.incomingTitle": "{server} の所有者になりますか？",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} があなたを {server} の所有者にしようとしています。サーバーを完全に管理でき、エージェント、チャット、ルーティン、保存したサインインはそのまま残ります。{name} はアクセスできなくなります。 サーバーを動かしているコンピューターにまだサインインできる人は、あなたの OpenBot アカウントを使えます。そのコンピューターのパスワードと SSH キーを変更してください。",
+    "{name} があなたを {server} のオーナーにしようとしています。サーバーの完全な管理権限を得て、エージェント、チャット、ルーチン、保存済みのサインインはサーバーに残ります。{name} はアクセスできなくなります。サーバーを動かしているコンピューターにまだサインインできる人は、そのコンピューター上であなたとして操作できます。そのコンピューターのパスワードと SSH キーを変更してください。",
   "mobile.server.ownerTransfer.accept": "承認",
   "mobile.server.ownerTransfer.decline": "拒否",
   "mobile.server.ownerTransfer.accepted": "あなたは {server} の所有者になりました。",

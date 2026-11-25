@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/team";
 
 export const messages = {
-  "error.team.ownerNotLinked": "このホストは OpenBot のオーナーアカウントにリンクされていません。",
-  "error.team.ownerEmailRequired": "このホストを作成した OpenBot のメールアドレスでサインインしてください。",
+  "error.team.ownerNotLinked": "このホストはオーナーアカウントにリンクされていません。",
+  "error.team.ownerEmailRequired": "このホストを作成したメールアドレスでサインインしてください。",
   "error.team.hostNotConfigured": "チームのホストが設定されていません。",
   "error.team.alreadyConfigured": "チームのサーバーはすでに設定されています。",
   "error.team.identityCreateFailed": "チームの ID を作成できませんでした。",
@@ -21,9 +21,9 @@ export const messages = {
   "error.team.inviteEmailMismatch": "この招待は別のメールアドレス宛てです。",
   "error.team.memberDisabled": "このチームメンバーは無効になっています。",
   "error.team.memberLimit": "1 つのホストのメンバーは最大 {limit} 人です。",
-  "error.team.accountNotMember": "この OpenBot アカウントはチームのメンバーではありません。",
+  "error.team.accountNotMember": "このアカウントはチームのメンバーではありません。",
   "error.team.usernameTaken": "このユーザー名はすでに使用されています。",
-  "error.team.inviteRequiresAccount": "この招待には確認済みの OpenBot アカウントが必要です。",
+  "error.team.inviteRequiresAccount": "この招待には確認済みのアカウントが必要です。",
   "error.team.loginIncorrect": "ユーザー名またはパスワードが正しくありません。",
   "error.team.currentPasswordIncorrect": "現在のパスワードが正しくありません。",
   "error.team.memberNotFound": "チームメンバーが見つかりません。",
@@ -44,7 +44,7 @@ export const messages = {
   "error.team.usernameInvalid": "ユーザー名は 3〜32 文字の英字、数字、ドット、ハイフン、アンダースコアにしてください。",
   "error.team.passwordLength": "パスワードは 12〜256 文字にしてください。",
   "error.team.bindFailed": "チーム API をバインドできませんでした。",
-  "error.team.signInRequired": "OpenBot へのサインインが必要です。",
+  "error.team.signInRequired": "続けるにはサインインしてください。",
   "error.team.authenticationRequired": "認証が必要です。",
   "error.team.agentNotFound": "エージェントが見つかりません。",
   "error.team.routeNotFound": "ルートが見つかりません。",
@@ -159,7 +159,8 @@ export const messages = {
   "error.team.machineAlertMemberInvalid":
     "マシンのアラートを受け取れるのは、このサーバーのオーナーまたは管理者のみです。",
   "error.team.hostedSitesUnsupported": "この接続ではサイトを利用できません。",
-  "error.team.hostedSitesUnregistered": "このサーバーは OpenBot に登録されていないため、サイトがありません。",
+  "error.team.hostedSitesUnregistered":
+    "このサーバーはオンラインサービスに登録されていないため、ホスト済みサイトがありません。",
   "error.team.hostedSiteNotFound": "サイトが見つかりません。",
   "error.team.markUnreadUnsupported": "このクライアントは会話を未読にする操作に対応していません。",
   "error.team.inviteServiceUnavailable": "招待サービスを利用できません。",

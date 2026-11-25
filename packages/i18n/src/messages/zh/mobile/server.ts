@@ -601,7 +601,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
   "mobile.server.connectors.bitwarden.description": "在 {host} 上用 Bitwarden 或 Vaultwarden 填充浏览器登录信息。",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} 使用自己的 Bitwarden CLI 登录。请在你的保险库中创建一个名为 Shared with OpenBot 的文件夹，只把允许助手使用的登录信息放进去。在网页版保险库中打开“设置 › 安全 › 密钥”，查看你的 API 密钥。",
+    "{host} 使用自己的 Bitwarden CLI 登录。在你的保险库中创建一个名为“Shared with E6 Code”的文件夹，只放入允许助手使用的登录信息。在网页保险库中，打开“设置 › 安全 › 密钥”并查看你的 API 密钥。",
   "mobile.server.connectors.bitwarden.serverUrl": "服务器地址",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden，或你的 Vaultwarden 服务器地址。{host} 必须能通过 HTTPS 访问它。",
@@ -634,11 +634,11 @@ export const messages = {
   "mobile.server.connectors.github.accountTitle": "账号",
   "mobile.server.connectors.github.connectedAs": "已连接为 @{login}",
   "mobile.server.connectors.github.chooseRepositories": "选择仓库",
-  "mobile.server.connectors.github.repositoriesFooter": "助手只能使用已安装 OpenBot GitHub App 的仓库。",
+  "mobile.server.connectors.github.repositoriesFooter": "助手只能使用已安装 GitHub App 的仓库。",
   "mobile.server.connectors.github.repositoriesTitle": "仓库",
   "mobile.server.connectors.github.repositoriesLoading": "正在从 GitHub 读取仓库",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code 无法从 GitHub 读取仓库。",
-  "mobile.server.connectors.github.noRepositories": "尚未在任何仓库上安装 OpenBot GitHub App。",
+  "mobile.server.connectors.github.noRepositories": "GitHub App 尚未安装在任何仓库上。",
   "mobile.server.connectors.github.moreRepositories": { other: "还有 {count} 个仓库" },
   "mobile.server.connectors.github.private": "私有",
   "mobile.server.connectors.github.filterLabel": "筛选仓库",
@@ -711,7 +711,7 @@ export const messages = {
     "{host} 会删除其访问密钥。保险库及其登录项仍保留在你的 {name} 账户中。",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "人们在 Slack 中提及 @OpenBot 或给它发私信。Slack 调度助手会找到合适的助手来回答。",
+    "人们在 Slack 中提及机器人或给它发私信，Slack 调度助手会找到合适的助手来回答。",
   "mobile.server.connectors.slack.attention": { other: "{count} 个工作区需要关注" },
   "mobile.server.connectors.slack.connect": "连接 Slack",
   "mobile.server.connectors.slack.connectFooter":
@@ -719,7 +719,7 @@ export const messages = {
   "mobile.server.connectors.slack.add": "添加工作区",
   "mobile.server.connectors.slack.limit": { other: "最多可连接 {count} 个工作区。" },
   "mobile.server.connectors.slack.workspaceTitle": "工作区",
-  "mobile.server.connectors.slack.workspaceDescription": "人们提及 @OpenBot 或给它发私信。",
+  "mobile.server.connectors.slack.workspaceDescription": "人们提及机器人或给它发私信。",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code 在 Slack 中缺少这些权限：{scopes}。请断开该工作区后重新连接。",
   "mobile.server.connectors.slack.retryAt": "Slack 要求 E6 Code 等待，将于 {time} 重试。",
@@ -736,18 +736,18 @@ export const messages = {
   "mobile.server.connectors.slack.orchestratorNone": "请添加 Slack 调度助手，否则 Slack 中不会有人回答。",
   "mobile.server.connectors.slack.addAgent": "添加 Slack 调度助手",
   "mobile.server.connectors.slack.note":
-    "OpenBot 会自动加入所有公开频道，包括之后新建的。私有频道需要邀请它：/invite @OpenBot。",
+    "机器人会自动加入所有公开频道，包括新建的频道。对于私密频道，请用 /invite 和机器人的名称邀请它。",
   "mobile.server.connectors.slack.disconnectTitle": "断开 {workspace}？",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code 将停止在 {workspace} 中回答，并从 {host} 删除其 Slack 令牌。",
   "mobile.server.connectors.slack.disconnectKept": "对话和 Slack 调度助手会保留在 E6 Code 中。",
   "mobile.server.connectors.slack.disconnectDeleted": "Slack 调度助手及其对话将从 E6 Code 中删除。",
   "mobile.server.connectors.slack.agentPromptTitle": "添加 Slack 调度助手？",
-  "mobile.server.connectors.slack.agentPromptBody": "这个新助手会回答人们在 {workspace} 中发给 @OpenBot 的所有消息。",
+  "mobile.server.connectors.slack.agentPromptBody": "这个新助手会回答人们在 {workspace} 中发给机器人的所有内容。",
   "mobile.server.connectors.slack.installFailed": "Slack 未完成安装，请重试。",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "人们在 Discord 服务器的频道中提及 @OpenBot。Discord 调度助手会找到合适的助手来回答。",
+    "人们在 Discord 服务器的频道中提及机器人，Discord 调度助手会找到合适的助手来回答。",
   "mobile.server.connectors.discord.attention": { other: "{count} 个 Discord 服务器需要关注" },
   "mobile.server.connectors.discord.connect": "连接 Discord",
   "mobile.server.connectors.discord.connectFooter":
@@ -755,7 +755,7 @@ export const messages = {
   "mobile.server.connectors.discord.add": "添加 Discord 服务器",
   "mobile.server.connectors.discord.limit": { other: "最多可连接 {count} 个 Discord 服务器。" },
   "mobile.server.connectors.discord.workspaceTitle": "Discord 服务器",
-  "mobile.server.connectors.discord.workspaceDescription": "在频道中提及 @OpenBot，回复 OpenBot 可继续对话。",
+  "mobile.server.connectors.discord.workspaceDescription": "在频道中提及机器人。回复它即可继续。",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code 在 Discord 中缺少这些权限：{scopes}。请断开该 Discord 服务器后重新连接。",
   "mobile.server.connectors.discord.retryAt": "Discord 要求 E6 Code 等待，将于 {time} 重试。",
@@ -778,7 +778,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectKept": "对话和 Discord 调度助手会保留在 E6 Code 中。",
   "mobile.server.connectors.discord.disconnectDeleted": "Discord 调度助手及其对话将从 E6 Code 中删除。",
   "mobile.server.connectors.discord.agentPromptTitle": "添加 Discord 调度助手？",
-  "mobile.server.connectors.discord.agentPromptBody": "这个新助手会回答人们在 {workspace} 中发给 @OpenBot 的所有消息。",
+  "mobile.server.connectors.discord.agentPromptBody": "这个新助手会回答人们在 {workspace} 中发给机器人的所有内容。",
   "mobile.server.connectors.discord.installFailed": "Discord 未完成授权，请重试。",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1236,8 +1236,7 @@ export const messages = {
     "在主机上运行 sudo openbot update 以安装最新版本。该命令会停止 E6 Code，请先等待进行中的工作结束。自动下载的更新会在下次启动时安装。",
   "mobile.server.update.path.container":
     "在 Docker 主机上拉取新的 E6 Code 镜像，并使用相同的数据卷重新创建容器。请先等待进行中的工作结束。保留原有数据卷，以免数据丢失。",
-  "mobile.server.update.path.manual":
-    "该安装方式无法自我更新。请联系主机管理员从 github.com/nightly-labs/openbot/releases 安装兼容版本，并保留现有的 OpenBot 数据。",
+  "mobile.server.update.path.manual": "此安装无法自行替换。请让主机管理员安装兼容的版本，并保留现有的 E6 Code 数据。",
   "mobile.server.update.path.unavailable": "这是开发构建。请使用已安装的 E6 Code 正式版本检查更新。",
   "mobile.server.update.check": "检查更新",
   "mobile.server.update.start": "空闲时更新",
@@ -1549,7 +1548,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "转让未取消。",
   "mobile.server.ownerTransfer.incomingTitle": "成为 {server} 的所有者？",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} 想让你成为 {server} 的所有者。你将完全控制该服务器，其助手、对话、自动化任务和已保存的登录都会保留。{name} 将失去访问权限。 仍能登录运行该服务器的计算机的任何人都可以使用你的 OpenBot 账户。请更改该计算机的密码和 SSH 密钥。",
+    "{name} 想让你成为 {server} 的所有者。你将获得服务器的完全控制权，它的助手、聊天、例程和已保存的登录信息都会保留在服务器上。{name} 将失去访问权限。任何仍能登录运行该服务器的计算机的人，都可以在该计算机上以你的身份操作。请更改该计算机的密码和 SSH 密钥。",
   "mobile.server.ownerTransfer.accept": "接受",
   "mobile.server.ownerTransfer.decline": "拒绝",
   "mobile.server.ownerTransfer.accepted": "你现在是 {server} 的所有者。",

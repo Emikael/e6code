@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "このバージョンの E6 Code では、画像、ファイル、メッセージのステップはまだ実行できません。",
   "error.workflow.webhookUnavailable":
-    "このビルドでは Webhook トリガーは使えません。OpenBot のオンラインサービスが必要ですが、このビルドはそれを使いません。スケジュールか手動トリガーを使ってください。",
+    "このビルドでは Webhook トリガーは使えません。オンラインサービスが必要ですが、このビルドはそれを使いません。スケジュールか手動トリガーを使ってください。",
   "error.workflow.creditStepUnavailable":
     "このステップはクレジット方式のモデルを使います。E6 Code にはクレジットがないため、作成も実行もできません。ログイン済みのサービスのモデルを選ぶか、ステップを削除してください。",
   "error.workflow.interrupted": "このステップの実行中に E6 Code が停止しました。もう一度実行してください。",
@@ -104,9 +104,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "モデルはこのリポジトリのラベルもユーザーも選択しませんでした。",
   "error.workflow.githubNotConnected": "このワークフローを実行するコンピューターで GitHub に接続してください。",
   "error.workflow.githubNoAccess":
-    "OpenBot GitHub App はこのリポジトリまたは項目を参照できません。GitHub を開いてアクセスを許可してください。",
+    "GitHub App はこのリポジトリまたは項目を参照できません。GitHub を開いてアクセスを許可してください。",
   "error.workflow.githubNoWrite":
-    "OpenBot GitHub App はこのリポジトリを変更できません。GitHub を開いてアクセスを許可してください。",
+    "GitHub App はこのリポジトリを変更できません。GitHub を開いてアクセスを許可してください。",
   "error.workflow.githubLocked": "この会話は GitHub でロックされています。",
   "error.workflow.githubRefused": "GitHub が変更を拒否しました: {detail}",
   "error.workflow.githubUnreachable": "E6 Code は GitHub に接続できませんでした。ステップをもう一度実行してください。",

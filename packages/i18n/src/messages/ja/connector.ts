@@ -17,11 +17,11 @@ export const messages = {
   "connector.github.connectedAs": "@{login} として接続済み",
   "connector.github.repositoriesTitle": "リポジトリ",
   "connector.github.repositoriesDescription":
-    "エージェントが使えるのは、OpenBot GitHub App がインストールされたリポジトリだけです。",
+    "エージェントが使えるのは、GitHub App がインストールされたリポジトリだけです。",
   "connector.github.chooseRepositories": "リポジトリを選ぶ",
   "connector.github.repositoriesLoading": "GitHub からリポジトリを読み込んでいます",
   "connector.github.repositoriesFailed": "E6 Code は GitHub からリポジトリを読み込めませんでした。",
-  "connector.github.noRepositories": "OpenBot GitHub App はまだどのリポジトリにもインストールされていません。",
+  "connector.github.noRepositories": "GitHub App はまだどのリポジトリにもインストールされていません。",
   "connector.github.moreRepositories": { other: "ほか {count} 件のリポジトリ" },
   "connector.github.private": "非公開",
   "connector.github.disconnect": "切断",
@@ -73,7 +73,7 @@ export const messages = {
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
-    "Slack で @OpenBot をメンションするか、ダイレクトメッセージを送ります。Slack Orchestrator が適切なエージェントに依頼して回答します。",
+    "Slack でボットをメンションするか、ダイレクトメッセージを送ります。Slack Orchestrator が適切なエージェントに依頼して回答します。",
   "connector.slack.statusConnected": "接続済み",
   "connector.slack.statusAttention": "対応が必要",
   "connector.slack.summaryConnected": "{workspace} · Slack Orchestrator が回答します",
@@ -86,11 +86,11 @@ export const messages = {
   "connector.slack.addAgent": "エージェントを追加",
   "connector.slack.actionFailed": "Slack は変更を受け付けませんでした",
   "connector.slack.workspaceTitle": "ワークスペース",
-  "connector.slack.workspaceDescription": "@OpenBot をメンションするか、ダイレクトメッセージを送ります。",
+  "connector.slack.workspaceDescription": "ボットをメンションするか、ダイレクトメッセージを送ります。",
   "connector.slack.disconnectWorkspace": "切断",
   "connector.slack.disconnectAllTitle": "Slack を切断",
   "connector.slack.disconnectAllSummary":
-    "すべてのワークスペースが切断されます。@OpenBot からエージェントに連絡できなくなります。",
+    "すべてのワークスペースが切断されます。ボット経由でエージェントに連絡できなくなります。",
   "connector.slack.disconnectAllSummaryOrchestrator":
     "すべてのワークスペースが切断されます。Slack Orchestrator とその会話は E6 Code から削除されます。",
   "connector.slack.missingScopes":
@@ -107,7 +107,7 @@ export const messages = {
   "connector.slack.orchestratorNoneDescription":
     "Slack Orchestrator を追加してください。追加しないと、Slack に回答が届きません。",
   "connector.slack.inviteNote":
-    "OpenBot はすべての公開チャンネルと新しいチャンネルに自動で参加します。非公開チャンネルには招待してください: /invite @OpenBot",
+    "ボットは、新しいチャンネルを含むすべてのパブリックチャンネルに自動で参加します。プライベートチャンネルでは、/invite とボットの名前で招待してください。",
   "connector.slack.stepWorkspace": "ワークスペース",
   "connector.slack.stepAgent": "エージェント",
   "connector.slack.connectTitle": "Slack ワークスペースを接続",
@@ -120,7 +120,7 @@ export const messages = {
   "connector.slack.connectWaiting": "Slack を待っています。ブラウザーでインストールを完了してください。",
   "connector.slack.agentStepTitle": "Slack Orchestrator を追加",
   "connector.slack.agentStepDescription":
-    "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
+    "この新しいエージェントは、{workspace} でボットに送られるすべてのメッセージに回答します。",
   "connector.slack.orchestratorName": "Slack Orchestrator",
   "connector.slack.orchestratorRole": "Slack で回答し、チームに依頼します",
   "connector.slack.orchestratorDoesReceive": "Slack のすべてのリクエストを最初に受け取ります",
@@ -129,15 +129,14 @@ export const messages = {
   "connector.slack.orchestratorModel": "モデル",
   "connector.slack.doneTitle": "E6 Code が {workspace} に参加しました",
   "connector.slack.doneDescription":
-    "公開チャンネルで @OpenBot をメンションするか、ダイレクトメッセージを送ってください。",
+    "任意のパブリックチャンネルでボットをメンションするか、ダイレクトメッセージを送ってください。",
   "connector.slack.done": "完了",
   "connector.slack.disconnectTitle": "{workspace} を切断しますか？",
   "connector.slack.disconnectDescription":
     "E6 Code は {workspace} での回答を停止し、Slack のトークンをこのコンピューターから削除します。",
   "connector.slack.disconnectDescriptionHost":
     "E6 Code は {workspace} での回答を停止し、Slack のトークンを {host} から削除します。",
-  "connector.slack.disconnectEffect":
-    "{workspace} のメンバーは、@OpenBot からあなたのエージェントに連絡できなくなります。",
+  "connector.slack.disconnectEffect": "{workspace} の人はボット経由でエージェントに連絡できなくなります。",
   "connector.slack.removeEffectKept": "会話と Slack Orchestrator は E6 Code に残ります。",
   "connector.slack.removeEffectDeleted": "Slack Orchestrator とその会話は E6 Code から削除されます。",
   "connector.slack.keep": "接続を維持",
@@ -152,7 +151,7 @@ export const messages = {
 
   "connector.discord.title": "Discord",
   "connector.discord.description":
-    "Discord サーバーのチャンネルで @OpenBot をメンションします。Discord Orchestrator が適切なエージェントに依頼して回答します。",
+    "Discord サーバーのチャンネルでボットをメンションします。Discord Orchestrator が適切なエージェントに依頼して回答します。",
   "connector.discord.statusConnected": "接続済み",
   "connector.discord.statusAttention": "対応が必要",
   "connector.discord.summaryConnected": "{workspace} · Discord Orchestrator が回答します",
@@ -165,12 +164,11 @@ export const messages = {
   "connector.discord.addAgent": "エージェントを追加",
   "connector.discord.actionFailed": "Discord は変更を受け付けませんでした",
   "connector.discord.workspaceTitle": "Discord サーバー",
-  "connector.discord.workspaceDescription":
-    "チャンネルで @OpenBot をメンションします。続けるには OpenBot に返信します。",
+  "connector.discord.workspaceDescription": "チャンネルでボットをメンションします。続けるには返信してください。",
   "connector.discord.disconnectWorkspace": "切断",
   "connector.discord.disconnectAllTitle": "Discord を切断",
   "connector.discord.disconnectAllSummary":
-    "すべてのサーバーが切断されます。@OpenBot からエージェントに連絡できなくなります。",
+    "すべてのサーバーが切断されます。ボット経由でエージェントに連絡できなくなります。",
   "connector.discord.disconnectAllSummaryOrchestrator":
     "すべてのサーバーが切断されます。Discord Orchestrator とその会話は E6 Code から削除されます。",
   "connector.discord.missingScopes":
@@ -198,7 +196,7 @@ export const messages = {
   "connector.discord.connectWaiting": "Discord を待っています。ブラウザーで認証を完了してください。",
   "connector.discord.agentStepTitle": "Discord Orchestrator を追加",
   "connector.discord.agentStepDescription":
-    "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
+    "この新しいエージェントは、{workspace} でボットに送られるすべてのメッセージに回答します。",
   "connector.discord.orchestratorName": "Discord Orchestrator",
   "connector.discord.orchestratorRole": "Discord で回答し、チームに依頼します",
   "connector.discord.orchestratorDoesReceive": "Discord のすべてのリクエストを最初に受け取ります",
@@ -206,16 +204,14 @@ export const messages = {
   "connector.discord.orchestratorDoesAnswer": "Discord のチャンネルで回答を返信します",
   "connector.discord.orchestratorModel": "モデル",
   "connector.discord.doneTitle": "E6 Code が {workspace} に参加しました",
-  "connector.discord.doneDescription":
-    "チャンネルで @OpenBot をメンションしてください。続けるには OpenBot に返信してください。",
+  "connector.discord.doneDescription": "チャンネルでボットをメンションします。続けるには返信してください。",
   "connector.discord.done": "完了",
   "connector.discord.disconnectTitle": "{workspace} を切断しますか？",
   "connector.discord.disconnectDescription":
     "E6 Code は {workspace} での回答を停止し、Discord の接続をこのコンピューターから削除します。",
   "connector.discord.disconnectDescriptionHost":
     "E6 Code は {workspace} での回答を停止し、Discord の接続を {host} から削除します。",
-  "connector.discord.disconnectEffect":
-    "{workspace} のメンバーは、@OpenBot からあなたのエージェントに連絡できなくなります。",
+  "connector.discord.disconnectEffect": "{workspace} の人はボット経由でエージェントに連絡できなくなります。",
   "connector.discord.removeEffectKept": "会話と Discord Orchestrator は E6 Code に残ります。",
   "connector.discord.removeEffectDeleted": "Discord Orchestrator とその会話は E6 Code から削除されます。",
   "connector.discord.keep": "接続を維持",
@@ -534,9 +530,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Bitwarden のログイン情報をブラウザーに入力します。",
   "connector.bitwarden.setup":
-    "Bitwarden CLI をインストールし、bw login でサインインしてください。Shared with OpenBot という名前のフォルダーを作成し、エージェントに使わせてよいログイン情報だけを入れてください。bw unlock --raw を実行し、表示されたセッションキーを下に貼り付けてください。マスターパスワードは貼り付けないでください。",
+    "Bitwarden CLI をインストールし、bw login でサインインします。「Shared with E6 Code」という名前のフォルダを作成し、エージェントが使ってよいログインだけを入れてください。bw unlock --raw を実行し、セッションキーを下に貼り付けます。マスターパスワードは貼り付けないでください。",
   "connector.bitwarden.scope":
-    "このコンピューターのすべてのエージェントが、Shared with OpenBot 内の一致するログイン情報を使えます。OpenBot は HTTPS のオリジンが完全に一致する場合にのみ使います。マスターパスワードの再入力が必要な項目や、カスタムの URI 一致ルールがある項目は使いません。",
+    "このコンピューター上のすべてのエージェントが、「Shared with E6 Code」内の一致するログインを使えます。E6 Code は完全一致の HTTPS オリジンを使います。マスターパスワードの入力が必要な項目や、カスタムの URI 一致ルールがある項目は使いません。",
   "connector.bitwarden.session":
     "セッションキーはメモリーにのみ保持されます。保管庫を 8 時間使わなかった場合や E6 Code を終了した場合は、もう一度接続してください。切断すると E6 Code のアクセスは停止しますが、他の Bitwarden クライアントはロックされません。",
   "connector.bitwarden.sessionKey": "Bitwarden のセッションキー",
@@ -552,9 +548,9 @@ export const messages = {
   "connector.bitwarden.descriptionHost":
     "{host} のブラウザーのログインを Bitwarden または Vaultwarden から入力します。",
   "connector.bitwarden.setupHost":
-    "{host} は自分の Bitwarden CLI でサインインします。保管庫に Shared with OpenBot という名前のフォルダーを作成し、エージェントが使ってよいログインだけを入れてください。ウェブ保管庫で 設定 › セキュリティ › キー を開き、API キーを表示します。下にサーバーのアドレス、client_id、client_secret、マスターパスワードを入力してください。",
+    "{host} は独自の Bitwarden CLI でサインインします。保管庫に「Shared with E6 Code」という名前のフォルダを作成し、エージェントが使ってよいログインだけを入れてください。ウェブ保管庫で「設定」›「セキュリティ」›「キー」を開き、API キーを表示します。下にサーバーのアドレス、client_id、client_secret、マスターパスワードを入力してください。",
   "connector.bitwarden.scopeHost":
-    "{host} のすべてのエージェントが Shared with OpenBot の一致するログインを使えます。OpenBot は完全に一致する HTTPS オリジンを使います。マスターパスワードの再入力が必要なアイテムや、カスタムの URI 一致ルールを持つアイテムは使いません。",
+    "{host} 上のすべてのエージェントが、「Shared with E6 Code」内の一致するログインを使えます。E6 Code は完全一致の HTTPS オリジンを使います。マスターパスワードの入力が必要な項目や、カスタムの URI 一致ルールがある項目は使いません。",
   "connector.bitwarden.sessionHost":
     "{host} は API キーとマスターパスワードを暗号化して保存し、再起動の後にもう一度ロックを解除できます。このコンピューターには保存しません。切断すると {host} から削除されます。{host} は HTTPS でサーバーのアドレスに接続できる必要があります。",
   "connector.bitwarden.serverUrl": "サーバーのアドレス",

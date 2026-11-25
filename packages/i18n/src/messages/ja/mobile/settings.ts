@@ -213,9 +213,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Android の設定を開く",
   "mobile.settings.notifications.preview": "返信のプレビューを表示",
   "mobile.settings.notifications.previewFooter":
-    "返信の冒頭、質問、または承認が必要な操作を表示します。Apple と OpenBot アカウントサービスはこの内容を読めません。",
+    "返信の冒頭、質問、または承認が必要な操作を表示します。Apple とアカウントサービスはこの内容を読めません。",
   "mobile.settings.notifications.previewFooterAndroid":
-    "返信の冒頭、質問、または承認が必要な操作を表示します。Google と OpenBot アカウントサービスはこの内容を読めません。",
+    "返信の冒頭、質問、または承認が必要な操作を表示します。Google とアカウントサービスはこの内容を読めません。",
   "mobile.settings.notifications.threadReplies": "スレッドの返信",
   "mobile.settings.notifications.threadRepliesFooter":
     "スレッドの返信をオンにすると、エージェントがスレッドで作業を終えたとき、またはエラーで止まったときに通知します。オフでも、スレッドで入力または承認が必要なときは通知します。",
@@ -350,7 +350,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "アクティビティを共有",
   "mobile.settings.profile.share.caption": "E6 Code と過ごした直近 6 か月",
   "mobile.settings.profile.share.createFailed": "画像を作成できませんでした。",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "音声",
   "mobile.settings.voice.sample": "こんにちは。このように返信を読み上げます。",
   "mobile.settings.voice.voice": "声",

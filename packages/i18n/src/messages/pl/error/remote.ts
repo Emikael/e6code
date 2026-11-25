@@ -96,7 +96,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code nie mógł nawiązać połączenia z tym serwerem. Jeśli problem się powtarza, zamknij E6 Code i otwórz go ponownie.",
   "error.remote.connectionServiceUnreachable":
-    "Ten komputer nie może połączyć się z usługą połączeń OpenBot. Sprawdź jego połączenie z internetem. OpenBot połączy się ponownie automatycznie.",
+    "Ten komputer nie może połączyć się z usługą połączeń. Sprawdź jego połączenie z internetem. E6 Code połączy się ponownie automatycznie.",
   "error.remote.serverAnswerTimeout": "Serwer nie odpowiedział na czas. E6 Code połączy się ponownie automatycznie.",
   "error.remote.connectionCancelled": "Zdalne połączenie zostało anulowane.",
   "error.remote.hostDisconnected":
@@ -149,11 +149,11 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Stałych zaproszeń nie można wysyłać e-mailem.",
   "error.remote.selfHostedInviteNoEmail":
     "Zaproszenia z samodzielnie hostowanej usługi kont nie można wysłać e-mailem. Skopiuj link.",
-  "error.remote.inviteOtherService": "To zaproszenie należy do innej usługi OpenBot.",
+  "error.remote.inviteOtherService": "To zaproszenie dotyczy innej usługi połączeń.",
   "error.remote.inviteFingerprintMismatch": "Tożsamość hosta zaproszenia nie pasuje do jego odcisku.",
   "error.remote.inviteHostKeyMissing": "Brakuje klucza hosta zaproszenia.",
   "error.remote.inviteKeyConflict": "Zaproszenie koliduje z zaufanym kluczem hosta.",
-  "error.remote.serviceRequestFailed": "Żądanie do usługi OpenBot nie powiodło się.",
+  "error.remote.serviceRequestFailed": "Żądanie do usługi połączeń nie powiodło się. Spróbuj ponownie.",
   "error.remote.downloadTimeout": "Przekroczono limit czasu pobierania załącznika. Spróbuj ponownie.",
   "error.remote.attachmentConnectionClosed": "Połączenie załączników zostało zamknięte.",
   "error.remote.tooManyDownloads": "Zbyt wiele pobierań załączników.",
@@ -199,20 +199,21 @@ export const messages = {
   "error.remote.iceDisconnected": "Bezpośrednie połączenie z hostem zostało utracone.",
   "error.remote.webrtcBlocked":
     "To urządzenie blokuje połączenie, którego potrzebuje E6 Code. Jeśli tryb blokady jest włączony, wyłącz go dla E6 Code w Ustawienia > Prywatność i ochrona > Tryb blokady.",
-  "error.remote.directoryUnreachable": "OpenBot nie mógł połączyć się z usługą OpenBot. Sprawdź połączenie.",
-  "error.remote.directoryTimeout": "Usługa OpenBot nie odpowiedziała na czas. Spróbuj ponownie.",
+  "error.remote.directoryUnreachable":
+    "E6 Code nie mógł połączyć się z usługą połączeń. Sprawdź połączenie z internetem.",
+  "error.remote.directoryTimeout": "Usługa połączeń nie odpowiedziała na czas. Spróbuj ponownie.",
   "error.remote.inviteAlreadyUsed": "To zaproszenie zostało już użyte. Poproś o nowe zaproszenie.",
   "error.remote.inviteNotFound": "To zaproszenie nie istnieje lub wygasło. Poproś o nowe zaproszenie.",
   "error.remote.licenseUsersFull":
     "Licencja właściciela serwera nie ma wolnego użytkownika. Poproś właściciela o dodanie użytkownika do licencji.",
   "error.remote.memberLimitReached": "Ten host osiągnął limit członków. Poproś właściciela o zwolnienie miejsca.",
-  "error.remote.hostNotRegistered": "Ten host nie jest już zarejestrowany w usłudze OpenBot.",
+  "error.remote.hostNotRegistered": "Ten host nie jest już zarejestrowany w usłudze połączeń.",
   "error.remote.membershipEnded": "Nie jesteś już członkiem tego hosta. Poproś właściciela o nowe zaproszenie.",
   "error.remote.membershipChanged":
     "Ktoś inny zmienił tego członka w tym samym czasie. Wczytaj członków ponownie i spróbuj jeszcze raz.",
   "error.remote.accountSessionInactive": "Twoje logowanie nie jest już aktywne. Zaloguj się ponownie.",
   "error.remote.hostOtherAccount": "Ten host należy do innego konta.",
-  "error.remote.remoteNotConfigured": "Zdalne połączenia nie są skonfigurowane w tej usłudze OpenBot.",
+  "error.remote.remoteNotConfigured": "Połączenia zdalne nie są skonfigurowane w tej usłudze połączeń.",
   "error.remote.hostRefused": "Host odrzucił żądanie ({status}).",
   "error.remote.formUnavailable": "Ten formularz nie jest już dostępny.",
   "error.remote.hostedServerRemoval": "Użyj sekcji Rozliczenia, aby usunąć hostowany serwer.",

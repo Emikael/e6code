@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "Эта версия E6 Code пока не может выполнять шаги с изображениями, файлами и сообщениями.",
   "error.workflow.webhookUnavailable":
-    "Триггер webhook недоступен в этой сборке: ему нужны онлайн-сервисы OpenBot, которые она не использует. Используйте расписание или ручной запуск.",
+    "Триггер webhook недоступен в этой сборке: ему нужны онлайн-сервисы, которые она не использует. Используйте расписание или ручной запуск.",
   "error.workflow.creditStepUnavailable":
     "Этот шаг использует модель с кредитами. В E6 Code кредитов нет, поэтому создать или выполнить его нельзя. Выберите модель сервиса, в который вы вошли, или удалите шаг.",
   "error.workflow.interrupted": "E6 Code остановился во время этого шага. Запустите его снова.",
@@ -98,9 +98,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "Модель не выбрала ни одной метки или человека из этого репозитория.",
   "error.workflow.githubNotConnected": "Подключите GitHub на компьютере, на котором работает этот рабочий процесс.",
   "error.workflow.githubNoAccess":
-    "OpenBot GitHub App не видит этот репозиторий или элемент. Откройте GitHub и дайте приложению доступ.",
+    "GitHub App не видит этот репозиторий или элемент. Откройте GitHub и дайте приложению доступ.",
   "error.workflow.githubNoWrite":
-    "OpenBot GitHub App не может изменять этот репозиторий. Откройте GitHub и дайте приложению доступ.",
+    "GitHub App не может изменять этот репозиторий. Откройте GitHub и дайте приложению доступ.",
   "error.workflow.githubLocked": "Это обсуждение заблокировано на GitHub.",
   "error.workflow.githubRefused": "GitHub отклонил изменение: {detail}",
   "error.workflow.githubUnreachable": "E6 Code не удалось связаться с GitHub. Запустите шаг снова.",

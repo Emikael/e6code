@@ -235,7 +235,7 @@ const LOCALE_CODES = readdirSync(join(ROOT, "packages/i18n/src/messages"), { wit
  * The locales whose catalogs no longer name an OpenBot address (T10, BRAND-1). Each stage adds the locales it renames;
  * when all 15 are listed, the catalog exemptions above are removed.
  */
-const CLEAN_LOCALES: readonly string[] = ["en"];
+const CLEAN_LOCALES: readonly string[] = ["en", "es", "fr", "it", "pt", "ru", "ja", "zh", "pl"];
 
 /** A message of any language stands for the same message of the English catalog. */
 function catalogFile(file: string): string {
@@ -270,7 +270,10 @@ describe("no user-reachable OpenBot link in the application", () => {
       for (const { code, file } of files) {
         const matched = hits.filter((hit) => hit.file === file && matches(entry, hit));
         // A locale that has been renamed (T10, BRAND-1) has no such address left: it must match nothing.
-        const expected = code !== null && CLEAN_LOCALES.includes(code) ? 0 : (entry.count ?? 1);
+        // The website-only sitePage keys are excluded from the rename (Q4) in every locale but English.
+        const renamed =
+          code !== null && CLEAN_LOCALES.includes(code) && (code === "en" || !file.endsWith("/sitePage.ts"));
+        const expected = renamed ? 0 : (entry.count ?? 1);
         expect(matched.length, `${file}: ${entry.tokens.join(" ")}`).toBe(expected);
       }
     }

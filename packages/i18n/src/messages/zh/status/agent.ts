@@ -36,7 +36,7 @@ export const messages = {
   "status.agent.sendIdea": "这会成为一个公开的 GitHub issue。不会显示你的名字。",
   "status.agent.feedbackRecentErrors": "聊天中的最近错误：",
   "status.agent.feedbackSameAs": "添加到 issue #{issue}",
-  "status.agent.feedbackSent": "已发送给 OpenBot 团队：{title}",
+  "status.agent.feedbackSent": "已发送给开发者：{title}",
   "status.agent.feedbackWithdrawn": "已从 GitHub 删除：{title}",
   "status.agent.feedbackWithdrawCommand": "从 GitHub 删除报告 #{issue}",
   "status.agent.feedbackWithdrawReason":
@@ -54,7 +54,7 @@ export const messages = {
   "status.agent.browserProfileShared":
     "将 {agents} 移到共享浏览器配置文件。它们会使用其中的登录信息和 Cookie。它们打开的标签页会关闭。",
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
-  "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
+  "status.agent.feedbackSending": "正在将你的反馈发送给开发者…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",
   "status.agent.vaultCardFillFrames": "银行卡字段位于来自 {origins} 的框架中。",

@@ -135,7 +135,7 @@ export const messages = {
   "error.backend.memoryGone": "このメモリーはもう存在しません。",
   "error.backend.routineGone": "このルーティンはもう存在しません。",
   "error.backend.webhookUnavailable":
-    "このビルドでは Webhook ルーティンは使えません。OpenBot のオンラインサービスが必要ですが、このビルドはそれを使いません。一時停止や削除はできます。",
+    "このビルドでは Webhook ルーチンは使えません。オンラインサービスが必要ですが、このビルドはそれを使いません。一時停止や削除はできます。",
   "error.backend.routineRunGone": "このルーティンの実行はもう存在しません。",
   "error.backend.routineRunFailedNoReason":
     "実行はエラーで停止しましたが、理由は届いていません。実行を開いて、エージェントが何をしたかを確認してください。",

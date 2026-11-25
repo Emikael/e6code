@@ -558,7 +558,7 @@ export const messages = {
   "mobile.chat.approval.report.bugHeadline": "Нашли ошибку? Давайте исправим.",
   "mobile.chat.approval.report.ideaHeadline": "Есть идея? Давайте воплотим.",
   "mobile.chat.approval.report.dontSend": "Не сейчас",
-  "mobile.chat.approval.report.send": "Отправить команде OpenBot",
+  "mobile.chat.approval.report.send": "Отправить разработчикам",
   "mobile.chat.approval.report.phoneAdds": "Этот телефон добавляет в отчёт:",
   "mobile.chat.approval.allow": "Разрешить",
   "mobile.chat.approval.deny": "Отклонить",

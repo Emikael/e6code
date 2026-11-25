@@ -222,9 +222,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Открыть настройки Android",
   "mobile.settings.notifications.preview": "Показывать начало ответа",
   "mobile.settings.notifications.previewFooter":
-    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Apple и служба аккаунтов OpenBot не могут его прочитать.",
+    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Apple и сервис аккаунтов не могут его прочитать.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Google и служба аккаунтов OpenBot не могут его прочитать.",
+    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Google и сервис аккаунтов не могут его прочитать.",
   "mobile.settings.notifications.threadReplies": "Ответы в ветках",
   "mobile.settings.notifications.threadRepliesFooter":
     "Ответы в ветках сообщают, когда агент заканчивает работу или останавливается с ошибкой в ветке. Без них ветка всё равно сообщает, когда ждёт вашего ответа или подтверждения.",
@@ -372,7 +372,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Поделиться активностью",
   "mobile.settings.profile.share.caption": "Мои последние полгода с E6 Code",
   "mobile.settings.profile.share.createFailed": "Не удалось создать изображение.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Голос",
   "mobile.settings.voice.sample": "Привет. Так я буду читать вам свои ответы.",
   "mobile.settings.voice.voice": "Голос",

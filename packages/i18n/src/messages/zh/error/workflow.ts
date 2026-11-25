@@ -14,7 +14,7 @@ export const messages = {
   "error.workflow.newerSteps": "该工作流包含来自更新版 E6 Code 的步骤。更新 E6 Code 后才能更改它。",
   "error.workflow.nodeUnsupported": "该版本的 E6 Code 暂时无法运行图片、文件和消息步骤。",
   "error.workflow.webhookUnavailable":
-    "此版本不提供 webhook 触发器：它需要 OpenBot 的在线服务，而此版本不使用这些服务。请使用计划或手动触发器。",
+    "此版本不提供 webhook 触发器：它需要在线服务，而此版本不使用这些服务。请使用计划或手动触发器。",
   "error.workflow.creditStepUnavailable":
     "此步骤使用积分模型。E6 Code 没有积分，因此无法创建或运行它。请选择已登录服务的模型，或删除该步骤。",
   "error.workflow.interrupted": "该步骤运行时 E6 Code 停止了，请再次运行。",
@@ -76,8 +76,8 @@ export const messages = {
   "error.workflow.githubChoiceMissing": "为该输出选择标签或用户。",
   "error.workflow.githubChoseNothing": "模型没有选择该仓库中的任何标签或用户。",
   "error.workflow.githubNotConnected": "在运行该工作流的电脑上连接 GitHub。",
-  "error.workflow.githubNoAccess": "OpenBot GitHub App 无法访问该仓库或项目。打开 GitHub 并为它授予访问权限。",
-  "error.workflow.githubNoWrite": "OpenBot GitHub App 无法更改该仓库。打开 GitHub 并为它授予访问权限。",
+  "error.workflow.githubNoAccess": "GitHub App 无法访问该仓库或项目。请打开 GitHub 并为它授予访问权限。",
+  "error.workflow.githubNoWrite": "GitHub App 无法修改该仓库。请打开 GitHub 并为它授予访问权限。",
   "error.workflow.githubLocked": "该对话已在 GitHub 上锁定。",
   "error.workflow.githubRefused": "GitHub 拒绝了该更改：{detail}",
   "error.workflow.githubUnreachable": "E6 Code 无法连接 GitHub。再次运行该步骤。",

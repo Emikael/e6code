@@ -84,7 +84,7 @@ export const messages = {
   "webClient.error.identityChanged": "サーバーの ID が変わりました。接続を拒否しました。",
   "webClient.error.connectionUnavailable": "サーバーへの接続を利用できません。",
   "webClient.error.incompatible":
-    "このサーバーは OpenBot web に対応していません。サーバーをアップデートして、このページを再読み込みしてください。",
+    "このサーバーはウェブアプリと互換性がありません。サーバーを更新して、このページを再読み込みしてください。",
   "webClient.error.sendUnconfirmed": "メッセージの配信が確認できません。もう一度送信する前に更新してください。",
   "webClient.error.fileType": "この種類のファイルを添付するには、サーバーをアップデートしてください。",
   "webClient.error.uploadCancelled": "添付ファイルのアップロードはキャンセルされました。",

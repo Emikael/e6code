@@ -599,7 +599,7 @@ export const messages = {
   "chat.reference.open.thread": "Открыть ветку {name}",
   "chat.feedbackSent.title": "Спасибо за отзыв 🙏",
   "chat.feedbackSent.badge": "Отправлено",
-  "chat.feedbackSent.body": "Команда OpenBot прочитает и займётся этим 💜",
+  "chat.feedbackSent.body": "Разработчики прочитают его и займутся им 💜",
   "chat.feedbackSent.openNamed": "Открыть issue #{number} на GitHub",
   "chat.feedbackSent.remove": "Удалить",
   "chat.feedbackSent.removeConfirm": "Удалить этот отчёт с GitHub? Он исчезнет для всех, и это нельзя отменить.",
@@ -614,14 +614,14 @@ export const messages = {
   "chat.feedbackSent.keep": "Оставить",
   "chat.feedbackSent.removing": "Удаление…",
   "chat.feedbackSent.removeFailed": "E6 Code не удалось его удалить. Проверьте подключение и попробуйте снова.",
-  "chat.feedbackSent.removeSignedOut": "Войдите в OpenBot, чтобы удалить его.",
+  "chat.feedbackSent.removeSignedOut": "Войдите, чтобы удалить его.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code не может удалить этот отчёт. Он был отправлен до того, как появилась возможность удалять отчёты, или с другого аккаунта.",
   "chat.feedbackSent.removeUnavailable": "E6 Code сейчас не может удалять отчёты. Попробуйте позже.",
   "chat.feedbackSent.removeLimited": "Слишком много попыток. Подождите минуту и попробуйте снова.",
   "chat.feedbackSent.removeNotFound": "E6 Code не может найти этот отчёт в чате.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot не может удалить этот отчёт. Он перемещён в другое место на GitHub. Попросите команду OpenBot удалить его.",
+    "E6 Code не может удалить этот отчёт. Он перемещён в другое место на GitHub. Попросите разработчиков удалить его.",
   "chat.feedbackWithdrawn.title": "Отчёт удалён",
   "chat.feedbackWithdrawn.badge": "Удалён",
   "chat.feedbackWithdrawn.body":

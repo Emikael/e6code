@@ -76,7 +76,7 @@ export const messages = {
   "webClient.error.connectionChanging": "服务器连接正在切换。",
   "webClient.error.identityChanged": "服务器身份已更改，连接被拒绝。",
   "webClient.error.connectionUnavailable": "服务器连接不可用。",
-  "webClient.error.incompatible": "该服务器与 OpenBot 网页版不兼容。请更新服务器并重新加载该页面。",
+  "webClient.error.incompatible": "此服务器与网页版应用不兼容。请更新服务器并重新加载此页面。",
   "webClient.error.sendUnconfirmed": "消息投递未确认，请刷新后再发送。",
   "webClient.error.fileType": "请更新服务器以附加该类型文件。",
   "webClient.error.uploadCancelled": "附件上传已取消。",

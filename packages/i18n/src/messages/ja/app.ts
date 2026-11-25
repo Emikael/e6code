@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code を読み込んでいます",
   "app.link.unavailable.title": "このリンクはこのビルドでは利用できません",
   "app.link.unavailable.body":
-    "このビルドはこのコンピューターだけで動作します。招待、共有エージェント、マーケットプレイスの掲載には OpenBot のオンラインサービスが必要ですが、このビルドはそれを使いません。",
+    "このビルドはこのコンピューターでのみ動作します。招待、共有エージェント、マーケットプレイスの掲載にはオンラインサービスが必要ですが、このビルドはそれを使いません。",
   "app.leftPanel.resize": "左サイドバーのサイズを変更",
   "app.host.thisMac": "この Mac",
   "app.host.thisComputer": "このコンピューター",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "{name} を常に許可しますか？",
   "app.standingApproval.titleUnnamed": "このエージェントを常に許可しますか？",
   "app.rail.label": "ページ",
-  "app.rail.website": "OpenBot のウェブサイト",
+  "app.rail.website": "ウェブサイト",
   "app.rail.agents": "エージェント",
   "app.rail.schedule": "スケジュール",
   "app.rail.tasks": "タスク",

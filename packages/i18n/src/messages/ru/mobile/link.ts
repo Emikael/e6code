@@ -12,10 +12,10 @@ export const messages = {
   "mobile.link.pairing.description":
     "Продолжайте, только если вы сами запросили эту ссылку Mobile Connect на компьютере.",
   "mobile.link.pairing.accountService":
-    "Эта ссылка подключает к сервису аккаунтов {origin}, а не к сервису аккаунтов OpenBot.",
+    "Эта ссылка подключается к сервису аккаунтов по адресу {origin}, а не к тому, которым это приложение обычно пользуется.",
   "mobile.link.pairing.connect": "Подключить",
   "mobile.link.plugin.title": "Открыть страницу плагина",
-  "mobile.link.plugin.description": "Посмотреть этот плагин на сайте OpenBot.",
+  "mobile.link.plugin.description": "Посмотреть этот плагин на сайте.",
   "mobile.link.plugin.openFailed": "Не удалось открыть страницу плагина.",
   "mobile.link.plugin.view": "Смотреть плагин",
   "mobile.link.unavailable.title": "Ссылка недоступна",

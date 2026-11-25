@@ -99,7 +99,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code はこのサーバーへの接続を開始できませんでした。問題が続く場合は、E6 Code を終了してもう一度開いてください。",
   "error.remote.connectionServiceUnreachable":
-    "このコンピューターから OpenBot の接続サービスに接続できません。インターネット接続を確認してください。OpenBot は自動で再接続します。",
+    "このコンピューターから接続サービスに接続できません。インターネット接続を確認してください。E6 Code は自動で再接続します。",
   "error.remote.serverAnswerTimeout": "サーバーが時間内に応答しませんでした。E6 Code は自動で再接続します。",
   "error.remote.connectionCancelled": "リモート接続がキャンセルされました。",
   "error.remote.hostDisconnected":
@@ -152,11 +152,11 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "永続的な招待はメールで送信できません。",
   "error.remote.selfHostedInviteNoEmail":
     "セルフホストのアカウントサービスの招待はメールで送信できません。リンクをコピーしてください。",
-  "error.remote.inviteOtherService": "この招待は別の OpenBot サービスのものです。",
+  "error.remote.inviteOtherService": "この招待は別の接続サービス用です。",
   "error.remote.inviteFingerprintMismatch": "招待のホストの ID がフィンガープリントと一致しません。",
   "error.remote.inviteHostKeyMissing": "招待のホストキーがありません。",
   "error.remote.inviteKeyConflict": "招待が信頼済みのホストキーと競合しています。",
-  "error.remote.serviceRequestFailed": "OpenBot サービスへのリクエストに失敗しました。",
+  "error.remote.serviceRequestFailed": "接続サービスへのリクエストに失敗しました。もう一度お試しください。",
   "error.remote.downloadTimeout": "添付ファイルのダウンロードがタイムアウトしました。再試行してください。",
   "error.remote.attachmentConnectionClosed": "添付ファイルの接続が閉じました。",
   "error.remote.tooManyDownloads": "添付ファイルのダウンロードが多すぎます。",
@@ -202,22 +202,23 @@ export const messages = {
   "error.remote.iceDisconnected": "ホストへの直接接続が切れました。",
   "error.remote.webrtcBlocked":
     "このデバイスは E6 Code に必要な接続をブロックしています。ロックダウンモードがオンの場合は、設定 > プライバシーとセキュリティ > ロックダウンモードで E6 Code に対してオフにしてください。",
-  "error.remote.directoryUnreachable": "OpenBot は OpenBot サービスに接続できませんでした。接続を確認してください。",
-  "error.remote.directoryTimeout": "OpenBot サービスが時間内に応答しませんでした。もう一度お試しください。",
+  "error.remote.directoryUnreachable":
+    "E6 Code は接続サービスに接続できませんでした。インターネット接続を確認してください。",
+  "error.remote.directoryTimeout": "接続サービスが時間内に応答しませんでした。もう一度お試しください。",
   "error.remote.inviteAlreadyUsed": "この招待はすでに使用されています。新しい招待を依頼してください。",
   "error.remote.inviteNotFound": "この招待は存在しないか、期限が切れています。新しい招待を依頼してください。",
   "error.remote.licenseUsersFull":
     "サーバー所有者のライセンスに空きユーザーがありません。所有者にライセンスへのユーザー追加を依頼してください。",
   "error.remote.memberLimitReached":
     "このホストはメンバーの上限に達しました。オーナーに空きを作るよう依頼してください。",
-  "error.remote.hostNotRegistered": "このホストは OpenBot サービスに登録されなくなりました。",
+  "error.remote.hostNotRegistered": "このホストは接続サービスに登録されていません。",
   "error.remote.membershipEnded":
     "あなたはこのホストのメンバーではなくなりました。オーナーに新しい招待を依頼してください。",
   "error.remote.membershipChanged":
     "同時に別の人がこのメンバーを変更しました。メンバーを再読み込みして、もう一度お試しください。",
   "error.remote.accountSessionInactive": "サインインが無効になりました。もう一度サインインしてください。",
   "error.remote.hostOtherAccount": "このホストは別のアカウントのものです。",
-  "error.remote.remoteNotConfigured": "この OpenBot サービスではリモート接続が設定されていません。",
+  "error.remote.remoteNotConfigured": "この接続サービスではリモート接続が設定されていません。",
   "error.remote.hostRefused": "ホストがリクエストを拒否しました ({status})。",
   "error.remote.formUnavailable": "このフォームは利用できなくなりました。",
   "error.remote.hostedServerRemoval": "ホスト型サーバーを削除するには「お支払い」を使用してください。",

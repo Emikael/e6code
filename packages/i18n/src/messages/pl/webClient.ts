@@ -83,7 +83,7 @@ export const messages = {
   "webClient.error.identityChanged": "Tożsamość serwera się zmieniła. Połączenie odrzucone.",
   "webClient.error.connectionUnavailable": "Połączenie z serwerem jest niedostępne.",
   "webClient.error.incompatible":
-    "Ten serwer nie jest zgodny z OpenBot w przeglądarce. Zaktualizuj serwer i przeładuj tę stronę.",
+    "Ten serwer nie jest zgodny z aplikacją internetową. Zaktualizuj serwer i odśwież tę stronę.",
   "webClient.error.sendUnconfirmed":
     "Dostarczenie wiadomości nie jest potwierdzone. Odśwież, zanim wyślesz ją ponownie.",
   "webClient.error.fileType": "Zaktualizuj serwer, aby załączać pliki tego typu.",

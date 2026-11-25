@@ -112,7 +112,7 @@ export const messages = {
   "server.install.offline": "{name} はオフラインです。",
   "server.install.expired": "このコマンドは期限切れです。新しいコマンドを作成してください。",
   "server.install.agentPrompt":
-    'この Linux サーバーに OpenBot をインストールし、私の OpenBot アカウントにサインインさせてください。\nこのコマンドを root で実行してください。質問はなく、数分かかります:\n\n{command}\n\n最後に "OpenBot is connected to your account." という行が出力され、終了コード 0 で終わります。\nこのコマンドは 15 分間、1 回だけ使えます。どこにも保存しないでください。',
+    "このLinuxサーバーにE6 Codeをインストールし、私のアカウントでサインインさせてください。\nこのコマンドをrootとして実行してください。質問はなく、数分かかります:\n\n{command}\n\nサーバーがあなたのアカウントに接続されたことを示す行と終了コード0で終わります。\nこのコマンドは15分間に1回だけ使えます。どこにも保存しないでください。",
   "server.install.setUpWithAgent": "エージェントで設定",
   "server.install.sshAgentPrompt":
     "SSH で私の Linux サーバーに接続し、E6 Code をサーバーとしてインストールしてください。\n\nSSH アドレス (user@host):",
@@ -201,7 +201,7 @@ export const messages = {
   "server.settings.storageDescription":
     "E6 Code がこのサーバーのディスクに保存しているものを確認し、空き容量を増やします。",
   "server.settings.hostedSitesTitle": "サイト",
-  "server.settings.hostedSitesDescription": "このサーバーのエージェントが openbot.site に公開した静的サイト。",
+  "server.settings.hostedSitesDescription": "このサーバーのエージェントが公開した静的サイトです。",
   "server.settings.importTitle": "インポート",
   "server.settings.importDescription": "Grok Bot または Hermes Agent からこのサーバーにエージェントを移動します。",
   "server.settings.transferTitle": "移行",
@@ -513,7 +513,7 @@ export const messages = {
   "server.update.path.container":
     "Docker ホストで新しい E6 Code イメージを pull し、同じデータボリュームでコンテナーを再作成してください。先に実行中の作業が終わるのを待ってください。データを保持するため、既存のボリュームはそのまま残してください。",
   "server.update.path.manual":
-    "このインストールは自分自身を置き換えられません。github.com/nightly-labs/openbot/releases から互換性のあるリリースをインストールするよう、ホストの管理者に依頼してください。既存の OpenBot のデータは残してください。",
+    "このインストールは自分自身を置き換えることができません。ホスト管理者に互換性のあるリリースのインストールを依頼してください。既存の E6 Code のデータは残してください。",
   "server.update.path.unavailable":
     "これは開発ビルドです。アップデートを確認するには、インストール済みの E6 Code リリースを使用してください。",
   "server.update.check": "アップデートを確認",
@@ -639,7 +639,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "サーバー上のプロバイダーのサインイン、保存したキー、Vault のログイン、ブラウザーのサインイン、接続したアプリはそのまま残り、あなたが使えます。",
   "server.ownerTransfer.incomingMachine":
-    "サーバーを動かしているコンピューターにまだサインインできる人は、あなたの OpenBot アカウントを使えます。そのコンピューターのパスワードと SSH キーを変更してください。",
+    "サーバーを動かしているコンピューターにまだサインインできる人は、そのコンピューター上であなたとして操作できます。そのコンピューターのパスワードと SSH キーを変更してください。",
   "server.ownerTransfer.later": "後で",
   "server.ownerTransfer.decline": "拒否",
   "server.ownerTransfer.accept": "承認",

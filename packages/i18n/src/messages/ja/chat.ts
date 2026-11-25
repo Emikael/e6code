@@ -491,7 +491,7 @@ export const messages = {
   "chat.reference.open.thread": "スレッド {name} を開く",
   "chat.feedbackSent.title": "フィードバックありがとうございます 🙏",
   "chat.feedbackSent.badge": "送信済み",
-  "chat.feedbackSent.body": "OpenBot チームが確認して対応します 💜",
+  "chat.feedbackSent.body": "開発者が読んで対応します 💜",
   "chat.feedbackSent.openNamed": "GitHub で issue #{number} を開く",
   "chat.feedbackSent.remove": "削除",
   "chat.feedbackSent.removeConfirm":
@@ -507,14 +507,14 @@ export const messages = {
   "chat.feedbackSent.keep": "残す",
   "chat.feedbackSent.removing": "削除しています…",
   "chat.feedbackSent.removeFailed": "E6 Code は削除できませんでした。接続を確認して、もう一度お試しください。",
-  "chat.feedbackSent.removeSignedOut": "削除するには OpenBot にサインインしてください。",
+  "chat.feedbackSent.removeSignedOut": "削除するにはサインインしてください。",
   "chat.feedbackSent.removeNotYours":
     "E6 Code はこのレポートを削除できません。削除機能より前に、または別のアカウントで送信されました。",
   "chat.feedbackSent.removeUnavailable": "E6 Code は現在レポートを削除できません。後でもう一度お試しください。",
   "chat.feedbackSent.removeLimited": "試行回数が多すぎます。1 分待ってから、もう一度お試しください。",
   "chat.feedbackSent.removeNotFound": "E6 Code はチャット内にこのレポートを見つけられません。",
   "chat.feedbackSent.removeMoved":
-    "OpenBot はこのレポートを削除できません。GitHub の別の場所に移動されました。OpenBot チームに削除を依頼してください。",
+    "E6 Code はこのレポートを削除できません。GitHub の別の場所に移動されました。開発者に削除を依頼してください。",
   "chat.feedbackWithdrawn.title": "レポートを削除しました",
   "chat.feedbackWithdrawn.badge": "削除済み",
   "chat.feedbackWithdrawn.body":

@@ -29,7 +29,7 @@ export const messages = {
   "prompt.approval.report.bugHeadline": "发现了问题？我们来修复它。",
   "prompt.approval.report.ideaHeadline": "有想法？我们来实现它。",
   "prompt.approval.report.dontSend": "暂不",
-  "prompt.approval.report.send": "发送给 OpenBot 团队",
+  "prompt.approval.report.send": "发送给开发者",
   "prompt.approval.report.phoneOnly":
     "请在 E6 Code 手机应用中打开此对话，并在那里发送报告。手机会附上它的版本、系统信息和支持日志。如果手机无法连接，请在手机应用中打开“设置”>“支持”，在 GitHub 上反馈问题。",
   "prompt.approval.title.command": "运行命令",

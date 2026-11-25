@@ -196,7 +196,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "プロセスを停止できませんでした。",
   "settings.keepRemoteSessions.title": "サーバーへの高速接続",
   "settings.keepRemoteSessions.description":
-    "参加しているサーバーへの接続を起動の間も維持します。OpenBot の起動が約 1 秒速くなります。OpenBot を終了しても、OpenBot サービスは接続を閉じません。",
+    "起動の合間も、参加しているサーバーとの接続を保ちます。E6 Code の起動が約 1 秒速くなります。E6 Code を終了しても、接続サービスが接続を開いたままにします。",
   "settings.notifications.whatYouHear": "通知を受け取る内容",
   "settings.notifications.allDevices": "すべてのデバイス",
   "settings.notifications.thisComputer": "このコンピューター",
@@ -464,7 +464,7 @@ export const messages = {
   "settings.profile.share.copied": "画像をコピーしました",
   "settings.profile.share.copyFailed": "画像をコピーできませんでした。",
   "settings.profile.share.createFailed": "画像を作成できませんでした。",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "E6 Code と過ごした直近 6 か月",
   "settings.profile.activity.title": "このコンピューターでのアクティビティ",
   "settings.profile.activity.activeDays": {
@@ -500,7 +500,7 @@ export const messages = {
   "settings.profile.models.title": "モデルの使用量",
   "settings.profile.account.title": "アカウント",
   "settings.profile.email.title": "メールアドレス",
-  "settings.profile.email.description": "OpenBot へのサインインに使います。",
+  "settings.profile.email.description": "サインインに使用します。",
   "settings.profile.sessions.title": "アカウントのセッション",
   "settings.profile.sessions.description":
     "セッションは、ログアウトするか接続を解除するまでサインインしたままです。接続を解除すると、このアカウントのアクティブなリモート接続も終了します。",

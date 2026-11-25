@@ -12,10 +12,10 @@ export const messages = {
     "Logowanie jest już aktywne. Wyloguj się w Ustawieniach, zanim połączysz inne konto.",
   "mobile.link.pairing.description": "Kontynuuj tylko wtedy, gdy ten link Mobile Connect pochodzi z twojego komputera.",
   "mobile.link.pairing.accountService":
-    "Ten link łączy z usługą kont pod adresem {origin}, a nie z usługą kont OpenBot.",
+    "Ten link łączy się z usługą kont pod adresem {origin}, a nie z tą, z której ta aplikacja zwykle korzysta.",
   "mobile.link.pairing.connect": "Połącz",
   "mobile.link.plugin.title": "Otwórz stronę wtyczki",
-  "mobile.link.plugin.description": "Zobacz tę wtyczkę na stronie OpenBot.",
+  "mobile.link.plugin.description": "Zobacz ten plugin na stronie internetowej.",
   "mobile.link.plugin.openFailed": "Nie udało się otworzyć strony wtyczki.",
   "mobile.link.plugin.view": "Zobacz wtyczkę",
   "mobile.link.unavailable.title": "Link niedostępny",

@@ -112,7 +112,7 @@ export const messages = {
   "error.backend.memoryGone": "该记忆已不存在。",
   "error.backend.routineGone": "该自动化任务已不存在。",
   "error.backend.webhookUnavailable":
-    "此版本不提供 webhook 例程：它需要 OpenBot 的在线服务，而此版本不使用这些服务。你仍然可以暂停或删除它。",
+    "此版本不提供 webhook 例程：它需要在线服务，而此版本不使用这些服务。你仍可以暂停或删除它。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
   "error.backend.turnNotStarted": "服务商未启动本轮对话。",

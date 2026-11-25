@@ -38,15 +38,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "Nie można odczytać pliku połączenia z 1Password.",
   "error.connector.onePasswordFileTooLarge": "Plik połączenia z 1Password jest za duży.",
   "error.connector.bitwardenFailed":
-    "Nie udało się odczytać danych Bitwarden. Zainstaluj bw CLI, zaloguj się, odblokuj je i utwórz jeden folder o nazwie Shared with OpenBot. Połącz ponownie z nowym kluczem sesji.",
+    "Nie udało się odczytać Bitwardena. Zainstaluj bw CLI, zaloguj się, odblokuj go i utwórz jeden folder o nazwie „Shared with E6 Code”. Połącz się z nowym kluczem sesji.",
   "error.connector.bitwardenCliMissing":
     "E6 Code nie może znaleźć Bitwarden CLI. Zainstaluj bw, sprawdź, czy działa w nowym terminalu, a potem połącz ponownie.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden musi mieć dokładnie jeden folder o nazwie Shared with OpenBot. Utwórz go lub usuń dodatkowy folder, a potem połącz ponownie.",
+    "W Bitwardenie musi być dokładnie jeden folder o nazwie „Shared with E6 Code”. Utwórz go lub usuń zbędny, a potem połącz się ponownie.",
   "error.connector.bitwardenHostInput":
     "Wpisz adres serwera HTTPS, client_id i client_secret klucza API oraz hasło główne.",
   "error.connector.bitwardenHostFailed":
-    "Nie udało się otworzyć Bitwarden na tym serwerze. Sprawdź adres serwera, klucz API i hasło główne oraz upewnij się, że jeden folder ma nazwę Shared with OpenBot. Następnie połącz ponownie.",
+    "Nie udało się otworzyć Bitwardena na tym serwerze. Sprawdź adres serwera, klucz API i hasło główne oraz upewnij się, że tylko jeden folder nazywa się „Shared with E6 Code”. Potem połącz się ponownie.",
   "error.connector.bitwardenHostSignInFailed":
     "Nie udało się zalogować do Bitwarden na tym serwerze. Sprawdź adres serwera i klucz API, a następnie połącz ponownie.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -71,5 +71,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "Nie można odczytać pliku połączenia Proton Pass.",
   "error.connector.protonPassSignInTimeout": "Logowanie do Proton trwało zbyt długo. Połącz ponownie.",
   "error.connector.protonPassSetupFailed":
-    "Nie udało się utworzyć sejfu Shared with OpenBot ani jego klucza dostępu w Proton Pass. Połącz ponownie.",
+    "Nie udało się utworzyć sejfu „Shared with E6 Code” ani jego klucza dostępu w Proton Pass. Połącz się ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -16,7 +16,7 @@ export const messages = {
   "error.workflow.newerSteps": "Ten przepływ ma kroki z nowszej wersji E6 Code. Zaktualizuj E6 Code, aby go zmienić.",
   "error.workflow.nodeUnsupported": "Ta wersja E6 Code nie może jeszcze uruchamiać kroków obrazu, pliku i wiadomości.",
   "error.workflow.webhookUnavailable":
-    "Wyzwalacz webhook nie jest dostępny w tej wersji: wymaga usług internetowych OpenBot, z których ta wersja nie korzysta. Użyj harmonogramu lub wyzwalacza ręcznego.",
+    "Wyzwalacz webhook nie jest dostępny w tej wersji: wymaga usług internetowych, z których ta wersja nie korzysta. Użyj harmonogramu lub wyzwalacza ręcznego.",
   "error.workflow.creditStepUnavailable":
     "Ten krok używa modelu opartego na kredytach. E6 Code nie ma kredytów, więc nie może go utworzyć ani uruchomić. Wybierz model z usługi, w której jesteś zalogowany, albo usuń krok.",
   "error.workflow.interrupted": "E6 Code zatrzymał się podczas tego kroku. Uruchom go ponownie.",
@@ -95,9 +95,8 @@ export const messages = {
   "error.workflow.githubChoseNothing": "Model nie wybrał żadnej etykiety ani osoby z tego repozytorium.",
   "error.workflow.githubNotConnected": "Połącz GitHub na komputerze, na którym działa ten przepływ pracy.",
   "error.workflow.githubNoAccess":
-    "OpenBot GitHub App nie widzi tego repozytorium ani elementu. Otwórz GitHub i daj jej dostęp.",
-  "error.workflow.githubNoWrite":
-    "OpenBot GitHub App nie może zmieniać tego repozytorium. Otwórz GitHub i daj jej dostęp.",
+    "GitHub App nie widzi tego repozytorium ani elementu. Otwórz GitHub i daj jej dostęp.",
+  "error.workflow.githubNoWrite": "GitHub App nie może zmieniać tego repozytorium. Otwórz GitHub i daj jej dostęp.",
   "error.workflow.githubLocked": "Ta rozmowa jest zablokowana w GitHub.",
   "error.workflow.githubRefused": "GitHub odrzucił zmianę: {detail}",
   "error.workflow.githubUnreachable": "E6 Code nie mógł połączyć się z GitHub. Uruchom krok ponownie.",

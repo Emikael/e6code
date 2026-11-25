@@ -184,7 +184,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "无法停止该进程。",
   "settings.keepRemoteSessions.title": "快速连接服务器",
   "settings.keepRemoteSessions.description":
-    "在两次启动之间保持与已加入服务器的连接，OpenBot 启动约快一秒。退出 OpenBot 时，OpenBot 服务不会关闭该连接。",
+    "在两次启动之间保持与你已加入服务器的连接。E6 Code 启动会快约一秒。退出 E6 Code 时，连接服务会保持连接开启。",
   "settings.notifications.whatYouHear": "你会收到哪些通知",
   "settings.notifications.allDevices": "我的所有设备",
   "settings.notifications.thisComputer": "这台电脑",
@@ -439,7 +439,7 @@ export const messages = {
   "settings.profile.share.copied": "图片已复制",
   "settings.profile.share.copyFailed": "无法复制图片。",
   "settings.profile.share.createFailed": "无法生成图片。",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "我与 E6 Code 的过去六个月",
   "settings.profile.activity.title": "这台电脑上的活动",
   "settings.profile.activity.activeDays": { other: "过去一年有 {count} 个活跃日" },
@@ -469,7 +469,7 @@ export const messages = {
   "settings.profile.models.title": "模型用量",
   "settings.profile.account.title": "账号",
   "settings.profile.email.title": "邮箱",
-  "settings.profile.email.description": "用于登录 OpenBot。",
+  "settings.profile.email.description": "用于登录。",
   "settings.profile.sessions.title": "账号会话",
   "settings.profile.sessions.description":
     "会话会一直保持登录，直到你退出或断开它们。断开连接也会终止该账号当前的远程连接。",

@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "正在加载 E6 Code",
   "app.link.unavailable.title": "此版本不支持这个链接",
   "app.link.unavailable.body":
-    "此版本只在这台电脑上运行。邀请、共享的智能体和市场条目需要 OpenBot 的在线服务，而此版本不使用这些服务。",
+    "此版本只能在这台电脑上使用。邀请、共享助手和应用市场条目需要在线服务，而此版本不使用这些服务。",
   "app.leftPanel.resize": "调整左侧栏宽度",
   "app.host.thisMac": "这台 Mac",
   "app.host.thisComputer": "这台电脑",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "始终允许 {name}？",
   "app.standingApproval.titleUnnamed": "始终允许该助手？",
   "app.rail.label": "页面",
-  "app.rail.website": "OpenBot 网站",
+  "app.rail.website": "网站",
   "app.rail.agents": "助手",
   "app.rail.schedule": "日程",
   "app.rail.tasks": "任务",
