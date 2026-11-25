@@ -40,6 +40,7 @@ import {
   marketplaceAppsVerdict,
   railVerdict,
   serverSettingsVerdict,
+  VAULT_COPY_SELECTORS,
   vaultCopyVerdict,
   vaultTabsVerdict,
 } from "./e6-hidden-surfaces";
@@ -813,6 +814,9 @@ async function checkHiddenSurfaces(
 ): Promise<void> {
   const tabsOf = async (list: ReturnType<Page["getByRole"]>) =>
     (await list.getByRole("tab").allInnerTexts()).map((text) => text.trim()).filter((text) => text !== "");
+  // textContent, not innerText: the rows of the tabs that are not open are not rendered, and their innerText is empty.
+  const copyTexts = (selector: string) =>
+    page.locator(selector).evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
   try {
     await waitForSplashToLeave(page, ui.t);
     await page.locator(".window-rail-server, .sidebar-server-name").first().click({ timeout: UI_TIMEOUT_MS });
@@ -840,7 +844,9 @@ async function checkHiddenSurfaces(
       const allCount = Number(/\s(\d+)$/u.exec(typeTabs[0] ?? "")?.[1] ?? Number.NaN);
       const copy = vaultCopyVerdict(
         {
-          panelText: await page.locator('[data-tab="vault"]').first().innerText({ timeout: UI_TIMEOUT_MS }),
+          // Only the intro and the empty-state rows: never an item row, which holds the user's own text.
+          intro: await copyTexts(VAULT_COPY_SELECTORS.intro),
+          empty: await copyTexts(VAULT_COPY_SELECTORS.empty),
           allCount: Number.isNaN(allCount) ? null : allCount,
           headerNew: await page.getByText(ui.t("server.settings.vaultDescriptionNoCards"), { exact: true }).count(),
           headerOld: await page.getByText(ui.t("server.settings.vaultDescription"), { exact: true }).count(),

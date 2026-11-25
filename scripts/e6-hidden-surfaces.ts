@@ -147,10 +147,22 @@ export function vaultTabsVerdict(listed: readonly string[], t: Translate): StepV
   });
 }
 
-/** What the step read of the Vault: the text of the panel, the number on its All tab, and how often each Server Settings line showed. */
+/**
+ * The only elements of the Vault that the copy check reads: the intro under "Saved items" and the empty-state rows.
+ * Both hold app text from the message catalog. The item rows (labels, usernames, notes) are the user's own text and
+ * are never selected, read or reported.
+ */
+export const VAULT_COPY_SELECTORS = {
+  intro: '[data-tab="vault"] .ui-settings-section-header .ui-settings-section-description',
+  empty: '[data-tab="vault"] .server-settings-empty-row',
+} as const;
+
+/** What the step read of the Vault: the text of the intro and of the empty-state rows, and two counts. */
 export interface VaultCopyRead {
-  /** The visible text of the Vault panel (intro, tabs, empty state). */
-  readonly panelText: string;
+  /** The text of each intro element (one is expected). */
+  readonly intro: readonly string[];
+  /** The text of each empty-state row. */
+  readonly empty: readonly string[];
   /** The count on the All tab; null when it could not be read. */
   readonly allCount: number | null;
   /** How many times the card-free Server Settings line is on the page. */
@@ -163,24 +175,26 @@ const CARD_WORDING = /\bcards?\b/iu;
 
 /**
  * While cards are hidden, the Vault's intro, its empty state and the Server Settings line must not name them. The
- * run is in English (`paid-language` fails otherwise), so the word is judged in the text itself; the expected texts are
- * also required, so a panel that shows nothing cannot pass.
+ * run is in English (`paid-language` fails otherwise). The expected texts are required exactly, so a panel that shows
+ * nothing cannot pass. A diagnostic names the element and the word class only, never the text that was read.
  */
 export function vaultCopyVerdict(read: VaultCopyRead, t: Translate): StepVerdict {
-  if (read.panelText.trim() === "") return fail("The Vault panel text was empty: nothing can be checked.");
   const problems: string[] = [];
-  const text = read.panelText;
-  // The server's Vault is agent-scoped, so it shows the scoped intro; a Vault that is not scoped shows the other.
-  if (!text.includes(t("vault.items.descriptionNoCards")) && !text.includes(t("vault.items.scopedDescriptionNoCards")))
-    problems.push("neither card-free intro is shown");
-  for (const old of ["vault.items.description", "vault.items.scopedDescription"] as const)
-    if (text.includes(t(old))) problems.push("an old intro, which names cards, is shown");
-  if (text.includes(t("vault.empty"))) problems.push("the old empty state, which names cards, is shown");
+  const cardFree = [t("vault.items.descriptionNoCards"), t("vault.items.scopedDescriptionNoCards")];
+  const old = [t("vault.items.description"), t("vault.items.scopedDescription")];
+  const intro = read.intro.map((text) => text.trim());
+  if (intro.length === 0) problems.push("the intro element was not found");
+  else if (intro.length > 1) problems.push(`${intro.length} intro elements were found, expected one`);
+  else if (old.includes(intro[0] ?? "")) problems.push("the intro is the old text, which names cards");
+  else if (!cardFree.includes(intro[0] ?? "")) problems.push("the intro is not the expected card-free text");
+  if (intro.some((text) => CARD_WORDING.test(text))) problems.push("the intro contains the word class card");
+  const empty = read.empty.map((text) => text.trim());
   if (read.allCount === null) problems.push("the count of the All tab could not be read");
-  else if (read.allCount === 0 && !text.includes(t("vault.emptyNoCards")))
-    problems.push("the card-free empty state is not shown for an empty Vault");
-  const word = CARD_WORDING.exec(text);
-  if (word) problems.push(`the panel says "${text.slice(Math.max(0, word.index - 20), word.index + 20).trim()}"`);
+  else if (read.allCount === 0 && empty.length === 0) problems.push("no empty-state row was found for an empty Vault");
+  if (read.allCount === 0 && empty.some((text) => text !== t("vault.emptyNoCards")))
+    problems.push("an empty-state row is not the expected card-free text");
+  if (empty.includes(t("vault.empty"))) problems.push("an empty-state row is the old text, which names cards");
+  if (empty.some((text) => CARD_WORDING.test(text))) problems.push("an empty-state row contains the word class card");
   if (read.headerNew < 1) problems.push("the card-free Server Settings line is not shown");
   if (read.headerOld > 0) problems.push("the old Server Settings line, which names cards, is shown");
   if (problems.length > 0) return fail(`The Vault text still names cards or is missing: ${problems.join("; ")}.`);

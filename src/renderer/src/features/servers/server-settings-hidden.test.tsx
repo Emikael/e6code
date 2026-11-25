@@ -1,7 +1,9 @@
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
-import type { VaultState } from "@openbot/contracts/ipc";
+import type { VaultItemSummary, VaultState } from "@openbot/contracts/ipc";
+import { translateFor } from "@openbot/i18n";
 import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { VAULT_COPY_SELECTORS, vaultCopyVerdict } from "../../../../../scripts/e6-hidden-surfaces";
 import { ServerSettingsStory, serverSettingsArgs } from "../../../stories/server-settings-story";
 import { createVaultStore } from "../vault/stores/vault-store";
 
@@ -168,13 +170,29 @@ describe("the Vault line of Server Settings", () => {
     disconnect: async () => undefined,
   } as const;
 
-  async function vaultLine(hiddenFeatures: HiddenFeatures | undefined): Promise<string> {
+  interface Opened {
+    /** The Vault line under the Server Settings title. */
+    readonly header: string;
+    /** The intro of the Vault panel. */
+    readonly intro: string;
+    /** Whether the Vault panel has a Cards tab. */
+    readonly cardsTab: boolean;
+  }
+
+  const leaf = (startsWith: string) =>
+    Array.from(document.querySelectorAll("p, div, span"))
+      .filter((element) => element.children.length === 0)
+      .map((element) => element.textContent?.trim() ?? "")
+      .find((text) => text.startsWith(startsWith)) ?? "";
+
+  /** `modalTable` is the one table given to the modal; `vaultTable` is the one carried by the Vault options. */
+  async function open(modalTable: HiddenFeatures | undefined, vaultTable?: HiddenFeatures): Promise<Opened> {
     render(() => (
       <ServerSettingsStory
         settings={{
           ...serverSettingsArgs(),
-          vault: { store, apiKeys: false, twoStep: false, link, hiddenFeatures },
-          hiddenFeatures,
+          vault: { store, apiKeys: false, twoStep: false, link, hiddenFeatures: vaultTable },
+          hiddenFeatures: modalTable,
           centralServicesUnavailable: true,
           initialSection: "vault",
         }}
@@ -182,23 +200,137 @@ describe("the Vault line of Server Settings", () => {
     ));
     await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 100));
-    return (
-      Array.from(document.querySelectorAll("p, div, span"))
-        .filter((element) => element.children.length === 0)
-        .map((element) => element.textContent?.trim() ?? "")
-        .find((text) => text.startsWith("Save logins, ")) ?? ""
-    );
+    return {
+      header: leaf("Save logins, "),
+      intro: leaf("Every agent on this server can use these items."),
+      cardsTab: screen.queryByRole("tab", { name: /^Cards\b/u }) !== null,
+    };
   }
 
+  const HEADER_HIDDEN = "Save logins, contact info and API keys for the agents on this server.";
+  const HEADER_SHOWN = "Save logins, cards, contact info and API keys for the agents on this server.";
+  const INTRO_SHOWN = "card numbers";
+
   it("names no card while cards are hidden, with the table passed or the build's own", async () => {
-    expect(await vaultLine({ ...none, "vault-cards": true })).toBe(
-      "Save logins, contact info and API keys for the agents on this server.",
-    );
+    const passed = await open({ ...none, "vault-cards": true });
+    expect(passed.header).toBe(HEADER_HIDDEN);
+    expect(passed.intro).not.toContain(INTRO_SHOWN);
+    expect(passed.cardsTab).toBe(false);
     cleanup();
-    expect(await vaultLine(undefined)).toBe("Save logins, contact info and API keys for the agents on this server.");
+    const own = await open(undefined);
+    expect(own.header).toBe(HEADER_HIDDEN);
+    expect(own.cardsTab).toBe(false);
   });
 
-  it("keeps the old line when the entry is flipped", async () => {
-    expect(await vaultLine(none)).toBe("Save logins, cards, contact info and API keys for the agents on this server.");
+  it("flips the header and the Vault panel together from ONE table given to the modal only", async () => {
+    const flipped = await open(none);
+    expect(flipped.header).toBe(HEADER_SHOWN);
+    expect(flipped.intro).toContain(INTRO_SHOWN);
+    expect(flipped.cardsTab).toBe(true);
+  });
+
+  it("keeps the panel hidden with the modal's hidden table even when the Vault options carry a flipped one", async () => {
+    const mixed = await open({ ...none, "vault-cards": true }, none);
+    expect(mixed.header).toBe(HEADER_HIDDEN);
+    expect(mixed.cardsTab).toBe(false);
+  });
+
+  it("uses the table of the Vault options for both when the modal is given none", async () => {
+    const fromOptions = await open(undefined, none);
+    expect(fromOptions.header).toBe(HEADER_SHOWN);
+    expect(fromOptions.cardsTab).toBe(true);
+  });
+});
+
+describe("the copy read of the hidden-vault-tabs step on a Vault that holds the user's own text", () => {
+  afterEach(cleanup);
+
+  const t = translateFor("en");
+  const userItems: VaultItemSummary[] = [
+    {
+      id: "contact-1",
+      kind: "contact",
+      label: "Library card renewal",
+      fullName: "Ada Lovelace",
+      address: "",
+      address2: "",
+      city: "London",
+      region: "",
+      postalCode: "",
+      country: "GB",
+      phone: "",
+      email: "ada@example.test",
+    },
+    {
+      id: "login-1",
+      kind: "login",
+      website: "card-shop.example.test",
+      username: "card-ada",
+      notes: "my card pin is in the drawer",
+      hasPassword: true,
+      hasTwoStep: false,
+    },
+  ];
+  const state: VaultState = { status: "ready", items: userItems };
+  const store = createVaultStore({
+    list: async () => state,
+    save: async () => state,
+    remove: async () => state,
+    reveal: async () => "",
+    copy: async () => undefined,
+    reset: async () => state,
+    codes: async () => ({ codes: [] }),
+    onChanged: () => () => undefined,
+  });
+  const link = {
+    state: { status: { state: "disconnected", email: null, error: null } },
+    refresh: async () => undefined,
+    subscribe: () => () => undefined,
+    connect: async () => undefined,
+    cancel: async () => undefined,
+    disconnect: async () => undefined,
+  } as const;
+
+  /** What the step reads, with the same selectors, from the real modal. */
+  async function read(table: HiddenFeatures) {
+    render(() => (
+      <ServerSettingsStory
+        settings={{
+          ...serverSettingsArgs(),
+          vault: { store, apiKeys: false, twoStep: false, link },
+          hiddenFeatures: table,
+          centralServicesUnavailable: true,
+          initialSection: "vault",
+        }}
+      />
+    ));
+    await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const texts = (selector: string) =>
+      Array.from(document.querySelectorAll(selector)).map((element) => element.textContent?.trim() ?? "");
+    return {
+      intro: texts(VAULT_COPY_SELECTORS.intro),
+      empty: texts(VAULT_COPY_SELECTORS.empty),
+      allCount: userItems.length,
+      headerNew: screen.queryAllByText(t("server.settings.vaultDescriptionNoCards")).length,
+      headerOld: screen.queryAllByText(t("server.settings.vaultDescription")).length,
+    };
+  }
+
+  it("passes, and the read holds no user text, although the user's items say card", async () => {
+    const captured = await read({ ...none, "vault-cards": true });
+    expect(document.body.textContent).toContain("Library card renewal");
+    expect(JSON.stringify(captured)).not.toMatch(/Library|card-ada|card pin|card-shop|ada@example/u);
+    const verdict = vaultCopyVerdict(captured, t);
+    expect(verdict.ok).toBe(true);
+    expect(verdict.detail).not.toMatch(/Library|card-ada|card pin|card-shop|ada@example/u);
+  });
+
+  it("still fails on a real card wording regression in the intro, without printing any text", async () => {
+    const captured = await read(none);
+    const verdict = vaultCopyVerdict(captured, t);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("intro");
+    expect(verdict.detail).not.toMatch(/Library|card-ada|card pin|card-shop|ada@example|card numbers/u);
   });
 });

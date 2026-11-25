@@ -16,6 +16,7 @@ import {
   serverSettingsVerdict,
   type Translate,
   tabName,
+  VAULT_COPY_SELECTORS,
   VAULT_TABS,
   vaultCopyVerdict,
   vaultTabsVerdict,
@@ -60,50 +61,71 @@ describe("the expected sets are real texts of the window", () => {
 
 describe("vaultCopyVerdict: the Vault's intro and empty state while cards are hidden", () => {
   const intro = t("vault.items.descriptionNoCards");
+  const scopedIntro = t("vault.items.scopedDescriptionNoCards");
   const emptyText = t("vault.emptyNoCards");
-  const header = t("server.settings.vaultDescriptionNoCards");
-  const read = (panelText: string, over: Partial<Parameters<typeof vaultCopyVerdict>[0]> = {}) => ({
-    panelText,
+  const read = (over: Partial<Parameters<typeof vaultCopyVerdict>[0]> = {}) => ({
+    intro: [intro],
+    empty: [emptyText],
     allCount: 0,
     headerNew: 1,
     headerOld: 0,
     ...over,
   });
-  const good = `Saved items ${intro} New item All 0 Logins 0 Contact info 0 API keys 0 ${emptyText}`;
 
-  it("accepts the card-free intro, empty state and Server Settings line", () => {
-    expect(vaultCopyVerdict(read(good), t).ok).toBe(true);
+  it("accepts the card-free intro, empty state and Server Settings line, scoped or not", () => {
+    expect(vaultCopyVerdict(read(), t).ok).toBe(true);
+    expect(vaultCopyVerdict(read({ intro: [scopedIntro] }), t).ok).toBe(true);
   });
 
-  it("accepts the card-free intro of an agent-scoped Vault, which the real server shows", () => {
-    const scoped = t("vault.items.scopedDescriptionNoCards");
-    expect(vaultCopyVerdict(read(good.replace(intro, scoped)), t).ok).toBe(true);
-    expect(vaultCopyVerdict(read(good.replace(intro, t("vault.items.scopedDescription"))), t).ok).toBe(false);
+  it("fails when an element was not found, each named, with an empty capture failing too", () => {
+    expect(vaultCopyVerdict(read({ intro: [] }), t).detail).toContain("intro element was not found");
+    expect(vaultCopyVerdict(read({ empty: [] }), t).detail).toContain("no empty-state row");
+    expect(vaultCopyVerdict(read({ intro: [], empty: [], allCount: null, headerNew: 0 }), t).ok).toBe(false);
+    expect(vaultCopyVerdict(read({ intro: [intro, intro] }), t).ok).toBe(false);
   });
 
-  it("fails when neither card-free intro is shown", () => {
-    expect(vaultCopyVerdict(read(good.replace(intro, "Some other text.")), t).ok).toBe(false);
+  it("fails when the old intro, the old empty state or card wording is back, naming the element and the word class", () => {
+    for (const old of [t("vault.items.description"), t("vault.items.scopedDescription")]) {
+      const verdict = vaultCopyVerdict(read({ intro: [old] }), t);
+      expect(verdict.ok).toBe(false);
+      expect(verdict.detail).toContain("intro");
+      expect(verdict.detail).toContain("word class card");
+    }
+    const emptyVerdict = vaultCopyVerdict(read({ empty: [t("vault.empty")] }), t);
+    expect(emptyVerdict.ok).toBe(false);
+    expect(emptyVerdict.detail).toContain("empty-state row");
+    expect(vaultCopyVerdict(read({ intro: [`${intro} Add a card.`] }), t).ok).toBe(false);
+    expect(vaultCopyVerdict(read({ headerOld: 1 }), t).ok).toBe(false);
+    expect(vaultCopyVerdict(read({ headerNew: 0 }), t).ok).toBe(false);
   });
 
-  it("fails on an empty capture", () => {
-    expect(vaultCopyVerdict(read(""), t).ok).toBe(false);
-  });
-
-  it("fails when the old intro, the old empty state or any card wording is back, each named", () => {
-    const oldIntro = t("vault.items.description");
-    const oldEmpty = t("vault.empty");
-    expect(vaultCopyVerdict(read(good.replace(intro, oldIntro)), t).detail).toContain("card");
-    expect(vaultCopyVerdict(read(good.replace(emptyText, oldEmpty)), t).ok).toBe(false);
-    expect(vaultCopyVerdict(read(`${good} Add a card`), t).detail).toMatch(/card/iu);
-    expect(vaultCopyVerdict(read(good, { headerOld: 1 }), t).ok).toBe(false);
-    expect(vaultCopyVerdict(read(good, { headerNew: 0 }), t).ok).toBe(false);
-    expect(header).not.toMatch(/\bcards?\b/iu);
+  it("never puts the text it read into a diagnostic", () => {
+    const secret = "Library card renewal for ada@example.test";
+    for (const bad of [
+      read({ intro: [secret] }),
+      read({ intro: [`${intro} ${secret}`] }),
+      read({ empty: [secret] }),
+      read({ intro: [t("vault.items.description")], empty: [secret] }),
+    ]) {
+      const verdict = vaultCopyVerdict(bad, t);
+      expect(verdict.ok).toBe(false);
+      expect(verdict.detail).not.toContain("Library");
+      expect(verdict.detail).not.toContain("ada@example");
+      expect(verdict.detail).not.toContain(intro);
+    }
   });
 
   it("requires the card-free empty state only when the Vault holds nothing", () => {
-    expect(vaultCopyVerdict(read(good.replace(emptyText, ""), { allCount: 3 }), t).ok).toBe(true);
-    expect(vaultCopyVerdict(read(good.replace(emptyText, ""), { allCount: 0 }), t).ok).toBe(false);
-    expect(vaultCopyVerdict(read(good.replace(emptyText, ""), { allCount: null }), t).ok).toBe(false);
+    expect(vaultCopyVerdict(read({ empty: [], allCount: 3 }), t).ok).toBe(true);
+    expect(vaultCopyVerdict(read({ empty: [], allCount: 0 }), t).ok).toBe(false);
+    expect(vaultCopyVerdict(read({ allCount: null }), t).ok).toBe(false);
+  });
+
+  it("reads only the intro and the empty-state rows, never an item row", () => {
+    expect(VAULT_COPY_SELECTORS.intro).toContain("ui-settings-section-description");
+    expect(VAULT_COPY_SELECTORS.empty).toContain("server-settings-empty-row");
+    for (const itemRow of ["settings-modal-row", "integrations-hub-row", "vault-icon"])
+      expect(Object.values(VAULT_COPY_SELECTORS).join(" ")).not.toContain(itemRow);
   });
 });
 

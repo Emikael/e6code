@@ -357,12 +357,15 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-personality-v1")) return undefined;
     return options;
   }
+  /**
+   * The HIDE-1 table, resolved once: the modal's own, else the one its Vault options carry, else the build's. Every
+   * part of the modal that reads it (the sections, the Vault line, the CRM switch and the Vault panel) gets this value,
+   * so flipping one table flips them all together.
+   */
+  const table = (): HiddenFeatures => props.hiddenFeatures ?? props.vault?.hiddenFeatures ?? HIDDEN_FEATURES;
+
   function crmHost(): CrmHost | undefined {
-    if (
-      !props.crm ||
-      !actionsAvailable() ||
-      !serverCanAdminister(props.server, CRM_CAPABILITY, props.hiddenFeatures ?? HIDDEN_FEATURES)
-    )
+    if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY, table()))
       return undefined;
     return props.crm;
   }
@@ -414,10 +417,10 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const agents = createServerAgentsSection(host, () => section() === "agents");
   const memory = createServerMemorySection(host);
 
-  const hiddenSections = () => hiddenValues("serverSettingsSections", props.hiddenFeatures ?? HIDDEN_FEATURES);
+  const hiddenSections = () => hiddenValues("serverSettingsSections", table());
   /** The Vault line names cards only while cards are part of the Vault; the old line stays in the catalog. */
   const sectionDescription = (value: Section): AppTextKey =>
-    value === "vault" && isHidden("vault-cards", props.hiddenFeatures ?? HIDDEN_FEATURES)
+    value === "vault" && isHidden("vault-cards", table())
       ? "server.settings.vaultDescriptionNoCards"
       : sections[value].description;
   const sectionSupported = (value: Section): boolean => {
@@ -820,7 +823,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         <Show when={props.vault}>
           {(vault) => (
             <Tabs.Content value="vault" class="settings-modal-tab-panel server-settings-panel" data-tab="vault">
-              <ServerVaultPanel {...vault()} menuMount={modalElement()} />
+              <ServerVaultPanel {...vault()} hiddenFeatures={table()} menuMount={modalElement()} />
             </Tabs.Content>
           )}
         </Show>
