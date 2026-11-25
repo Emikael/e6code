@@ -28,6 +28,11 @@ export function hostedSiteOpener<Open extends (url: string) => void>(
   return off || isHidden("hosted-sites", hidden) ? undefined : open;
 }
 
+/** An action that needs a central call: with central services off it is not offered (the stored history stays). */
+export function onlyWhileCentralOn<Action>(off: boolean, action: Action | undefined): Action | undefined {
+  return off ? undefined : action;
+}
+
 export function useCentralServicesOff(): () => boolean {
   const platform = usePlatform();
   return () => centralServicesOff(platform.appInfo());

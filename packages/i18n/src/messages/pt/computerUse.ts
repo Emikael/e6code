@@ -23,7 +23,7 @@ export const messages = {
   "computerUse.openSettingsFailed.title": "Não foi possível abrir os Ajustes do Sistema",
   "computerUse.restartRequired.title": "Reinicialização necessária",
   "computerUse.restartRequired.description":
-    "O macOS ainda bloqueia cliques e digitação. Se isso voltar após reiniciar, remova o E6 Code de Acessibilidade e adicione-o de novo.",
+    "O macOS ainda bloqueia cliques e digitação. Se isso voltar após reiniciar, remova o E6 Code 2 de Acessibilidade e adicione-o de novo.",
   "computerUse.restartRequired.action": "Reiniciar o E6 Code",
   "computerUse.compact.title": "Ativar Uso do computador",
   "computerUse.compact.description": "Permitir que o E6 Code veja e interaja com aplicativos neste computador.",

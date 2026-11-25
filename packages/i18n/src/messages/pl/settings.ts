@@ -225,7 +225,7 @@ export const messages = {
   "settings.notificationPreview.description": "Pokazuj w powiadomieniach początek odpowiedzi lub pytania agenta.",
   "settings.testNotification.title": "Powiadomienie testowe",
   "settings.testNotification.description":
-    "Pokaż je teraz. Jeśli się nie pojawi, zezwól na powiadomienia E6 Code w ustawieniach systemowych.",
+    "Pokaż je teraz. Jeśli się nie pojawi, zezwól na powiadomienia E6 Code 2 w ustawieniach systemowych.",
   "settings.testNotification.action": "Wyślij test",
   "settings.testNotification.failed": "Nie udało się pokazać powiadomienia.",
   "settings.testNotification.openSettings": "Otwórz ustawienia systemowe",

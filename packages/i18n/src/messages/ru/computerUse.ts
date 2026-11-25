@@ -23,7 +23,7 @@ export const messages = {
   "computerUse.openSettingsFailed.title": "Не удалось открыть «Системные настройки»",
   "computerUse.restartRequired.title": "Нужен перезапуск",
   "computerUse.restartRequired.description":
-    "macOS по-прежнему блокирует нажатия и ввод текста. Если это повторится после перезапуска, удалите E6 Code из «Универсального доступа» и добавьте его снова.",
+    "macOS по-прежнему блокирует нажатия и ввод текста. Если это повторится после перезапуска, удалите E6 Code 2 из «Универсального доступа» и добавьте его снова.",
   "computerUse.restartRequired.action": "Перезапустить E6 Code",
   "computerUse.compact.title": "Включить управление компьютером",
   "computerUse.compact.description": "Позвольте E6 Code видеть приложения на этом компьютере и работать с ними.",

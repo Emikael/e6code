@@ -15,7 +15,7 @@ import {
 } from "./server-setup-port";
 
 const PRODUCT_NAME = "E6 Code";
-const DEFAULT_SERVER_NAME = "E6 Code";
+const DEFAULT_SERVER_NAME = "E6 Code 2";
 const STATUS_POLL_MS = 2_000;
 const ERROR_POLL_MS = 10_000;
 

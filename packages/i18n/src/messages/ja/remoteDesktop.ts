@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "デスクトップを開けませんでした",
   "remoteDesktop.notSharingTitle": "{name} は画面を共有していません",
   "remoteDesktop.notSharingDescription":
-    "サーバーが E6 Code による画面収録をブロックしています。そのサーバーで「システム設定」→「プライバシーとセキュリティ」→「画面収録」を開き、E6 Code をオンにしてから、ここでもう一度お試しください。",
+    "サーバーが E6 Code による画面収録をブロックしています。そのサーバーで「システム設定」→「プライバシーとセキュリティ」→「画面収録」を開き、E6 Code 2 をオンにしてから、ここでもう一度お試しください。",
   "remoteDesktop.setup.check.screenRecording": "画面収録",
   "remoteDesktop.setup.check.accessibility": "アクセシビリティ",
   "remoteDesktop.setup.check.service": "Sunshine サービス",

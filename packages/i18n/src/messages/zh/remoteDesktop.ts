@@ -19,7 +19,7 @@ export const messages = {
   "remoteDesktop.openFailed": "无法打开桌面",
   "remoteDesktop.notSharingTitle": "{name} 没有共享屏幕",
   "remoteDesktop.notSharingDescription":
-    "服务器阻止了 E6 Code 录制屏幕。请在那台服务器上打开“系统设置 → 隐私与安全性 → 屏幕录制”，开启 E6 Code，然后回到这里重试。",
+    "服务器阻止了 E6 Code 录制屏幕。请在那台服务器上打开“系统设置 → 隐私与安全性 → 屏幕录制”，开启 E6 Code 2，然后回到这里重试。",
   "remoteDesktop.setup.check.screenRecording": "屏幕录制",
   "remoteDesktop.setup.check.accessibility": "辅助功能",
   "remoteDesktop.setup.check.service": "Sunshine 服务",

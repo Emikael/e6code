@@ -325,7 +325,7 @@ try {
   // T7: a webhook routine needs OpenBot's online services, which this build does not use. Both webhook tools are
   // refused by name with this text (the script's own literal), and nothing is created, stored or announced.
   const refusalText = (tool: string) =>
-    `The ${tool} tool is not available in this build: it needs OpenBot's online services, which this build does not use. Do not call it again; tell the user it is not available.`;
+    `The ${tool} tool is not available in this build: it needs online services, which this build does not use. Do not call it again; tell the user it is not available.`;
   const noWebhookState = async (label: string) => {
     const listed = await Effect.runPromise(events.listRoutines({ owner }));
     pass(`${label}: no routine exists`, listed.length === 0, JSON.stringify(listed));

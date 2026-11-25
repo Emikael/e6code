@@ -202,7 +202,7 @@ export const messages = {
   "error.agent.screenCaptureRegionOutside":
     "A região não está dentro de um único monitor. Use pontos da área de trabalho dentro dos limites de um monitor de list_capture_sources.",
   "error.agent.screenCapturePermissionMissing":
-    "O E6 Code não tem a permissão de Gravação de Tela. Peça ao usuário para abrir Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela e Áudio do Sistema, ativar o E6 Code e depois sair e abrir o E6 Code de novo.",
+    "O E6 Code não tem a permissão de Gravação de Tela. Peça ao usuário para abrir Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela e Áudio do Sistema, ativar o E6 Code 2 e depois sair e abrir o E6 Code 2 de novo.",
   "error.agent.screenCaptureListPermission":
     "O E6 Code ainda não tem a permissão de Gravação de Tela, então não pode listar as janelas. Para capturar uma tela, chame capture_screen com target screen. O usuário aprova a captura primeiro, e depois o macOS pode pedir a permissão a ele.",
   "error.agent.screenCaptureEmptyWindows":

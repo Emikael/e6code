@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "Impossibile aprire il desktop",
   "remoteDesktop.notSharingTitle": "{name} non sta condividendo lo schermo",
   "remoteDesktop.notSharingDescription":
-    "Il server impedisce a E6 Code di registrare lo schermo. Su quel server apri Impostazioni di Sistema → Privacy e sicurezza → Registrazione schermo, attiva E6 Code, poi riprova da qui.",
+    "Il server impedisce a E6 Code di registrare lo schermo. Su quel server apri Impostazioni di Sistema → Privacy e sicurezza → Registrazione schermo, attiva E6 Code 2, poi riprova da qui.",
   "remoteDesktop.setup.check.screenRecording": "Registrazione schermo",
   "remoteDesktop.setup.check.accessibility": "Accessibilità",
   "remoteDesktop.setup.check.service": "Servizio Sunshine",

@@ -178,7 +178,7 @@ export const messages = {
   "error.agent.screenCaptureRegionOutside":
     "该区域不在任何单个显示器内，请使用某个显示器范围内的桌面坐标（来自 list_capture_sources）。",
   "error.agent.screenCapturePermissionMissing":
-    "E6 Code 没有屏幕录制权限。请让用户打开“系统设置 > 隐私与安全性 > 屏幕与系统音频录制”，允许 E6 Code，然后退出并重新打开 E6 Code。",
+    "E6 Code 没有屏幕录制权限。请让用户打开“系统设置 > 隐私与安全性 > 屏幕与系统音频录制”，允许 E6 Code 2，然后退出并重新打开 E6 Code 2。",
   "error.agent.screenCaptureListPermission":
     "E6 Code 还没有屏幕录制权限，因此无法列出窗口。要截取显示器，请以 target screen 调用 capture_screen。用户先批准截取，然后 macOS 可能会向用户请求该权限。",
   "error.agent.screenCaptureEmptyWindows":

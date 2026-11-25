@@ -49,7 +49,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show, untrack } from "solid-js";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
-import { hostedSiteOpener, useCentralServicesOff } from "../../central-services";
+import { hostedSiteOpener, onlyWhileCentralOn, useCentralServicesOff } from "../../central-services";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
 import {
@@ -1063,8 +1063,14 @@ export function ConversationTimeline() {
                                                               (url) => void openExternalMessageUrl(url),
                                                             )}
                                                             onOpenLink={(url) => void openExternalMessageUrl(url)}
-                                                            onWithdrawFeedback={withdrawFeedback()}
-                                                            onRequestFeedbackChange={requestFeedbackChange()}
+                                                            onWithdrawFeedback={onlyWhileCentralOn(
+                                                              centralOff(),
+                                                              withdrawFeedback(),
+                                                            )}
+                                                            onRequestFeedbackChange={onlyWhileCentralOn(
+                                                              centralOff(),
+                                                              requestFeedbackChange(),
+                                                            )}
                                                             onToggleRoutineRun={toggleRoutineRun}
                                                             onToggleAgentMessage={toggleAgentMessage}
                                                             agentMessageText={agentMessageText}

@@ -65,7 +65,7 @@ export const messages = {
   "composer.voice.requesting": "正在请求麦克风权限",
   "composer.voice.transcribing": "正在转写语音",
   "composer.voice.start": "用语音输入提示词",
-  "composer.voice.blocked": "麦克风权限被拒绝。请在系统设置中允许 E6 Code 使用麦克风。",
+  "composer.voice.blocked": "麦克风权限被拒绝。请在系统设置中允许 E6 Code 2 使用麦克风。",
   "composer.voice.noMicrophone": "没有可用的麦克风。",
   "composer.voice.startFailed": "E6 Code 无法开始录音。",
   "composer.voice.microphoneUnavailable":

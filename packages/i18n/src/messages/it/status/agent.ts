@@ -29,7 +29,7 @@ export const messages = {
   "status.agent.screenCaptureChannel":
     "L'immagine appare nel canale {channel} e ogni membro di questo server che legge il canale può vederla.",
   "status.agent.screenCapturePermissionNext":
-    "Poi macOS può chiederti di consentire a E6 Code la registrazione dello schermo.",
+    "Poi macOS può chiederti di consentire a E6 Code 2 la registrazione dello schermo.",
   "status.agent.screenCaptureDisplay":
     "Acquisizione dello schermo {name} e invio dell'immagine al modello dell'agente.",
   "status.agent.screenCaptureWindow":

@@ -24,7 +24,7 @@ export const messages = {
   "error.update.siblingSessionSameAccount": "该用户账号下还有另一个 E6 Code 进程在运行，请退出后重新安装更新。",
   "error.update.siblingCheckFailed": "无法确认其他 E6 Code 会话，请在安装前重试。",
   "error.update.readOnlyLocation":
-    "E6 Code 无法从此位置安装更新。请退出 E6 Code。在“访达”中，将 E6 Code 拖到“应用程序”文件夹（如果它已经在那里，请先拖出来再拖回去）。然后打开 E6 Code，再次安装更新。",
+    "E6 Code 无法从此位置安装更新。请退出 E6 Code 2。在“访达”中，将 E6 Code 2 拖到“应用程序”文件夹（如果它已经在那里，请先拖出来再拖回去）。然后打开 E6 Code 2，再次安装更新。",
   "error.update.appImageMissing":
     "E6 Code 无法安装更新，因为它的 AppImage 文件已被移动、重命名或替换。请退出 E6 Code，然后重新打开该 AppImage 文件。",
   "error.update.appImageReadOnly":

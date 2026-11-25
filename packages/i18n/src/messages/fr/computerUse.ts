@@ -23,7 +23,7 @@ export const messages = {
   "computerUse.openSettingsFailed.title": "Impossible d’ouvrir Réglages Système",
   "computerUse.restartRequired.title": "Redémarrage nécessaire",
   "computerUse.restartRequired.description":
-    "macOS bloque toujours les clics et la saisie. Si cela revient après un redémarrage, retirez E6 Code d’Accessibilité, puis ajoutez-le de nouveau.",
+    "macOS bloque toujours les clics et la saisie. Si cela revient après un redémarrage, retirez E6 Code 2 d’Accessibilité, puis ajoutez-le de nouveau.",
   "computerUse.restartRequired.action": "Redémarrer E6 Code",
   "computerUse.compact.title": "Activer Computer Use",
   "computerUse.compact.description":

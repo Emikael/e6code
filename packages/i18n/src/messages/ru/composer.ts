@@ -70,7 +70,7 @@ export const messages = {
   "composer.voice.transcribing": "Расшифровка голосового запроса",
   "composer.voice.start": "Создать запрос голосом",
   "composer.voice.blocked":
-    "Доступ к микрофону заблокирован. Разрешите E6 Code использовать микрофон в системных настройках.",
+    "Доступ к микрофону заблокирован. Разрешите E6 Code 2 использовать микрофон в системных настройках.",
   "composer.voice.noMicrophone": "Микрофон недоступен.",
   "composer.voice.startFailed": "E6 Code не удалось начать запись голоса.",
   "composer.voice.microphoneUnavailable":

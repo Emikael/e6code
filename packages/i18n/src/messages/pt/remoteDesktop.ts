@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "Não foi possível abrir a área de trabalho",
   "remoteDesktop.notSharingTitle": "{name} não está compartilhando a tela",
   "remoteDesktop.notSharingDescription":
-    "O servidor impede o E6 Code de gravar a tela. Nesse servidor, abra Ajustes do Sistema → Privacidade e Segurança → Gravação de Tela, ative o E6 Code e tente novamente aqui.",
+    "O servidor impede o E6 Code de gravar a tela. Nesse servidor, abra Ajustes do Sistema → Privacidade e Segurança → Gravação de Tela, ative o E6 Code 2 e tente novamente aqui.",
   "remoteDesktop.setup.check.screenRecording": "Gravação de Tela",
   "remoteDesktop.setup.check.accessibility": "Acessibilidade",
   "remoteDesktop.setup.check.service": "Serviço Sunshine",

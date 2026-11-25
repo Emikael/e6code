@@ -23,7 +23,7 @@ export const messages = {
   "computerUse.openSettingsFailed.title": "システム設定を開けませんでした",
   "computerUse.restartRequired.title": "再起動が必要です",
   "computerUse.restartRequired.description":
-    "macOS がクリックと入力をまだブロックしています。再起動後も続く場合は、「アクセシビリティ」から E6 Code を削除して、もう一度追加してください。",
+    "macOS がクリックと入力をまだブロックしています。再起動後も続く場合は、「アクセシビリティ」から E6 Code 2 を削除して、もう一度追加してください。",
   "computerUse.restartRequired.action": "E6 Code を再起動",
   "computerUse.compact.title": "Computer Use を有効にする",
   "computerUse.compact.description": "E6 Code がこのコンピューターのアプリを見て操作できるようにします。",

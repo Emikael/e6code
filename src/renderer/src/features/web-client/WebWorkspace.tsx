@@ -2765,7 +2765,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               server={
                 <ServerMenu
                   rail
-                  serverName={workspace.state.host?.name ?? "E6 Code"}
+                  serverName={workspace.state.host?.name ?? "E6 Code 2"}
                   servers={servers()}
                   view={layout.serverView()}
                   onViewChange={layout.setServerView}
@@ -3062,7 +3062,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           !pausedAgentIds().has(agent.id) && (workspace.state.reads[agent.id]?.unreadCount ?? 0) > 0,
                       ) || channels.hasUnread()
                     }
-                    serverName={workspace.state.host?.name ?? "E6 Code"}
+                    serverName={workspace.state.host?.name ?? "E6 Code 2"}
                     serverUpdate={(() => {
                       const id = server()?.id;
                       const badge = id ? serverUpdateBadge(id) : null;

@@ -140,7 +140,7 @@ export const messages = {
   "marketplace.app.automation.request": "Pedir acesso",
   "marketplace.app.automation.allowed": "Agora o E6 Code pode controlar todos os apps da Apple.",
   "marketplace.app.automation.refused":
-    "O macOS não deu acesso a {apps}. Permita o E6 Code em Ajustes do Sistema › Privacidade e Segurança › Automação.",
+    "O macOS não deu acesso a {apps}. Permita o E6 Code 2 em Ajustes do Sistema › Privacidade e Segurança › Automação.",
   "marketplace.app.automation.failed": "O E6 Code não conseguiu perguntar ao macOS sobre {apps}. Tente de novo.",
   "marketplace.app.automation.app.calendar": "Calendário",
   "marketplace.app.automation.app.contacts": "Contatos",

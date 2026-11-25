@@ -224,7 +224,7 @@ export const messages = {
   "settings.notificationPreview.description": "Показывать в уведомлениях начало ответа или вопроса агента.",
   "settings.testNotification.title": "Тестовое уведомление",
   "settings.testNotification.description":
-    "Показать его сейчас. Если оно не появилось, разрешите уведомления E6 Code в системных настройках.",
+    "Показать его сейчас. Если оно не появилось, разрешите уведомления E6 Code 2 в системных настройках.",
   "settings.testNotification.action": "Отправить тест",
   "settings.testNotification.failed": "Не удалось показать уведомление.",
   "settings.testNotification.openSettings": "Открыть системные настройки",

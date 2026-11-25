@@ -31,7 +31,7 @@ export const messages = {
   "error.update.siblingCheckFailed":
     "No se pudieron verificar otras sesiones de E6 Code. Inténtalo de nuevo antes de instalar.",
   "error.update.readOnlyLocation":
-    "E6 Code no puede instalar actualizaciones desde esta ubicación. Cierra E6 Code. En Finder, arrastra E6 Code a la carpeta Aplicaciones (si ya está allí, sácalo y vuelve a ponerlo). Después abre E6 Code e instala la actualización de nuevo.",
+    "E6 Code no puede instalar actualizaciones desde esta ubicación. Cierra E6 Code 2. En Finder, arrastra E6 Code 2 a la carpeta Aplicaciones (si ya está allí, sácalo y vuelve a ponerlo). Después abre E6 Code 2 e instala la actualización de nuevo.",
   "error.update.appImageMissing":
     "E6 Code no puede instalar la actualización porque su archivo AppImage se movió, se renombró o se reemplazó. Cierra E6 Code y vuelve a abrir el archivo AppImage.",
   "error.update.appImageReadOnly":

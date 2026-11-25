@@ -71,7 +71,7 @@ export const messages = {
   "composer.voice.transcribing": "音声プロンプトを文字起こししています",
   "composer.voice.start": "音声でプロンプトを作成",
   "composer.voice.blocked":
-    "マイクへのアクセスがブロックされています。システム設定で E6 Code にマイクの使用を許可してください。",
+    "マイクへのアクセスがブロックされています。システム設定で E6 Code 2 にマイクの使用を許可してください。",
   "composer.voice.noMicrophone": "使用できるマイクがありません。",
   "composer.voice.startFailed": "E6 Code は音声の録音を開始できませんでした。",
   "composer.voice.microphoneUnavailable":

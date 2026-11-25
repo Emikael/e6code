@@ -66,7 +66,7 @@ export const messages = defineMessages("composer", {
   "composer.voice.requesting": "Requesting microphone access",
   "composer.voice.transcribing": "Transcribing voice prompt",
   "composer.voice.start": "Create prompt with voice",
-  "composer.voice.blocked": "Microphone access is blocked. Allow E6 Code to use the microphone in system settings.",
+  "composer.voice.blocked": "Microphone access is blocked. Allow E6 Code 2 to use the microphone in system settings.",
   "composer.voice.noMicrophone": "No microphone is available.",
   "composer.voice.startFailed": "E6 Code could not start voice recording.",
   "composer.voice.microphoneUnavailable":

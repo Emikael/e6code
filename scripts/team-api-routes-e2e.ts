@@ -2162,7 +2162,7 @@ const fakeBitwardenCli: BitwardenCliRunner = async (_executable, args, env) => {
   };
   if (command === "sync") return "Syncing complete.";
   if (command === "list" && target === "folders")
-    return JSON.stringify([{ id: "shared", name: "Shared with OpenBot" }]);
+    return JSON.stringify([{ id: "shared", name: "Shared with E6 Code" }]);
   if (command === "list" && target === "items") return JSON.stringify([item]);
   if (command === "get" && target === "item") return JSON.stringify(item);
   throw new Error(`Unexpected bw call: ${command}`);
@@ -2210,7 +2210,7 @@ const protonPassDriver: PasswordManagerDriver = {
             state: "connected",
             step: null,
             signInUrl: null,
-            vaultNames: ["Shared with OpenBot"],
+            vaultNames: ["Shared with E6 Code"],
             loginCount: 0,
           })
         : setProtonPass({ state: "signing-in", step: "browser", signInUrl: PROTON_PASS_SIGN_IN });
@@ -10915,7 +10915,7 @@ try {
     check(
       "an admin connects with an access key; the key reaches the driver and no answer carries it",
       connected.state === "connected" &&
-        isDeepStrictEqual(connected.vaultNames, ["Shared with OpenBot"]) &&
+        isDeepStrictEqual(connected.vaultNames, ["Shared with E6 Code"]) &&
         isDeepStrictEqual(callsOf("protonpass.connect").at(-1), ["key", true]) &&
         !connect.text.includes(PROTON_PASS_KEY) &&
         !after.text.includes(PROTON_PASS_KEY) &&
@@ -11011,8 +11011,8 @@ try {
     });
     const malformed = await vaultCall(adaToken, VAULT_ROUTES.save, { ...login, kind: "note" });
     check(
-      "a card number that fails the check is refused with catalog text, and a malformed item is refused",
-      errorIs(badCard, 400, sourceText("error.vault.cardNumberInvalid")) &&
+      "a card save is refused with catalog text while Vault cards are hidden (T14), and a malformed item is refused",
+      errorIs(badCard, 400, sourceText("error.app.featureHidden")) &&
         malformed.status === 400 &&
         vault.state().items.length === 1,
       [summary(badCard), summary(malformed)],

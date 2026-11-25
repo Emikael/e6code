@@ -208,7 +208,7 @@ export const messages = {
   "settings.notificationPreview.title": "显示消息预览",
   "settings.notificationPreview.description": "在通知中显示助手回复或提问的开头部分。",
   "settings.testNotification.title": "测试通知",
-  "settings.testNotification.description": "立即发一条。如果没有出现，请在系统设置中允许 E6 Code 发送通知。",
+  "settings.testNotification.description": "立即发一条。如果没有出现，请在系统设置中允许 E6 Code 2 发送通知。",
   "settings.testNotification.action": "发送测试",
   "settings.testNotification.failed": "无法显示通知。",
   "settings.testNotification.openSettings": "打开系统设置",

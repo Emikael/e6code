@@ -221,7 +221,7 @@ export const messages = {
   "settings.notificationPreview.description": "通知にエージェントの返信や質問の冒頭を表示します。",
   "settings.testNotification.title": "テスト通知",
   "settings.testNotification.description":
-    "今すぐ通知を表示します。表示されない場合は、システム設定で E6 Code の通知を許可してください。",
+    "今すぐ通知を表示します。表示されない場合は、システム設定で E6 Code 2 の通知を許可してください。",
   "settings.testNotification.action": "テストを送信",
   "settings.testNotification.failed": "通知を表示できませんでした。",
   "settings.testNotification.openSettings": "システム設定を開く",

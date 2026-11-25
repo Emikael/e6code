@@ -161,7 +161,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.automation.request": "Ask for access",
   "marketplace.app.automation.allowed": "E6 Code can now control all of the Apple apps.",
   "marketplace.app.automation.refused":
-    "macOS did not give access to {apps}. Allow E6 Code in System Settings › Privacy & Security › Automation.",
+    "macOS did not give access to {apps}. Allow E6 Code 2 in System Settings › Privacy & Security › Automation.",
   "marketplace.app.automation.failed": "E6 Code could not ask macOS about {apps}. Try again.",
   "marketplace.app.automation.app.calendar": "Calendar",
   "marketplace.app.automation.app.contacts": "Contacts",

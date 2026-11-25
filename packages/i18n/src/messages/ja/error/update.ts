@@ -32,7 +32,7 @@ export const messages = {
   "error.update.siblingCheckFailed":
     "他の E6 Code セッションを確認できませんでした。インストールする前にもう一度お試しください。",
   "error.update.readOnlyLocation":
-    "この場所からは E6 Code のアップデートをインストールできません。E6 Code を終了してください。Finder で E6 Code を「アプリケーション」フォルダにドラッグします（すでにそこにある場合は、一度外に出してから戻します）。その後 E6 Code を開き、もう一度アップデートをインストールしてください。",
+    "この場所からは E6 Code のアップデートをインストールできません。E6 Code 2 を終了してください。Finder で E6 Code 2 を「アプリケーション」フォルダにドラッグします（すでにそこにある場合は、一度外に出してから戻します）。その後 E6 Code 2 を開き、もう一度アップデートをインストールしてください。",
   "error.update.appImageMissing":
     "AppImage ファイルが移動、名前変更、または置き換えられたため、E6 Code はアップデートをインストールできません。E6 Code を終了してから、AppImage ファイルをもう一度開いてください。",
   "error.update.appImageReadOnly":

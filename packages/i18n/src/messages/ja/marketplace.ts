@@ -146,7 +146,7 @@ export const messages = {
   "marketplace.app.automation.request": "アクセスを求める",
   "marketplace.app.automation.allowed": "E6 Code はすべての Apple アプリを操作できるようになりました。",
   "marketplace.app.automation.refused":
-    "macOS は {apps} へのアクセスを許可しませんでした。システム設定 › プライバシーとセキュリティ › オートメーション で E6 Code を許可してください。",
+    "macOS は {apps} へのアクセスを許可しませんでした。システム設定 › プライバシーとセキュリティ › オートメーション で E6 Code 2 を許可してください。",
   "marketplace.app.automation.failed":
     "E6 Code は {apps} について macOS に確認できませんでした。もう一度お試しください。",
   "marketplace.app.automation.app.calendar": "カレンダー",

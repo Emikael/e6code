@@ -578,6 +578,34 @@ export function pageVerdict(strings: Readonly<Record<string, readonly string[]>>
   };
 }
 
+/** The one root that may use the website-only catalog keys. */
+export const WEBSITE_ROOT = "apps/auth-api";
+
+/**
+ * A website-only catalog key (`excludedCatalogKeys`) is skipped by the catalog scan only because no desktop or phone
+ * code shows it. This fails when any source outside the website names such a key, as a whole string or as the start of
+ * a key that is built at run time ("sitePage."), so that the key cannot become shown text without being renamed.
+ */
+export function excludedKeyVerdict(
+  strings: Readonly<Record<string, readonly string[]>>,
+  manifest: BrandManifest,
+): Verdict {
+  const keys = (manifest.excludedCatalogKeys ?? []).map((entry) => entry.key);
+  const failures: string[] = [];
+  for (const [file, list] of Object.entries(strings)) {
+    if (covers(WEBSITE_ROOT, file)) continue;
+    const named = new Set<string>();
+    for (const text of list)
+      for (const key of keys)
+        if (text === key || (text.endsWith(".") && text.length > 3 && key.startsWith(text))) named.add(key);
+    if (named.size > 0)
+      failures.push(
+        `Code ${file}: ${named.size} website-only catalog key(s) are used outside ${WEBSITE_ROOT} (${[...named].slice(0, 3).join(", ")}${named.size > 3 ? ", ..." : ""}).`,
+      );
+  }
+  return { failures };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Roots
 
@@ -644,6 +672,19 @@ function walk(dir: string, accept: (path: string) => boolean, out: string[] = []
 }
 
 const rel = (path: string): string => relative(ROOT, path).split("\\").join("/");
+
+/** Every code file outside the website and outside the catalogs, in every root: where a website-only key must not appear. */
+export function listReferenceFiles(manifest: BrandManifest): string[] {
+  const files: string[] = [];
+  for (const parent of manifest.classifiedParents)
+    for (const child of childDirectories(parent)) {
+      const root = `${parent}/${child}`;
+      if (covers(WEBSITE_ROOT, root)) continue;
+      for (const file of walk(join(ROOT, root), (path) => /\.(tsx?|mjs|js)$/u.test(path) && !TEST_FILE.test(path)))
+        if (!rel(file).startsWith("packages/i18n/src/messages/")) files.push(rel(file));
+    }
+  return files.sort();
+}
 
 export function listScannedFiles(manifest: BrandManifest): { code: string[]; plain: string[] } {
   const excluded = manifest.excludedRoots.map((root) => root.path);
@@ -744,6 +785,10 @@ export function runBrandCheck(manifest: BrandManifest): BrandRun {
   const strings: Record<string, string[]> = {};
   for (const file of code) strings[file] = extractStrings(readFileSync(join(ROOT, file), "utf8"), file);
   failures.push(...codeVerdict(strings, manifest).failures);
+  const referenced: Record<string, string[]> = { ...strings };
+  for (const file of listReferenceFiles(manifest))
+    if (!(file in referenced)) referenced[file] = extractStrings(readFileSync(join(ROOT, file), "utf8"), file);
+  failures.push(...excludedKeyVerdict(referenced, manifest).failures);
   const pages: Record<string, string[]> = {};
   for (const file of plain) pages[file] = readPageStrings(file, readFileSync(join(ROOT, file), "utf8"));
   failures.push(...pageVerdict(pages, manifest).failures);

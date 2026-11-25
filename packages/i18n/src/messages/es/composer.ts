@@ -69,7 +69,7 @@ export const messages = {
   "composer.voice.transcribing": "Transcribiendo instrucción de voz",
   "composer.voice.start": "Crear instrucción con la voz",
   "composer.voice.blocked":
-    "El acceso al micrófono está bloqueado. Permite que E6 Code use el micrófono en los ajustes del sistema.",
+    "El acceso al micrófono está bloqueado. Permite que E6 Code 2 use el micrófono en los ajustes del sistema.",
   "composer.voice.noMicrophone": "No hay ningún micrófono disponible.",
   "composer.voice.startFailed": "E6 Code no pudo iniciar la grabación de voz.",
   "composer.voice.microphoneUnavailable":

@@ -216,7 +216,7 @@ export const messages = defineMessages("settings", {
   "settings.notificationPreview.description": "Show the start of the agent's reply or question in notifications.",
   "settings.testNotification.title": "Test notification",
   "settings.testNotification.description":
-    "Show one now. If it does not appear, allow E6 Code notifications in your system settings.",
+    "Show one now. If it does not appear, allow E6 Code 2 notifications in your system settings.",
   "settings.testNotification.action": "Send test",
   "settings.testNotification.failed": "Could not show a notification.",
   "settings.testNotification.openSettings": "Open system settings",

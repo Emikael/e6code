@@ -19,7 +19,7 @@ export const messages = defineMessages("remoteDesktop", {
   "remoteDesktop.openFailed": "Could not open the desktop",
   "remoteDesktop.notSharingTitle": "{name} is not sharing its screen",
   "remoteDesktop.notSharingDescription":
-    "The server blocks E6 Code from recording its screen. On that server, open System Settings → Privacy & Security → Screen Recording, turn on E6 Code, then try again here.",
+    "The server blocks E6 Code from recording its screen. On that server, open System Settings → Privacy & Security → Screen Recording, turn on E6 Code 2, then try again here.",
   "remoteDesktop.setup.check.screenRecording": "Screen Recording",
   "remoteDesktop.setup.check.accessibility": "Accessibility",
   "remoteDesktop.setup.check.service": "Sunshine service",

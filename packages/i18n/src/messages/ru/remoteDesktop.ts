@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "Не удалось открыть рабочий стол",
   "remoteDesktop.notSharingTitle": "{name} не показывает свой экран",
   "remoteDesktop.notSharingDescription":
-    "Сервер не разрешает E6 Code записывать экран. На этом сервере откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Запись экрана», включите E6 Code и повторите попытку здесь.",
+    "Сервер не разрешает E6 Code записывать экран. На этом сервере откройте «Системные настройки» → «Конфиденциальность и безопасность» → «Запись экрана», включите E6 Code 2 и повторите попытку здесь.",
   "remoteDesktop.setup.check.screenRecording": "Запись экрана",
   "remoteDesktop.setup.check.accessibility": "Универсальный доступ",
   "remoteDesktop.setup.check.service": "Служба Sunshine",

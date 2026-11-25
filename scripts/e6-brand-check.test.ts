@@ -14,6 +14,7 @@ import {
   countForms,
   decodeEntities,
   entryFor,
+  excludedKeyVerdict,
   extractPageStrings,
   extractStrings,
   type FamilyName,
@@ -640,5 +641,34 @@ describe("the last precision cases of Reviewer's round", () => {
     expect(catalogVerdict(moved, manifest({ pendingCatalog: listed })).failures.length).toBeGreaterThan(0);
     const edited = [...base.filter((l) => l.locale !== "pl"), leaf("pl", "app.x", "OpenBot other app copy")];
     expect(catalogVerdict(edited, manifest({ pendingCatalog: listed })).failures.length).toBeGreaterThan(0);
+  });
+});
+
+describe("website-only catalog keys stay out of the apps", () => {
+  const excluded = manifest({ excludedCatalogKeys: [{ key: "sitePage.contact.title", reason: "Website only (Q4)." }] });
+
+  it("fails when a desktop, package or phone source names an excluded key", () => {
+    const failures = excludedKeyVerdict(
+      { "src/main/a.ts": ["x", "sitePage.contact.title"], "apps/mobile/src/b.ts": ["sitePage.contact.title"] },
+      excluded,
+    ).failures.join("\n");
+    expect(failures).toContain("src/main/a.ts");
+    expect(failures).toContain("apps/mobile/src/b.ts");
+    expect(failures).not.toContain("SECRET");
+  });
+
+  it("fails a key that is built at run time from the sitePage prefix", () => {
+    expect(excludedKeyVerdict({ "src/main/a.ts": ["sitePage.contact."] }, excluded).failures.join("\n")).toContain(
+      "src/main/a.ts",
+    );
+  });
+
+  it("lets the website use its own keys, and other sources use other keys", () => {
+    expect(
+      excludedKeyVerdict(
+        { "apps/auth-api/src/page.ts": ["sitePage.contact.title"], "src/main/a.ts": ["menu.quit", "sitePage"] },
+        excluded,
+      ).failures,
+    ).toEqual([]);
   });
 });

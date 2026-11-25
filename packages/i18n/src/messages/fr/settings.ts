@@ -226,7 +226,7 @@ export const messages = {
     "Afficher dans les notifications le début de la réponse ou de la question de l’agent.",
   "settings.testNotification.title": "Notification de test",
   "settings.testNotification.description":
-    "En afficher une maintenant. Si elle n’apparaît pas, autorisez les notifications d’E6 Code dans les réglages du système.",
+    "En afficher une maintenant. Si elle n’apparaît pas, autorisez les notifications d’E6 Code 2 dans les réglages du système.",
   "settings.testNotification.action": "Envoyer un test",
   "settings.testNotification.failed": "Impossible d’afficher une notification.",
   "settings.testNotification.openSettings": "Ouvrir les réglages du système",

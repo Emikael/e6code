@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "Nie udało się otworzyć pulpitu",
   "remoteDesktop.notSharingTitle": "{name} nie udostępnia ekranu",
   "remoteDesktop.notSharingDescription":
-    "Serwer blokuje E6 Code przed nagrywaniem ekranu. Na tamtym serwerze otwórz Ustawienia systemowe → Prywatność i ochrona → Nagrywanie ekranu, włącz E6 Code, a potem spróbuj ponownie tutaj.",
+    "Serwer blokuje E6 Code przed nagrywaniem ekranu. Na tamtym serwerze otwórz Ustawienia systemowe → Prywatność i ochrona → Nagrywanie ekranu, włącz E6 Code 2, a potem spróbuj ponownie tutaj.",
   "remoteDesktop.setup.check.screenRecording": "Nagrywanie ekranu",
   "remoteDesktop.setup.check.accessibility": "Dostępność",
   "remoteDesktop.setup.check.service": "Usługa Sunshine",

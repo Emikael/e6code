@@ -142,7 +142,7 @@ export const messages = {
   "marketplace.app.automation.request": "请求访问",
   "marketplace.app.automation.allowed": "E6 Code 现在可以控制所有 Apple 应用。",
   "marketplace.app.automation.refused":
-    "macOS 没有授予对 {apps} 的访问权限。在系统设置 › 隐私与安全性 › 自动化中允许 E6 Code。",
+    "macOS 没有授予对 {apps} 的访问权限。在系统设置 › 隐私与安全性 › 自动化中允许 E6 Code 2。",
   "marketplace.app.automation.failed": "E6 Code 无法就 {apps} 询问 macOS。请重试。",
   "marketplace.app.automation.app.calendar": "日历",
   "marketplace.app.automation.app.contacts": "通讯录",

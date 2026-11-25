@@ -31,7 +31,7 @@ export const messages = {
     "Inny proces E6 Code nadal działa na tym koncie użytkownika. Zamknij go, a potem ponownie zainstaluj aktualizację.",
   "error.update.siblingCheckFailed": "Nie udało się sprawdzić innych sesji E6 Code. Spróbuj ponownie przed instalacją.",
   "error.update.readOnlyLocation":
-    "E6 Code nie może instalować aktualizacji z tej lokalizacji. Zamknij E6 Code. W Finderze przeciągnij E6 Code do folderu Aplikacje (jeśli już tam jest, przeciągnij go na zewnątrz i z powrotem). Następnie otwórz E6 Code i zainstaluj aktualizację ponownie.",
+    "E6 Code nie może instalować aktualizacji z tej lokalizacji. Zamknij E6 Code 2. W Finderze przeciągnij E6 Code 2 do folderu Aplikacje (jeśli już tam jest, przeciągnij go na zewnątrz i z powrotem). Następnie otwórz E6 Code 2 i zainstaluj aktualizację ponownie.",
   "error.update.appImageMissing":
     "E6 Code nie może zainstalować aktualizacji, ponieważ jego plik AppImage został przeniesiony, zmieniono jego nazwę lub go zastąpiono. Zamknij E6 Code, a następnie ponownie otwórz plik AppImage.",
   "error.update.appImageReadOnly":

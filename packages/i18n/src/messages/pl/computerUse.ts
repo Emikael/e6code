@@ -23,7 +23,7 @@ export const messages = {
   "computerUse.openSettingsFailed.title": "Nie udało się otworzyć Ustawień systemowych",
   "computerUse.restartRequired.title": "Wymagane ponowne uruchomienie",
   "computerUse.restartRequired.description":
-    "macOS nadal blokuje klikanie i pisanie. Jeśli to wróci po ponownym uruchomieniu, usuń E6 Code z Dostępności i dodaj go ponownie.",
+    "macOS nadal blokuje klikanie i pisanie. Jeśli to wróci po ponownym uruchomieniu, usuń E6 Code 2 z Dostępności i dodaj go ponownie.",
   "computerUse.restartRequired.action": "Uruchom ponownie E6 Code",
   "computerUse.compact.title": "Włącz Sterowanie komputerem",
   "computerUse.compact.description": "Pozwól E6 Code widzieć aplikacje na tym komputerze i ich używać.",

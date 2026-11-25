@@ -22,7 +22,7 @@ export const messages = defineMessages("computerUse", {
   "computerUse.openSettingsFailed.title": "Couldn’t open System Settings",
   "computerUse.restartRequired.title": "Restart needed",
   "computerUse.restartRequired.description":
-    "macOS still blocks clicks and typing. If this comes back after a restart, remove E6 Code from Accessibility and add it again.",
+    "macOS still blocks clicks and typing. If this comes back after a restart, remove E6 Code 2 from Accessibility and add it again.",
   "computerUse.restartRequired.action": "Restart E6 Code",
   "computerUse.compact.title": "Enable Computer Use",
   "computerUse.compact.description": "Let E6 Code see and interact with apps on this computer.",

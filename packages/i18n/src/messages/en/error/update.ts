@@ -27,7 +27,7 @@ export const messages = defineMessages("error.update", {
     "Another E6 Code process is still running in this user account. Quit it, then install the update again.",
   "error.update.siblingCheckFailed": "Could not verify other E6 Code sessions. Try again before installing.",
   "error.update.readOnlyLocation":
-    "E6 Code cannot install updates from this location. Quit E6 Code. In Finder, drag E6 Code into the Applications folder (if it is already there, drag it out and back in). Then open E6 Code and install the update again.",
+    "E6 Code cannot install updates from this location. Quit E6 Code 2. In Finder, drag E6 Code 2 into the Applications folder (if it is already there, drag it out and back in). Then open E6 Code 2 and install the update again.",
   "error.update.appImageMissing":
     "E6 Code cannot install the update because its AppImage file was moved, renamed or replaced. Quit E6 Code, then open the AppImage file again.",
   "error.update.appImageReadOnly":
