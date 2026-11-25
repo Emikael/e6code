@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { authorityIsPlain, INVALID_HOST, isValidHost, safeHost } from "./request-host";
@@ -18,9 +19,12 @@ export interface RequestLogEntry {
   ip?: string;
   port?: number;
   /**
-   * Set on a main-process entry, which is written before its connection exists. The peer record of the same id,
-   * written when the connection is known, carries the address and port; the report joins them.
+   * Set on a main-process entry, which is written before its connection exists. The peer record of the same session
+   * and id, written when the connection is known, carries the address and port; the report joins them. The session is
+   * a random id of the producer (the app, or a local child server that writes to the same file); the ids count from 1
+   * in each, so the id alone is not a key.
    */
+  session?: string;
   id?: number;
   status?: number;
   error?: string;
@@ -206,6 +210,7 @@ export interface RemotePeer {
 /** The address and port of the connection that carried the main-process request with this id. */
 export interface PeerRecord extends RemotePeer {
   type: "peer";
+  session: string;
   id: number;
 }
 
@@ -230,6 +235,8 @@ function isEventSource(value: unknown): value is EventSource {
 
 export interface NodeLogOptions extends LogOptions {
   writePeer: (peer: PeerRecord) => void;
+  /** The producer's session id; a random one is made when it is not given. */
+  session?: string;
 }
 
 /**
@@ -243,21 +250,23 @@ export function subscribeNodeRequests(
   options: NodeLogOptions & { sources: Pick<RequestLogSources, "subscribe"> },
 ): void {
   const now = options.now ?? (() => new Date());
+  const session = options.session ?? randomUUID();
   const ids = new WeakMap<object, number>();
   let nextId = 1;
   const begin = (request: object, entry: RequestLogEntry | null): void => {
-    if (entry === null) return;
+    // A request announces itself at creation and again at start; the first one is the attempt.
+    if (entry === null || ids.has(request)) return;
     const id = nextId;
     nextId += 1;
     ids.set(request, id);
-    options.write({ ...entry, id });
+    options.write({ ...entry, session, id });
   };
   const connected = (request: object, socket: unknown): boolean => {
     const id = ids.get(request);
     const peer = peerOf(socket);
     if (id === undefined || peer === null) return false;
     ids.delete(request);
-    options.writePeer({ type: "peer", id, ...peer });
+    options.writePeer({ type: "peer", session, id, ...peer });
     return true;
   };
   options.sources.subscribe("undici:request:create", (message) => {
@@ -269,19 +278,30 @@ export function subscribeNodeRequests(
   options.sources.subscribe("undici:client:sendHeaders", (message) => {
     if (isDynamicRecord(message) && isDynamicRecord(message.request)) connected(message.request, message.socket);
   });
-  options.sources.subscribe("http.client.request.start", (message) => {
+  // At creation the request has its host, path and method but no socket, and a request that is destroyed or aborted
+  // before it gets one never reaches the start event. So the attempt is written at creation; start is kept for a
+  // runtime that does not publish the creation event.
+  const onNodeRequest = (message: unknown): void => {
     const parts = partsFromHttpMessage(message);
     if (parts === null || !isDynamicRecord(message) || !isDynamicRecord(message.request)) return;
     const request = message.request;
+    const first = !ids.has(request);
     begin(request, entryFromNode(parts, "node-http", now()));
-    // The socket may already be assigned when the start event is published, or arrive later; it may still be connecting.
-    const settleWith = (socket: unknown) => {
-      if (connected(request, socket) || !isEventSource(socket)) return;
-      socket.once("connect", () => void connected(request, socket));
-    };
-    if (request.socket !== undefined && request.socket !== null) settleWith(request.socket);
-    if (isEventSource(request)) request.once("socket", settleWith);
-  });
+    if (!first) {
+      // The start event comes with a socket that was assigned meanwhile.
+      if (request.socket !== undefined && request.socket !== null) settleSocket(request, request.socket);
+      return;
+    }
+    if (request.socket !== undefined && request.socket !== null) settleSocket(request, request.socket);
+    if (isEventSource(request)) request.once("socket", (socket: unknown) => settleSocket(request, socket));
+  };
+  // The socket may already be assigned, or arrive later; it may still be connecting.
+  const settleSocket = (request: object, socket: unknown): void => {
+    if (connected(request, socket) || !isEventSource(socket)) return;
+    socket.once("connect", () => void connected(request, socket));
+  };
+  options.sources.subscribe("http.client.request.created", onNodeRequest);
+  options.sources.subscribe("http.client.request.start", onNodeRequest);
 }
 
 export function subscribeChromiumRequests(

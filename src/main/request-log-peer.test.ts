@@ -1,7 +1,7 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { EventEmitter } from "node:events";
 import { createServer, get, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { crossCheckPeers, parseRequestLog } from "../../scripts/e6-no-upstream-report";
 import {
   formatEntry,
@@ -14,6 +14,8 @@ import {
 } from "./request-log";
 
 const NOW = new Date("2026-11-24T10:00:00.000Z");
+const SESSION_A = "11111111-1111-4111-8111-111111111111";
+const SESSION_B = "22222222-2222-4222-8222-222222222222";
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   for (const run of cleanups.splice(0)) await run();
@@ -41,13 +43,14 @@ function sinks(): { written: Written; write: (entry: RequestLogEntry) => void; w
   };
 }
 
-function logRealRequests(): Written {
+function logRealRequests(session?: string): Written {
   const { written, write, writePeer } = sinks();
   const handlers: [string, (message: unknown) => void][] = [];
   subscribeNodeRequests({
     write,
     writePeer,
     now: () => NOW,
+    ...(session === undefined ? {} : { session }),
     sources: {
       subscribe: (channel, handler) => {
         handlers.push([channel, handler]);
@@ -111,7 +114,7 @@ describe("the remote address of a main-process request, real fetch and node:http
     const written = logRealRequests();
     const { port } = await localServer();
     await fetch(`http://127.0.0.1:${port}/x`);
-    expect(Object.keys(written.peers[0] ?? {}).sort()).toEqual(["id", "ip", "port", "type"]);
+    expect(Object.keys(written.peers[0] ?? {}).sort()).toEqual(["id", "ip", "port", "session", "type"]);
     expect(written.peers[0]?.type).toBe("peer");
   });
 });
@@ -145,7 +148,9 @@ describe("the attempt is durable before any connection exists", () => {
     const id = written.entries[0]?.id;
     handlers.get("undici:client:sendHeaders")?.({ request, socket: { remoteAddress: "104.16.7.34", remotePort: 443 } });
     handlers.get("undici:client:sendHeaders")?.({ request, socket: { remoteAddress: "104.16.7.35", remotePort: 443 } });
-    expect(written.peers).toEqual([{ type: "peer", id, ip: "104.16.7.34", port: 443 }]);
+    expect(written.peers).toEqual([
+      { type: "peer", session: written.entries[0]?.session, id, ip: "104.16.7.34", port: 443 },
+    ]);
   });
 
   it("writes no peer for a socket value that is not an address and a port", () => {
@@ -202,10 +207,13 @@ describe("the report joins a peer to its entry by id", () => {
       host: "registry.npmjs.org",
       initiator: "main",
       via: "undici",
+      session: SESSION_A,
       id: 7,
     };
     const text =
-      formatHeader(NOW, 1) + formatEntry(entry) + formatPeer({ type: "peer", id: 7, ip: "104.16.7.34", port: 443 });
+      formatHeader(NOW, 1) +
+      formatEntry(entry) +
+      formatPeer({ type: "peer", session: SESSION_A, id: 7, ip: "104.16.7.34", port: 443 });
     const parsed = parseRequestLog(text);
     expect(parsed.entries.map((item) => [item.host, item.ip, item.port])).toEqual([
       ["registry.npmjs.org", "104.16.7.34", 443],
@@ -225,14 +233,15 @@ describe("the report joins a peer to its entry by id", () => {
       host: "a.test",
       initiator: "main",
       via: "undici",
+      session: SESSION_A,
       id: 1,
     };
     const text =
       formatHeader(NOW, 1) +
       formatEntry(entry) +
-      formatPeer({ type: "peer", id: 99, ip: "1.2.3.4", port: 443 }) +
-      `${JSON.stringify({ type: "peer", id: 1, ip: "not-an-address", port: 443 })}\n` +
-      `${JSON.stringify({ type: "peer", id: 1, ip: "1.2.3.4", port: 0 })}\n`;
+      formatPeer({ type: "peer", session: SESSION_A, id: 99, ip: "1.2.3.4", port: 443 }) +
+      `${JSON.stringify({ type: "peer", session: SESSION_A, id: 1, ip: "not-an-address", port: 443 })}\n` +
+      `${JSON.stringify({ type: "peer", session: SESSION_A, id: 1, ip: "1.2.3.4", port: 0 })}\n`;
     const parsed = parseRequestLog(text);
     expect(parsed.entries).toHaveLength(1);
     expect(parsed.entries[0]?.ip).toBeUndefined();
@@ -247,9 +256,117 @@ describe("the report joins a peer to its entry by id", () => {
       initiator: "renderer",
       via: "chromium",
       ip: "9.9.9.9",
+      session: SESSION_A,
       id: 1,
     };
-    const parsed = parseRequestLog(formatEntry(entry) + formatPeer({ type: "peer", id: 1, ip: "1.2.3.4", port: 443 }));
+    const parsed = parseRequestLog(
+      formatEntry(entry) + formatPeer({ type: "peer", session: SESSION_A, id: 1, ip: "1.2.3.4", port: 443 }),
+    );
     expect(parsed.entries[0]?.ip).toBe("9.9.9.9");
+  });
+});
+
+describe("two producers that write to one log file, as the app and a local child server do", () => {
+  const entry = (session: string, host: string): RequestLogEntry => ({
+    at: NOW.toISOString(),
+    method: "GET",
+    host,
+    initiator: "main",
+    via: "undici",
+    session,
+    id: 1,
+  });
+
+  it("do not cross-match when both number their requests from 1", () => {
+    const text =
+      formatHeader(NOW, 100) +
+      formatHeader(NOW, 200) +
+      formatEntry(entry(SESSION_A, "parent.test")) +
+      formatEntry(entry(SESSION_B, "child.test")) +
+      formatPeer({ type: "peer", session: SESSION_B, id: 1, ip: "10.0.0.2", port: 443 }) +
+      formatPeer({ type: "peer", session: SESSION_A, id: 1, ip: "10.0.0.1", port: 443 });
+    const byHost = new Map(parseRequestLog(text).entries.map((item) => [item.host, [item.ip, item.port]]));
+    expect(byHost.get("parent.test")).toEqual(["10.0.0.1", 443]);
+    expect(byHost.get("child.test")).toEqual(["10.0.0.2", 443]);
+  });
+
+  it("leave an entry without an address when only the other producer's peer has its id", () => {
+    const text =
+      formatEntry(entry(SESSION_A, "parent.test")) +
+      formatPeer({ type: "peer", session: SESSION_B, id: 1, ip: "10.0.0.2", port: 443 });
+    expect(parseRequestLog(text).entries[0]?.ip).toBeUndefined();
+  });
+
+  it("never join a peer or an entry that has no session, nor a session that is not a plain id", () => {
+    const bare = { ...entry(SESSION_A, "a.test") };
+    delete bare.session;
+    const noSession = formatEntry(bare) + `${JSON.stringify({ type: "peer", id: 1, ip: "1.2.3.4", port: 443 })}\n`;
+    const parsedNoSession = parseRequestLog(noSession);
+    expect(parsedNoSession.entries[0]?.ip).toBeUndefined();
+    expect(parsedNoSession.skippedLines).toBe(1);
+    const odd = `${JSON.stringify({ ...entry(SESSION_A, "b.test"), session: "../../etc/passwd" })}\n`;
+    const parsedOdd = parseRequestLog(odd);
+    expect(parsedOdd.entries).toEqual([]);
+    expect(parsedOdd.droppedEntries).toBe(1);
+  });
+
+  it("each real subscription has its own session, which the entries and peers of that producer carry", async () => {
+    const first = logRealRequests(SESSION_A);
+    const { port } = await localServer();
+    await fetch(`http://127.0.0.1:${port}/x`);
+    expect(first.entries.every((item) => item.session === SESSION_A)).toBe(true);
+    expect(first.peers.every((item) => item.session === SESSION_A)).toBe(true);
+    const generated = logRealRequests();
+    await fetch(`http://127.0.0.1:${port}/y`);
+    expect(generated.entries[0]?.session).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(generated.entries[0]?.session).not.toBe(SESSION_A);
+  });
+});
+
+describe("a node:http request that fails before it has a socket is still an attempt", () => {
+  it("is logged when it is destroyed right after it is created, with no peer", async () => {
+    const written = logRealRequests();
+    const { port } = await localServer();
+    const request = get(`http://127.0.0.1:${port}/pre-send?secret=3`);
+    request.on("error", () => undefined);
+    request.destroy();
+    await vi.waitFor(() => expect(request.destroyed).toBe(true));
+    expect(written.entries.map((item) => [item.via, item.host, item.method])).toEqual([
+      ["node-http", `127.0.0.1:${port}`, "GET"],
+    ]);
+    expect(written.peers).toEqual([]);
+    expect(JSON.stringify(written.entries)).not.toContain("secret");
+  });
+
+  it("is logged when its abort signal has already fired", async () => {
+    const written = logRealRequests();
+    const { port } = await localServer();
+    const request = get(`http://127.0.0.1:${port}/aborted`, { signal: AbortSignal.abort() });
+    request.on("error", () => undefined);
+    await vi.waitFor(() => expect(request.destroyed).toBe(true));
+    expect(written.entries.map((item) => item.host)).toEqual([`127.0.0.1:${port}`]);
+  });
+
+  it("is written once when both the created and the start event arrive for it", () => {
+    const { written, write, writePeer } = sinks();
+    const handlers = new Map<string, (message: unknown) => void>();
+    subscribeNodeRequests({
+      write,
+      writePeer,
+      now: () => NOW,
+      sources: { subscribe: (channel, handler) => void handlers.set(channel, handler) },
+    });
+    const request = Object.assign(new EventEmitter(), { protocol: "http:", host: "a.test", method: "GET", path: "/x" });
+    handlers.get("http.client.request.created")?.({ request });
+    handlers.get("http.client.request.start")?.({ request });
+    expect(written.entries.map((item) => item.host)).toEqual(["a.test"]);
+  });
+
+  it("subscribes at creation, and the start event stays as a fallback", () => {
+    const channels: string[] = [];
+    const { write, writePeer } = sinks();
+    subscribeNodeRequests({ write, writePeer, sources: { subscribe: (channel) => void channels.push(channel) } });
+    expect(channels).toContain("http.client.request.created");
+    expect(channels).toContain("http.client.request.start");
   });
 });

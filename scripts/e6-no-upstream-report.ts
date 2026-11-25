@@ -16,6 +16,12 @@ export interface ParsedRequestLog {
   invalidHosts: number;
 }
 
+const LOGGED_SESSION = /^[0-9a-f-]{36}$/u;
+
+function isLoggedSession(value: unknown): value is string {
+  return typeof value === "string" && LOGGED_SESSION.test(value);
+}
+
 const LOGGED_METHOD = /^[A-Z]{3,10}$/u;
 const LOGGED_ERROR = /^(?:net::[A-Z0-9_]{1,60}|error)$/u;
 const LOGGED_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
@@ -42,6 +48,8 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
   const ip = typeof value.ip === "string" ? value.ip : undefined;
   const port = typeof value.port === "number" ? value.port : undefined;
   const id = typeof value.id === "number" && Number.isInteger(value.id) && value.id >= 1 ? value.id : undefined;
+  const session = isLoggedSession(value.session) ? value.session : undefined;
+  const sessionBad = value.session !== undefined && session === undefined;
   const error = typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? value.error : undefined;
   const status = typeof value.status === "number" ? value.status : undefined;
   const bad =
@@ -51,6 +59,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
     (ip !== undefined && !isLoggedAddress(ip)) ||
     (port !== undefined && !(Number.isInteger(port) && port >= 1 && port <= 65_535)) ||
     (port !== undefined && ip === undefined) ||
+    sessionBad ||
     (error !== undefined && !LOGGED_ERROR.test(error)) ||
     (status !== undefined && !(Number.isInteger(status) && status >= 100 && status <= 599));
   if (bad) return { entry: null, valid: true };
@@ -65,6 +74,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
       via: value.via,
       ...(ip === undefined ? {} : { ip }),
       ...(port === undefined ? {} : { port }),
+      ...(session === undefined ? {} : { session }),
       ...(id === undefined ? {} : { id }),
       ...(status === undefined ? {} : { status }),
       ...(error === undefined ? {} : { error }),
@@ -82,7 +92,7 @@ function isVia(value: unknown): value is RequestLogEntry["via"] {
 
 export function parseRequestLog(text: string): ParsedRequestLog {
   const entries: RequestLogEntry[] = [];
-  const peers = new Map<number, { ip: string; port: number }>();
+  const peers = new Map<string, { ip: string; port: number }>();
   let header: ParsedRequestLog["header"] = null;
   let skippedLines = 0;
   let droppedEntries = 0;
@@ -107,8 +117,9 @@ export function parseRequestLog(text: string): ParsedRequestLog {
       continue;
     }
     if (value.type === "peer") {
-      const { id, ip, port } = value;
+      const { session, id, ip, port } = value;
       if (
+        isLoggedSession(session) &&
         typeof id === "number" &&
         Number.isInteger(id) &&
         id >= 1 &&
@@ -119,7 +130,7 @@ export function parseRequestLog(text: string): ParsedRequestLog {
         port >= 1 &&
         port <= 65_535
       ) {
-        peers.set(id, { ip, port });
+        peers.set(`${session}|${id}`, { ip, port });
       } else {
         skippedLines += 1;
       }
@@ -135,7 +146,8 @@ export function parseRequestLog(text: string): ParsedRequestLog {
   }
   // A main-process entry is written before its connection exists; its peer record, of the same id, gives the address.
   const joined = entries.map((entry) => {
-    const peer = entry.id === undefined ? undefined : peers.get(entry.id);
+    const peer =
+      entry.id === undefined || entry.session === undefined ? undefined : peers.get(`${entry.session}|${entry.id}`);
     return peer === undefined || entry.ip !== undefined ? entry : { ...entry, ip: peer.ip, port: peer.port };
   });
   return { header, entries: joined, skippedLines, droppedEntries, invalidHosts };
