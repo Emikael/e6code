@@ -73,7 +73,7 @@ import {
   writeNewFile,
 } from "./e6-run-files";
 import { finishRun } from "./e6-run-finish";
-import { SCREEN_SETTLED } from "./e6-screen-settled";
+import { waitUntilScreenSettled } from "./e6-screen-settled";
 import { startTripwire, type Tripwire } from "./e6-tripwire";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
@@ -101,7 +101,12 @@ async function waitForSplashToLeave(page: Page, t: ReturnType<typeof translateFo
 
 // A screen is ready to be photographed when no animation that has an end is still running.
 async function waitForScreenToSettle(page: Page): Promise<void> {
-  await page.waitForFunction(SCREEN_SETTLED, undefined, { timeout: UI_TIMEOUT_MS });
+  await waitUntilScreenSettled({
+    evaluate: (expression) => bridge(page, expression),
+    sleep,
+    now: () => Date.now(),
+    timeoutMs: UI_TIMEOUT_MS,
+  });
 }
 
 async function clickLabel(page: Page, label: string): Promise<void> {
