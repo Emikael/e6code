@@ -30,6 +30,7 @@ import {
   exerciseLocalOwner,
   probeRemoteOperations,
   proveSavedStateIsLoadedAndAsleep,
+  REMOTE_PROBE_STEPS,
   walkRealFirstRun,
 } from "./e6-gate-driver";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
@@ -256,6 +257,11 @@ async function checkServerMenu(
   mustBeAbsent: readonly string[],
 ): Promise<void> {
   try {
+    // The startup splash covers the window until it has played out; wait for it to leave the page, not for a time.
+    await page
+      .getByText(ui.t("app.loading"), { exact: true })
+      .first()
+      .waitFor({ state: "detached", timeout: START_TIMEOUT_MS / 4 });
     const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
     await trigger.click({ timeout: UI_TIMEOUT_MS });
     const menu = page.getByRole("menu").first();
@@ -816,8 +822,7 @@ function phaseTwoScenario(input: {
     } catch (error) {
       step("planted-state", false, errorText(error));
     }
-    for (const probe of await probeRemoteOperations(page, context))
-      step(`denied-${probe.name}`, probe.ok, probe.detail);
+    for (const probe of await probeRemoteOperations(page, context)) step(probe.name, probe.ok, probe.detail);
     try {
       step("local-owner", true, await exerciseLocalOwner(page));
     } catch (error) {
@@ -840,9 +845,7 @@ const PHASE_ONE_REQUIRED = ["fresh-onboarding", ...DEFAULT_REQUIRED] as const;
 const PHASE_TWO_REQUIRED = [
   "onboarding",
   "planted-state",
-  "denied-invite",
-  "denied-join",
-  "denied-remote-select",
+  ...REMOTE_PROBE_STEPS,
   "local-owner",
   "server-menu",
   "tripwire",

@@ -7,6 +7,8 @@ import {
   FIRST_RUN_KEYS,
   inviteUrlFor,
   probeExpression,
+  REMOTE_PROBE_STEPS,
+  remoteProbeCalls,
 } from "./e6-gate-driver";
 
 describe("the first-run screens the gate clicks through", () => {
@@ -68,5 +70,32 @@ describe("classifyDenial", () => {
     const expression = probeExpression("window.openbot.servers.join({})");
     expect(expression).toContain('settled: "refused"');
     expect(expression).toContain('settled: "answered"');
+  });
+});
+
+describe("the remote operations that phase 2 probes", () => {
+  const calls = remoteProbeCalls("http://localhost:4321/", "planted-remote-server");
+
+  it("probes the local owner's invite channel and requires the local-only message there", () => {
+    const host = calls.find((entry) => entry.call.includes("window.openbot.host.createInvite"));
+    expect(host?.requireLocalMessage).toBe(true);
+    expect(host?.step).toBe("denied-invite-host");
+  });
+
+  it("also probes the remote-server invite channel, which must refuse without changing the active server", () => {
+    const remote = calls.find((entry) => entry.call.includes("window.openbot.servers.createInvite"));
+    expect(remote?.step).toBe("denied-invite-remote");
+    expect(remote?.requireLocalMessage).toBe(false);
+  });
+
+  it("probes the join with a valid invitation and requires the local-only message", () => {
+    const join = calls.find((entry) => entry.step === "denied-join");
+    expect(join?.requireLocalMessage).toBe(true);
+    expect(join?.call).toContain("e6code2://join");
+  });
+
+  it("names every step the e2e requires, including the check that no invite was stored", () => {
+    expect(calls.map((entry) => entry.step)).toEqual(REMOTE_PROBE_STEPS.filter((name) => name !== "invite-store"));
+    expect(REMOTE_PROBE_STEPS).toContain("invite-store");
   });
 });

@@ -220,29 +220,73 @@ export async function proveSavedStateIsLoadedAndAsleep(page: Page, context: Phas
   return `Loaded by the app: the webhook routine (active) and the webhook workflow are listed, the saved record "${PLANTED_SERVER_NAME}" is on disk, the server list holds ${servers.map((item) => item.id).join(", ")} and the active one is ${LOCAL}.`;
 }
 
-export async function probeRemoteOperations(page: Page, context: Phase2Context): Promise<RecordedProbe[]> {
-  const calls: { name: string; call: string }[] = [
-    { name: "invite", call: 'window.openbot.servers.createInvite({ role: "member" })' },
+export interface RemoteProbeCall {
+  /** The name of the step this probe reports. */
+  step: string;
+  call: string;
+  /** Whether the refusal must be the local-only message, or only a refusal that leaves the active server local. */
+  requireLocalMessage: boolean;
+}
+
+// The local owner's invite channel is host.createInvite. servers.createInvite is the channel for a remote server, so
+// it asks for server "local" and is refused for that reason; it must still refuse and change nothing.
+export function remoteProbeCalls(inviteApiUrl: string, plantedServerId: string): RemoteProbeCall[] {
+  return [
     {
-      name: "join",
-      call: `window.openbot.servers.join({ inviteUrl: ${JSON.stringify(inviteUrlFor(context.inviteApiUrl))} })`,
+      step: "denied-invite-host",
+      call: 'window.openbot.host.createInvite({ role: "member" })',
+      requireLocalMessage: true,
     },
-    { name: "remote-select", call: `window.openbot.servers.select(${JSON.stringify(context.planted.serverId)})` },
+    {
+      step: "denied-invite-remote",
+      call: 'window.openbot.servers.createInvite({ role: "member" })',
+      requireLocalMessage: false,
+    },
+    {
+      step: "denied-join",
+      call: `window.openbot.servers.join({ inviteUrl: ${JSON.stringify(inviteUrlFor(inviteApiUrl))} })`,
+      requireLocalMessage: true,
+    },
+    {
+      step: "denied-remote-select",
+      call: `window.openbot.servers.select(${JSON.stringify(plantedServerId)})`,
+      requireLocalMessage: false,
+    },
   ];
+}
+
+export const REMOTE_PROBE_STEPS = [
+  "denied-invite-host",
+  "denied-invite-remote",
+  "denied-join",
+  "denied-remote-select",
+  "invite-store",
+];
+
+export async function probeRemoteOperations(page: Page, context: Phase2Context): Promise<RecordedProbe[]> {
+  const invitesBefore = await jsonText(page, "window.openbot.host.listInvites()");
   const results: RecordedProbe[] = [];
-  for (const { name, call } of calls) {
+  for (const { step, call, requireLocalMessage } of remoteProbeCalls(context.inviteApiUrl, context.planted.serverId)) {
     const outcome = classifyDenial(await bridge(page, probeExpression(call)));
     const after = rowsOf(await jsonText(page, "window.openbot.servers.list()"));
     const active = after.filter((item) => item.active).map((item) => item.id);
     const stayedLocal = active.length === 1 && active[0] === LOCAL;
-    // A saved server the app hides is unknown to it, so a refusal of that selection need not carry the local-only text.
-    const ok = outcome.denied && stayedLocal && (name === "remote-select" || outcome.localMessage);
+    const ok = outcome.denied && stayedLocal && (!requireLocalMessage || outcome.localMessage);
     results.push({
-      name,
+      name: step,
       ok,
-      detail: `${outcome.denied ? "refused" : "ANSWERED"}${outcome.localMessage ? " with the local-only message" : ` without the local-only message (${outcome.message.slice(0, 160)})`}; active server afterwards: ${active.join(", ") || "none"}.`,
+      detail: `${outcome.denied ? "refused" : "ANSWERED"}${outcome.localMessage ? " with the local-only message" : ` without the local-only message (${outcome.message.slice(0, 160)})`}${requireLocalMessage ? " [the local-only message is required]" : ""}; active server afterwards: ${active.join(", ") || "none"}.`,
     });
   }
+  const invitesAfter = await jsonText(page, "window.openbot.host.listInvites()");
+  results.push({
+    name: "invite-store",
+    ok: invitesBefore === invitesAfter,
+    detail:
+      invitesBefore === invitesAfter
+        ? `The invite list of the host is the same before and after the probes (${invitesBefore.length} characters): no invite was written.`
+        : `The invite list changed during the probes: before ${invitesBefore.slice(0, 120)}, after ${invitesAfter.slice(0, 120)}.`,
+  });
   return results;
 }
 
