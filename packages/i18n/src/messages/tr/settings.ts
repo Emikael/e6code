@@ -113,8 +113,7 @@ export const messages = {
   "settings.quitGuard.always": "Her zaman",
   "settings.quitGuard.never": "Asla",
   "settings.externalLinks.title": "Harici bağlantıları şurada aç",
-  "settings.externalLinks.description":
-    "Sohbetlerdeki, oturum açma ve faturalandırma sayfalarındaki bağlantılar burada açılır.",
+  "settings.externalLinks.description": "Sohbetlerdeki ve oturum açma sayfalarındaki bağlantılar burada açılır.",
   "settings.externalLinks.defaultBrowser": "Varsayılan tarayıcı",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Varsayılan tarayıcı ({name})",

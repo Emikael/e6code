@@ -116,8 +116,7 @@ export const messages = {
   "settings.quitGuard.always": "Toujours",
   "settings.quitGuard.never": "Jamais",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
-  "settings.externalLinks.description":
-    "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici.",
+  "settings.externalLinks.description": "Les liens des discussions et des pages de connexion s’ouvrent ici.",
   "settings.externalLinks.defaultBrowser": "Navigateur par défaut",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Navigateur par défaut ({name})",

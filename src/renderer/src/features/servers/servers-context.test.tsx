@@ -2,6 +2,7 @@ import type { HostedServerList } from "@openbot/contracts/hosted-servers";
 import type { AppInfo, CentralAuthState } from "@openbot/contracts/ipc";
 import { render, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OLD_PREFERENCES } from "../../../../../scripts/e6-paid-surfaces";
 import { PlatformProvider, usePlatform } from "../../platform";
 import { ServersProvider } from "./servers-context";
 
@@ -102,5 +103,36 @@ describe("the hosted-server list while the app has not said whether central serv
     const app = stubApp(async () => info());
     mount();
     await waitFor(() => expect(app.list).toHaveBeenCalled());
+  });
+});
+
+describe("the window preferences that older builds left for the removed paid screens", () => {
+  beforeEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("are neither read, changed nor removed by the servers provider, with or without central services", async () => {
+    for (const [key, value] of OLD_PREFERENCES) window.localStorage.setItem(key, value);
+    const read = vi.spyOn(Storage.prototype, "getItem");
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    const removed = vi.spyOn(Storage.prototype, "removeItem");
+    for (const central of [false, true]) {
+      const app = stubApp(async () => info({ centralServicesUnavailable: central }));
+      const screen = mount();
+      app.signIn();
+      await screen.appInfoKnown();
+      await waitFor(() => expect(read).toHaveBeenCalled());
+    }
+    const old = new Set(OLD_PREFERENCES.map(([key]) => key));
+    const prefixes = [...old].map((key) => key.split(":e6-old")[0] ?? key);
+    const touches = (calls: readonly unknown[][]) =>
+      calls.filter(([key]) => typeof key === "string" && prefixes.some((prefix) => key.startsWith(prefix)));
+    expect(touches(read.mock.calls)).toEqual([]);
+    expect(touches(written.mock.calls)).toEqual([]);
+    expect(touches(removed.mock.calls)).toEqual([]);
+    for (const [key, value] of OLD_PREFERENCES) expect(window.localStorage.getItem(key)).toBe(value);
   });
 });

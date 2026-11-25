@@ -88,6 +88,15 @@ import {
   regionPoint,
   regionShown,
 } from "./e6-page-pointer";
+import {
+  addMenuVerdict,
+  OLD_PREFERENCES,
+  PLANT_OLD_PREFERENCES,
+  paidTextVerdict,
+  READ_OLD_PREFERENCES,
+  SETTINGS_TAB_TITLE_KEYS,
+  type Surface,
+} from "./e6-paid-surfaces";
 import { PLANTED_SERVER_NAME, plantSavedState } from "./e6-plant-state";
 import { type PhaseResult, runGate, selectMode } from "./e6-release-gate";
 import { closeQuietly, runOrClose } from "./e6-release-on-failure";
@@ -436,6 +445,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   } catch (error) {
     step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
   }
+  await checkPaidSurfaces(page, ui, screens, step);
   try {
     const windowFrom = new Date().toISOString();
     const detail = await clickByName(page, ui.t("app.rail.marketplace"));
@@ -544,6 +554,140 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     step("page-pointer", pointer.ok, `${layout.detail} ${pointer.detail}`);
   } catch (error) {
     step("page-pointer", false, errorText(error));
+  }
+}
+
+/**
+ * T9 (LIC-1): no plan, credit, purchase, referral or hosted-server offer on Settings, the workflow step menus or the
+ * agent settings. The window first gets the localStorage keys that older builds left, and is reloaded: it must start
+ * with them and ignore them. Each surface is photographed and its text is read.
+ */
+async function checkPaidSurfaces(
+  page: Page,
+  ui: { t: ReturnType<typeof translateFor>; lang: string },
+  directory: string,
+  step: (name: string, ok: boolean, detail: string) => void,
+): Promise<void> {
+  const read = async (surface: Surface["name"], creditsAreOffers: boolean): Promise<Surface> => {
+    const answer = await bridge(page, "document.body.innerText");
+    return { name: surface, text: answer.ok ? String(answer.value) : "", creditsAreOffers };
+  };
+  const text = async (name: string, creditsAreOffers: boolean) => [await read(name, creditsAreOffers)];
+  try {
+    const planted = await bridge(page, PLANT_OLD_PREFERENCES);
+    if (!planted.ok || planted.value !== OLD_PREFERENCES.length) {
+      throw new Error(`Could not plant the old preferences: ${planted.ok ? String(planted.value) : planted.text}.`);
+    }
+    await page.reload();
+    await waitForSplashToLeave(page, ui.t).catch(() => undefined);
+    await waitForWorkspace(page, ui);
+    const kept = await bridge(page, READ_OLD_PREFERENCES);
+    const shot1 = await shot(page, directory, "paid-after-old-preferences");
+    step(
+      "old-preferences",
+      true,
+      `The window reloaded with ${OLD_PREFERENCES.length} old keys in localStorage (${kept.ok ? String(kept.value) : kept.text} still there) and reached the workspace. Screenshot: ${shot1}.`,
+    );
+  } catch (error) {
+    step("old-preferences", false, errorText(error));
+  }
+  try {
+    await clickByName(page, ui.t("app.rail.settings"));
+    await sleep(SETTLE_MS / 2);
+    const surfaces: Surface[] = [];
+    const shots: string[] = [];
+    let opened = 0;
+    for (const [index, key] of SETTINGS_TAB_TITLE_KEYS.entries()) {
+      const title = ui.t(key);
+      const tab = page.getByText(title, { exact: true }).first();
+      if ((await tab.count()) === 0) continue;
+      await tab.click({ timeout: UI_TIMEOUT_MS });
+      await sleep(SETTLE_MS / 8);
+      opened += 1;
+      surfaces.push(...(await text(`Settings > ${title}`, true)));
+      shots.push(await shot(page, directory, `paid-settings-${String(index + 1).padStart(2, "0")}`));
+    }
+    const verdict = paidTextVerdict(surfaces, ui.lang);
+    step(
+      "paid-settings",
+      verdict.ok && opened >= 8,
+      `${opened} of ${SETTINGS_TAB_TITLE_KEYS.length} Settings tabs opened (at least 8 are needed). ${verdict.detail} Screenshots: ${shots.join(", ")}.`,
+    );
+  } catch (error) {
+    step("paid-settings", false, errorText(error));
+  }
+  try {
+    await openRailPage(page, ui.t("app.rail.more"), ui.t("app.rail.workflows"));
+    await sleep(SETTLE_MS / 4);
+    const addNode = ui.t("workflow.canvas.add.node");
+    await page.getByRole("button", { name: addNode, exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
+    const menu = page.getByRole("menu", { name: addNode });
+    await menu.waitFor({ timeout: UI_TIMEOUT_MS });
+    const items = await menu.getByRole("menuitem").allInnerTexts();
+    const groups = await menu.getByRole("group").count();
+    const menuShot = await shot(page, directory, "paid-workflow-step-menu");
+    const menuText = [{ name: "Add node menu", text: await menu.innerText(), creditsAreOffers: true }];
+    const menuVerdict = addMenuVerdict(items, groups);
+    const textVerdict = paidTextVerdict(menuText, ui.lang);
+    // A new image step shows its models in the composer: no model that is paid for with credits may be listed.
+    const nodesBefore = await page.locator("article.wfn-node").count();
+    await menu
+      .getByRole("menuitem", { name: ui.t("workflow.image.title"), exact: true })
+      .click({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 4);
+    await page.locator("article.wfn-node").last().click({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 8);
+    // The step has two model buttons: a display-only one on the card (it takes no pointer input) and the one in the
+    // composer under the selected card, which is the last in the page.
+    await page.locator("button.wfn-media-pill").last().click({ timeout: UI_TIMEOUT_MS });
+    const picker = page.getByRole("dialog").last();
+    await picker.waitFor({ timeout: UI_TIMEOUT_MS });
+    const pickerShot = await shot(page, directory, "paid-workflow-model-picker");
+    const pickerText = [{ name: "Image model picker", text: await picker.innerText(), creditsAreOffers: false }];
+    const pickerVerdict = paidTextVerdict(pickerText, ui.lang);
+    const viewport = page.viewportSize();
+    await page.mouse.click((viewport?.width ?? 1200) - 12, Math.round((viewport?.height ?? 800) / 2));
+    await sleep(SETTLE_MS / 8);
+    // The click above closed the list; the probe step is selected, and its toolbar has the delete button.
+    await page.locator("article.wfn-node").last().click({ timeout: UI_TIMEOUT_MS });
+    await page
+      .getByRole("button", {
+        name: new RegExp(`^${ui.t("workflow.node.toolbar.delete").replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}`, "u"),
+      })
+      .first()
+      .click({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 8);
+    const nodesAfter = await page.locator("article.wfn-node").count();
+    const removed = nodesAfter === nodesBefore;
+    step(
+      "paid-step-menu",
+      menuVerdict.ok && textVerdict.ok && pickerVerdict.ok && removed,
+      `${menuVerdict.detail} Menu: ${textVerdict.detail} Image models: ${pickerVerdict.detail} The probe step ${removed ? "was removed again" : `is still there (${nodesAfter} steps, ${nodesBefore} before)`}. Screenshots: ${menuShot}, ${pickerShot}.`,
+    );
+  } catch (error) {
+    step("paid-step-menu", false, errorText(error));
+  }
+  try {
+    await openRailPage(page, ui.t("app.rail.more"), ui.t("app.rail.agents"));
+    await sleep(SETTLE_MS / 4);
+    await page
+      .getByRole("button", { name: /^E6 no-upstream probe\./u })
+      .first()
+      .click({ timeout: UI_TIMEOUT_MS });
+    await page
+      .getByRole("button", { name: ui.t("conversation.header.settings"), exact: true })
+      .click({ timeout: UI_TIMEOUT_MS });
+    const panel = page.getByRole("complementary", { name: ui.t("agentSettings.label"), exact: true });
+    await panel.waitFor({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 4);
+    const agentShot = await shot(page, directory, "paid-agent-settings");
+    const verdict = paidTextVerdict(
+      [{ name: "Agent settings", text: await panel.innerText(), creditsAreOffers: true }],
+      ui.lang,
+    );
+    step("paid-agent-settings", verdict.ok, `${verdict.detail} Screenshot: ${agentShot}.`);
+  } catch (error) {
+    step("paid-agent-settings", false, errorText(error));
   }
 }
 
@@ -992,6 +1136,10 @@ const DEFAULT_REQUIRED = [
   "claude-turn",
   "server-menu",
   "settings",
+  "old-preferences",
+  "paid-settings",
+  "paid-step-menu",
+  "paid-agent-settings",
   "marketplace",
   "marketplace-icons",
   "marketplace-requests",

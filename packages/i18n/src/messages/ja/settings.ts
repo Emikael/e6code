@@ -113,7 +113,7 @@ export const messages = {
   "settings.quitGuard.always": "常に",
   "settings.quitGuard.never": "しない",
   "settings.externalLinks.title": "外部リンクの開き方",
-  "settings.externalLinks.description": "チャット、サインインページ、請求ページのリンクをここで開きます。",
+  "settings.externalLinks.description": "チャットとサインインページのリンクをここで開きます。",
   "settings.externalLinks.defaultBrowser": "既定のブラウザー",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "既定のブラウザー（{name}）",

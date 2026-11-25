@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SETTINGS_TAB_TITLE_KEYS } from "../../../../../scripts/e6-paid-surfaces";
 import { navItems, settingsNavGroup, settingsRowShown, settingsTabShown } from "./settings-tabs";
 
 const mac = { platform: "darwin", chatWindow: false } as const;
@@ -128,5 +129,11 @@ describe("settings offer nothing that is sold (LIC-1: E6 Code 2 and its features
       "updates",
       "voice",
     ]);
+  });
+});
+
+describe("the Settings tabs that the e2e run opens", () => {
+  it("are the titles of every tab, in order", () => {
+    expect(SETTINGS_TAB_TITLE_KEYS).toEqual(navItems.map((item) => item.titleKey));
   });
 });

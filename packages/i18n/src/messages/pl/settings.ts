@@ -112,7 +112,7 @@ export const messages = {
   "settings.quitGuard.always": "Zawsze",
   "settings.quitGuard.never": "Nigdy",
   "settings.externalLinks.title": "Otwieraj linki zewnętrzne w",
-  "settings.externalLinks.description": "Tu otwierają się linki z czatów, stron logowania i płatności.",
+  "settings.externalLinks.description": "Tu otwierają się linki z czatów i stron logowania.",
   "settings.externalLinks.defaultBrowser": "Przeglądarka",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Przeglądarka ({name})",
