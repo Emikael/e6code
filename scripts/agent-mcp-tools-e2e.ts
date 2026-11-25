@@ -32,6 +32,7 @@ import { startStdioMcpRelay } from "../src/backend/mcp-stdio-relay";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analytics-plugin-catalog";
+import { hiddenToolFailures as hiddenToolProofFailures, runHiddenToolProof } from "./e6-hidden-tool-dump";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-mcp-tools-e2e");
 const URL_SECRET = "url-secret-7f3a91";
@@ -198,6 +199,7 @@ const report: {
   refreshes: number;
   failures: string[];
   relayedStdio?: { pid: string; calls: number };
+  hiddenToolProof?: { failures: string[] };
 } = {
   passed: false,
   calls,
@@ -777,6 +779,10 @@ process.stdin.on("data", (chunk) => {
   const everything = JSON.stringify(calls.map(({ result, approvals }) => ({ result, approvals })));
   assert.ok(!everything.includes(URL_SECRET), "the address query reached the agent");
   assert.ok(!everything.includes(HEADER_SECRET), "a header value reached the agent");
+  // T14 (HIDE-1): none of the hidden tools is listed, found, described or callable; a card kind is refused.
+  const hiddenToolFailures = hiddenToolProofFailures(await runHiddenToolProof());
+  assert.deepEqual(hiddenToolFailures, [], "an agent can see or call a hidden tool");
+  report.hiddenToolProof = { failures: hiddenToolFailures };
   report.passed = true;
 } catch (error) {
   report.failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

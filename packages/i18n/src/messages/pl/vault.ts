@@ -125,7 +125,8 @@ export const messages = {
     "Agenci nie będą już mogli prosić o płatność przez Link. Twoje konto Link i jego karty pozostaną bez zmian.",
   "vault.reset": "Resetuj Sejf",
   "vault.resetTitle": "Zresetować Sejf?",
-  "vault.resetDescription": "OpenBot usunie plik Sejfu i wszystkie zapisane w nim elementy. Nie możesz tego cofnąć.",
+  "vault.resetDescription":
+    "OpenBot usunie wszystkie elementy z Sejfu. Jeśli plik jest nieczytelny, OpenBot najpierw zachowa jego kopię obok oryginału. Nie możesz tego cofnąć.",
   "vault.request.private": "Trafi do twojego Sejfu. {agent} nigdy tego nie zobaczy.",
   "vault.request.privateUnnamed": "Trafi do twojego Sejfu. Agent nigdy tego nie zobaczy.",
   "vault.request.addLogin": "Dodaj login",

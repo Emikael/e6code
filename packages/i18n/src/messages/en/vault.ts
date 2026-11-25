@@ -123,7 +123,8 @@ export const messages = defineMessages("vault", {
     "Agents can no longer ask to pay with Link. Your Link account and its cards stay as they are.",
   "vault.reset": "Reset Vault",
   "vault.resetTitle": "Reset the Vault?",
-  "vault.resetDescription": "OpenBot deletes the Vault file and all items in it. You cannot undo this.",
+  "vault.resetDescription":
+    "OpenBot deletes all items in the Vault. When the file cannot be read, OpenBot first keeps a copy of it next to the original. You cannot undo this.",
   "vault.request.private": "Goes to your Vault. {agent} never sees it.",
   "vault.request.privateUnnamed": "Goes to your Vault. The agent never sees it.",
   "vault.request.addLogin": "Add login",

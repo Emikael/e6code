@@ -123,7 +123,8 @@ export const messages = {
     "لن يتمكن الوكلاء من طلب الدفع عبر Link بعد الآن. يبقى حساب Link وبطاقاته كما هي.",
   "vault.reset": "إعادة تعيين الخزنة",
   "vault.resetTitle": "إعادة تعيين الخزنة؟",
-  "vault.resetDescription": "يحذف OpenBot ملف الخزنة وكل العناصر فيه. لا يمكنك التراجع عن ذلك.",
+  "vault.resetDescription":
+    "يحذف OpenBot كل العناصر في الخزنة. إذا تعذّرت قراءة الملف، يحفظ OpenBot نسخة منه بجانب الأصل أولًا. لا يمكنك التراجع عن ذلك.",
   "vault.request.private": "يُحفظ في خزنتك. لا يراه {agent} أبدًا.",
   "vault.request.privateUnnamed": "يُحفظ في خزنتك. لا يراه الوكيل أبدًا.",
   "vault.request.addLogin": "إضافة بيانات دخول",

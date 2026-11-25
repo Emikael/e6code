@@ -123,7 +123,8 @@ export const messages = {
     "הסוכנים לא יוכלו עוד לבקש לשלם עם Link. חשבון Link והכרטיסים שבו נשארים כפי שהם.",
   "vault.reset": "איפוס הכספת",
   "vault.resetTitle": "לאפס את הכספת?",
-  "vault.resetDescription": "OpenBot מוחק את קובץ הכספת ואת כל הפריטים שבו. אי אפשר לבטל את הפעולה.",
+  "vault.resetDescription":
+    "OpenBot מוחק את כל הפריטים בכספת. אם אי אפשר לקרוא את הקובץ, OpenBot שומר קודם עותק שלו לצד המקור. אי אפשר לבטל את הפעולה.",
   "vault.request.private": "נשמר בכספת שלך. {agent} אינו רואה אותו לעולם.",
   "vault.request.privateUnnamed": "נשמר בכספת שלך. הסוכן אינו רואה אותו לעולם.",
   "vault.request.addLogin": "הוספת התחברות",

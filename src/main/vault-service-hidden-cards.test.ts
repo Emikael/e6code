@@ -286,11 +286,11 @@ describe("a reset of a Vault file that cannot be read", () => {
   /** The real operations, each one recorded by name. `fail` makes the named one throw (after it is recorded). */
   function recording(calls: string[], fail?: string): VaultFileOps {
     const wrap =
-      <Args extends unknown[]>(name: string, run: (...args: Args) => Promise<void>) =>
-      async (...args: Args) => {
+      <Args extends unknown[], Result>(name: string, run: (...args: Args) => Promise<Result>) =>
+      async (...args: Args): Promise<Result> => {
         calls.push(name);
         if (fail === name) throw new Error(`${name} failed`);
-        await run(...args);
+        return run(...args);
       };
     return {
       createExclusive: wrap("copy", realVaultFileOps.createExclusive),
@@ -340,5 +340,30 @@ describe("a reset of a Vault file that cannot be read", () => {
     expect(calls).toEqual([]);
     expect(await readFile(target, "utf8")).toBe("the target");
     expect(await backups()).toEqual([]);
+  });
+
+  it("removes the partial backup and keeps the original when the write fails after the exclusive open succeeded", async () => {
+    const calls: string[] = [];
+    const ops: VaultFileOps = {
+      ...recording(calls),
+      createExclusive: async (backup) => {
+        calls.push("copy");
+        const file = await realVaultFileOps.createExclusive(backup);
+        return {
+          write: async (bytes) => {
+            // Half of the bytes reach the disk, then the write fails (a full disk, say).
+            await file.write(bytes.subarray(0, Math.ceil(bytes.length / 2)));
+            throw new Error("the disk is full");
+          },
+          close: () => file.close(),
+        };
+      },
+    };
+    const { vault, original } = await unreadable(hidden, undefined, ops);
+    await expect(Effect.runPromise(vault.reset())).rejects.toThrow();
+    expect(await backups()).toEqual([]);
+    expect(hash(await bytes())).toBe(hash(original));
+    expect(calls).not.toContain("sync file");
+    expect(vault.state().status).toBe("unreadable");
   });
 });

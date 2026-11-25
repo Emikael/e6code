@@ -36,6 +36,7 @@ import {
   walkRealFirstRun,
 } from "./e6-gate-driver";
 import { readGitState } from "./e6-git-state";
+import { marketplaceAppsVerdict, railVerdict, serverSettingsVerdict, vaultTabsVerdict } from "./e6-hidden-surfaces";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -453,6 +454,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
   }
   await checkPaidSurfaces(page, ui, screens, step, context.freshProfile);
+  await checkHiddenSurfaces(page, ui, screens, step);
   try {
     const windowFrom = new Date().toISOString();
     const detail = await clickByName(page, ui.t("app.rail.marketplace"));
@@ -788,6 +790,90 @@ async function checkPaidSurfaces(
     step("paid-agent-settings", verdict.ok, `${verdict.detail} Screenshot: ${agentShot}.`);
   } catch (error) {
     step("paid-agent-settings", false, errorText(error));
+  }
+}
+
+/**
+ * T14 (HIDE-1): what the window shows of the features that are hidden: the sections of the Server Settings modal (opened
+ * with a real pointer from the footer's server menu), the pages of the rail and its More menu, the connector apps of
+ * the Marketplace Apps list, and the item types of the Vault panel. Each is compared with an exact list from
+ * `e6-hidden-surfaces.ts`. The steps only read, so they run on any profile.
+ */
+async function checkHiddenSurfaces(
+  page: Page,
+  ui: { t: ReturnType<typeof translateFor> },
+  directory: string,
+  step: (name: string, ok: boolean, detail: string) => void,
+): Promise<void> {
+  const tabsOf = async (list: ReturnType<Page["getByRole"]>) =>
+    (await list.getByRole("tab").allInnerTexts()).map((text) => text.trim()).filter((text) => text !== "");
+  try {
+    await waitForSplashToLeave(page, ui.t);
+    await page.locator(".window-rail-server, .sidebar-server-name").first().click({ timeout: UI_TIMEOUT_MS });
+    await page
+      .getByRole("menuitem", { name: ui.t("server.rail.settings"), exact: true })
+      .first()
+      .click({ timeout: UI_TIMEOUT_MS });
+    const sections = page.getByRole("tablist", { name: ui.t("server.settings.sections"), exact: true });
+    await sections.waitFor({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 4);
+    const listed = await tabsOf(sections);
+    const settingsShot = await shot(page, directory, "hidden-server-settings");
+    const verdict = serverSettingsVerdict(listed, ui.t);
+    step("hidden-server-settings", verdict.ok, `${verdict.detail} Screenshot: ${settingsShot}.`);
+    try {
+      await sections
+        .getByRole("tab", { name: ui.t("server.settings.vaultTitle"), exact: true })
+        .click({ timeout: UI_TIMEOUT_MS });
+      const types = page.getByRole("tablist", { name: ui.t("vault.filter.label"), exact: true });
+      await types.waitFor({ timeout: UI_TIMEOUT_MS });
+      await sleep(SETTLE_MS / 4);
+      const vaultShot = await shot(page, directory, "hidden-vault-tabs");
+      const vault = vaultTabsVerdict(await tabsOf(types), ui.t);
+      step("hidden-vault-tabs", vault.ok, `${vault.detail} Screenshot: ${vaultShot}.`);
+    } catch (error) {
+      step("hidden-vault-tabs", false, errorText(error));
+    }
+  } catch (error) {
+    step("hidden-server-settings", false, errorText(error));
+  } finally {
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await sleep(SETTLE_MS / 8);
+  }
+
+  try {
+    const names = async (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluateAll((elements) =>
+        elements.map((element) => (element.getAttribute("aria-label") ?? element.textContent ?? "").trim()),
+      );
+    const rail = page.getByRole("navigation", { name: ui.t("app.rail.label"), exact: true });
+    const railNames = await names(rail.getByRole("button"));
+    const more = rail.getByRole("button", { name: ui.t("app.rail.more"), exact: true });
+    let moreNames: string[] = [];
+    if ((await more.count()) > 0) {
+      await more.first().click({ timeout: UI_TIMEOUT_MS });
+      const menu = page.getByRole("menu").first();
+      await menu.waitFor({ timeout: UI_TIMEOUT_MS });
+      moreNames = await names(menu.getByRole("menuitem"));
+      await page.keyboard.press("Escape");
+    }
+    const railShot = await shot(page, directory, "hidden-rail");
+    const verdict = railVerdict([...railNames, ...moreNames], ui.t);
+    step("hidden-rail", verdict.ok, `${verdict.detail} Screenshot: ${railShot}.`);
+  } catch (error) {
+    step("hidden-rail", false, errorText(error));
+  }
+
+  try {
+    await clickByName(page, ui.t("app.rail.marketplace"));
+    await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS);
+    const apps = await page.locator(".marketplace-app-row-name").allInnerTexts();
+    const appsShot = await shot(page, directory, "hidden-marketplace-apps");
+    const verdict = marketplaceAppsVerdict(apps, ui.t);
+    step("hidden-marketplace-apps", verdict.ok, `${verdict.detail} Screenshot: ${appsShot}.`);
+  } catch (error) {
+    step("hidden-marketplace-apps", false, errorText(error));
   }
 }
 
@@ -1240,6 +1326,10 @@ const BASE_REQUIRED = [
   "paid-settings",
   "paid-step-menu",
   "paid-agent-settings",
+  "hidden-server-settings",
+  "hidden-vault-tabs",
+  "hidden-rail",
+  "hidden-marketplace-apps",
   "marketplace",
   "marketplace-icons",
   "marketplace-requests",

@@ -99,7 +99,8 @@ export const messages = {
     "保险库文件在这台电脑上，但 OpenBot 无法解密。系统钥匙串发生变化时可能出现这种情况。重置保险库后将从空白开始。",
   "vault.reset": "重置保险库",
   "vault.resetTitle": "重置保险库？",
-  "vault.resetDescription": "OpenBot 会删除保险库文件和其中的所有项目。该操作无法撤销。",
+  "vault.resetDescription":
+    "OpenBot 会删除保险库中的所有项目。如果文件无法读取，OpenBot 会先在原文件旁保留一份副本。该操作无法撤销。",
   "vault.request.private": "将保存到你的保险库。{agent} 永远看不到它。",
   "vault.request.privateUnnamed": "将保存到你的保险库。助手永远看不到它。",
   "vault.request.addLogin": "添加登录信息",

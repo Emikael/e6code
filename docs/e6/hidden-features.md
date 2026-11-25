@@ -149,6 +149,12 @@ Reviewer found no vault file export, browser-native Vault autofill or generic Te
 - Prompt: for a provider whose switch is verified (Codex), the two image-tool sentences are dropped (`image_gen` in the exec note, and the "except an image from your image generation tool" exception). Grok keeps them, because its tool is still there.
 - Other providers: none was checked for a built-in image tool; OpenBot has no handling for one.
 
+**What 14g adds (integration proof, code and tests; no e2e run yet).**
+- `scripts/e6-hidden-tool-dump.ts` (with a test that flips every entry): runs the real tool catalog, `tool_search`, `tool_describe`, the real local MCP bridge with an MCP client, and the real tool router, and requires that none of the site, `crm_*`, `messaging_*`, `fill_card` and `request_link_payment` tools is listed, found or described, that each one is refused by name (direct and through `tool_call`, both namespaces) before the router touches anything, and that a `card` kind to `save_vault_item` and `request_vault_item` is refused while the other kinds are not. The expected lists are the file's own literals. `scripts/agent-mcp-tools-e2e.ts` runs it as its last step.
+- `scripts/e6-hidden-surfaces.ts` (with a test): exact lists for the Server Settings sections, the rail and More-menu pages, the connector apps of the Marketplace Apps list and the Vault panel's item types, with an empty or unreadable capture as a failure. `scripts/e6-no-upstream-e2e.ts` has four read-only steps for them (`hidden-server-settings`, opened with a real pointer from the server menu, `hidden-vault-tabs`, `hidden-rail`, `hidden-marketplace-apps`) in its required list. The expected lists come from reading the code and are confirmed by the first run; a red step there names what to change.
+- Real-store proofs: the vault backup removes a partial copy and keeps the original when a write fails after the exclusive open; the CRM database rows and both CRM files are unchanged across a hidden start; the Signal ingress starts for the GitHub and webhook relays with no chat-app route asked for while the bridges are hidden.
+- Not changed by 14g: `vault.resetDescription` is reworded in English and in the five languages that translate it (the others use the English text).
+
 ## 1. CRM
 
 Read-only inventory via `git grep` / Read. Line numbers verified in the working tree. Paths are repo-relative.

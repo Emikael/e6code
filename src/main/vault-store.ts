@@ -94,11 +94,17 @@ const BACKUP_ATTEMPTS = 5;
 
 /** The file operations of the backup of an unreadable file, in the order that they run. Tests wrap them. */
 export interface VaultFileOps {
-  /** Creates the file exclusively with mode 0600 and writes the bytes. Fails with EEXIST when the name is taken. */
-  createExclusive(path: string, bytes: Buffer): Promise<void>;
+  /** Creates the file exclusively with mode 0600 and opens it. Fails with EEXIST when the name is taken. */
+  createExclusive(path: string): Promise<VaultBackupFile>;
   syncFile(path: string): Promise<void>;
   syncDirectory(path: string): Promise<void>;
   remove(path: string): Promise<void>;
+}
+
+/** A backup file that this process created and holds open. */
+export interface VaultBackupFile {
+  write(bytes: Buffer): Promise<void>;
+  close(): Promise<void>;
 }
 
 export interface VaultStoreOptions {
@@ -110,14 +116,15 @@ export interface VaultStoreOptions {
 const defaultBackupName = () => `.unreadable-${Date.now()}-${randomBytes(4).toString("hex")}`;
 
 export const realVaultFileOps: VaultFileOps = {
-  async createExclusive(path, bytes) {
+  async createExclusive(path) {
     const handle = await open(path, "wx", 0o600);
     try {
       await handle.chmod(0o600);
-      await handle.writeFile(bytes);
-    } finally {
-      await handle.close();
+    } catch (error) {
+      await handle.close().catch(() => undefined);
+      throw error;
     }
+    return { write: (bytes) => handle.writeFile(bytes), close: () => handle.close() };
   },
   async syncFile(path) {
     const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -235,13 +242,24 @@ export class VaultStore {
     let failure: unknown = null;
     for (let attempt = 0; attempt < BACKUP_ATTEMPTS; attempt += 1) {
       const backup = `${this.#path}${this.#backupName()}`;
+      let file: VaultBackupFile;
       try {
-        await this.#files.createExclusive(backup, bytes);
-        return backup;
+        file = await this.#files.createExclusive(backup);
       } catch (error) {
         if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
         failure = error;
+        continue;
       }
+      // The name is ours from here: a failure while writing or closing leaves no partial copy behind.
+      try {
+        await file.write(bytes);
+        await file.close();
+      } catch (error) {
+        await file.close().catch(() => undefined);
+        await this.#files.remove(backup).catch(() => undefined);
+        throw error;
+      }
+      return backup;
     }
     throw failure;
   }
