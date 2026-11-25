@@ -19,6 +19,8 @@ export const messages = {
     "Deze versie van OpenBot kan nog geen stappen voor afbeeldingen, bestanden en berichten uitvoeren.",
   "error.workflow.webhookUnavailable":
     "Een webhook-trigger is niet beschikbaar in deze versie: hij heeft de onlinediensten van OpenBot nodig, die deze versie niet gebruikt. Gebruik een schema of een handmatige trigger.",
+  "error.workflow.creditStepUnavailable":
+    "Deze stap gebruikt een tegoedmodel. E6 Code 2 heeft geen tegoed en kan de stap dus niet maken of uitvoeren. Kies een model van een dienst waarbij je bent aangemeld, of verwijder de stap.",
   "error.workflow.interrupted": "OpenBot is gestopt terwijl deze stap liep. Voer hem opnieuw uit.",
   "error.workflow.agentMissing": "Kies een agent voor deze stap.",
   "error.workflow.handoffFailed": "OpenBot kon deze stap niet naar de agent sturen.",

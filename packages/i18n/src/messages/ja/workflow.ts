@@ -151,6 +151,8 @@ export const messages = {
   "workflow.media.payers": "支払い方法",
   "workflow.image.making": "画像を作成中、{time}",
   "workflow.image.failed": "この画像を作成できませんでした",
+  "workflow.image.creditUnavailable":
+    "このビルドでは利用できません。このステップはクレジット方式のモデルを使いますが、E6 Code 2 にはクレジットがありません。",
   "workflow.video.title": "動画",
   "workflow.video.name": "動画",
   "workflow.video.download": "動画をダウンロード",

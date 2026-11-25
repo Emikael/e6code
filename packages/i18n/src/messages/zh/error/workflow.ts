@@ -15,6 +15,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "该版本的 OpenBot 暂时无法运行图片、文件和消息步骤。",
   "error.workflow.webhookUnavailable":
     "此版本不提供 webhook 触发器：它需要 OpenBot 的在线服务，而此版本不使用这些服务。请使用计划或手动触发器。",
+  "error.workflow.creditStepUnavailable":
+    "此步骤使用积分模型。E6 Code 2 没有积分，因此无法创建或运行它。请选择已登录服务的模型，或删除该步骤。",
   "error.workflow.interrupted": "该步骤运行时 OpenBot 停止了，请再次运行。",
   "error.workflow.agentMissing": "为该步骤选择一个助手。",
   "error.workflow.handoffFailed": "OpenBot 无法把该步骤发送给它的助手。",

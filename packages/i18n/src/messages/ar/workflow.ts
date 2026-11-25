@@ -179,6 +179,8 @@ export const messages = {
   "workflow.media.payers": "الدفع عبر",
   "workflow.image.making": "جارٍ إنشاء الصورة، {time}",
   "workflow.image.failed": "تعذّر إنشاء هذه الصورة",
+  "workflow.image.creditUnavailable":
+    "غير متاح في هذا الإصدار. تستخدم هذه الخطوة نموذج رصيد، ولا يوجد رصيد في E6 Code 2.",
   "workflow.video.title": "فيديو",
   "workflow.video.name": "فيديو",
   "workflow.video.download": "تنزيل الفيديو",

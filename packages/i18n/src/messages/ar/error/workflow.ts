@@ -15,6 +15,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "لا يستطيع هذا الإصدار من OpenBot تشغيل خطوات الصور والملفات والرسائل بعد.",
   "error.workflow.webhookUnavailable":
     "مشغّل webhook غير متاح في هذا الإصدار: فهو يحتاج إلى خدمات OpenBot عبر الإنترنت التي لا يستخدمها هذا الإصدار. استخدم جدولًا زمنيًا أو مشغّلًا يدويًا.",
+  "error.workflow.creditStepUnavailable":
+    "تستخدم هذه الخطوة نموذج رصيد. لا يوجد رصيد في E6 Code 2، لذا لا يمكنه إنشاء هذه الخطوة أو تشغيلها. اختر نموذجًا من خدمة سجّلت الدخول إليها، أو أزل الخطوة.",
   "error.workflow.interrupted": "توقف OpenBot أثناء تشغيل هذه الخطوة. شغّلها مرة أخرى.",
   "error.workflow.agentMissing": "اختر وكيلًا لهذه الخطوة.",
   "error.workflow.handoffFailed": "تعذّر على OpenBot إرسال هذه الخطوة إلى وكيلها.",

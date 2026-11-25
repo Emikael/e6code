@@ -156,6 +156,7 @@ export const messages = {
   "workflow.media.payers": "תשלום באמצעות",
   "workflow.image.making": "יצירת התמונה, {time}",
   "workflow.image.failed": "לא ניתן ליצור את התמונה",
+  "workflow.image.creditUnavailable": "לא זמין בגרסה הזו. השלב הזה משתמש במודל קרדיטים, ול-E6 Code 2 אין קרדיטים.",
   "workflow.video.title": "וידאו",
   "workflow.video.name": "וידאו",
   "workflow.video.download": "הורדת הווידאו",

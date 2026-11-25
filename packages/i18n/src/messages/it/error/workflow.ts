@@ -18,6 +18,8 @@ export const messages = {
     "Questa versione di OpenBot non può ancora eseguire passaggi di immagine, file e messaggio.",
   "error.workflow.webhookUnavailable":
     "Un trigger webhook non è disponibile in questa versione: richiede i servizi online di OpenBot, che questa versione non usa. Usa una pianificazione o un trigger manuale.",
+  "error.workflow.creditStepUnavailable":
+    "Questo passaggio usa un modello a crediti. E6 Code 2 non ha crediti, quindi non può crearlo né eseguirlo. Scegli un modello di un servizio a cui hai effettuato l’accesso oppure rimuovi il passaggio.",
   "error.workflow.interrupted": "OpenBot si è fermato durante questo passaggio. Eseguilo di nuovo.",
   "error.workflow.agentMissing": "Scegli un agente per questo passaggio.",
   "error.workflow.handoffFailed": "OpenBot non è riuscito a inviare questo passaggio al suo agente.",

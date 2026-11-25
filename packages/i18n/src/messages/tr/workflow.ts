@@ -154,6 +154,8 @@ export const messages = {
   "workflow.media.payers": "Ödeme yolu",
   "workflow.image.making": "Görsel oluşturuluyor, {time}",
   "workflow.image.failed": "Bu görsel oluşturulamadı",
+  "workflow.image.creditUnavailable":
+    "Bu sürümde kullanılamıyor. Bu adım kredi modeli kullanıyor ve E6 Code 2’de kredi yok.",
   "workflow.video.title": "Video",
   "workflow.video.name": "video",
   "workflow.video.download": "Videoyu indir",

@@ -147,6 +147,8 @@ export const messages = {
   "workflow.media.payers": "Betalen met",
   "workflow.image.making": "Afbeelding maken, {time}",
   "workflow.image.failed": "Kan deze afbeelding niet maken",
+  "workflow.image.creditUnavailable":
+    "Niet beschikbaar in deze versie. Deze stap gebruikt een tegoedmodel en E6 Code 2 heeft geen tegoed.",
   "workflow.video.title": "Video",
   "workflow.video.name": "video",
   "workflow.video.download": "Video downloaden",

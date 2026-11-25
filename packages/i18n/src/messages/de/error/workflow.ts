@@ -19,6 +19,8 @@ export const messages = {
     "Diese Version von OpenBot kann Bild-, Datei- und Nachrichtenschritte noch nicht ausführen.",
   "error.workflow.webhookUnavailable":
     "Ein Webhook-Auslöser ist in diesem Build nicht verfügbar: Er braucht die Onlinedienste von OpenBot, die dieser Build nicht nutzt. Verwende einen Zeitplan oder einen manuellen Auslöser.",
+  "error.workflow.creditStepUnavailable":
+    "Dieser Schritt nutzt ein Guthaben-Modell. E6 Code 2 hat kein Guthaben und kann ihn daher weder erstellen noch ausführen. Wähle ein Modell eines Dienstes, bei dem du angemeldet bist, oder entferne den Schritt.",
   "error.workflow.interrupted": "OpenBot wurde beendet, während dieser Schritt lief. Führe ihn erneut aus.",
   "error.workflow.agentMissing": "Wähle einen Agenten für diesen Schritt.",
   "error.workflow.handoffFailed": "OpenBot konnte diesen Schritt nicht an seinen Agenten senden.",

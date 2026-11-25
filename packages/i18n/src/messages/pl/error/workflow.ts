@@ -17,6 +17,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "Ta wersja OpenBot nie może jeszcze uruchamiać kroków obrazu, pliku i wiadomości.",
   "error.workflow.webhookUnavailable":
     "Wyzwalacz webhook nie jest dostępny w tej wersji: wymaga usług internetowych OpenBot, z których ta wersja nie korzysta. Użyj harmonogramu lub wyzwalacza ręcznego.",
+  "error.workflow.creditStepUnavailable":
+    "Ten krok używa modelu opartego na kredytach. E6 Code 2 nie ma kredytów, więc nie może go utworzyć ani uruchomić. Wybierz model z usługi, w której jesteś zalogowany, albo usuń krok.",
   "error.workflow.interrupted": "OpenBot zatrzymał się podczas tego kroku. Uruchom go ponownie.",
   "error.workflow.agentMissing": "Wybierz agenta dla tego kroku.",
   "error.workflow.handoffFailed": "OpenBot nie mógł wysłać tego kroku do jego agenta.",

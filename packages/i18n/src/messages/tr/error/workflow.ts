@@ -18,6 +18,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "OpenBot'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
   "error.workflow.webhookUnavailable":
     "Bu sürümde webhook tetikleyicisi kullanılamıyor: OpenBot’un çevrimiçi hizmetlerini gerektirir, bu sürüm onları kullanmaz. Bir zamanlama ya da elle tetikleyici kullanın.",
+  "error.workflow.creditStepUnavailable":
+    "Bu adım bir kredi modeli kullanıyor. E6 Code 2’de kredi olmadığı için adımı oluşturamaz veya çalıştıramaz. Giriş yaptığınız bir hizmetin modelini seçin ya da adımı kaldırın.",
   "error.workflow.interrupted": "Bu adım çalışırken OpenBot durdu. Adımı yeniden çalıştırın.",
   "error.workflow.agentMissing": "Bu adım için bir ajan seçin.",
   "error.workflow.handoffFailed": "OpenBot bu adımı ajanına gönderemedi.",

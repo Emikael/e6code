@@ -17,6 +17,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "이 버전의 OpenBot은 아직 이미지, 파일, 메시지 단계를 실행할 수 없어요.",
   "error.workflow.webhookUnavailable":
     "이 빌드에서는 webhook 트리거를 사용할 수 없습니다. OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다. 일정이나 수동 트리거를 사용하세요.",
+  "error.workflow.creditStepUnavailable":
+    "이 단계는 크레딧 모델을 사용합니다. E6 Code 2에는 크레딧이 없어 이 단계를 만들거나 실행할 수 없습니다. 로그인한 서비스의 모델을 선택하거나 단계를 삭제하세요.",
   "error.workflow.interrupted": "이 단계가 실행되는 동안 OpenBot이 중지됐어요. 다시 실행해 주세요.",
   "error.workflow.agentMissing": "이 단계의 에이전트를 선택하세요.",
   "error.workflow.handoffFailed": "OpenBot이 이 단계를 에이전트에 보내지 못했어요.",

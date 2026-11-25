@@ -19,6 +19,8 @@ export const messages = {
     "Cette version d’OpenBot ne peut pas encore exécuter les étapes d’image, de fichier et de message.",
   "error.workflow.webhookUnavailable":
     "Un déclencheur webhook n’est pas disponible dans cette version : il a besoin des services en ligne d’OpenBot, que cette version n’utilise pas. Utilisez un horaire ou un déclencheur manuel.",
+  "error.workflow.creditStepUnavailable":
+    "Cette étape utilise un modèle à crédits. E6 Code 2 n’a pas de crédits : il ne peut ni la créer ni l’exécuter. Choisissez un modèle d’un service auquel vous êtes connecté, ou supprimez l’étape.",
   "error.workflow.interrupted": "OpenBot s’est arrêté pendant cette étape. Relancez-la.",
   "error.workflow.agentMissing": "Choisissez un agent pour cette étape.",
   "error.workflow.handoffFailed": "OpenBot n’a pas pu envoyer cette étape à son agent.",

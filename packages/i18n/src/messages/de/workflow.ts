@@ -154,6 +154,8 @@ export const messages = {
   "workflow.media.payers": "Bezahlen mit",
   "workflow.image.making": "Bild wird erstellt, {time}",
   "workflow.image.failed": "Dieses Bild konnte nicht erstellt werden",
+  "workflow.image.creditUnavailable":
+    "In dieser Version nicht verfügbar. Dieser Schritt nutzt ein Guthaben-Modell, und E6 Code 2 hat kein Guthaben.",
   "workflow.video.title": "Video",
   "workflow.video.name": "Video",
   "workflow.video.download": "Video herunterladen",

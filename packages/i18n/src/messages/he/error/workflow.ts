@@ -15,6 +15,8 @@ export const messages = {
   "error.workflow.nodeUnsupported": "הגרסה הזו של OpenBot עדיין לא יכולה להריץ שלבי תמונה, קובץ והודעה.",
   "error.workflow.webhookUnavailable":
     "טריגר webhook אינו זמין בגרסה הזו: הוא דורש את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם. השתמשו בלוח זמנים או בטריגר ידני.",
+  "error.workflow.creditStepUnavailable":
+    "השלב הזה משתמש במודל קרדיטים. ל-E6 Code 2 אין קרדיטים, ולכן אי אפשר ליצור או להריץ אותו. בחר מודל משירות שהתחברת אליו, או הסר את השלב.",
   "error.workflow.interrupted": "OpenBot נעצר בזמן שהשלב הזה רץ. יש להריץ אותו שוב.",
   "error.workflow.agentMissing": "יש לבחור סוכן לשלב הזה.",
   "error.workflow.handoffFailed": "OpenBot לא הצליח לשלוח את השלב הזה לסוכן שלו.",

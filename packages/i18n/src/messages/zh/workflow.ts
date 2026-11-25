@@ -154,6 +154,7 @@ export const messages = {
   "workflow.media.payers": "付款方式",
   "workflow.image.making": "正在生成图片，{time}",
   "workflow.image.failed": "无法生成此图片",
+  "workflow.image.creditUnavailable": "此版本中不可用。此步骤使用积分模型，而 E6 Code 2 没有积分。",
   "workflow.video.title": "视频",
   "workflow.video.name": "视频",
   "workflow.video.download": "下载视频",

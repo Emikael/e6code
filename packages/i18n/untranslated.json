@@ -838,22 +838,6 @@
     "tr",
     "zh"
   ],
-  "error.workflow.creditStepUnavailable": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
   "files.cleanup.confirm.runtimeDownloads": ["nl"],
   "files.cleanup.description.runtimeDownloads": ["nl"],
   "import.guide.hermesLede": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
@@ -4042,21 +4026,5 @@
   "vault.unreadableTitle": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.untitledContact": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.untitledLogin": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
-  "vault.variableNameHint": ["de", "es", "fr", "it", "ja", "ko", "nl", "pt", "ru", "tr", "zh"],
-  "workflow.image.creditUnavailable": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ]
+  "vault.variableNameHint": ["de", "es", "fr", "it", "ja", "ko", "nl", "pt", "ru", "tr", "zh"]
 }

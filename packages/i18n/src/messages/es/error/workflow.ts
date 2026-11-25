@@ -19,6 +19,8 @@ export const messages = {
     "Esta versión de OpenBot aún no puede ejecutar pasos de imagen, archivo ni mensaje.",
   "error.workflow.webhookUnavailable":
     "Un disparador de webhook no está disponible en esta versión: necesita los servicios en línea de OpenBot, que esta versión no usa. Usa una programación o un disparador manual.",
+  "error.workflow.creditStepUnavailable":
+    "Este paso usa un modelo de créditos. E6 Code 2 no tiene créditos, por lo que no puede crearlo ni ejecutarlo. Elige un modelo de un servicio en el que hayas iniciado sesión o quita el paso.",
   "error.workflow.interrupted": "OpenBot se detuvo mientras se ejecutaba este paso. Ejecútalo de nuevo.",
   "error.workflow.agentMissing": "Elige un agente para este paso.",
   "error.workflow.handoffFailed": "OpenBot no pudo enviar este paso a su agente.",

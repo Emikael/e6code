@@ -171,6 +171,8 @@ export const messages = {
   "workflow.media.payers": "Оплата через",
   "workflow.image.making": "Создание изображения, {time}",
   "workflow.image.failed": "Не удалось создать это изображение",
+  "workflow.image.creditUnavailable":
+    "Недоступно в этой сборке. Этот шаг использует модель с кредитами, а в E6 Code 2 кредитов нет.",
   "workflow.video.title": "Видео",
   "workflow.video.name": "видео",
   "workflow.video.download": "Скачать видео",

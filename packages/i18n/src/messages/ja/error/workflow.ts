@@ -19,6 +19,8 @@ export const messages = {
     "このバージョンの OpenBot では、画像、ファイル、メッセージのステップはまだ実行できません。",
   "error.workflow.webhookUnavailable":
     "このビルドでは Webhook トリガーは使えません。OpenBot のオンラインサービスが必要ですが、このビルドはそれを使いません。スケジュールか手動トリガーを使ってください。",
+  "error.workflow.creditStepUnavailable":
+    "このステップはクレジット方式のモデルを使います。E6 Code 2 にはクレジットがないため、作成も実行もできません。ログイン済みのサービスのモデルを選ぶか、ステップを削除してください。",
   "error.workflow.interrupted": "このステップの実行中に OpenBot が停止しました。もう一度実行してください。",
   "error.workflow.agentMissing": "このステップのエージェントを選択してください。",
   "error.workflow.handoffFailed": "OpenBot はこのステップをエージェントに送信できませんでした。",
