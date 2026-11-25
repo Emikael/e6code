@@ -245,3 +245,41 @@ Order and size: 10b is the largest decision stage; 10d and 10e are the volume. I
 Five false passes in the check were fixed, each shown first with Reviewer's reproduction (the old check passed it) and then green: (1) the name inside a word (`OpenBota`, `OpenBotem`, `openbotgit`) is a hit; (2) code is read with the TypeScript parser (a string after `({ total: 4 }) / 2;` was lost by the old tokenizer); (3) pages are parsed, entities are decoded (`Open&#66;ot`) and every attribute value is read; (4) catalogs are read through the app's own loaders, so an inline override in an aggregator is checked (phone and source families included); (5) every pending and allowed entry is exact: catalogs by locale, key and plural form with a count; code and pages by file and exact string with a count. With the exact lists the ledgers are 17,861 catalog entries, 1,203 code strings, 7 page strings and 16 app-name exceptions per locale.
 
 Final precision round (Reviewer at `78ce16b6`): any Unicode dash (`\p{Pd}`) and NFKC normalisation in the forms; the long-string hash is over UTF-16 code units; a catalog hit is identified by family, key, form and a hash of its text. Further precision items go to a follow-up issue unless they hide a string that is really shown.
+
+## 11. Glossary and copy decisions for the translations (10d, 10e)
+
+Source: the Designer's review of the 147 English rewrites (`Shared/e6/design/copy/t10-english-rewrites-review.md`): 113 entries were OK and 34 were replaced; the 34 replacements are applied exactly in the English catalogs (commit "English copy review").
+
+### Glossary (from the Designer's copy review; binding for 10d and 10e)
+
+Use these terms in all 15 locales.
+
+| Term | Use for | Notes for translators |
+|---|---|---|
+| **E6 Code** | The product, in sentences (D1) | Never translate. Never "E6 Code's online services" (D2) |
+| **E6 Code 2** | Only the 10 places that show the installed app's name: quit, tray, window titles, startup failure titles | Never translate |
+| **online services** | Anything hosted: accounts, invitations, shared agents, marketplace listings, webhooks, hosted sites | Plural, no article in running text ("need online services"), never possessive |
+| **the connection service** | The remote-connection and directory service (`error.remote.*`, "keep remote sessions") | Replaces a bare "the service", which says nothing |
+| **the account service** | The service that pairs and notifies the mobile app | Mobile only |
+| **sign in** (verb), **sign-in** (noun), **account** | Signing in; the user's account | No owner ("your account", never "your OpenBot account") |
+| **the developers** | The people who make the app: feedback, bug reports | **Not "the team"**: the app has its own teams and team members (`error.team.*`, Teams), so "Send to the team" is ambiguous |
+| **us** | Website pages only ("Contact us") | First person for the site's owner |
+| **the bot** | The Slack or Discord bot user that people mention (Q3) | Refer back with "it". Do not swap in "E6 Code" when the bot is what acts |
+| **the GitHub App** | The GitHub App the GitHub connector uses | Keep "GitHub App" in English (it is GitHub's product term) |
+| **Shared with E6 Code** | The vault and folder name in 1Password, Bitwarden and Proton Pass (Q2) | **Never translate.** Keep it literally in English, as `de` already does for the old name. Use the locale's own quotation marks |
+| **Reviewed** / **Verified** | Marketplace badges | See the ⚠ D2 note: true only if E6 reviews what it ships |
+| **the web app** | The browser client | — |
+| **hosted site** | A site agents published (was openbot.site) | — |
+
+Answers to Builder's question:
+- **"online services": yes.** Keep it plural and without an owner.
+- **"the bot": yes.** But the Slack invite note must say the bot joins, not E6 Code.
+- **"the team": no, in the app.** Use "the developers". On the website, use "us".
+- **"Reviewed" / "Verified": the words are fine, the claim may not be.** They are badges that state a guarantee. Keep them only if E6 reviews the catalog it ships; otherwise use "In catalog" (Manager decides).
+
+### Decisions that came with the review
+
+- **Marketplace badges.** The three keys `marketplace.skills.source.verified`, `marketplace.skills.source.verifiedLong` and `marketplace.skills.source.publicLong` ("Verified", "Verified", "Reviewed") say **"In catalog"** in English, because a bare "Verified" or "Reviewed" reads as E6's own guarantee. The other 14 locales still hold their old words and must be translated to "In catalog" in 10d and 10e (the brand check does not see these three keys, so they are listed here and in the 10d and 10e checklists).
+- **The 34 replaced English texts** change meaning in places ("the developers", "the connection service"), so the 14 translations of those keys are redone from the new English text in 10d and 10e, not only renamed.
+- **Website pages (`sitePage.*`).** These keys are used only by `apps/auth-api` (checked with `git grep`: no other file reads them). The 86 keys that hold the name in some locale are listed in `excludedCatalogKeys` in the manifest as "website only, Q4"; their 14 translations (1,203 values, 1,301 hits) are not done. English for the three contact keys follows the Designer ("Contact us"). If E6 gets a website, those keys are renamed or replaced then (OPEN-8).
+- **The vault name is never translated** ("Shared with E6 Code"), and it is quoted with the locale's own quotation marks in the sentences that ask the user to create it.
