@@ -23,6 +23,7 @@ import {
   processRows,
   realStopDeps,
   sleep,
+  snapshotStack,
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
@@ -57,7 +58,7 @@ import {
   serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
-import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
+import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
 import { PLANTED_SERVER_NAME, plantSavedState } from "./e6-plant-state";
 import { type PhaseResult, runGate, selectMode } from "./e6-release-gate";
 import { closeQuietly, runOrClose } from "./e6-release-on-failure";
@@ -511,10 +512,11 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
   );
   let devStopLog: string[] = [];
+  let stackSnapshot: StackCapture | undefined;
   const lifecycle = new RunLifecycle(
     async () => {
       dns.seal();
-      const result = await stopOwnedApp(runnerPid, realStopDeps(runnerPid));
+      const result = await stopOwnedApp(runnerPid, realStopDeps(runnerPid), 15_000, stackSnapshot);
       devStopLog = result.log;
       return result;
     },
@@ -654,6 +656,9 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
       tokenSeen: holder !== undefined,
     });
     ownershipEstablished = true;
+    // The stack is alive: its identity and service process groups are kept now, because its supervisor removes the
+    // registry while it shuts down, and the stop is judged by these groups.
+    stackSnapshot = snapshotStack(runnerPid) ?? undefined;
     step(
       "instance",
       true,

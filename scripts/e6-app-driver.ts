@@ -4,9 +4,9 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
-import { readAllDevStackRecords } from "./dev-automation/stack-registry";
+import { type DevStackRecord, readAllDevStackRecords } from "./dev-automation/stack-registry";
 import { isDescendant, isOwnRunnerRow, type ProcessRow } from "./e6-isolation-control";
-import { ownedGroups, type StopDeps } from "./e6-owned-stop";
+import { ownedGroups, type StackCapture, type StopDeps } from "./e6-owned-stop";
 
 export const PROJECT_ROOT = resolve(import.meta.dirname, "..");
 
@@ -115,6 +115,41 @@ export function ownSupervisorPid(runnerPid: number): number | null {
 
 let devStopTail = "";
 
+/**
+ * The identity and the process groups of a stack's record. The supervisor spawns every service detached, so a
+ * service's pid is its process group's id on Unix: every recorded pid is kept as a group to check, whether or not
+ * its leader can still be found, because a child can stay alive in a group whose leader has exited. The group that a
+ * lookup finds is kept as well when it differs from the pid.
+ */
+export function stackCaptureFromRecord(
+  record: DevStackRecord,
+  ownPgid: number,
+  groupOf: (pid: number) => number | null,
+): StackCapture {
+  const found = record.processes.flatMap((entry) => {
+    const group = groupOf(entry.pid);
+    return group === null ? [entry.pid] : [entry.pid, group];
+  });
+  return { identity: { startedAt: record.startedAt }, pgids: ownedGroups(found, ownPgid) };
+}
+
+function captureStackOf(supervisor: number): StackCapture {
+  const record = readAllDevStackRecords().find(
+    (entry) => entry.supervisorPid === supervisor && entry.projectRoot === PROJECT_ROOT,
+  );
+  if (record === undefined) return { identity: null, pgids: [] };
+  return stackCaptureFromRecord(record, processGroupOf(process.pid) ?? 0, processGroupOf);
+}
+
+/**
+ * The stack's snapshot, taken while it is alive and kept by the caller, so that a shutdown that removes the registry
+ * before dev:stop reads it, or a supervisor that can no longer be found, cannot hide a group from the stop proof.
+ */
+export function snapshotStack(runnerPid: number): StackCapture | null {
+  const supervisor = ownSupervisorPid(runnerPid);
+  return supervisor === null ? null : captureStackOf(supervisor);
+}
+
 export function realStopDeps(runnerPid: number): StopDeps {
   return {
     isAlive,
@@ -129,14 +164,7 @@ export function realStopDeps(runnerPid: number): StopDeps {
     },
     devStopOutput: () => devStopTail,
     groupMembers: (pgid) => processGroupMembers(pgid),
-    captureStack: (supervisor) => {
-      const record = readAllDevStackRecords().find(
-        (entry) => entry.supervisorPid === supervisor && entry.projectRoot === PROJECT_ROOT,
-      );
-      if (record === undefined) return { identity: null, pgids: [] };
-      const found = record.processes.flatMap((entry) => processGroupOf(entry.pid) ?? []);
-      return { identity: { startedAt: record.startedAt }, pgids: ownedGroups(found, processGroupOf(process.pid) ?? 0) };
-    },
+    captureStack: (supervisor) => captureStackOf(supervisor),
     stackRecord: (supervisor) => {
       const record = readAllDevStackRecords().find(
         (entry) => entry.supervisorPid === supervisor && entry.projectRoot === PROJECT_ROOT,

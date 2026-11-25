@@ -71,7 +71,12 @@ async function stillOwnedAfterRetries(pid: number, deps: StopDeps): Promise<"gon
  * run once more only when the registry still holds the record of the same stack; with no record there is nothing to
  * signal, and an exit 0 of "no matching stack" would prove nothing. The caller adds a check of the sampled processes.
  */
-export async function stopOwnedApp(runnerPid: number, deps: StopDeps, waitMs = 15_000): Promise<StopResult> {
+export async function stopOwnedApp(
+  runnerPid: number,
+  deps: StopDeps,
+  waitMs = 15_000,
+  earlier?: StackCapture,
+): Promise<StopResult> {
   const notes: string[] = [];
   const log: string[] = [];
   let ok = true;
@@ -79,7 +84,15 @@ export async function stopOwnedApp(runnerPid: number, deps: StopDeps, waitMs = 1
   let devStopFailed = false;
   const named = new Set<number>();
   const supervisor = deps.supervisorPid();
-  const captured: StackCapture | null = supervisor !== null && deps.captureStack ? deps.captureStack(supervisor) : null;
+  const now = supervisor !== null && deps.captureStack ? deps.captureStack(supervisor) : null;
+  // What was taken while the stack was alive comes first: a shutdown that began earlier may have removed the record.
+  const captured: StackCapture | null =
+    earlier === undefined && now === null
+      ? null
+      : {
+          identity: earlier?.identity ?? now?.identity ?? null,
+          pgids: [...new Set([...(earlier?.pgids ?? []), ...(now?.pgids ?? [])])],
+        };
   const runDevStop = (label: string): number | null => {
     if (supervisor === null) return null;
     const status = deps.devStop(supervisor);
@@ -147,14 +160,14 @@ export async function stopOwnedApp(runnerPid: number, deps: StopDeps, waitMs = 1
     }
   }
   if (devStopFailed && supervisor !== null) {
-    const now = captured?.identity === null || captured === null ? null : deps.stackRecord?.(supervisor);
+    const record = captured?.identity === null || captured === null ? null : deps.stackRecord?.(supervisor);
     if (captured?.identity === null || captured === null) {
       notes.push("The stack was not identified before the first stop, so dev:stop was not run again.");
-    } else if (now === null || now === undefined) {
+    } else if (record === null || record === undefined) {
       notes.push(
         "The stack's record is gone, which its supervisor removes while it shuts down, so dev:stop was not run again.",
       );
-    } else if (now.startedAt !== captured.identity.startedAt) {
+    } else if (record.startedAt !== captured.identity.startedAt) {
       notes.push("The registry now holds the record of another stack, so dev:stop was not run again.");
     } else if (runDevStop(" again") !== 0) {
       ok = false;
