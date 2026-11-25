@@ -138,7 +138,7 @@ export const messages = {
   "sidebar.delete.pending": "삭제 중…",
   "sidebar.delete.title": "{name}을(를) 삭제할까요?",
   "sidebar.delete.agentDescription":
-    "앱에서 에이전트와 OpenBot 대화가 삭제돼요. 에이전트의 대기열, 메모리, 루틴, 워크스페이스도 삭제돼요. 연결된 CLI 제공자가 따로 저장한 기록은 삭제되지 않아요.",
+    "앱에서 에이전트와 E6 Code 대화가 삭제돼요. 에이전트의 대기열, 메모리, 루틴, 워크스페이스도 삭제돼요. 연결된 CLI 제공자가 따로 저장한 기록은 삭제되지 않아요.",
   "sidebar.delete.channelDescription":
     "채널이 중지돼요. 채널 기록은 삭제된 채널에 남아 미리보기만 할 수 있어요. 거기서 복원할 수 있어요. 멤버 에이전트는 유지돼요.",
   "sidebar.delete.sectionDescription":

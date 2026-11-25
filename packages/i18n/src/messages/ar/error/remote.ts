@@ -17,14 +17,14 @@ export const messages = {
   "error.remote.sessionCapacity": "لدى المضيف بالفعل أربع جلسات نشطة.",
   "error.remote.linuxNeedsX11": "يحتاج سطح المكتب البعيد على Linux إلى جلسة X11. Wayland غير مدعوم.",
   "error.remote.runtimeMissing":
-    "بيئة تشغيل Sunshine وMoonlight Web مفقودة أو غير مدعومة على هذا المضيف. ثبّت إصدار OpenBot الكامل على Mac أو مضيف Windows x64 أو مضيف Linux x64، ثم أعد تشغيل OpenBot.",
+    "بيئة تشغيل Sunshine وMoonlight Web مفقودة أو غير مدعومة على هذا المضيف. ثبّت إصدار E6 Code الكامل على Mac أو مضيف Windows x64 أو مضيف Linux x64، ثم أعد تشغيل E6 Code.",
   "error.remote.testActive": "يوجد اختبار نشط لسطح المكتب البعيد. أعد المحاولة عند انتهائه.",
   "error.remote.screenRecordingDenied":
-    "لم يسمح المضيف لـ OpenBot بتسجيل شاشته. امنح إذن تسجيل الشاشة على المضيف، ثم أعد المحاولة.",
+    "لم يسمح المضيف لـ E6 Code بتسجيل شاشته. امنح إذن تسجيل الشاشة على المضيف، ثم أعد المحاولة.",
   "error.remote.windowsSessionDisconnected":
     "جلسة Windows على المضيف غير متصلة، لذلك لا توجد شاشة لمشاركتها. سجّل الدخول إلى Windows على شاشة المضيف، ثم أعد المحاولة.",
   "error.remote.windowsCaptureDenied":
-    "لا يسمح Windows على المضيف لـ OpenBot بتسجيل شاشته. افتح قفل Windows على شاشة المضيف وأغلق أي طلب إذن من المسؤول، ثم أعد المحاولة. إذا استمرت المشكلة، فأعد تشغيل المضيف.",
+    "لا يسمح Windows على المضيف لـ E6 Code بتسجيل شاشته. افتح قفل Windows على شاشة المضيف وأغلق أي طلب إذن من المسؤول، ثم أعد المحاولة. إذا استمرت المشكلة، فأعد تشغيل المضيف.",
   "error.remote.macScreenLocked":
     "جهاز Mac مقفل، لذلك لا يمكنه مشاركة شاشته. افتح قفل جهاز Mac من شاشته، ثم أعد المحاولة.",
   "error.remote.streamTooSlowLowerQuality":
@@ -44,7 +44,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "لم يبدأ Moonlight Web على المضيف. راجع سجلات سطح المكتب البعيد على المضيف، ثم أعد المحاولة.",
   "error.remote.pairingFailed":
-    "تعذّر على Moonlight الاقتران مع Sunshine على المضيف. أعد المحاولة. إذا استمرت المشكلة، فأعد تشغيل OpenBot على المضيف.",
+    "تعذّر على Moonlight الاقتران مع Sunshine على المضيف. أعد المحاولة. إذا استمرت المشكلة، فأعد تشغيل E6 Code على المضيف.",
   "error.remote.runtimeStartFailed":
     "لم تبدأ بيئة تشغيل سطح المكتب البعيد على المضيف. راجع سجلات سطح المكتب البعيد على المضيف، ثم أعد المحاولة.",
   "error.remote.hostUnreachable": "يتعذّر الوصول إلى المضيف.",
@@ -52,7 +52,7 @@ export const messages = {
   "error.remote.invalidData": "أعاد المضيف بيانات غير صالحة.",
   "error.remote.unsafeData": "أعاد المضيف بيانات لا يمكن لهذا التطبيق استخدامها بأمان.",
   "error.remote.requestFailedStatus": "فشل طلب الخادم البعيد ({status}).",
-  "error.remote.appUpdateRequired": "حدّث تطبيق OpenBot هذا قبل الاتصال بالمضيف.",
+  "error.remote.appUpdateRequired": "حدّث تطبيق E6 Code هذا قبل الاتصال بالمضيف.",
   "error.remote.identityNotVerified": "تعذّر التحقق من هوية الخادم.",
   "error.remote.webRtcUnavailable": "نقل WebRTC غير متاح.",
   "error.remote.invalidCompatibility": "أعاد المضيف معلومات توافق غير صالحة.",
@@ -70,8 +70,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "قبلت خدمة الحسابات مضيفًا مختلفًا.",
   "error.remote.inviteIdentityChanged": "تغيّرت هوية مضيف الدعوة أثناء قبولها.",
   "error.remote.localServerRemove": "لا يمكن إزالة الخادم المحلي.",
-  "error.remote.desktopSetupHostUpdate": "حدّث OpenBot على المضيف للتحقق من إعداد سطح المكتب البعيد.",
-  "error.remote.desktopTestHostUpdate": "حدّث OpenBot على المضيف لاختبار إعداد سطح المكتب البعيد.",
+  "error.remote.desktopSetupHostUpdate": "حدّث E6 Code على المضيف للتحقق من إعداد سطح المكتب البعيد.",
+  "error.remote.desktopTestHostUpdate": "حدّث E6 Code على المضيف لاختبار إعداد سطح المكتب البعيد.",
   "error.remote.viewerProxyUnavailable": "وكيل العارض البعيد المحلي غير متاح.",
   "error.remote.viewerTransportInvalid": "نقل العارض البعيد غير صالح.",
   "error.remote.viewerProxyNoPort": "لم يحصل وكيل العارض البعيد المحلي على منفذ.",
@@ -89,12 +89,12 @@ export const messages = {
   "error.remote.requestTimeout": "انتهت مهلة الطلب البعيد.",
   "error.remote.requestFailed": "فشل الطلب البعيد.",
   "error.remote.hostKeyMissing":
-    "لا يمكن لـ OpenBot التحقق من هذا الخادم لأن مفتاح الأمان الخاص به مفقود أو تغيّر. اطلب من مالك الخادم فحص الخادم.",
+    "لا يمكن لـ E6 Code التحقق من هذا الخادم لأن مفتاح الأمان الخاص به مفقود أو تغيّر. اطلب من مالك الخادم فحص الخادم.",
   "error.remote.connectionNotStarted":
-    "تعذّر على OpenBot بدء الاتصال بهذا الخادم. إذا استمرت المشكلة، فأغلق OpenBot ثم افتحه مرة أخرى.",
+    "تعذّر على E6 Code بدء الاتصال بهذا الخادم. إذا استمرت المشكلة، فأغلق E6 Code ثم افتحه مرة أخرى.",
   "error.remote.connectionServiceUnreachable":
     "لا يستطيع هذا الكمبيوتر الوصول إلى خدمة اتصال OpenBot. تحقّق من اتصاله بالإنترنت. يعيد OpenBot الاتصال تلقائيًا.",
-  "error.remote.serverAnswerTimeout": "لم يستجب الخادم في الوقت المحدد. يعيد OpenBot الاتصال تلقائيًا.",
+  "error.remote.serverAnswerTimeout": "لم يستجب الخادم في الوقت المحدد. يعيد E6 Code الاتصال تلقائيًا.",
   "error.remote.connectionCancelled": "أُلغي الاتصال البعيد.",
   "error.remote.hostDisconnected": "انقطع الاتصال بالخادم. تحقق مما إذا اكتمل الإجراء، ثم أعد المحاولة.",
   "error.remote.eventGap": "يوجد انقطاع في تسلسل أحداث المضيف.",
@@ -174,7 +174,7 @@ export const messages = {
   "error.remote.signalInvalidMessage": "أعاد Signal رسالة غير صالحة.",
   "error.remote.sessionInvalid": "الجلسة البعيدة غير صالحة.",
   "error.remote.ticketInvalid": "تذكرة الاتصال غير صالحة.",
-  "error.remote.mobileUpdateRequired": "حدّث OpenBot Mobile أو تطبيق الحاسوب المكتبي قبل الاتصال.",
+  "error.remote.mobileUpdateRequired": "حدّث E6 Code Mobile أو تطبيق الحاسوب المكتبي قبل الاتصال.",
   "error.remote.connectionStepFailed": "تعذّر إكمال خطوة الاتصال هذه.",
   "error.remote.signalNotConnected": "Signal غير متصل.",
   "error.remote.signalFrameUnreadable": "أرسل Signal إطارًا لا يستطيع هذا النظير قراءته.",
@@ -182,15 +182,15 @@ export const messages = {
   "error.remote.dataChannelFailed": "فشلت قناة {kind}.",
   "error.remote.hostBusy": "المضيف مشغول باتصال آخر. أعد المحاولة بعد لحظة.",
   "error.remote.signalPermissionDenied": "لا يملك حسابك وصولًا إلى هذا المضيف. اطلب الوصول من المالك.",
-  "error.remote.signalRateLimited": "محاولات اتصال كثيرة جدًا. سيعيد OpenBot المحاولة بعد {seconds} ثانية.",
-  "error.remote.signalProtocolError": "لا يتفق Signal وهذا التطبيق على بروتوكول الاتصال. حدّث OpenBot، ثم أعد المحاولة.",
+  "error.remote.signalRateLimited": "محاولات اتصال كثيرة جدًا. سيعيد E6 Code المحاولة بعد {seconds} ثانية.",
+  "error.remote.signalProtocolError": "لا يتفق Signal وهذا التطبيق على بروتوكول الاتصال. حدّث E6 Code، ثم أعد المحاولة.",
   "error.remote.signalRefused": "رفض Signal الاتصال.",
   "error.remote.signalClosed": "أُغلق الاتصال بـ Signal قبل أن يرد المضيف.",
   "error.remote.relayUnavailable": "لم يرسل Signal أي خوادم ترحيل لهذا الاتصال. أعد المحاولة لاحقًا.",
   "error.remote.iceFailed": "تعذّر إنشاء اتصال مباشر بالمضيف. قد يحظره جدار حماية أو VPN أو وكيل.",
   "error.remote.iceDisconnected": "فُقد الاتصال المباشر بالمضيف.",
   "error.remote.webrtcBlocked":
-    "هذا الجهاز يحظر الاتصال الذي يحتاجه OpenBot. إذا كان نمط المنع قيد التشغيل، فأوقفه لـ OpenBot في الإعدادات > الخصوصية والأمن > نمط المنع.",
+    "هذا الجهاز يحظر الاتصال الذي يحتاجه E6 Code. إذا كان نمط المنع قيد التشغيل، فأوقفه لـ E6 Code في الإعدادات > الخصوصية والأمن > نمط المنع.",
   "error.remote.directoryUnreachable": "تعذّر على OpenBot الوصول إلى خدمة OpenBot. تحقق من اتصالك.",
   "error.remote.directoryTimeout": "لم ترد خدمة OpenBot في الوقت المحدد. أعد المحاولة.",
   "error.remote.inviteAlreadyUsed": "استُخدمت هذه الدعوة بالفعل. اطلب دعوة جديدة.",
@@ -209,19 +209,19 @@ export const messages = {
   "error.remote.hostedServerRemoval": "استخدم «الفوترة» لحذف خادم مستضاف.",
   "error.remote.hostRemoved": "أزال المالك هذا الخادم من الحساب.",
   "error.remote.ownerTransferSelf": "أنت بالفعل مالك هذا الخادم. أدخل البريد الإلكتروني للمالك الجديد.",
-  "error.remote.ownerTransferHosted": "لا يمكن تغيير مالك خادم تستضيفه OpenBot.",
+  "error.remote.ownerTransferHosted": "لا يمكن تغيير مالك خادم تستضيفه E6 Code.",
   "error.remote.ownerTransferInvalid": "طلب نقل الملكية هذا لم يعد متاحًا. اطلب من المالك إرساله مرة أخرى.",
   "error.remote.channelsUnsupported": "حدّث خادم الحاسوب المكتبي هذا لاستخدام القنوات.",
   "error.remote.channelDeleteUnsupported": "حدّث خادم الحاسوب المكتبي هذا لحذف القنوات.",
   "error.remote.historyRefreshFailed": "أُرسلت الرسالة، لكن تعذّر تحديث سجل الدردشة.",
   "error.remote.taskHistoryRefreshFailed": "تغيّرت المهمة، لكن تعذّر تحديث سجل الدردشة.",
-  "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
+  "error.remote.serverNotLoaded": "تعذّر على E6 Code تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
-    "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+    "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل E6 Code على هذا الحاسوب.",
   "error.remote.localServerNotFound": "هذا الخادم ليس على هذا الحاسوب.",
   "error.remote.localServerAccountRemovalFailed":
     "حُذف الخادم على حاسوبه، لكن الحساب لا يزال يُدرجه. احذفه مرة أخرى لإزالته من الحساب.",
   "error.remote.localServerLimit": "يمكنك امتلاك {limit} خادم كحد أقصى على هذا الحاسوب. احذف واحدًا لإنشاء آخر.",
   "error.remote.localServersReadOnly":
-    "لا يستطيع هذا الإصدار من OpenBot قراءة قائمة الخوادم على هذا الحاسوب. حدّث OpenBot.",
+    "لا يستطيع هذا الإصدار من E6 Code قراءة قائمة الخوادم على هذا الحاسوب. حدّث E6 Code.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -6,20 +6,20 @@ export const messages = {
   "error.workflow.versionMissing": "لم يعد هذا الإصدار من سير العمل موجودًا.",
   "error.workflow.annotation": "لا يمكن أن تكون للنصوص والملاحظات والأشكال اتصالات.",
   "error.workflow.port": "لا يمكن للخطوة أن تأخذ هذا النوع من المدخلات.",
-  "error.workflow.unknownValue": "لا يعرف OpenBot هذا أحد إعدادات خطوة. حدّث OpenBot، ثم أعد المحاولة.",
+  "error.workflow.unknownValue": "لا يعرف E6 Code هذا أحد إعدادات خطوة. حدّث E6 Code، ثم أعد المحاولة.",
   "error.workflow.branch": "الشرط وحده يمكن أن تكون له اتصالات «نعم» و«لا».",
   "error.workflow.conditionBranch": "يجب أن يكون كل اتصال من شرط «نعم» أو «لا».",
   "error.workflow.duplicateEdge": "لهاتين الخطوتين هذا الاتصال بالفعل.",
-  "error.workflow.serverTooOld": "لا يدعم هذا الخادم مسارات العمل. حدّث OpenBot على الحاسوب الذي يشغّله.",
-  "error.workflow.newerSteps": "يحتوي سير العمل هذا على خطوات من إصدار أحدث من OpenBot. حدّث OpenBot لتغييره.",
-  "error.workflow.nodeUnsupported": "لا يستطيع هذا الإصدار من OpenBot تشغيل خطوات الصور والملفات والرسائل بعد.",
+  "error.workflow.serverTooOld": "لا يدعم هذا الخادم مسارات العمل. حدّث E6 Code على الحاسوب الذي يشغّله.",
+  "error.workflow.newerSteps": "يحتوي سير العمل هذا على خطوات من إصدار أحدث من E6 Code. حدّث E6 Code لتغييره.",
+  "error.workflow.nodeUnsupported": "لا يستطيع هذا الإصدار من E6 Code تشغيل خطوات الصور والملفات والرسائل بعد.",
   "error.workflow.webhookUnavailable":
     "مشغّل webhook غير متاح في هذا الإصدار: فهو يحتاج إلى خدمات OpenBot عبر الإنترنت التي لا يستخدمها هذا الإصدار. استخدم جدولًا زمنيًا أو مشغّلًا يدويًا.",
   "error.workflow.creditStepUnavailable":
-    "تستخدم هذه الخطوة نموذج رصيد. لا يوجد رصيد في E6 Code 2، لذا لا يمكنه إنشاء هذه الخطوة أو تشغيلها. اختر نموذجًا من خدمة سجّلت الدخول إليها، أو أزل الخطوة.",
-  "error.workflow.interrupted": "توقف OpenBot أثناء تشغيل هذه الخطوة. شغّلها مرة أخرى.",
+    "تستخدم هذه الخطوة نموذج رصيد. لا يوجد رصيد في E6 Code، لذا لا يمكنه إنشاء هذه الخطوة أو تشغيلها. اختر نموذجًا من خدمة سجّلت الدخول إليها، أو أزل الخطوة.",
+  "error.workflow.interrupted": "توقف E6 Code أثناء تشغيل هذه الخطوة. شغّلها مرة أخرى.",
   "error.workflow.agentMissing": "اختر وكيلًا لهذه الخطوة.",
-  "error.workflow.handoffFailed": "تعذّر على OpenBot إرسال هذه الخطوة إلى وكيلها.",
+  "error.workflow.handoffFailed": "تعذّر على E6 Code إرسال هذه الخطوة إلى وكيلها.",
   "error.workflow.agentStepEnded": "أُزيلت رسالة الوكيل لهذه الخطوة قبل أن يجيب.",
   "error.workflow.agentStepStopped": "توقّف الوكيل قبل أن يجيب عن هذه الخطوة. شغّل الخطوة مرة أخرى.",
   "error.workflow.conditionUnclear": "لم يجب النموذج بـ «نعم» أو «لا».",
@@ -43,7 +43,7 @@ export const messages = {
   "error.workflow.modelUnavailable": "نموذج هذه الخطوة غير متاح. اختر نموذجًا آخر لهذه الخطوة.",
   "error.workflow.providerBusy": "المزوّد مشغول. انتظر بضع دقائق، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.providerOffline":
-    "تعذّر على OpenBot الوصول إلى المزوّد. تحقّق من الاتصال بالإنترنت، ثم شغّل الخطوة مرة أخرى.",
+    "تعذّر على E6 Code الوصول إلى المزوّد. تحقّق من الاتصال بالإنترنت، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.modelBusy": "يجري تنفيذ طلب نموذج آخر. شغّل الخطوة مرة أخرى بعد قليل.",
   "error.workflow.mediaFailed": "تعذّر على النموذج إنشاء الصورة أو الفيديو. شغّل الخطوة مرة أخرى.",
   "error.workflow.mediaNotMade": "لم يُنشئ النموذج الصورة أو الفيديو. قال: {answer}",
@@ -60,7 +60,7 @@ export const messages = {
   "error.workflow.noDecision": "لا تنتظر هذه الخطوة قرارًا.",
   "error.workflow.outputPlaceMissing": "اختر مكان مراسلة لهذا المُخرَج.",
   "error.workflow.outputChannelMissing": "اختر قناة لهذا المُخرَج.",
-  "error.workflow.outputChannelFailed": "لم يتمكن OpenBot من نشر النتيجة في القناة. شغّل الخطوة مرة أخرى.",
+  "error.workflow.outputChannelFailed": "لم يتمكن E6 Code من نشر النتيجة في القناة. شغّل الخطوة مرة أخرى.",
   "error.workflow.discordNoMessage":
     "يعمل هذا المُخرَج على رسالة Discord التي بدأت التشغيل. ابدأ التشغيل من إشارة في Discord، أو اختر «النشر في القناة».",
   "error.workflow.slackNoMessage":
@@ -69,7 +69,7 @@ export const messages = {
     "يعمل هذا المُخرَج على رسالة Telegram التي بدأت التشغيل. ابدأ التشغيل من إشارة في Telegram، أو اختر «نشر في الدردشة».",
   "error.workflow.outputConnectionOff": "اتصال المراسلة لهذا المُخرَج متوقف أو محذوف. اختر مكانًا مرة أخرى.",
   "error.workflow.outputNotRunning": "اتصال المراسلة لا يعمل الآن. أعد المحاولة عندما يعمل.",
-  "error.workflow.outputRefused": "رفض المكان المنشور. تأكد من أن OpenBot يستطيع النشر هناك.",
+  "error.workflow.outputRefused": "رفض المكان المنشور. تأكد من أن E6 Code يستطيع النشر هناك.",
   "error.workflow.outputUncertain":
     "توقف المنشور في الطريق. قد يكون جزء منه في المكان. تحقق هناك قبل أن تعيد المحاولة.",
   "error.workflow.tooLarge": "سير العمل هذا أكبر من أن يُحفَظ. أزل بعض الرسومات أو النصوص الطويلة، ثم أعد المحاولة.",
@@ -90,7 +90,7 @@ export const messages = {
   "error.workflow.githubNoWrite": "لا يستطيع تطبيق OpenBot على GitHub تغيير هذا المستودع. افتح GitHub وامنحه الوصول.",
   "error.workflow.githubLocked": "هذه المحادثة مقفلة على GitHub.",
   "error.workflow.githubRefused": "رفض GitHub التغيير: {detail}",
-  "error.workflow.githubUnreachable": "تعذّر على OpenBot الوصول إلى GitHub. شغّل الخطوة مرة أخرى.",
+  "error.workflow.githubUnreachable": "تعذّر على E6 Code الوصول إلى GitHub. شغّل الخطوة مرة أخرى.",
   "error.workflow.githubUncertain":
     "توقف التغيير في الطريق. قد يكون على GitHub. تحقق هناك قبل أن تشغّل الخطوة مرة أخرى.",
   "error.workflow.githubNoEvent": "لا توجد على GitHub مشكلة أو طلب سحب يبدأ عليه هذا المشغّل.",
@@ -103,7 +103,7 @@ export const messages = {
     "يستخدم Sunra صور الإدخال مع الحساب الشخصي فقط. اختر حسابك الشخصي في Sunra أو أزل اتصالات الصور.",
   "error.workflow.sunraFailed": "تعذّر على Sunra إنشاء الملف: {reason}",
   "error.workflow.sunraTimeout":
-    "لم يُنهِ Sunra الملف في الوقت المحدد. راجع مشروع OpenBot على sunra.ai قبل تشغيل الخطوة مرة أخرى.",
+    "لم يُنهِ Sunra الملف في الوقت المحدد. راجع مشروع E6 Code على sunra.ai قبل تشغيل الخطوة مرة أخرى.",
   "error.workflow.higgsfieldSignIn": "سجّل الدخول إلى Higgsfield في «التطبيقات» لاستخدام نماذج Higgsfield.",
   "error.workflow.higgsfieldNoCredits":
     "لا يحتوي حسابك في Higgsfield على أرصدة كافية. أضف أرصدة من higgsfield.ai/pricing، ثم شغّل الخطوة مرة أخرى.",

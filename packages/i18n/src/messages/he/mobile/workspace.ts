@@ -18,7 +18,7 @@ export const messages = {
   "mobile.workspace.error.leaveOwnServer": "אפשר לעזוב רק שרתים מרוחקים שהצטרפת אליהם.",
   "mobile.workspace.error.removeOwnedServerOnly": "רק הבעלים יכול להסיר את השרת הזה.",
   "mobile.workspace.error.agentNotOnHost": "הסוכן אינו נמצא במארח הזה.",
-  "mobile.workspace.error.filesUnsupported": "המארח הזה לא תומך בניהול קבצים. יש לעדכן את OpenBot במארח.",
+  "mobile.workspace.error.filesUnsupported": "המארח הזה לא תומך בניהול קבצים. יש לעדכן את E6 Code במארח.",
   "mobile.workspace.error.agentUnavailableOnHost": "הסוכן אינו זמין במארח הזה.",
   "mobile.workspace.error.agentUnavailable": "הסוכן אינו זמין.",
   "mobile.workspace.error.formUnavailable": "הטופס הזה כבר לא זמין.",

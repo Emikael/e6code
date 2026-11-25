@@ -72,12 +72,12 @@ export const messages = {
   "composer.voice.transcribing": "Sprachanweisung wird transkribiert",
   "composer.voice.start": "Anweisung per Sprache erstellen",
   "composer.voice.blocked":
-    "Der Mikrofonzugriff ist gesperrt. Erlaube OpenBot in den Systemeinstellungen den Zugriff auf das Mikrofon.",
+    "Der Mikrofonzugriff ist gesperrt. Erlaube E6 Code 2 in den Systemeinstellungen den Zugriff auf das Mikrofon.",
   "composer.voice.noMicrophone": "Kein Mikrofon verfügbar.",
-  "composer.voice.startFailed": "OpenBot konnte die Sprachaufnahme nicht starten.",
+  "composer.voice.startFailed": "E6 Code konnte die Sprachaufnahme nicht starten.",
   "composer.voice.microphoneUnavailable":
-    "OpenBot konnte das Mikrofon nicht öffnen. Schließe andere Apps, die es verwenden, prüfe, ob es angeschlossen und in den Systemeinstellungen erlaubt ist, und versuche es erneut.",
-  "composer.voice.transcribeFailed": "OpenBot konnte diese Aufnahme nicht transkribieren.",
+    "E6 Code konnte das Mikrofon nicht öffnen. Schließe andere Apps, die es verwenden, prüfe, ob es angeschlossen und in den Systemeinstellungen erlaubt ist, und versuche es erneut.",
+  "composer.voice.transcribeFailed": "E6 Code konnte diese Aufnahme nicht transkribieren.",
   "composer.reply.toYou": "Antwort auf deine Nachricht",
   "composer.reply.toAgent": "Antwort an den Agenten",
   "composer.reply.attachment": "Anhang",

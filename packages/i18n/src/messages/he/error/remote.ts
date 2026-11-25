@@ -17,14 +17,14 @@ export const messages = {
   "error.remote.sessionCapacity": "במארח כבר יש ארבעה סשנים פעילים.",
   "error.remote.linuxNeedsX11": "שולחן עבודה מרוחק ב-Linux דורש סשן X11. Wayland אינו נתמך.",
   "error.remote.runtimeMissing":
-    "סביבת הריצה של Sunshine ו-Moonlight Web חסרה או שאינה נתמכת במארח הזה. יש להתקין את גרסת OpenBot המלאה ב-Mac, במארח Windows x64 או במארח Linux x64, ואז להפעיל מחדש את OpenBot.",
+    "סביבת הריצה של Sunshine ו-Moonlight Web חסרה או שאינה נתמכת במארח הזה. יש להתקין את גרסת E6 Code המלאה ב-Mac, במארח Windows x64 או במארח Linux x64, ואז להפעיל מחדש את E6 Code.",
   "error.remote.testActive": "בדיקת שולחן עבודה מרוחק פעילה. יש לנסות שוב כשהיא תסתיים.",
   "error.remote.screenRecordingDenied":
-    "המארח לא אישר ל-OpenBot להקליט את המסך שלו. יש לאשר הקלטת מסך במארח ולנסות שוב.",
+    "המארח לא אישר ל-E6 Code להקליט את המסך שלו. יש לאשר הקלטת מסך במארח ולנסות שוב.",
   "error.remote.windowsSessionDisconnected":
     "הסשן של Windows במארח מנותק, ולכן אין מסך לשיתוף. יש להיכנס ל-Windows במסך של המארח ולנסות שוב.",
   "error.remote.windowsCaptureDenied":
-    "Windows במארח לא מאפשר ל-OpenBot להקליט את המסך שלו. יש לבטל את נעילת Windows במסך של המארח, לסגור כל בקשת הרשאת מנהל ולנסות שוב. אם הבעיה נמשכת, יש להפעיל מחדש את המארח.",
+    "Windows במארח לא מאפשר ל-E6 Code להקליט את המסך שלו. יש לבטל את נעילת Windows במסך של המארח, לסגור כל בקשת הרשאת מנהל ולנסות שוב. אם הבעיה נמשכת, יש להפעיל מחדש את המארח.",
   "error.remote.macScreenLocked":
     "ה-Mac נעול, ולכן אינו יכול לשתף את המסך שלו. יש לבטל את נעילת ה-Mac במסך שלו ולנסות שוב.",
   "error.remote.streamTooSlowLowerQuality":
@@ -44,7 +44,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "Moonlight Web לא הופעל במארח. יש לבדוק את יומני שולחן העבודה המרוחק במארח ולנסות שוב.",
   "error.remote.pairingFailed":
-    "Moonlight לא הצליח להתאים את עצמו ל-Sunshine במארח. יש לנסות שוב. אם הבעיה נמשכת, יש להפעיל מחדש את OpenBot במארח.",
+    "Moonlight לא הצליח להתאים את עצמו ל-Sunshine במארח. יש לנסות שוב. אם הבעיה נמשכת, יש להפעיל מחדש את E6 Code במארח.",
   "error.remote.runtimeStartFailed":
     "סביבת הריצה של שולחן עבודה מרוחק לא הופעלה במארח. יש לבדוק את יומני שולחן העבודה המרוחק במארח ולנסות שוב.",
   "error.remote.hostUnreachable": "אי אפשר להגיע למארח.",
@@ -52,7 +52,7 @@ export const messages = {
   "error.remote.invalidData": "המארח החזיר נתונים לא תקינים.",
   "error.remote.unsafeData": "המארח החזיר נתונים שהאפליקציה לא יכלה להשתמש בהם בבטחה.",
   "error.remote.requestFailedStatus": "הבקשה לשרת המרוחק נכשלה ({status}).",
-  "error.remote.appUpdateRequired": "יש לעדכן את אפליקציית OpenBot לפני החיבור למארח.",
+  "error.remote.appUpdateRequired": "יש לעדכן את אפליקציית E6 Code לפני החיבור למארח.",
   "error.remote.identityNotVerified": "לא ניתן היה לאמת את זהות השרת.",
   "error.remote.webRtcUnavailable": "שכבת התעבורה WebRTC אינה זמינה.",
   "error.remote.invalidCompatibility": "המארח החזיר מידע תאימות לא תקין.",
@@ -70,8 +70,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "שירות החשבונות אישר מארח אחר.",
   "error.remote.inviteIdentityChanged": "זהות מארח ההזמנה השתנתה בזמן אישור ההזמנה.",
   "error.remote.localServerRemove": "אי אפשר להסיר את השרת המקומי.",
-  "error.remote.desktopSetupHostUpdate": "יש לעדכן את OpenBot במארח כדי לבדוק את הגדרת שולחן העבודה המרוחק.",
-  "error.remote.desktopTestHostUpdate": "יש לעדכן את OpenBot במארח כדי לבדוק את הגדרת שולחן העבודה המרוחק.",
+  "error.remote.desktopSetupHostUpdate": "יש לעדכן את E6 Code במארח כדי לבדוק את הגדרת שולחן העבודה המרוחק.",
+  "error.remote.desktopTestHostUpdate": "יש לעדכן את E6 Code במארח כדי לבדוק את הגדרת שולחן העבודה המרוחק.",
   "error.remote.viewerProxyUnavailable": "שרת הביניים המקומי של מציג שולחן העבודה המרוחק אינו זמין.",
   "error.remote.viewerTransportInvalid": "שכבת התעבורה של מציג שולחן העבודה המרוחק אינה תקינה.",
   "error.remote.viewerProxyNoPort": "שרת הביניים המקומי של המציג המרוחק לא קיבל פורט.",
@@ -89,12 +89,12 @@ export const messages = {
   "error.remote.requestTimeout": "הבקשה המרוחקת חרגה ממגבלת הזמן.",
   "error.remote.requestFailed": "הבקשה המרוחקת נכשלה.",
   "error.remote.hostKeyMissing":
-    "OpenBot לא יכול לאמת את השרת הזה, כי מפתח האבטחה שלו חסר או השתנה. בקשו מבעל השרת לבדוק את השרת.",
+    "E6 Code לא יכול לאמת את השרת הזה, כי מפתח האבטחה שלו חסר או השתנה. בקשו מבעל השרת לבדוק את השרת.",
   "error.remote.connectionNotStarted":
-    "OpenBot לא הצליח להתחיל את החיבור לשרת הזה. אם הבעיה נמשכת, צאו מ-OpenBot ופתחו אותו שוב.",
+    "E6 Code לא הצליח להתחיל את החיבור לשרת הזה. אם הבעיה נמשכת, צאו מ-E6 Code ופתחו אותו שוב.",
   "error.remote.connectionServiceUnreachable":
     "המחשב הזה לא מצליח להגיע לשירות החיבור של OpenBot. יש לבדוק את החיבור שלו לאינטרנט. OpenBot יתחבר שוב אוטומטית.",
-  "error.remote.serverAnswerTimeout": "השרת לא ענה בזמן. OpenBot יתחבר שוב אוטומטית.",
+  "error.remote.serverAnswerTimeout": "השרת לא ענה בזמן. E6 Code יתחבר שוב אוטומטית.",
   "error.remote.connectionCancelled": "החיבור המרוחק בוטל.",
   "error.remote.hostDisconnected": "החיבור לשרת נותק. יש לבדוק אם הפעולה הושלמה ואז לנסות שוב.",
   "error.remote.eventGap": "ברצף האירועים של המארח יש פער.",
@@ -174,7 +174,7 @@ export const messages = {
   "error.remote.signalInvalidMessage": "Signal החזיר הודעה לא תקינה.",
   "error.remote.sessionInvalid": "הסשן המרוחק אינו תקין.",
   "error.remote.ticketInvalid": "כרטיס החיבור אינו תקין.",
-  "error.remote.mobileUpdateRequired": "יש לעדכן את OpenBot לנייד או את אפליקציית שולחן העבודה לפני החיבור.",
+  "error.remote.mobileUpdateRequired": "יש לעדכן את E6 Code לנייד או את אפליקציית שולחן העבודה לפני החיבור.",
   "error.remote.connectionStepFailed": "לא ניתן היה להשלים את שלב החיבור הזה.",
   "error.remote.signalNotConnected": "Signal אינו מחובר.",
   "error.remote.signalFrameUnreadable": "Signal שלח מסגרת שהצד הזה לא יכול לקרוא.",
@@ -182,16 +182,16 @@ export const messages = {
   "error.remote.dataChannelFailed": "ערוץ {kind} נכשל.",
   "error.remote.hostBusy": "המארח עסוק בחיבור אחר. יש לנסות שוב בעוד רגע.",
   "error.remote.signalPermissionDenied": "לחשבון שלך אין גישה למארח הזה. יש לבקש גישה מהבעלים.",
-  "error.remote.signalRateLimited": "יותר מדי ניסיונות חיבור. OpenBot ינסה שוב בעוד {seconds} שניות.",
+  "error.remote.signalRateLimited": "יותר מדי ניסיונות חיבור. E6 Code ינסה שוב בעוד {seconds} שניות.",
   "error.remote.signalProtocolError":
-    "Signal והאפליקציה הזו לא מסכימים על פרוטוקול החיבור. יש לעדכן את OpenBot ולנסות שוב.",
+    "Signal והאפליקציה הזו לא מסכימים על פרוטוקול החיבור. יש לעדכן את E6 Code ולנסות שוב.",
   "error.remote.signalRefused": "Signal דחה את החיבור.",
   "error.remote.signalClosed": "החיבור ל-Signal נסגר לפני שהמארח ענה.",
   "error.remote.relayUnavailable": "Signal לא שלח שרתי ממסר לחיבור הזה. יש לנסות שוב מאוחר יותר.",
   "error.remote.iceFailed": "לא ניתן היה ליצור חיבור ישיר למארח. חומת אש, VPN או שרת proxy יכולים לחסום אותו.",
   "error.remote.iceDisconnected": "החיבור הישיר למארח אבד.",
   "error.remote.webrtcBlocked":
-    "המכשיר הזה חוסם את החיבור ש-OpenBot צריך. אם מצב נעילה מופעל, כבה אותו עבור OpenBot בהגדרות > פרטיות ואבטחה > מצב נעילה.",
+    "המכשיר הזה חוסם את החיבור ש-E6 Code צריך. אם מצב נעילה מופעל, כבה אותו עבור E6 Code בהגדרות > פרטיות ואבטחה > מצב נעילה.",
   "error.remote.directoryUnreachable": "OpenBot לא הצליח להגיע לשירות OpenBot. יש לבדוק את החיבור.",
   "error.remote.directoryTimeout": "שירות OpenBot לא ענה בזמן. יש לנסות שוב.",
   "error.remote.inviteAlreadyUsed": "ההזמנה הזו כבר נוצלה. יש לבקש הזמנה חדשה.",
@@ -209,7 +209,7 @@ export const messages = {
   "error.remote.hostedServerRemoval": "יש להשתמש בחיוב כדי למחוק שרת מתארח.",
   "error.remote.hostRemoved": "הבעלים הסיר את השרת הזה מהחשבון.",
   "error.remote.ownerTransferSelf": "השרת הזה כבר בבעלותך. הזן את כתובת האימייל של הבעלים החדש.",
-  "error.remote.ownerTransferHosted": "שרת ש-OpenBot מארחת לא יכול להחליף בעלים.",
+  "error.remote.ownerTransferHosted": "שרת ש-E6 Code מארחת לא יכול להחליף בעלים.",
   "error.remote.ownerTransferInvalid": "העברת הבעלות הזו כבר לא זמינה. בקש מהבעלים לשלוח אותה שוב.",
   "error.remote.channelsUnsupported": "יש לעדכן את שרת שולחן העבודה הזה כדי להשתמש בערוצים.",
   "error.remote.channelDeleteUnsupported": "יש לעדכן את שרת שולחן העבודה הזה כדי למחוק ערוצים.",
@@ -217,11 +217,11 @@ export const messages = {
   "error.remote.taskHistoryRefreshFailed": "המשימה שונתה, אבל לא ניתן היה לרענן את היסטוריית הצ'אט.",
   "error.remote.serverNotLoaded": "לא ניתן היה לטעון את השרת. יש לנסות שוב.",
   "error.remote.localServerNotStarted":
-    "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
+    "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את E6 Code במחשב הזה.",
   "error.remote.localServerNotFound": "השרת הזה אינו במחשב הזה.",
   "error.remote.localServerAccountRemovalFailed":
     "השרת נמחק במחשב שלו, אבל החשבון עדיין מציג אותו. יש למחוק אותו שוב כדי להסיר אותו מהחשבון.",
   "error.remote.localServerLimit": "אפשר לקיים עד {limit} שרתים במחשב הזה. יש למחוק אחד כדי ליצור שרת נוסף.",
   "error.remote.localServersReadOnly":
-    "הגרסה הזו של OpenBot לא יכולה לקרוא את רשימת השרתים במחשב הזה. יש לעדכן את OpenBot.",
+    "הגרסה הזו של E6 Code לא יכולה לקרוא את רשימת השרתים במחשב הזה. יש לעדכן את E6 Code.",
 } as const satisfies PartialTranslation<typeof source>;

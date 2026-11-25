@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "OpenBot yükleniyor",
+  "app.loading": "E6 Code yükleniyor",
   "app.link.unavailable.title": "Bu bağlantı bu sürümde kullanılamıyor",
   "app.link.unavailable.body":
     "Bu sürüm yalnızca bu bilgisayarda çalışır. Davetler, paylaşılan ajanlar ve pazar yeri girişleri OpenBot’un çevrimiçi hizmetlerini gerektirir; bu sürüm onları kullanmaz.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "{name} kodunun süresi doldu",
   "app.provider.codeExpiredDescription": "Kimse zamanında girmedi. Bu kod artık geçerli değil.",
   "app.provider.connectFailed": "{name} bağlanamadı",
-  "app.provider.connectFailedRetry": "OpenBot {name} sağlayıcısına bağlanamadı. Tekrar deneyin.",
+  "app.provider.connectFailedRetry": "E6 Code {name} sağlayıcısına bağlanamadı. Tekrar deneyin.",
   "app.provider.restartFailed": "{name} yeniden başlatılamadı",
-  "app.provider.included": "{name}, OpenBot ile birlikte gelir.",
+  "app.provider.included": "{name}, E6 Code ile birlikte gelir.",
   "app.clipboard.copyFailed": "Metin kopyalanamadı.",
   "app.voice.tooLong": "Ses kayıtları 10 dakika ile sınırlıdır.",
   "app.avatar.type": "Bir PNG, JPEG, GIF veya WebP görseli seçin.",
   "app.avatar.size": "10 MB'tan küçük bir görsel seçin.",
   "app.avatar.processingUnavailable": "Görsel işleme kullanılamıyor.",
-  "app.avatar.tooLarge": "OpenBot bu görseli yeterince küçültemedi. Daha sade bir görsel seçin.",
-  "app.avatar.processFailed": "OpenBot bu görseli işleyemedi.",
+  "app.avatar.tooLarge": "E6 Code bu görseli yeterince küçültemedi. Daha sade bir görsel seçin.",
+  "app.avatar.processFailed": "E6 Code bu görseli işleyemedi.",
   "app.chart.total": "Toplam",
   "app.modelVariant.default": "Varsayılan",
   "app.qrCode.label": "QR kodu",

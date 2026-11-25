@@ -7,6 +7,6 @@ export const messages = {
   "mobile.shared.crop.hint": "اسحب لتحريك الصورة. اقرص لتغيير حجمها.",
   "mobile.shared.splash.loading": "جارٍ تحميل الحساب",
   "mobile.shared.photo.openFailed": "تعذّر فتح هذه الصورة. حاول مرة أخرى.",
-  "mobile.shared.photo.tooLarge": "لم يتمكن OpenBot من تصغير هذه الصورة بما يكفي. اختر صورة أبسط.",
+  "mobile.shared.photo.tooLarge": "لم يتمكن E6 Code من تصغير هذه الصورة بما يكفي. اختر صورة أبسط.",
   "mobile.shared.save.changes": "حفظ التغييرات",
 } as const satisfies PartialTranslation<typeof source>;

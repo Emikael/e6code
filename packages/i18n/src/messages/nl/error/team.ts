@@ -8,7 +8,7 @@ export const messages = {
   "error.team.alreadyConfigured": "De teamserver is al geconfigureerd.",
   "error.team.identityCreateFailed": "De teamidentiteit kon niet worden gemaakt.",
   "error.team.accountChangedDuringCreate": "Het ingelogde account is gewijzigd terwijl deze server werd gemaakt.",
-  "error.team.notConfigured": "Deze OpenBot is niet geconfigureerd.",
+  "error.team.notConfigured": "Deze E6 Code is niet geconfigureerd.",
   "error.team.keyRotationMissing": "Er wacht geen wijziging van de serversleutel.",
   "error.team.serverNotActive": "Deze server is niet meer de actieve server voor het ingelogde account.",
   "error.team.logoInvalid": "Kies een geldige PNG-, JPEG- of WebP-afbeelding van maximaal 512 KB.",
@@ -52,16 +52,16 @@ export const messages = {
   "error.team.routeNotFound": "Route niet gevonden.",
   "error.team.requestFailed": "Verzoek mislukt.",
   "error.team.tooManySignInAttempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
-  "error.team.clientUpdateRequired": "Werk deze OpenBot-client bij voordat je verbinding maakt met deze host.",
-  "error.team.hostUpdateRequired": "Werk OpenBot bij op de host voordat je verbinding maakt.",
-  "error.team.serverSafeMode": "Deze server staat in de veilige modus, omdat OpenBot er niet start.",
+  "error.team.clientUpdateRequired": "Werk deze E6 Code-client bij voordat je verbinding maakt met deze host.",
+  "error.team.hostUpdateRequired": "Werk E6 Code bij op de host voordat je verbinding maakt.",
+  "error.team.serverSafeMode": "Deze server staat in de veilige modus, omdat E6 Code er niet start.",
   "error.team.serverSafeModeNewerDatabase":
-    "OpenBot {version} op deze server kan de gegevens niet openen, omdat een nieuwere OpenBot-versie ze heeft opgeslagen. Een nieuwere OpenBot-release op de server lost dit op.",
+    "E6 Code {version} op deze server kan de gegevens niet openen, omdat een nieuwere E6 Code-versie ze heeft opgeslagen. Een nieuwere E6 Code-release op de server lost dit op.",
   "error.team.serverSafeModeStartFailed":
-    "OpenBot {version} op deze server is gestopt nadat het starten vaak is mislukt. Een nieuwere OpenBot-release op de server lost dit op.",
+    "E6 Code {version} op deze server is gestopt nadat het starten vaak is mislukt. Een nieuwere E6 Code-release op de server lost dit op.",
   "error.team.sidebarLayoutUnavailable": "De indeling van de zijbalk is niet beschikbaar.",
   "error.team.providersUnsupported": "Deze verbinding ondersteunt geen instellingen voor aanbieders.",
-  "error.team.providerNotManaged": "OpenBot beheert de CLI van deze aanbieder niet.",
+  "error.team.providerNotManaged": "E6 Code beheert de CLI van deze aanbieder niet.",
   "error.team.channelsUnsupported": "Deze verbinding ondersteunt geen kanaalchats.",
   "error.team.channelContextUnsupported":
     "Deze verbinding ondersteunt geen nieuw gesprek of comprimeren in een kanaal.",
@@ -97,9 +97,9 @@ export const messages = {
   "error.team.libraryFoldersUnsupported": "Deze verbinding ondersteunt geen bibliotheekmappen.",
   "error.team.workflowFoldersUnsupported": "Deze verbinding ondersteunt geen workflowmappen.",
   "error.team.agentNotificationLevelsUnsupported":
-    "Deze server kan geen eigen meldingsniveau per agent bewaren. Werk OpenBot bij op de computer waarop de server draait.",
+    "Deze server kan geen eigen meldingsniveau per agent bewaren. Werk E6 Code bij op de computer waarop de server draait.",
   "error.team.sidebarPinsUnsupported":
-    "Deze server kan je vastgezette chats niet voor al je apparaten bewaren. Werk OpenBot bij op de computer waarop hij draait.",
+    "Deze server kan je vastgezette chats niet voor al je apparaten bewaren. Werk E6 Code bij op de computer waarop hij draait.",
   "error.team.agentInstructionsUnsupported": "Deze verbinding ondersteunt het bewerken van agentinstructies niet.",
   "error.team.agentPublishUnsupported": "Deze verbinding ondersteunt het publiceren van agents niet.",
   "error.team.agentUpdateUnsupported": "Deze verbinding ondersteunt het bijwerken van agents niet.",
@@ -111,9 +111,9 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "Deze verbinding ondersteunt het zoeken in zijthreads niet.",
   "error.team.sideQuestionUnsupported": "Deze verbinding ondersteunt geen zijvragen.",
   "error.team.liveVoiceUnsupported":
-    "Deze server ondersteunt geen Codex live spraak. Werk OpenBot bij op de computer waarop de server draait.",
+    "Deze server ondersteunt geen Codex live spraak. Werk E6 Code bij op de computer waarop de server draait.",
   "error.team.routineFlowsUnsupported":
-    "Deze server ondersteunt geen routineflows. Werk OpenBot bij op de computer waarop de server draait.",
+    "Deze server ondersteunt geen routineflows. Werk E6 Code bij op de computer waarop de server draait.",
   "error.team.routineCanvasTooLarge":
     "Dit routinecanvas is te groot om naar dit apparaat te sturen. Maak de instructies van de routine korter op de computer waarop de server draait.",
   "error.team.conversationPageTooLarge":
@@ -163,9 +163,9 @@ export const messages = {
   "error.team.browserSessionNotFound": "Sessie van de browserweergave niet gevonden.",
   "error.team.mcpUnsupported": "Deze verbinding ondersteunt geen MCP-servers.",
   "error.team.mcpServerListNeedsUpdate":
-    "Werk OpenBot op dit apparaat bij om meer dan {limit} MCP-servers op deze server te gebruiken.",
+    "Werk E6 Code op dit apparaat bij om meer dan {limit} MCP-servers op deze server te gebruiken.",
   "error.team.providerAccountListNeedsUpdate":
-    "Werk OpenBot op dit apparaat bij om meer dan {limit} accounts van één provider op deze server te gebruiken.",
+    "Werk E6 Code op dit apparaat bij om meer dan {limit} accounts van één provider op deze server te gebruiken.",
   "error.team.storageUnsupported": "Deze verbinding ondersteunt geen opslag.",
   "error.team.machineResourcesUnsupported": "Deze verbinding ondersteunt geen machinegebruik.",
   "error.team.machineAlertMemberInvalid":
@@ -196,13 +196,13 @@ export const messages = {
     "Alleen de persoon die deze MCP-server heeft toegevoegd, of een beheerder, kan hem wijzigen.",
   "error.team.ownerRequired": "Alleen de eigenaar van deze server kan dit doen.",
   "error.team.requestTooLarge": "De inhoud van het verzoek is te groot.",
-  "error.team.signInRelayUnsupported": "Deze server kan geen inlogs doorgeven. Werk OpenBot bij op de host.",
+  "error.team.signInRelayUnsupported": "Deze server kan geen inlogs doorgeven. Werk E6 Code bij op de host.",
   "error.team.connectorsUnsupported":
-    "Deze server kan de verbindingen niet vanaf hier beheren. Werk OpenBot bij op de host.",
-  "error.team.vaultUnsupported": "Deze server kan zijn kluis niet vanaf hier openen. Werk OpenBot bij op de host.",
+    "Deze server kan de verbindingen niet vanaf hier beheren. Werk E6 Code bij op de host.",
+  "error.team.vaultUnsupported": "Deze server kan zijn kluis niet vanaf hier openen. Werk E6 Code bij op de host.",
   "error.team.vaultResetReadable": "De kluis op deze server is leesbaar en is daarom niet gereset.",
-  "error.team.discordAccessUnsupported": "Deze server kan geen Discord-rollen instellen. Werk OpenBot erop bij.",
-  "error.team.connectorPageRefused": "De server stuurde een pagina die OpenBot niet opent.",
+  "error.team.discordAccessUnsupported": "Deze server kan geen Discord-rollen instellen. Werk E6 Code erop bij.",
+  "error.team.connectorPageRefused": "De server stuurde een pagina die E6 Code niet opent.",
   "error.team.signInRelayUnknown": "Deze inlog is afgelopen of bestaat niet.",
   "error.team.signInRelayUsed": "Deze inlog is al verstuurd.",
   "error.team.signInRelayMismatch": "Dit adres hoort niet bij deze inlog.",

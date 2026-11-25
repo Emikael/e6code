@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "OpenBot 불러오는 중",
+  "app.loading": "E6 Code 불러오는 중",
   "app.link.unavailable.title": "이 링크는 이 빌드에서 사용할 수 없습니다",
   "app.link.unavailable.body":
     "이 빌드는 이 컴퓨터에서만 작동합니다. 초대, 공유된 에이전트, 마켓플레이스 항목에는 OpenBot 온라인 서비스가 필요하지만 이 빌드는 사용하지 않습니다.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "{name} 코드가 만료됐어요",
   "app.provider.codeExpiredDescription": "제때 입력하지 않아서 이 코드는 더 이상 사용할 수 없어요.",
   "app.provider.connectFailed": "{name}을(를) 연결할 수 없어요",
-  "app.provider.connectFailedRetry": "OpenBot이 {name}을(를) 연결하지 못했어요. 다시 시도해 주세요.",
+  "app.provider.connectFailedRetry": "E6 Code가 {name}을(를) 연결하지 못했어요. 다시 시도해 주세요.",
   "app.provider.restartFailed": "{name}을(를) 다시 시작할 수 없어요",
-  "app.provider.included": "{name}은(는) OpenBot에 포함돼 있어요.",
+  "app.provider.included": "{name}은(는) E6 Code에 포함돼 있어요.",
   "app.clipboard.copyFailed": "텍스트를 복사할 수 없어요.",
   "app.voice.tooLong": "음성 녹음은 10분까지 가능해요.",
   "app.avatar.type": "PNG, JPEG, GIF 또는 WebP 이미지를 선택해 주세요.",
   "app.avatar.size": "10 MB보다 작은 이미지를 선택해 주세요.",
   "app.avatar.processingUnavailable": "이미지를 처리할 수 없어요.",
-  "app.avatar.tooLarge": "OpenBot이 이 이미지를 충분히 작게 만들 수 없었어요. 더 단순한 이미지를 선택해 주세요.",
-  "app.avatar.processFailed": "OpenBot이 이 이미지를 처리하지 못했어요.",
+  "app.avatar.tooLarge": "E6 Code가 이 이미지를 충분히 작게 만들 수 없었어요. 더 단순한 이미지를 선택해 주세요.",
+  "app.avatar.processFailed": "E6 Code가 이 이미지를 처리하지 못했어요.",
   "app.chart.total": "합계",
   "app.modelVariant.default": "기본",
   "app.qrCode.label": "QR 코드",

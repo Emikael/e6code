@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "OpenBot נטען",
+  "app.loading": "E6 Code נטען",
   "app.link.unavailable.title": "הקישור הזה אינו זמין בגרסה הזו",
   "app.link.unavailable.body":
     "הגרסה הזו פועלת במחשב הזה בלבד. הזמנות, סוכנים משותפים ופריטי השוק דורשים את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "הקוד של {name} פג תוקף",
   "app.provider.codeExpiredDescription": "אף אחד לא הזין אותו בזמן. הקוד הזה כבר לא תקף.",
   "app.provider.connectFailed": "לא ניתן להתחבר אל {name}",
-  "app.provider.connectFailedRetry": "OpenBot לא הצליח להתחבר אל {name}. יש לנסות שוב.",
+  "app.provider.connectFailedRetry": "E6 Code לא הצליח להתחבר אל {name}. יש לנסות שוב.",
   "app.provider.restartFailed": "לא ניתן להפעיל מחדש את {name}",
-  "app.provider.included": "{name} כלול ב-OpenBot.",
+  "app.provider.included": "{name} כלול ב-E6 Code.",
   "app.clipboard.copyFailed": "לא ניתן להעתיק את הטקסט.",
   "app.voice.tooLong": "הקלטות קוליות מוגבלות ל-10 דקות.",
   "app.avatar.type": "יש לבחור תמונת PNG, JPEG, GIF או WebP.",
   "app.avatar.size": "יש לבחור תמונה קטנה מ-10 MB.",
   "app.avatar.processingUnavailable": "עיבוד תמונות אינו זמין.",
-  "app.avatar.tooLarge": "OpenBot לא הצליח להקטין את התמונה מספיק. יש לבחור תמונה פשוטה יותר.",
-  "app.avatar.processFailed": "OpenBot לא הצליח לעבד את התמונה הזו.",
+  "app.avatar.tooLarge": "E6 Code לא הצליח להקטין את התמונה מספיק. יש לבחור תמונה פשוטה יותר.",
+  "app.avatar.processFailed": "E6 Code לא הצליח לעבד את התמונה הזו.",
   "app.chart.total": "סך הכול",
   "app.modelVariant.default": "ברירת מחדל",
   "app.qrCode.label": "קוד QR",

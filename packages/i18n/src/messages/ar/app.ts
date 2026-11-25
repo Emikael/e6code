@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "جارٍ تحميل OpenBot",
+  "app.loading": "جارٍ تحميل E6 Code",
   "app.link.unavailable.title": "هذا الرابط غير متاح في هذا الإصدار",
   "app.link.unavailable.body":
     "يعمل هذا الإصدار على هذا الحاسوب فقط. تحتاج الدعوات والوكلاء المشتركون وقوائم المتجر إلى خدمات OpenBot عبر الإنترنت، وهذا الإصدار لا يستخدمها.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "انتهت صلاحية رمز {name}",
   "app.provider.codeExpiredDescription": "لم يُدخَل الرمز في الوقت المحدد. لم يعد ذلك الرمز صالحًا.",
   "app.provider.connectFailed": "تعذّر ربط {name}",
-  "app.provider.connectFailedRetry": "تعذّر على OpenBot ربط {name}. أعد المحاولة.",
+  "app.provider.connectFailedRetry": "تعذّر على E6 Code ربط {name}. أعد المحاولة.",
   "app.provider.restartFailed": "تعذّرت إعادة تشغيل {name}",
-  "app.provider.included": "{name} مضمَّن مع OpenBot.",
+  "app.provider.included": "{name} مضمَّن مع E6 Code.",
   "app.clipboard.copyFailed": "تعذّر نسخ النص.",
   "app.voice.tooLong": "الحد الأقصى للتسجيلات الصوتية 10 دقائق.",
   "app.avatar.type": "اختر صورة PNG أو JPEG أو GIF أو WebP.",
   "app.avatar.size": "اختر صورة أصغر من 10 MB.",
   "app.avatar.processingUnavailable": "معالجة الصور غير متاحة.",
-  "app.avatar.tooLarge": "تعذّر على OpenBot تصغير هذه الصورة بالقدر الكافي. اختر صورة أبسط.",
-  "app.avatar.processFailed": "تعذّر على OpenBot معالجة هذه الصورة.",
+  "app.avatar.tooLarge": "تعذّر على E6 Code تصغير هذه الصورة بالقدر الكافي. اختر صورة أبسط.",
+  "app.avatar.processFailed": "تعذّر على E6 Code معالجة هذه الصورة.",
   "app.chart.total": "الإجمالي",
   "app.modelVariant.default": "افتراضي",
   "app.qrCode.label": "رمز QR",

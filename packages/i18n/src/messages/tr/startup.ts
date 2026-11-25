@@ -2,42 +2,42 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/startup";
 
 export const messages = {
-  "startup.failedTitle": "OpenBot başlatılamadı",
+  "startup.failedTitle": "E6 Code 2 başlatılamadı",
   "startup.failedBody":
     "{message}\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı. Kurtarma adımları için sorun giderme kılavuzuna bakın.",
-  "startup.archiveChangedTitle": "OpenBot dosyaları değiştirildi",
+  "startup.archiveChangedTitle": "E6 Code dosyaları değiştirildi",
   "startup.archiveChangedBody":
-    "Başka bir program OpenBot’un app.asar dosyasını değiştirdi. OpenBot şu an çalışıyor, ancak kapattıktan sonra açılmayacak.\n\nOnarmak için OpenBot’u yeniden yükleyin. Yerel verileriniz korunur.",
-  "startup.archiveChangedDownload": "OpenBot’u indir",
+    "Başka bir program E6 Code’un app.asar dosyasını değiştirdi. E6 Code şu an çalışıyor, ancak kapattıktan sonra açılmayacak.\n\nOnarmak için E6 Code’u yeniden yükleyin. Yerel verileriniz korunur.",
+  "startup.archiveChangedDownload": "E6 Code’u indir",
   "startup.filesDamagedBody":
-    "Bazı OpenBot dosyaları hasarlı veya eksik.\n\nOnarmak için OpenBot’u yeniden yükleyin. Yerel verileriniz korunur.",
-  "startup.newerDataUpdatingTitle": "OpenBot güncelleniyor",
+    "Bazı E6 Code dosyaları hasarlı veya eksik.\n\nOnarmak için E6 Code’u yeniden yükleyin. Yerel verileriniz korunur.",
+  "startup.newerDataUpdatingTitle": "E6 Code güncelleniyor",
   "startup.newerDataUpdatingBody":
-    "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti. OpenBot en son sürümü yüklüyor ve ardından yeniden açılacak.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
-  "startup.newerDataTitle": "En son OpenBot’u yükleyin",
+    "E6 Code’un daha yeni bir sürümü verilerinizi kaydetti. E6 Code en son sürümü yüklüyor ve ardından yeniden açılacak.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+  "startup.newerDataTitle": "En son E6 Code’u yükleyin",
   "startup.newerDataBody":
-    "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. Verilerinizi açmak için en son sürümü yükleyin.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
-  "startup.newerDataDownload": "OpenBot’u indir",
+    "E6 Code’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. Verilerinizi açmak için en son sürümü yükleyin.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+  "startup.newerDataDownload": "E6 Code’u indir",
   "startup.newerDataGuide": "Kılavuzu aç",
   "startup.newerDataQuit": "Çık",
   "startup.newerDataNotYetTitle": "Verileriniz daha yeni bir sürümden",
   "startup.newerDataNotYetBody":
-    "E6 Code 2’nin daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. Güncellemeler bu sürümde henüz kullanılamıyor, bu yüzden buradan yüklenecek bir şey yok.\n\nHiçbir şeyi değiştirmeden E6 Code 2’yi kapatmak için Çık’ı seçin, ardından daha yeni sürümü açın. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
-  "startup.newerDataLoopTitle": "En son OpenBot açılmadı",
+    "E6 Code’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. Güncellemeler bu sürümde henüz kullanılamıyor, bu yüzden buradan yüklenecek bir şey yok.\n\nHiçbir şeyi değiştirmeden E6 Code’yi kapatmak için Çık’ı seçin, ardından daha yeni sürümü açın. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+  "startup.newerDataLoopTitle": "En son E6 Code açılmadı",
   "startup.newerDataLoopBody":
-    "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. OpenBot {loopVersion} art arda birkaç kez açılmadan durdu, bu yüzden yeniden yüklenmiyor.\n\n{loopVersion} sürümünden daha yeni bir sürüm çıktığında onu yükleyin. Yardım almak için kılavuzu açın.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+    "E6 Code’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. E6 Code {loopVersion} art arda birkaç kez açılmadan durdu, bu yüzden yeniden yüklenmiyor.\n\n{loopVersion} sürümünden daha yeni bir sürüm çıktığında onu yükleyin. Yardım almak için kılavuzu açın.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.newerDataReleases": "Sürümleri göster",
-  "startup.recoveryWindowTitle": "OpenBot kurtarma",
-  "startup.recoveryTitle": "OpenBot açılmadı",
+  "startup.recoveryWindowTitle": "E6 Code 2 kurtarma",
+  "startup.recoveryTitle": "E6 Code açılmadı",
   "startup.recoveryBody": {
-    one: "OpenBot {version}, açılmadan önce art arda {count} kez durdu. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+    one: "E6 Code {version}, açılmadan önce art arda {count} kez durdu. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
     other:
-      "OpenBot {version}, açılmadan önce art arda {count} kez durdu. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+      "E6 Code {version}, açılmadan önce art arda {count} kez durdu. Yerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   },
   "startup.recoveryHint":
     "Yeniden deneyin veya açılan son sürümü yükleyin. Yardım almak için tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
   "startup.recoveryHintLatest":
-    "OpenBot verilerinizi açabilen daha eski bir sürüm bulamadı. Yeniden deneyin veya en son sürümü yükleyin. Yardım almak için tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
+    "E6 Code verilerinizi açabilen daha eski bir sürüm bulamadı. Yeniden deneyin veya en son sürümü yükleyin. Yardım almak için tanılamayı dışa aktarın ve dosyayı raporunuzla gönderin.",
   "startup.recoveryRetry": "Yeniden dene",
   "startup.recoveryPreviousVersion": "Önceki sürümü indir",
   "startup.recoveryLatestVersion": "En son sürümü indir",
@@ -45,5 +45,5 @@ export const messages = {
   "startup.recoveryOpenDataFolder": "Veri klasörünü aç",
   "startup.recoveryQuit": "Çık",
   "startup.recoveryDiagnosticsSaved": "Tanılama dosyası kaydedildi.",
-  "startup.recoveryActionFailed": "OpenBot bu işlemi yapamadı.",
+  "startup.recoveryActionFailed": "E6 Code bu işlemi yapamadı.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -72,12 +72,12 @@ export const messages = {
   "composer.voice.transcribing": "Sesli istem metne dönüştürülüyor",
   "composer.voice.start": "Sesle istem oluştur",
   "composer.voice.blocked":
-    "Mikrofon erişimi engellendi. Sistem ayarlarından OpenBot'un mikrofonu kullanmasına izin verin.",
+    "Mikrofon erişimi engellendi. Sistem ayarlarından E6 Code 2'un mikrofonu kullanmasına izin verin.",
   "composer.voice.noMicrophone": "Kullanılabilir mikrofon yok.",
-  "composer.voice.startFailed": "OpenBot ses kaydını başlatamadı.",
+  "composer.voice.startFailed": "E6 Code ses kaydını başlatamadı.",
   "composer.voice.microphoneUnavailable":
-    "OpenBot mikrofonu açamadı. Mikrofonu kullanan diğer uygulamaları kapatın, bağlı olduğundan ve sistem ayarlarında izin verildiğinden emin olun, sonra tekrar deneyin.",
-  "composer.voice.transcribeFailed": "OpenBot bu kaydı metne dönüştüremedi.",
+    "E6 Code mikrofonu açamadı. Mikrofonu kullanan diğer uygulamaları kapatın, bağlı olduğundan ve sistem ayarlarında izin verildiğinden emin olun, sonra tekrar deneyin.",
+  "composer.voice.transcribeFailed": "E6 Code bu kaydı metne dönüştüremedi.",
   "composer.reply.toYou": "Mesajınıza yanıt veriliyor",
   "composer.reply.toAgent": "Ajana yanıt veriliyor",
   "composer.reply.attachment": "Ek",

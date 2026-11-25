@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/computerUse";
 
 export const messages = {
-  "error.computerUse.noAppToDrag": "Diese Version von OpenBot hat keine Anwendung zum Ziehen.",
+  "error.computerUse.noAppToDrag": "Diese Version von E6 Code hat keine Anwendung zum Ziehen.",
   "error.computerUse.helpWindowChanged": "Das Hilfefenster für Berechtigungen wurde geändert, bevor das Ziehen begann.",
-  "error.computerUse.noAppToShow": "Diese Version von OpenBot hat keine Anwendung zum Anzeigen.",
+  "error.computerUse.noAppToShow": "Diese Version von E6 Code hat keine Anwendung zum Anzeigen.",
   "error.computerUse.noDriver": "Dieser Computer hat keinen Treiber für die Computersteuerung.",
   "error.computerUse.socketPathTooLong":
     "Der Socket-Pfad der Computersteuerung hat {length} Zeichen. Dieses System erlaubt {limit}.",

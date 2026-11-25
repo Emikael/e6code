@@ -7,22 +7,22 @@ export const messages = {
   "error.workflow.annotation": "Metinler, notlar ve şekiller bağlantı içeremez.",
   "error.workflow.port": "Bir adım bu tür girdiyi alamaz.",
   "error.workflow.unknownValue":
-    "Bu OpenBot bir adımın ayarını bilmiyor. OpenBot’u güncelleyin, sonra yeniden deneyin.",
+    "Bu E6 Code bir adımın ayarını bilmiyor. E6 Code’u güncelleyin, sonra yeniden deneyin.",
   "error.workflow.branch": "Yalnızca bir koşul evet ve hayır bağlantılarına sahip olabilir.",
   "error.workflow.conditionBranch": "Bir koşuldan çıkan her bağlantı evet veya hayır olmalıdır.",
   "error.workflow.duplicateEdge": "Bu iki adımda bu bağlantı zaten var.",
   "error.workflow.serverTooOld":
-    "Bu sunucu iş akışlarını desteklemiyor. OpenBot'u sunucuyu çalıştıran bilgisayarda güncelleyin.",
+    "Bu sunucu iş akışlarını desteklemiyor. E6 Code'u sunucuyu çalıştıran bilgisayarda güncelleyin.",
   "error.workflow.newerSteps":
-    "Bu iş akışında daha yeni bir OpenBot sürümünden adımlar var. Değiştirmek için OpenBot'u güncelleyin.",
-  "error.workflow.nodeUnsupported": "OpenBot'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
+    "Bu iş akışında daha yeni bir E6 Code sürümünden adımlar var. Değiştirmek için E6 Code'u güncelleyin.",
+  "error.workflow.nodeUnsupported": "E6 Code'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
   "error.workflow.webhookUnavailable":
     "Bu sürümde webhook tetikleyicisi kullanılamıyor: OpenBot’un çevrimiçi hizmetlerini gerektirir, bu sürüm onları kullanmaz. Bir zamanlama ya da elle tetikleyici kullanın.",
   "error.workflow.creditStepUnavailable":
-    "Bu adım bir kredi modeli kullanıyor. E6 Code 2’de kredi olmadığı için adımı oluşturamaz veya çalıştıramaz. Giriş yaptığınız bir hizmetin modelini seçin ya da adımı kaldırın.",
-  "error.workflow.interrupted": "Bu adım çalışırken OpenBot durdu. Adımı yeniden çalıştırın.",
+    "Bu adım bir kredi modeli kullanıyor. E6 Code’de kredi olmadığı için adımı oluşturamaz veya çalıştıramaz. Giriş yaptığınız bir hizmetin modelini seçin ya da adımı kaldırın.",
+  "error.workflow.interrupted": "Bu adım çalışırken E6 Code durdu. Adımı yeniden çalıştırın.",
   "error.workflow.agentMissing": "Bu adım için bir ajan seçin.",
-  "error.workflow.handoffFailed": "OpenBot bu adımı ajanına gönderemedi.",
+  "error.workflow.handoffFailed": "E6 Code bu adımı ajanına gönderemedi.",
   "error.workflow.agentStepEnded": "Ajana giden mesaj, ajan yanıt vermeden kaldırıldı.",
   "error.workflow.agentStepStopped": "Ajan bu adımı yanıtlamadan durdu. Adımı yeniden çalıştırın.",
   "error.workflow.conditionUnclear": "Model evet ya da hayır yanıtı vermedi.",
@@ -48,7 +48,7 @@ export const messages = {
   "error.workflow.modelUnavailable": "Bu adımın modeli kullanılamıyor. Bu adım için başka bir model seçin.",
   "error.workflow.providerBusy": "Sağlayıcı meşgul. Birkaç dakika bekleyin, sonra adımı yeniden çalıştırın.",
   "error.workflow.providerOffline":
-    "OpenBot sağlayıcıya ulaşamadı. İnternet bağlantısını kontrol edin, sonra adımı yeniden çalıştırın.",
+    "E6 Code sağlayıcıya ulaşamadı. İnternet bağlantısını kontrol edin, sonra adımı yeniden çalıştırın.",
   "error.workflow.modelBusy": "Başka bir model isteği çalışıyor. Adımı birazdan yeniden çalıştırın.",
   "error.workflow.mediaFailed": "Model görseli veya videoyu oluşturamadı. Adımı yeniden çalıştırın.",
   "error.workflow.mediaNotMade": "Model görseli veya videoyu oluşturmadı. Modelin yanıtı: {answer}",
@@ -67,7 +67,7 @@ export const messages = {
   "error.workflow.noDecision": "Bu adım bir karar beklemiyor.",
   "error.workflow.outputPlaceMissing": "Bu çıktı için bir mesajlaşma yeri seçin.",
   "error.workflow.outputChannelMissing": "Bu çıktı için bir kanal seçin.",
-  "error.workflow.outputChannelFailed": "OpenBot sonucu kanalda paylaşamadı. Adımı yeniden çalıştırın.",
+  "error.workflow.outputChannelFailed": "E6 Code sonucu kanalda paylaşamadı. Adımı yeniden çalıştırın.",
   "error.workflow.discordNoMessage":
     "Bu çıktı, çalıştırmayı başlatan Discord mesajı üzerinde çalışır. Çalıştırmayı bir Discord anmasından başlatın veya Kanala gönder'i seçin.",
   "error.workflow.slackNoMessage":
@@ -77,7 +77,7 @@ export const messages = {
   "error.workflow.outputConnectionOff":
     "Bu çıktının mesajlaşma bağlantısı kapalı ya da kaldırılmış. Yeniden bir yer seçin.",
   "error.workflow.outputNotRunning": "Mesajlaşma bağlantısı şu anda çalışmıyor. Çalıştığında yeniden deneyin.",
-  "error.workflow.outputRefused": "Yer gönderiyi reddetti. OpenBot'un orada gönderi yapabildiğinden emin olun.",
+  "error.workflow.outputRefused": "Yer gönderiyi reddetti. E6 Code'un orada gönderi yapabildiğinden emin olun.",
   "error.workflow.outputUncertain":
     "Gönderi yolda durdu. Bir kısmı yerde olabilir. Yeniden denemeden önce kontrol edin.",
   "error.workflow.tooLarge":
@@ -103,7 +103,7 @@ export const messages = {
     "OpenBot GitHub Uygulaması bu depoyu değiştiremiyor. GitHub'ı açın ve uygulamaya erişim verin.",
   "error.workflow.githubLocked": "Bu konuşma GitHub'da kilitli.",
   "error.workflow.githubRefused": "GitHub değişikliği reddetti: {detail}",
-  "error.workflow.githubUnreachable": "OpenBot GitHub'a ulaşamadı. Adımı yeniden çalıştırın.",
+  "error.workflow.githubUnreachable": "E6 Code GitHub'a ulaşamadı. Adımı yeniden çalıştırın.",
   "error.workflow.githubUncertain":
     "Değişiklik yolda durdu. GitHub'da olabilir. Adımı yeniden çalıştırmadan önce orayı kontrol edin.",
   "error.workflow.githubNoEvent": "GitHub'da bu tetikleyicinin başladığı bir sorun veya çekme isteği yok.",
@@ -116,7 +116,7 @@ export const messages = {
     "Sunra giriş resimlerini yalnızca kişisel hesapla kullanır. Sunra'da kişisel hesabınızı seçin veya resim bağlantılarını kaldırın.",
   "error.workflow.sunraFailed": "Sunra dosyayı oluşturamadı: {reason}",
   "error.workflow.sunraTimeout":
-    "Sunra dosyayı zamanında bitirmedi. Adımı yeniden çalıştırmadan önce sunra.ai üzerindeki OpenBot projesine bakın.",
+    "Sunra dosyayı zamanında bitirmedi. Adımı yeniden çalıştırmadan önce sunra.ai üzerindeki E6 Code projesine bakın.",
   "error.workflow.higgsfieldSignIn": "Higgsfield modellerini kullanmak için Uygulamalar'da Higgsfield'a giriş yapın.",
   "error.workflow.higgsfieldNoCredits":
     "Higgsfield hesabınızda yeterli kredi yok. higgsfield.ai/pricing adresinden kredi ekleyin, ardından adımı yeniden çalıştırın.",

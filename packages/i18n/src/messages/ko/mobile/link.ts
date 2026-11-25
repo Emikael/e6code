@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "OpenBot에서 연결하지 못했어요. 다시 시도해 주세요.",
+  "mobile.link.connectFailed": "E6 Code에서 연결하지 못했어요. 다시 시도해 주세요.",
   "mobile.link.invite.signInTitle": "로그인하여 이 서버에 참여",
   "mobile.link.invite.signInDescription":
-    "컴퓨터의 OpenBot에서 QR 코드를 스캔하세요. 그런 다음 초대를 확인할 수 있어요.",
+    "컴퓨터의 E6 Code에서 QR 코드를 스캔하세요. 그런 다음 초대를 확인할 수 있어요.",
   "mobile.link.invite.cancel": "초대 취소",
   "mobile.link.pairing.title": "이 휴대폰 연결",
   "mobile.link.pairing.alreadySignedIn": "이미 로그인되어 있어요. 다른 계정을 연결하려면 설정에서 로그아웃하세요.",
@@ -21,7 +21,7 @@ export const messages = {
     "이 링크가 올바르지 않거나, 더 이상 사용할 수 없거나, 모바일에서 지원되지 않아요.",
   "mobile.link.template.signInTitle": "로그인하여 이 에이전트 추가",
   "mobile.link.template.signInDescription":
-    "컴퓨터의 OpenBot에서 QR 코드를 스캔하세요. 그런 다음 에이전트를 추가하기 전에 확인할 수 있어요.",
+    "컴퓨터의 E6 Code에서 QR 코드를 스캔하세요. 그런 다음 에이전트를 추가하기 전에 확인할 수 있어요.",
   "mobile.link.template.loading": "에이전트 불러오는 중…",
   "mobile.link.template.creator": "{name} 제작",
   "mobile.link.template.section.instructions": "지침",
@@ -33,7 +33,7 @@ export const messages = {
   "mobile.link.template.skill.marketplace": "마켓플레이스 스킬, 버전 {version}",
   "mobile.link.template.server.title": "서버에 추가",
   "mobile.link.template.server.footer": "소유자나 관리자인 서버만 표시돼요.",
-  "mobile.link.template.server.updateRequired": "공유된 에이전트를 추가하려면 이 서버의 OpenBot을 업데이트해 주세요.",
+  "mobile.link.template.server.updateRequired": "공유된 에이전트를 추가하려면 이 서버의 E6 Code를 업데이트해 주세요.",
   "mobile.link.template.server.none": "공유된 에이전트를 추가하려면 서버의 소유자나 관리자여야 해요.",
   "mobile.link.template.install.action": "에이전트 추가",
   "mobile.link.template.install.pending": "추가 중…",
@@ -43,5 +43,5 @@ export const messages = {
   "mobile.link.template.error.title": "에이전트를 불러오지 못했어요",
   "mobile.link.template.error.loadFailed": "공유된 에이전트를 읽지 못했어요. 다시 시도해 주세요.",
   "mobile.link.template.error.unsupported":
-    "이 서버는 공유된 에이전트를 추가할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+    "이 서버는 공유된 에이전트를 추가할 수 없어요. 서버를 실행하는 컴퓨터에서 E6 Code를 업데이트해 주세요.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "تعذّر على OpenBot الاتصال. أعد المحاولة.",
+  "mobile.link.connectFailed": "تعذّر على E6 Code الاتصال. أعد المحاولة.",
   "mobile.link.invite.signInTitle": "سجّل الدخول للانضمام إلى هذا الخادم",
-  "mobile.link.invite.signInDescription": "امسح رمز QR في OpenBot على حاسوبك. بعد ذلك يمكنك مراجعة الدعوة.",
+  "mobile.link.invite.signInDescription": "امسح رمز QR في E6 Code على حاسوبك. بعد ذلك يمكنك مراجعة الدعوة.",
   "mobile.link.invite.cancel": "إلغاء الدعوة",
   "mobile.link.pairing.title": "ربط هذا الهاتف",
   "mobile.link.pairing.alreadySignedIn": "سجّلت الدخول بالفعل. سجّل الخروج من الإعدادات قبل ربط حساب آخر.",
@@ -19,7 +19,7 @@ export const messages = {
   "mobile.link.unavailable.description": "هذا الرابط غير صالح، أو لم يعد متاحًا، أو غير مدعوم على الهاتف.",
   "mobile.link.template.signInTitle": "سجّل الدخول لإضافة هذا الوكيل",
   "mobile.link.template.signInDescription":
-    "امسح رمز QR في OpenBot على حاسوبك. بعد ذلك يمكنك مراجعة الوكيل قبل إضافته.",
+    "امسح رمز QR في E6 Code على حاسوبك. بعد ذلك يمكنك مراجعة الوكيل قبل إضافته.",
   "mobile.link.template.loading": "جارٍ تحميل الوكيل…",
   "mobile.link.template.creator": "بواسطة {name}",
   "mobile.link.template.section.instructions": "التعليمات",
@@ -31,7 +31,7 @@ export const messages = {
   "mobile.link.template.skill.marketplace": "مهارة من المتجر، الإصدار {version}",
   "mobile.link.template.server.title": "إضافة إلى خادم",
   "mobile.link.template.server.footer": "تظهر فقط الخوادم التي أنت مالكها أو مسؤول فيها.",
-  "mobile.link.template.server.updateRequired": "حدّث OpenBot على هذا الخادم لإضافة وكلاء مشتركين.",
+  "mobile.link.template.server.updateRequired": "حدّث E6 Code على هذا الخادم لإضافة وكلاء مشتركين.",
   "mobile.link.template.server.none": "يجب أن تكون مالكًا لخادم أو مسؤولًا فيه لإضافة وكيل مشترك.",
   "mobile.link.template.install.action": "إضافة الوكيل",
   "mobile.link.template.install.pending": "جارٍ الإضافة…",
@@ -41,5 +41,5 @@ export const messages = {
   "mobile.link.template.error.title": "تعذّر تحميل الوكيل",
   "mobile.link.template.error.loadFailed": "تعذّرت قراءة الوكيل المشترك. أعد المحاولة.",
   "mobile.link.template.error.unsupported":
-    "لا يمكن لهذا الخادم إضافة وكلاء مشتركين. حدّث OpenBot على الحاسوب الذي يشغّل الخادم.",
+    "لا يمكن لهذا الخادم إضافة وكلاء مشتركين. حدّث E6 Code على الحاسوب الذي يشغّل الخادم.",
 } as const satisfies PartialTranslation<typeof source>;

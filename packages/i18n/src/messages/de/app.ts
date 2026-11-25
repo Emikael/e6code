@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "OpenBot wird geladen",
+  "app.loading": "E6 Code wird geladen",
   "app.link.unavailable.title": "Dieser Link ist in diesem Build nicht verfügbar",
   "app.link.unavailable.body":
     "Dieser Build läuft nur auf diesem Computer. Einladungen, geteilte Agenten und Marktplatz-Einträge brauchen die Onlinedienste von OpenBot, die er nicht nutzt.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "Der Code für {name} ist abgelaufen",
   "app.provider.codeExpiredDescription": "Niemand hat ihn rechtzeitig eingegeben. Dieser Code funktioniert nicht mehr.",
   "app.provider.connectFailed": "{name} konnte nicht verbunden werden",
-  "app.provider.connectFailedRetry": "OpenBot konnte {name} nicht verbinden. Versuche es erneut.",
+  "app.provider.connectFailedRetry": "E6 Code konnte {name} nicht verbinden. Versuche es erneut.",
   "app.provider.restartFailed": "{name} konnte nicht neu gestartet werden",
-  "app.provider.included": "{name} ist in OpenBot enthalten.",
+  "app.provider.included": "{name} ist in E6 Code enthalten.",
   "app.clipboard.copyFailed": "Der Text konnte nicht kopiert werden.",
   "app.voice.tooLong": "Sprachaufnahmen sind auf 10 Minuten begrenzt.",
   "app.avatar.type": "Wähle ein PNG-, JPEG-, GIF- oder WebP-Bild.",
   "app.avatar.size": "Wähle ein Bild mit weniger als 10 MB.",
   "app.avatar.processingUnavailable": "Bildverarbeitung ist nicht verfügbar.",
-  "app.avatar.tooLarge": "OpenBot konnte dieses Bild nicht ausreichend verkleinern. Wähle ein einfacheres Bild.",
-  "app.avatar.processFailed": "OpenBot konnte dieses Bild nicht verarbeiten.",
+  "app.avatar.tooLarge": "E6 Code konnte dieses Bild nicht ausreichend verkleinern. Wähle ein einfacheres Bild.",
+  "app.avatar.processFailed": "E6 Code konnte dieses Bild nicht verarbeiten.",
   "app.chart.total": "Gesamt",
   "app.modelVariant.default": "Standard",
   "app.qrCode.label": "QR-Code",

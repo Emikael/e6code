@@ -65,10 +65,10 @@ export const messages = {
   "mobile.marketplace.facts.accessMac": "Mac בלבד",
   "mobile.marketplace.permission.admin": "רק בעלים ומנהלים יכולים להתקין מהחנות.",
   "mobile.marketplace.permission.unavailable":
-    "השרת הזה לא מקוון, או שגרסת OpenBot שלו ישנה מדי לכך. יש לעדכן את OpenBot במחשב שמריץ אותו.",
-  "mobile.marketplace.error.agentUnsupported": "יש לעדכן את OpenBot בשרת כדי להוסיף סוכנים מהחנות.",
-  "mobile.marketplace.error.agentUpdateUnsupported": "יש לעדכן את OpenBot בשרת כדי לעדכן סוכנים מהחנות.",
-  "mobile.marketplace.error.signInUnsupported": "יש לעדכן את OpenBot בשרת כדי להתחבר לאפליקציות מהטלפון.",
+    "השרת הזה לא מקוון, או שגרסת E6 Code שלו ישנה מדי לכך. יש לעדכן את E6 Code במחשב שמריץ אותו.",
+  "mobile.marketplace.error.agentUnsupported": "יש לעדכן את E6 Code בשרת כדי להוסיף סוכנים מהחנות.",
+  "mobile.marketplace.error.agentUpdateUnsupported": "יש לעדכן את E6 Code בשרת כדי לעדכן סוכנים מהחנות.",
+  "mobile.marketplace.error.signInUnsupported": "יש לעדכן את E6 Code בשרת כדי להתחבר לאפליקציות מהטלפון.",
   "mobile.marketplace.agent.add": "הוספת סוכן",
   "mobile.marketplace.agent.adding": "מוסיף סוכן",
   "mobile.marketplace.agent.update": "עדכון הסוכן",
@@ -110,10 +110,10 @@ export const messages = {
   "mobile.marketplace.app.connectFailed": "האפליקציה לא התחברה.",
   "mobile.marketplace.app.linkInvalid": "יש להשתמש בקישור https ב-{hostname}.",
   "mobile.marketplace.app.docs": "קבלת מפתח",
-  "mobile.marketplace.app.local": "האפליקציה הזו פועלת במחשב עם OpenBot. יש להגדיר אותה באותו מחשב.",
-  "mobile.marketplace.app.needsMac": "האפליקציה הזו פועלת רק ב-Mac שמריץ את OpenBot, והשרת הזה אינו Mac.",
+  "mobile.marketplace.app.local": "האפליקציה הזו פועלת במחשב עם E6 Code. יש להגדיר אותה באותו מחשב.",
+  "mobile.marketplace.app.needsMac": "האפליקציה הזו פועלת רק ב-Mac שמריץ את E6 Code, והשרת הזה אינו Mac.",
   "mobile.marketplace.app.relayUnsupported":
-    "האפליקציה הזו דורשת התחברות בדפדפן. יש לעדכן את OpenBot בשרת, או לחבר את האפליקציה במחשב.",
+    "האפליקציה הזו דורשת התחברות בדפדפן. יש לעדכן את E6 Code בשרת, או לחבר את האפליקציה במחשב.",
   "mobile.marketplace.app.waiting": "ממתין לדף ההתחברות…",
   "mobile.marketplace.app.openAgain": "פתיחת דף ההתחברות שוב",
   "mobile.marketplace.app.pasteHint":

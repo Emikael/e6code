@@ -17,14 +17,14 @@ export const messages = {
   "error.remote.sessionCapacity": "Ana makinede zaten dört etkin oturum var.",
   "error.remote.linuxNeedsX11": "Linux'ta uzak masaüstü bir X11 oturumuna ihtiyaç duyar. Wayland desteklenmez.",
   "error.remote.runtimeMissing":
-    "Sunshine ve Moonlight Web çalışma zamanı eksik veya bu ana makinede desteklenmiyor. Mac, Windows x64 veya Linux x64 ana makinesine tam OpenBot sürümünü yükleyin, ardından OpenBot'u yeniden başlatın.",
+    "Sunshine ve Moonlight Web çalışma zamanı eksik veya bu ana makinede desteklenmiyor. Mac, Windows x64 veya Linux x64 ana makinesine tam E6 Code sürümünü yükleyin, ardından E6 Code'u yeniden başlatın.",
   "error.remote.testActive": "Bir uzak masaüstü testi etkin. Bittiğinde tekrar deneyin.",
   "error.remote.screenRecordingDenied":
-    "Ana makine OpenBot'un ekranını kaydetmesine izin vermedi. Ana makinede ekran kaydı izni verin, ardından tekrar deneyin.",
+    "Ana makine E6 Code'un ekranını kaydetmesine izin vermedi. Ana makinede ekran kaydı izni verin, ardından tekrar deneyin.",
   "error.remote.windowsSessionDisconnected":
     "Ana makinedeki Windows oturumunun bağlantısı kesik, bu yüzden paylaşılacak ekran yok. Ana makinenin ekranında Windows'ta oturum açın, ardından tekrar deneyin.",
   "error.remote.windowsCaptureDenied":
-    "Ana makinedeki Windows, OpenBot'un ekranı kaydetmesine izin vermiyor. Ana makinenin ekranında Windows'un kilidini açın, yönetici onay pencerelerini kapatın, ardından tekrar deneyin. Sorun devam ederse ana makineyi yeniden başlatın.",
+    "Ana makinedeki Windows, E6 Code'un ekranı kaydetmesine izin vermiyor. Ana makinenin ekranında Windows'un kilidini açın, yönetici onay pencerelerini kapatın, ardından tekrar deneyin. Sorun devam ederse ana makineyi yeniden başlatın.",
   "error.remote.macScreenLocked":
     "Mac kilitli, bu yüzden ekranını paylaşamıyor. Mac'in kilidini kendi ekranında açın, ardından tekrar deneyin.",
   "error.remote.streamTooSlowLowerQuality":
@@ -45,7 +45,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "Moonlight Web ana makinede başlamadı. Ana makinedeki uzak masaüstü günlüklerini kontrol edin, ardından tekrar deneyin.",
   "error.remote.pairingFailed":
-    "Moonlight, ana makinedeki Sunshine ile eşleşemedi. Tekrar deneyin. Sorun devam ederse ana makinede OpenBot'u yeniden başlatın.",
+    "Moonlight, ana makinedeki Sunshine ile eşleşemedi. Tekrar deneyin. Sorun devam ederse ana makinede E6 Code'u yeniden başlatın.",
   "error.remote.runtimeStartFailed":
     "Uzak masaüstü çalışma zamanı ana makinede başlamadı. Ana makinedeki uzak masaüstü günlüklerini kontrol edin, ardından tekrar deneyin.",
   "error.remote.hostUnreachable": "Ana makineye ulaşılamıyor.",
@@ -53,7 +53,7 @@ export const messages = {
   "error.remote.invalidData": "Ana makine geçersiz veri döndürdü.",
   "error.remote.unsafeData": "Ana makine bu uygulamanın güvenle kullanamayacağı veri döndürdü.",
   "error.remote.requestFailedStatus": "Uzak sunucu isteği başarısız oldu ({status}).",
-  "error.remote.appUpdateRequired": "Ana makineye bağlanmadan önce bu OpenBot uygulamasını güncelleyin.",
+  "error.remote.appUpdateRequired": "Ana makineye bağlanmadan önce bu E6 Code uygulamasını güncelleyin.",
   "error.remote.identityNotVerified": "Sunucu kimliği doğrulanamadı.",
   "error.remote.webRtcUnavailable": "WebRTC iletimi kullanılamıyor.",
   "error.remote.invalidCompatibility": "Ana makine geçersiz uyumluluk bilgisi döndürdü.",
@@ -72,9 +72,9 @@ export const messages = {
   "error.remote.inviteIdentityChanged": "Davet ana makine kimliği kabul edilirken değişti.",
   "error.remote.localServerRemove": "Yerel sunucu kaldırılamaz.",
   "error.remote.desktopSetupHostUpdate":
-    "Uzak masaüstü kurulumunu kontrol etmek için ana makinedeki OpenBot'u güncelleyin.",
+    "Uzak masaüstü kurulumunu kontrol etmek için ana makinedeki E6 Code'u güncelleyin.",
   "error.remote.desktopTestHostUpdate":
-    "Uzak masaüstü kurulumunu test etmek için ana makinedeki OpenBot'u güncelleyin.",
+    "Uzak masaüstü kurulumunu test etmek için ana makinedeki E6 Code'u güncelleyin.",
   "error.remote.viewerProxyUnavailable": "Yerel uzak görüntüleyici vekili kullanılamıyor.",
   "error.remote.viewerTransportInvalid": "Uzak görüntüleyici iletimi geçersiz.",
   "error.remote.viewerProxyNoPort": "Yerel uzak görüntüleyici vekili bir bağlantı noktası alamadı.",
@@ -92,12 +92,12 @@ export const messages = {
   "error.remote.requestTimeout": "Uzak istek zaman aşımına uğradı.",
   "error.remote.requestFailed": "Uzak istek başarısız oldu.",
   "error.remote.hostKeyMissing":
-    "Güvenlik anahtarı eksik olduğu veya değiştiği için OpenBot bu sunucuyu doğrulayamıyor. Sunucu sahibinden sunucuyu kontrol etmesini isteyin.",
+    "Güvenlik anahtarı eksik olduğu veya değiştiği için E6 Code bu sunucuyu doğrulayamıyor. Sunucu sahibinden sunucuyu kontrol etmesini isteyin.",
   "error.remote.connectionNotStarted":
-    "OpenBot bu sunucuyla bağlantıyı başlatamadı. Sorun devam ederse OpenBot'tan çıkın ve yeniden açın.",
+    "E6 Code bu sunucuyla bağlantıyı başlatamadı. Sorun devam ederse E6 Code'dan çıkın ve yeniden açın.",
   "error.remote.connectionServiceUnreachable":
     "Bu bilgisayar OpenBot bağlantı hizmetine ulaşamıyor. İnternet bağlantısını kontrol edin. OpenBot otomatik olarak yeniden bağlanır.",
-  "error.remote.serverAnswerTimeout": "Sunucu zamanında yanıt vermedi. OpenBot otomatik olarak yeniden bağlanır.",
+  "error.remote.serverAnswerTimeout": "Sunucu zamanında yanıt vermedi. E6 Code otomatik olarak yeniden bağlanır.",
   "error.remote.connectionCancelled": "Uzak bağlantı iptal edildi.",
   "error.remote.hostDisconnected":
     "Sunucuyla bağlantı kesildi. Eylemin tamamlanıp tamamlanmadığını kontrol edin, ardından tekrar deneyin.",
@@ -179,7 +179,7 @@ export const messages = {
   "error.remote.signalInvalidMessage": "Signal geçersiz bir mesaj döndürdü.",
   "error.remote.sessionInvalid": "Uzak oturum geçersiz.",
   "error.remote.ticketInvalid": "Bağlantı bileti geçersiz.",
-  "error.remote.mobileUpdateRequired": "Bağlanmadan önce OpenBot Mobile veya masaüstü uygulamasını güncelleyin.",
+  "error.remote.mobileUpdateRequired": "Bağlanmadan önce E6 Code Mobile veya masaüstü uygulamasını güncelleyin.",
   "error.remote.connectionStepFailed": "Bu bağlantı adımı tamamlanamadı.",
   "error.remote.signalNotConnected": "Signal bağlı değil.",
   "error.remote.signalFrameUnreadable": "Signal, bu eşin okuyamayacağı bir çerçeve gönderdi.",
@@ -187,9 +187,9 @@ export const messages = {
   "error.remote.dataChannelFailed": "{kind} kanalı başarısız oldu.",
   "error.remote.hostBusy": "Ana makine başka bir bağlantıyla meşgul. Biraz sonra tekrar deneyin.",
   "error.remote.signalPermissionDenied": "Hesabınızın bu ana makineye erişimi yok. Sahibinden erişim isteyin.",
-  "error.remote.signalRateLimited": "Çok fazla bağlantı denemesi. OpenBot {seconds} saniye içinde tekrar deneyecek.",
+  "error.remote.signalRateLimited": "Çok fazla bağlantı denemesi. E6 Code {seconds} saniye içinde tekrar deneyecek.",
   "error.remote.signalProtocolError":
-    "Signal ve bu uygulama bağlantı protokolünde uyuşmuyor. OpenBot'u güncelleyin, ardından tekrar deneyin.",
+    "Signal ve bu uygulama bağlantı protokolünde uyuşmuyor. E6 Code'u güncelleyin, ardından tekrar deneyin.",
   "error.remote.signalRefused": "Signal bağlantıyı reddetti.",
   "error.remote.signalClosed": "Signal ile bağlantı, ana makine yanıt vermeden kapandı.",
   "error.remote.relayUnavailable": "Signal bu bağlantı için aktarma sunucusu göndermedi. Daha sonra tekrar deneyin.",
@@ -197,7 +197,7 @@ export const messages = {
     "Ana makineyle doğrudan bağlantı kurulamadı. Bir güvenlik duvarı, VPN veya proxy bunu engelleyebilir.",
   "error.remote.iceDisconnected": "Ana makineyle doğrudan bağlantı kesildi.",
   "error.remote.webrtcBlocked":
-    "Bu cihaz OpenBot'un ihtiyaç duyduğu bağlantıyı engelliyor. Kilitlenme Modu açıksa Ayarlar > Gizlilik ve Güvenlik > Kilitlenme Modu'nda OpenBot için kapatın.",
+    "Bu cihaz E6 Code'un ihtiyaç duyduğu bağlantıyı engelliyor. Kilitlenme Modu açıksa Ayarlar > Gizlilik ve Güvenlik > Kilitlenme Modu'nda E6 Code için kapatın.",
   "error.remote.directoryUnreachable": "OpenBot, OpenBot hizmetine ulaşamadı. Bağlantınızı kontrol edin.",
   "error.remote.directoryTimeout": "OpenBot hizmeti zamanında yanıt vermedi. Tekrar deneyin.",
   "error.remote.inviteAlreadyUsed": "Bu davet zaten kullanıldı. Yeni bir davet isteyin.",
@@ -217,16 +217,16 @@ export const messages = {
   "error.remote.hostedServerRemoval": "Barındırılan bir sunucuyu silmek için Faturalandırma'yı kullanın.",
   "error.remote.hostRemoved": "Sahibi bu sunucuyu hesaptan kaldırdı.",
   "error.remote.ownerTransferSelf": "Bu sunucunun sahibi zaten sizsiniz. Yeni sahibin e-posta adresini girin.",
-  "error.remote.ownerTransferHosted": "OpenBot'un barındırdığı bir sunucunun sahibi değiştirilemez.",
+  "error.remote.ownerTransferHosted": "E6 Code'un barındırdığı bir sunucunun sahibi değiştirilemez.",
   "error.remote.ownerTransferInvalid":
     "Bu sahiplik devri artık geçerli değil. Sahibinden yeniden göndermesini isteyin.",
   "error.remote.channelsUnsupported": "Kanalları kullanmak için bu masaüstü sunucusunu güncelleyin.",
   "error.remote.channelDeleteUnsupported": "Kanalları silmek için bu masaüstü sunucusunu güncelleyin.",
   "error.remote.historyRefreshFailed": "Mesaj gönderildi, ancak sohbet geçmişi yenilenemedi.",
   "error.remote.taskHistoryRefreshFailed": "Görev değiştirildi, ancak sohbet geçmişi yenilenemedi.",
-  "error.remote.serverNotLoaded": "OpenBot sunucuyu yükleyemedi. Tekrar deneyin.",
+  "error.remote.serverNotLoaded": "E6 Code sunucuyu yükleyemedi. Tekrar deneyin.",
   "error.remote.localServerNotStarted":
-    "Bu bilgisayardaki sunucu başlamadı. Tekrar deneyin. Başlamazsa OpenBot'u bu bilgisayarda yeniden başlatın.",
+    "Bu bilgisayardaki sunucu başlamadı. Tekrar deneyin. Başlamazsa E6 Code'u bu bilgisayarda yeniden başlatın.",
   "error.remote.localServerAccountRemovalFailed":
     "Sunucu kendi bilgisayarında silindi ancak hesap onu hâlâ listeliyor. Hesaptan kaldırmak için yeniden silin.",
 } as const satisfies PartialTranslation<typeof source>;

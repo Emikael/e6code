@@ -10,8 +10,8 @@ export const messages = {
   "error.voice.modelUnavailable": "음성 모델을 사용할 수 없어요.",
   "error.voice.transcriptionTimedOut": "음성 받아쓰기 시간이 초과되었어요.",
   "error.voice.prepareRequired":
-    "로컬 음성 받아쓰기를 사용할 수 없어요. `bun run voice:prepare`를 실행한 후 OpenBot을 다시 시작해 주세요.",
-  "error.voice.transcriptionFailed": "OpenBot이 이 녹음을 받아쓰지 못했어요.",
+    "로컬 음성 받아쓰기를 사용할 수 없어요. `bun run voice:prepare`를 실행한 후 E6 Code를 다시 시작해 주세요.",
+  "error.voice.transcriptionFailed": "E6 Code가 이 녹음을 받아쓰지 못했어요.",
   "error.voice.videoModelMissing": "설정 → 음성에 녹음용 음성 인식 모델이 설정되어 있지 않아요.",
   "error.voice.videoModelMissingServer":
     "이 서버에 음성 인식 모델이 설정되어 있지 않아요. 소유자나 관리자가 서버 설정의 음성 인식에서 모델을 설정할 수 있어요.",
@@ -26,9 +26,9 @@ export const messages = {
   "error.voice.speech.runtimeUnavailable": "이 플랫폼에서는 로컬 음성 읽기를 사용할 수 없어요.",
   "error.voice.speech.modelRequired": "설정 → 음성에서 음성 읽기 모델을 다운로드해 주세요.",
   "error.voice.speech.timedOut": "답변을 소리 내어 읽는 시간이 초과되었어요.",
-  "error.voice.speech.failed": "OpenBot이 답변을 소리 내어 읽지 못했어요.",
+  "error.voice.speech.failed": "E6 Code가 답변을 소리 내어 읽지 못했어요.",
   "error.voice.speech.providerRefused": "{provider}가 오디오 생성을 거부했어요: {reason}",
-  "error.voice.recordingNotKept": "OpenBot이 음성 녹음을 보관하지 못했어요.",
+  "error.voice.recordingNotKept": "E6 Code가 음성 녹음을 보관하지 못했어요.",
   "error.voice.live.timedOut": "Codex 라이브 음성이 제시간에 시작되지 않았어요. 다시 시도하세요.",
   "error.voice.live.failed": "라이브 음성이 중지되었어요: {reason}",
   "error.voice.live.disconnected": "라이브 음성 연결이 끊어졌어요.",

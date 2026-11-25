@@ -43,7 +43,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder}은(는) 공유 폴더 안에 있어서 {agent}이(가) 이미 변경할 수 있어요",
   "agentSettings.folders.inFolder": "{folder}은(는) 이미 추가된 {parent} 안에 있어요",
   "agentSettings.folders.protected":
-    "{folder}은(는) 추가할 수 없어요. OpenBot 데이터나 다른 에이전트의 파일이 들어 있어요",
+    "{folder}은(는) 추가할 수 없어요. E6 Code 데이터나 다른 에이전트의 파일이 들어 있어요",
   "agentSettings.folders.missing": "{folder}은(는) 이 컴퓨터의 폴더가 아니에요",
   "agentSettings.folders.limit": { other: "폴더는 최대 {count}개까지 추가할 수 있어요" },
   "agentSettings.folders.browse.places": "이동",
@@ -147,7 +147,7 @@ export const messages = {
   "agentSettings.runtime.notAvailable": "아직 사용할 수 없음",
   "agentSettings.runtime.fullAccessNote": "에이전트가 워크스페이스와 공유 폴더에서 컴퓨터 전체 접근 권한으로 실행돼요.",
   "agentSettings.runtime.askNote":
-    "OpenBot 도구를 사용하거나 사이트를 게시하기 전, 그리고 제공자가 승인을 요청할 때 먼저 물어봐요.",
+    "E6 Code 도구를 사용하거나 사이트를 게시하기 전, 그리고 제공자가 승인을 요청할 때 먼저 물어봐요.",
   "agentSettings.runtime.fullNote": "에이전트가 직접 묻는 질문을 제외하고는 묻지 않고 실행해요.",
   "agentSettings.access.workspace": "워크스페이스만",
   "agentSettings.access.ask": "먼저 묻기",
@@ -179,7 +179,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "삭제",
   "agentSettings.deleteHistory.confirmTitle": "{name}님과의 채팅 기록을 삭제할까요?",
   "agentSettings.deleteHistory.confirmDescription":
-    "이 채팅의 모든 메시지와 파일이 OpenBot에서 삭제되고 에이전트도 잊어요. 되돌릴 수 없어요. 사이드 스레드, 지침, 모델, 도구, 메모리, 작업 공간, 브라우저는 바뀌지 않아요.",
+    "이 채팅의 모든 메시지와 파일이 E6 Code에서 삭제되고 에이전트도 잊어요. 되돌릴 수 없어요. 사이드 스레드, 지침, 모델, 도구, 메모리, 작업 공간, 브라우저는 바뀌지 않아요.",
   "agentSettings.deleteHistory.confirm": "기록 삭제",
   "agentSettings.deleteHistory.failed": "기록을 삭제할 수 없어요.",
   "agentSettings.fullAccess.title": "이 에이전트에 전체 접근 권한을 줄까요?",
@@ -208,7 +208,7 @@ export const messages = {
   "agentSettings.runtime.workspaceEnforcedClaude":
     "밖에 있는 파일을 편집할 때는 먼저 물어봐요. 명령은 밖에 쓸 수 없어요.",
   "agentSettings.runtime.workspaceUnlimited":
-    "컴퓨터 제어와 OpenBot 브라우저는 제한되지 않아요. 아래에서 컴퓨터 제어를 끌 수 있어요.",
+    "컴퓨터 제어와 E6 Code 브라우저는 제한되지 않아요. 아래에서 컴퓨터 제어를 끌 수 있어요.",
   "agentSettings.computerUse.title": "컴퓨터 제어",
   "agentSettings.computerUse.description": "이 에이전트가 이 컴퓨터의 앱을 제어하도록 허용",
   "agentSettings.automation.title": "로컬 스크립트",
@@ -219,7 +219,7 @@ export const messages = {
     "채팅이 길어지면 에이전트가 새 채팅을 시작하도록 허용해요. 먼저 메모를 저장해요.",
   "agentSettings.quickAcknowledgement.title": "긴 작업 전에 계획 표시",
   "agentSettings.quickAcknowledgement.description": "긴 작업 전에 에이전트가 계획을 보여줘요.",
-  "agentSettings.builtinMemory.title": "OpenBot 메모리",
+  "agentSettings.builtinMemory.title": "E6 Code 메모리",
   "agentSettings.builtinMemory.description":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",
   "agentSettings.browserProfile.label": "브라우저 프로필",

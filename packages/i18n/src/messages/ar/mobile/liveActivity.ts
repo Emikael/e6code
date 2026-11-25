@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/liveActivity";
 
 export const messages = {
-  "mobile.liveActivity.appName": "OpenBot",
+  "mobile.liveActivity.appName": "E6 Code",
   "mobile.liveActivity.badge.working": "قيد العمل",
   "mobile.liveActivity.badge.message": "رسالة",
   "mobile.liveActivity.badge.question": "أسئلة",
@@ -42,7 +42,7 @@ export const messages = {
   "mobile.liveActivity.button.approve": "موافقة",
   "mobile.liveActivity.button.openDetails": "فتح التفاصيل",
   "mobile.liveActivity.stale.label": "غير محدّث",
-  "mobile.liveActivity.stale.detail": "افتح OpenBot لرؤية الحالة الحالية.",
+  "mobile.liveActivity.stale.detail": "افتح E6 Code لرؤية الحالة الحالية.",
   "mobile.liveActivity.confirm.title": "الموافقة على هذا الأمر؟",
   "mobile.liveActivity.confirm.cancel": "إلغاء",
   "mobile.liveActivity.confirm.approve": "موافقة",
@@ -57,7 +57,7 @@ export const messages = {
   "mobile.liveActivity.error.decisionFallback": "افتح الطلب على الحاسوب المكتبي.",
   "mobile.liveActivity.island.taskWorking": "جارٍ العمل على طلبك",
   "mobile.liveActivity.island.questionHeader": "سؤال من وكيلك",
-  "mobile.liveActivity.island.questionText": "افتح OpenBot للإجابة عن هذا السؤال.",
+  "mobile.liveActivity.island.questionText": "افتح E6 Code للإجابة عن هذا السؤال.",
   "mobile.liveActivity.island.optionFallback": "الخيار {number}",
   "mobile.liveActivity.island.takeoverTitle": "خطوة المتصفح تحتاج إليك",
   "mobile.liveActivity.island.takeoverDetail": "أكمل تسجيل الدخول أو التحقق أو الموافقة في المتصفح.",

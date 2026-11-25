@@ -19,7 +19,7 @@ export const messages = {
   "mobile.workspace.error.removeOwnedServerOnly": "소유자만 이 서버를 삭제할 수 있어요.",
   "mobile.workspace.error.agentNotOnHost": "이 호스트에 없는 에이전트예요.",
   "mobile.workspace.error.filesUnsupported":
-    "이 호스트는 파일 관리를 지원하지 않아요. 호스트의 OpenBot을 업데이트해 주세요.",
+    "이 호스트는 파일 관리를 지원하지 않아요. 호스트의 E6 Code를 업데이트해 주세요.",
   "mobile.workspace.error.agentUnavailableOnHost": "이 호스트에서 에이전트를 사용할 수 없어요.",
   "mobile.workspace.error.agentUnavailable": "에이전트를 사용할 수 없어요.",
   "mobile.workspace.error.formUnavailable": "이 양식은 더 이상 사용할 수 없어요.",

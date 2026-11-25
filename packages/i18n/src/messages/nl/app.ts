@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "OpenBot laden",
+  "app.loading": "E6 Code laden",
   "app.link.unavailable.title": "Deze link is niet beschikbaar in deze versie",
   "app.link.unavailable.body":
     "Deze versie werkt alleen op deze computer. Uitnodigingen, gedeelde agents en marktplaatsvermeldingen hebben de onlinediensten van OpenBot nodig, die deze versie niet gebruikt.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "De code voor {name} is verlopen",
   "app.provider.codeExpiredDescription": "Niemand heeft hem op tijd ingevuld. Die code werkt niet meer.",
   "app.provider.connectFailed": "Kan {name} niet verbinden",
-  "app.provider.connectFailedRetry": "OpenBot kan {name} niet verbinden. Probeer het opnieuw.",
+  "app.provider.connectFailedRetry": "E6 Code kan {name} niet verbinden. Probeer het opnieuw.",
   "app.provider.restartFailed": "Kan {name} niet herstarten",
-  "app.provider.included": "{name} is inbegrepen bij OpenBot.",
+  "app.provider.included": "{name} is inbegrepen bij E6 Code.",
   "app.clipboard.copyFailed": "Kan de tekst niet kopiëren.",
   "app.voice.tooLong": "Spraakopnamen duren maximaal 10 minuten.",
   "app.avatar.type": "Kies een PNG-, JPEG-, GIF- of WebP-afbeelding.",
   "app.avatar.size": "Kies een afbeelding kleiner dan 10 MB.",
   "app.avatar.processingUnavailable": "Afbeeldingsverwerking is niet beschikbaar.",
-  "app.avatar.tooLarge": "OpenBot kan deze afbeelding niet klein genoeg maken. Kies een eenvoudigere afbeelding.",
-  "app.avatar.processFailed": "OpenBot kan deze afbeelding niet verwerken.",
+  "app.avatar.tooLarge": "E6 Code kan deze afbeelding niet klein genoeg maken. Kies een eenvoudigere afbeelding.",
+  "app.avatar.processFailed": "E6 Code kan deze afbeelding niet verwerken.",
   "app.chart.total": "Totaal",
   "app.modelVariant.default": "Standaard",
   "app.qrCode.label": "QR-code",

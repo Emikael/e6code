@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/window";
 
 export const messages = {
-  "window.localHostTitle": "Lokale OpenBot-host",
-  "window.localClientTitle": "Lokale OpenBot-client",
+  "window.localHostTitle": "Lokale E6 Code 2-host",
+  "window.localClientTitle": "Lokale E6 Code 2-client",
   "window.computerUsePermissionTitle": "Zet Computerbesturing aan",
-  "window.rendererStoppedTitle": "OpenBot werkt niet meer",
+  "window.rendererStoppedTitle": "E6 Code 2 werkt niet meer",
   "window.rendererStoppedBody":
     "Het venster is meerdere keren gestopt. Je chats zijn opgeslagen en je agents blijven werken.",
   "window.rendererStoppedReload": "Herladen",

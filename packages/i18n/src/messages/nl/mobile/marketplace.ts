@@ -65,13 +65,13 @@ export const messages = {
   "mobile.marketplace.facts.accessMac": "Alleen Mac",
   "mobile.marketplace.permission.admin": "Alleen eigenaren en beheerders kunnen installeren uit de marktplaats.",
   "mobile.marketplace.permission.unavailable":
-    "Deze server is offline, of de OpenBot-versie is hiervoor te oud. Werk OpenBot bij op de computer waarop de server draait.",
+    "Deze server is offline, of de E6 Code-versie is hiervoor te oud. Werk E6 Code bij op de computer waarop de server draait.",
   "mobile.marketplace.error.agentUnsupported":
-    "Werk OpenBot bij op de server om agents uit de marktplaats toe te voegen.",
+    "Werk E6 Code bij op de server om agents uit de marktplaats toe te voegen.",
   "mobile.marketplace.error.agentUpdateUnsupported":
-    "Werk OpenBot bij op de server om agents uit de marktplaats bij te werken.",
+    "Werk E6 Code bij op de server om agents uit de marktplaats bij te werken.",
   "mobile.marketplace.error.signInUnsupported":
-    "Werk OpenBot bij op de server om vanaf je telefoon in te loggen bij apps.",
+    "Werk E6 Code bij op de server om vanaf je telefoon in te loggen bij apps.",
   "mobile.marketplace.agent.add": "Voeg agent toe",
   "mobile.marketplace.agent.adding": "Agent toevoegen",
   "mobile.marketplace.agent.update": "Werk agent bij",
@@ -116,11 +116,11 @@ export const messages = {
   "mobile.marketplace.app.connectFailed": "De app is niet verbonden.",
   "mobile.marketplace.app.linkInvalid": "Gebruik een https-link op {hostname}.",
   "mobile.marketplace.app.docs": "Vraag een sleutel aan",
-  "mobile.marketplace.app.local": "Deze app draait op de computer met OpenBot. Stel de app in op die computer.",
+  "mobile.marketplace.app.local": "Deze app draait op de computer met E6 Code. Stel de app in op die computer.",
   "mobile.marketplace.app.needsMac":
-    "Deze app werkt alleen op een Mac waarop OpenBot draait, en deze server is geen Mac.",
+    "Deze app werkt alleen op een Mac waarop E6 Code draait, en deze server is geen Mac.",
   "mobile.marketplace.app.relayUnsupported":
-    "Voor deze app moet je inloggen in een browser. Werk OpenBot bij op de server, of verbind de app op de computer.",
+    "Voor deze app moet je inloggen in een browser. Werk E6 Code bij op de server, of verbind de app op de computer.",
   "mobile.marketplace.app.waiting": "Wachten op de inlogpagina…",
   "mobile.marketplace.app.openAgain": "Open de inlogpagina opnieuw",
   "mobile.marketplace.app.pasteHint":
