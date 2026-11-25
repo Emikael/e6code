@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
@@ -121,5 +121,23 @@ describe("the planted profile state", () => {
     );
     const stranger = Buffer.alloc(32, 7);
     await expect(verifyPlantedState(input, planted, stranger)).rejects.toThrow();
+  });
+
+  it("also fails the read-back when the saved server points somewhere else, or is no longer the active selection", async () => {
+    const planted = await plant();
+    const input = { userDataDir: directory, agentId: "agent-1", tripwireUrl: "http://127.0.0.1:9" };
+    await expect(verifyPlantedState({ ...input, tripwireUrl: "http://127.0.0.1:10" }, planted)).rejects.toThrow(
+      /points to/u,
+    );
+    const path = join(directory, REMOTE_SERVERS_FILE);
+    const saved = JSON.parse(readFileSync(path, "utf8"));
+    writeFileSync(path, JSON.stringify({ ...saved, activeServerId: LOCAL_SERVER_ID }));
+    await expect(verifyPlantedState(input, planted)).rejects.toThrow(/active selection/u);
+  });
+
+  it("says what it read: the record's address and the active selection", async () => {
+    const planted = await plant();
+    expect(planted.verified.join(" ")).toContain("http://127.0.0.1:9");
+    expect(planted.verified.join(" ")).toContain("active selection");
   });
 });

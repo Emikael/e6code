@@ -188,7 +188,17 @@ export async function verifyPlantedState(
     if (server === null || store.token(server) !== SERVER_TOKEN) {
       throw new Error("The planted server record or its token cannot be read.");
     }
-    lines.push(`saved remote server "${server.name}" read by the app's remote store: token opens, active selection`);
+    if (server.apiUrl !== input.tripwireUrl) {
+      throw new Error(
+        `The planted server record points to ${server.apiUrl}, not to the tripwire ${input.tripwireUrl}.`,
+      );
+    }
+    if (store.activeServerId !== planted.serverId) {
+      throw new Error(`The planted server is not the active selection (${store.activeServerId}).`);
+    }
+    lines.push(
+      `saved remote server "${server.name}" read by the app's remote store: points to ${server.apiUrl}, token opens, active selection`,
+    );
     return lines;
   } finally {
     database.close();
