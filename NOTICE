@@ -5,8 +5,8 @@ This product includes software developed by Synthetify Labs spółka z ograniczo
 
 For a commercial license, contact licenses@openbot.run.
 
-OpenBot can download optional Codex, Claude, and Grok provider runtimes directly from their vendors.
-These optional runtimes are not included in the OpenBot application package. Their vendor licenses
+E6 Code can download optional Codex, Claude, and Grok provider runtimes directly from their vendors.
+These optional runtimes are not included in the E6 Code application package. Their vendor licenses
 are installed with each downloaded runtime.
 
 This product includes Blobatar 0.2.0.

@@ -121,13 +121,13 @@ describe("the Vault intro and empty state while payment cards are hidden", () =>
   const cardWording = /\bcards?\b/iu;
 
   const INTRO_HIDDEN =
-    "Every agent on this server can use these items. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
+    "Every agent on this server can use these items. E6 Code types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
   const INTRO_SHOWN =
-    "Every agent on this server can use these items. OpenBot types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
+    "Every agent on this server can use these items. E6 Code types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat.";
   const SCOPED_HIDDEN =
-    "Each item is for the agents that you choose. OpenBot types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
+    "Each item is for the agents that you choose. E6 Code types passwords and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
   const SCOPED_SHOWN =
-    "Each item is for the agents that you choose. OpenBot types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
+    "Each item is for the agents that you choose. E6 Code types passwords, card numbers and security codes into the page, so agents never see them. Agents read API keys from a file, not from the chat. All agents run as the same system user, so an agent can also read an API key file that is for other agents.";
   const EMPTY_HIDDEN = "Nothing saved yet. Add a login, contact info or API key with New item.";
   const EMPTY_SHOWN = "Nothing saved yet. Add a login, card, contact info or API key with New item.";
 

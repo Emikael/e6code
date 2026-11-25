@@ -261,7 +261,7 @@ try {
   pass(
     "A webhook routine save is refused as needing the online services",
     webhookRefusal?.includes(
-      "A webhook routine is not available in this build: it needs OpenBot’s online services, which this build does not use. You can still pause or delete it.",
+      "A webhook routine is not available in this build: it needs online services, which this build does not use. You can still pause or delete it.",
     ) === true,
     webhookRefusal,
   );

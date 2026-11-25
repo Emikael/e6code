@@ -84,7 +84,7 @@ describe("the Team API connector routes while the chat bridges are hidden (no me
 
   it("refuses every bridge route as unsupported, even when the capability is advertised, and touches no service", async () => {
     for (const [path, capability, route] of MESSAGING_ROUTES) {
-      await expect(route(context(path, [capability]), withoutMessaging), path).rejects.toThrow(/Update OpenBot/iu);
+      await expect(route(context(path, [capability]), withoutMessaging), path).rejects.toThrow(/Update E6 Code/iu);
     }
     expect(used).toEqual([]);
   });

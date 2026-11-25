@@ -6,6 +6,6 @@ export const messages = defineMessages("mobile.shared", {
   "mobile.shared.crop.hint": "Drag to move the photo. Pinch to scale it.",
   "mobile.shared.splash.loading": "Loading account",
   "mobile.shared.photo.openFailed": "Could not open this photo. Try again.",
-  "mobile.shared.photo.tooLarge": "OpenBot could not make this photo small enough. Choose a simpler photo.",
+  "mobile.shared.photo.tooLarge": "E6 Code could not make this photo small enough. Choose a simpler photo.",
   "mobile.shared.save.changes": "Save changes",
 });

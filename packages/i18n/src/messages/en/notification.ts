@@ -16,8 +16,8 @@ export const messages = defineMessages("notification", {
   "notification.channelMessage": "Sent a message.",
   "notification.usageLimit.title": "{provider} account reached its limit",
   "notification.usageLimit.body": {
-    one: "{count} agent waits. OpenBot will try again later.",
-    other: "{count} agents wait. OpenBot will try again later.",
+    one: "{count} agent waits. E6 Code will try again later.",
+    other: "{count} agents wait. E6 Code will try again later.",
   },
   "notification.usageLimit.bodyResets": {
     one: "{count} agent waits. Resets {reset}.",
@@ -28,7 +28,7 @@ export const messages = defineMessages("notification", {
   "notification.machineAlert.cpu": "{server}: CPU {percent} busy",
   "notification.machineAlert.body": "It passed the alert level of {level}. See Server settings > Storage.",
   "notification.test": "Notifications are working.",
-  "notification.welcome": "OpenBot will tell you here when an agent needs you.",
+  "notification.welcome": "E6 Code will tell you here when an agent needs you.",
   "notification.toast.region": "Notifications",
   "notification.toast.close": "Close notification",
 });

@@ -1,9 +1,9 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.computerUse", {
-  "error.computerUse.noAppToDrag": "This build of OpenBot has no application to drag.",
+  "error.computerUse.noAppToDrag": "This build of E6 Code has no application to drag.",
   "error.computerUse.helpWindowChanged": "The permission help window changed before the drag started.",
-  "error.computerUse.noAppToShow": "This build of OpenBot has no application to show.",
+  "error.computerUse.noAppToShow": "This build of E6 Code has no application to show.",
   "error.computerUse.noDriver": "This computer has no Computer Use driver.",
   "error.computerUse.socketPathTooLong":
     "The Computer Use socket path is {length} characters, and this system allows {limit}.",

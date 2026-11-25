@@ -5,20 +5,20 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.versionMissing": "This version of the workflow no longer exists.",
   "error.workflow.annotation": "Text, notes and shapes cannot have connections.",
   "error.workflow.port": "A step cannot take this type of input.",
-  "error.workflow.unknownValue": "This OpenBot does not know a setting of a step. Update OpenBot, then try again.",
+  "error.workflow.unknownValue": "This E6 Code does not know a setting of a step. Update E6 Code, then try again.",
   "error.workflow.branch": "Only a condition can have yes and no connections.",
   "error.workflow.conditionBranch": "Each connection from a condition must be yes or no.",
   "error.workflow.duplicateEdge": "These two steps already have this connection.",
-  "error.workflow.serverTooOld": "This server does not support workflows. Update OpenBot on the computer that runs it.",
-  "error.workflow.newerSteps": "This workflow has steps from a newer OpenBot. Update OpenBot to change it.",
-  "error.workflow.nodeUnsupported": "This version of OpenBot cannot run image, file and message steps yet.",
+  "error.workflow.serverTooOld": "This server does not support workflows. Update E6 Code on the computer that runs it.",
+  "error.workflow.newerSteps": "This workflow has steps from a newer E6 Code. Update E6 Code to change it.",
+  "error.workflow.nodeUnsupported": "This version of E6 Code cannot run image, file and message steps yet.",
   "error.workflow.webhookUnavailable":
-    "A webhook trigger is not available in this build: it needs OpenBot’s online services, which this build does not use. Use a schedule or a manual trigger.",
+    "A webhook trigger is not available in this build: it needs online services, which this build does not use. Use a schedule or a manual trigger.",
   "error.workflow.creditStepUnavailable":
-    "This step uses a credit model. E6 Code 2 has no credits, so it cannot make or run one. Choose a model from a service you have signed in to, or remove the step.",
-  "error.workflow.interrupted": "OpenBot stopped while this step ran. Run it again.",
+    "This step uses a credit model. E6 Code has no credits, so it cannot make or run one. Choose a model from a service you have signed in to, or remove the step.",
+  "error.workflow.interrupted": "E6 Code stopped while this step ran. Run it again.",
   "error.workflow.agentMissing": "Choose an agent for this step.",
-  "error.workflow.handoffFailed": "OpenBot could not send this step to its agent.",
+  "error.workflow.handoffFailed": "E6 Code could not send this step to its agent.",
   "error.workflow.agentStepEnded": "The agent's message for this step was removed before it answered.",
   "error.workflow.agentStepStopped": "The agent stopped before it answered this step. Run the step again.",
   "error.workflow.conditionUnclear": "The model did not answer yes or no.",
@@ -45,7 +45,7 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.modelUnavailable": "The model of this step is not available. Choose a different model for this step.",
   "error.workflow.providerBusy": "The provider is busy. Wait a few minutes, then run the step again.",
   "error.workflow.providerOffline":
-    "OpenBot could not reach the provider. Check the internet connection, then run the step again.",
+    "E6 Code could not reach the provider. Check the internet connection, then run the step again.",
   "error.workflow.modelBusy": "Another model request is running. Run the step again soon.",
   "error.workflow.mediaFailed": "The model could not make the image or video. Run the step again.",
   "error.workflow.mediaNotMade": "The model did not make the image or video. It said: {answer}",
@@ -65,7 +65,7 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.noDecision": "This step does not wait for a decision.",
   "error.workflow.outputPlaceMissing": "Choose a messaging place for this output.",
   "error.workflow.outputChannelMissing": "Choose a channel for this output.",
-  "error.workflow.outputChannelFailed": "OpenBot could not post the result in the channel. Run the step again.",
+  "error.workflow.outputChannelFailed": "E6 Code could not post the result in the channel. Run the step again.",
   "error.workflow.discordNoMessage":
     "This output acts on the Discord message that started the run. Start the run from a Discord mention, or choose Post in channel.",
   "error.workflow.slackNoMessage":
@@ -75,7 +75,7 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.outputConnectionOff":
     "The messaging connection of this output is off or removed. Choose a place again.",
   "error.workflow.outputNotRunning": "The messaging connection does not run now. Try again when it runs.",
-  "error.workflow.outputRefused": "The place refused the post. Make sure that OpenBot can post there.",
+  "error.workflow.outputRefused": "The place refused the post. Make sure that E6 Code can post there.",
   "error.workflow.outputUncertain":
     "The post stopped on its way. Part of it can be in the place. Look there before you try again.",
   "error.workflow.tooLarge": "This workflow is too large to save. Remove some drawings or long texts, then try again.",
@@ -93,13 +93,11 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.githubChoiceMissing": "Choose the labels or the person for this output.",
   "error.workflow.githubChoseNothing": "The model chose no label or person of this repository.",
   "error.workflow.githubNotConnected": "Connect GitHub on the computer that runs this workflow.",
-  "error.workflow.githubNoAccess":
-    "The OpenBot GitHub App cannot see this repository or item. Open GitHub and give it access.",
-  "error.workflow.githubNoWrite":
-    "The OpenBot GitHub App cannot change this repository. Open GitHub and give it access.",
+  "error.workflow.githubNoAccess": "The GitHub App cannot see this repository or item. Open GitHub and give it access.",
+  "error.workflow.githubNoWrite": "The GitHub App cannot change this repository. Open GitHub and give it access.",
   "error.workflow.githubLocked": "This conversation is locked on GitHub.",
   "error.workflow.githubRefused": "GitHub refused the change: {detail}",
-  "error.workflow.githubUnreachable": "OpenBot could not reach GitHub. Run the step again.",
+  "error.workflow.githubUnreachable": "E6 Code could not reach GitHub. Run the step again.",
   "error.workflow.githubUncertain":
     "The change stopped on its way. It can be on GitHub. Look there before you run the step again.",
   "error.workflow.githubNoEvent": "GitHub has no issue or pull request that this trigger starts on.",
@@ -112,7 +110,7 @@ export const messages = defineMessages("error.workflow", {
     "Sunra uses input pictures only with a Personal account. Select your Personal account in Sunra, or remove the picture connections.",
   "error.workflow.sunraFailed": "Sunra could not make the file: {reason}",
   "error.workflow.sunraTimeout":
-    "Sunra did not finish the file in time. Look in the OpenBot project on sunra.ai before you run the step again.",
+    "Sunra did not finish the file in time. Look in the E6 Code project on sunra.ai before you run the step again.",
   "error.workflow.higgsfieldSignIn": "Sign in to Higgsfield in Apps to use Higgsfield models.",
   "error.workflow.higgsfieldNoCredits":
     "Your Higgsfield account does not have sufficient credits. Add credits at higgsfield.ai/pricing, then run the step again.",

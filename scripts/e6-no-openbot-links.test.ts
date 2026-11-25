@@ -231,6 +231,12 @@ const LOCALE_CODES = readdirSync(join(ROOT, "packages/i18n/src/messages"), { wit
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+/**
+ * The locales whose catalogs no longer name an OpenBot address (T10, BRAND-1). Each stage adds the locales it renames;
+ * when all 15 are listed, the catalog exemptions above are removed.
+ */
+const CLEAN_LOCALES: readonly string[] = ["en"];
+
 /** A message of any language stands for the same message of the English catalog. */
 function catalogFile(file: string): string {
   return file.replace(/^packages\/i18n\/src\/messages\/[a-z]{2}\//u, "packages/i18n/src/messages/en/");
@@ -259,11 +265,13 @@ describe("no user-reachable OpenBot link in the application", () => {
       // A message is checked in every language on its own: an extra line in one language cannot hide a missing one in another.
       const files =
         entry.perLocale === true
-          ? LOCALE_CODES.map((code) => entry.file.replace("/messages/en/", `/messages/${code}/`))
-          : [entry.file];
-      for (const file of files) {
+          ? LOCALE_CODES.map((code) => ({ code, file: entry.file.replace("/messages/en/", `/messages/${code}/`) }))
+          : [{ code: null, file: entry.file }];
+      for (const { code, file } of files) {
         const matched = hits.filter((hit) => hit.file === file && matches(entry, hit));
-        expect(matched.length, `${file}: ${entry.tokens.join(" ")}`).toBe(entry.count ?? 1);
+        // A locale that has been renamed (T10, BRAND-1) has no such address left: it must match nothing.
+        const expected = code !== null && CLEAN_LOCALES.includes(code) ? 0 : (entry.count ?? 1);
+        expect(matched.length, `${file}: ${entry.tokens.join(" ")}`).toBe(expected);
       }
     }
     for (const folder of FOLDERS) {

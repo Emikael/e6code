@@ -161,7 +161,7 @@ try {
   // T7: a webhook trigger needs OpenBot's online services, which this build does not use. The save and the secret are
   // refused with these texts (the script's own literals), and no trigger, address, secret or route is stored.
   const TRIGGER_REFUSAL =
-    "A webhook trigger is not available in this build: it needs OpenBot’s online services, which this build does not use. Use a schedule or a manual trigger.";
+    "A webhook trigger is not available in this build: it needs online services, which this build does not use. Use a schedule or a manual trigger.";
   const failureText = (operation: Promise<unknown>) =>
     operation.then(
       () => null,

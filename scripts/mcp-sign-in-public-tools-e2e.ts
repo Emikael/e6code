@@ -240,7 +240,7 @@ async function main(): Promise<void> {
       check(
         unreadable,
         unreadable.result.error ===
-          "OpenBot could not read the sign-in information of this server. Check the server address and try again.",
+          "E6 Code could not read the sign-in information of this server. Check the server address and try again.",
         `a sign-in with an unreadable metadata document reported: ${unreadable.result.error}`,
       );
       check(unreadable, unreadable.pagesOpened === 0, "a sign-in with an unreadable metadata document opened a page");

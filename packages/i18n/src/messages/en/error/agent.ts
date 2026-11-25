@@ -20,7 +20,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.toolCallUnknownToolSuggest":
     "The tool did not run. tool_call found no tool with this name. The qualified name is possibly {name}. If it is, send the call again with that name.",
   "error.agent.toolDescribeUnknownNames":
-    "tool_describe found no OpenBot tool named {names}. It describes only the OpenBot and browser tools that openbot.tool_search lists, not MCP tools.",
+    "tool_describe found no E6 Code tool named {names}. It describes only the E6 Code and browser tools that openbot.tool_search lists, not MCP tools.",
   "error.agent.toolDescribeDiscoveryNames":
     "Call {names} directly. tool_describe does not describe the discovery tools.",
   "error.agent.routineScheduleArgumentsInvalid":
@@ -40,7 +40,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.gone": "This agent no longer exists.",
   "error.agent.instructionsTooLarge": "The instructions file is too large to open here. Shorten it in a text editor.",
   "error.agent.instructionsOutside":
-    "The instructions file links to a place outside the agent's workspace, so OpenBot does not open it.",
+    "The instructions file links to a place outside the agent's workspace, so E6 Code does not open it.",
   "error.agent.instructionsReadFailed": "Could not read the instructions file.",
   "error.agent.instructionsSaveFailed": "Could not save the instructions file.",
   "error.agent.profileGenerationBusy": "Profile generation is busy. Try again shortly.",
@@ -94,16 +94,16 @@ export const messages = defineMessages("error.agent", {
   "error.agent.hostLimit": "A host can have up to {limit} agents.",
   "error.agent.changedWhileDuplicating": "The agent changed while it was being duplicated. Try again.",
   "error.agent.duplicatedAgentGone": "The duplicated agent no longer exists.",
-  "error.agent.stateCorrupt": "Agent state is corrupt or from a newer OpenBot version; refusing to overwrite it.",
-  "error.agent.oldRoleField": "Stored agent profiles use the old role field; update the data before starting OpenBot.",
+  "error.agent.stateCorrupt": "Agent state is corrupt or from a newer E6 Code version; refusing to overwrite it.",
+  "error.agent.oldRoleField": "Stored agent profiles use the old role field; update the data before starting E6 Code.",
   "error.agent.duplicateIds": "Agent state contains duplicate agent ids; refusing to overwrite it.",
-  "error.agent.copyNameFailed": "OpenBot could not create a unique agent copy name.",
+  "error.agent.copyNameFailed": "E6 Code could not create a unique agent copy name.",
   "error.agent.endpointRemoved": "The endpoint this agent used was removed. Choose another model for it.",
   "error.agent.turnStalled":
-    "{provider} stopped responding, so OpenBot ended this turn. Send the message again, or choose another model.",
+    "{provider} stopped responding, so E6 Code ended this turn. Send the message again, or choose another model.",
   "error.agent.promptCancelled": "{provider} cancelled this message before it started. Send the message again.",
   "error.agent.toolLoopStopped":
-    "{provider} repeated a failed step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
+    "{provider} repeated a failed step many times, so E6 Code stopped this turn. Send the message again, or choose another model.",
   "error.agent.answerCutOff":
     "The agent stopped before it finished its answer, so the answer is not complete. Send the message again.",
   "error.agent.compactionConnectionLost":
@@ -111,7 +111,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.compactionConnectionLostAddress":
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection. Also make sure that {variable} under Variables in the {provider} settings is the API address of your model service, which often ends in /v1. Then send a message.",
   "error.agent.compactionLoopStopped":
-    "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Turn off the MCP servers or computer use that this agent does not need, then send a message. If you or the agent changed when {provider} compacts, undo that change.",
+    "{provider} compacted the context again and again, and each time it stayed too full to continue, so E6 Code stopped this turn. Turn off the MCP servers or computer use that this agent does not need, then send a message. If you or the agent changed when {provider} compacts, undo that change.",
   "error.agent.selectedGone": "The selected agent no longer exists.",
   "error.agent.profileEndpointsChanged": "The custom endpoints changed while this was generating. Try again.",
   "error.agent.profileInvalid": "The provider returned an invalid profile. Try revising your prompt.",
@@ -127,19 +127,19 @@ export const messages = defineMessages("error.agent", {
   "error.agent.stopBeforeDelete": "Stop the agent and cancel its queued messages before deleting it.",
   "error.agent.deleteIncomplete": "The agent data could not be removed completely. Retry deleting the agent.",
   "error.agent.deleteFolderInUse":
-    "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart OpenBot.",
+    "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart E6 Code.",
   "error.agent.deleteFolderLocked":
     "Another program still uses this agent's folder, for example a program that the agent started. Close that program or restart the computer that this agent runs on, then delete the agent again.",
   "error.agent.deleteWhenFolderFree":
-    "Work of another agent still uses this agent's folder. OpenBot deletes this agent when that work ends.",
+    "Work of another agent still uses this agent's folder. E6 Code deletes this agent when that work ends.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",
   "error.agent.waitBeforeDuplicate": "Wait for the agent to finish and clear its queue before duplicating it.",
   "error.agent.saveOtherAgent": "This save belongs to another agent.",
   "error.agent.savedGone": "The saved agent no longer exists.",
   "error.agent.storedProfileUnreadable":
-    'A stored agent profile has an unreadable "{field}" value; update the data before starting OpenBot.',
+    'A stored agent profile has an unreadable "{field}" value; update the data before starting E6 Code.',
   "error.agent.storedProfileUnreadableId":
-    'Stored agent profile {id} has an unreadable "{field}" value; update the data before starting OpenBot.',
+    'Stored agent profile {id} has an unreadable "{field}" value; update the data before starting E6 Code.',
   "error.agent.queueEditRejected": "Queue edit rejected: {reason}",
   "error.agent.computerUseLocalOnly": "Computer Use can only be changed on the computer that runs the agent.",
   "error.agent.automationLocalOnly": "Local scripts can only be allowed on the computer that runs the agent.",
@@ -170,7 +170,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.lowMemoryServer":
     "This server is low on memory. Your message waits in the queue and starts when memory is free.",
   "error.agent.workspaceOnlyToolMissing":
-    "Workspace only needs {tool}, which OpenBot did not find. Install it, or choose Full access in the agent settings.",
+    "Workspace only needs {tool}, which E6 Code did not find. Install it, or choose Full access in the agent settings.",
   "error.agent.codexSandboxUnavailable":
     "Workspace only needs the Codex sandbox, which Codex cannot start on this computer, so the agent's commands fail. Choose Ask first or Full access in the agent settings.",
   "error.agent.claudeSandboxUnavailable":
@@ -193,9 +193,9 @@ export const messages = defineMessages("error.agent", {
   "error.agent.mcpServerHeadersNeedHttp":
     "The MCP server {name} runs a local command, so it takes no headers. Ask the user to enter its keys in Marketplace, Apps, {name}.",
   "error.agent.mcpServerHeadersNeedPerson":
-    "Only the user of this OpenBot, in a chat with you, can give the keys of the MCP server {name}. Ask the user to enter them in Marketplace, Apps, {name}.",
+    "Only the user of this E6 Code, in a chat with you, can give the keys of the MCP server {name}. Ask the user to enter them in Marketplace, Apps, {name}.",
   "error.agent.mcpServerBuiltIn":
-    "{name} is part of OpenBot, so the MCP tools cannot test, turn on or off, or remove it. The user controls it on the computer that runs OpenBot: the GitHub connection in Marketplace, Apps, GitHub, and Computer Use in Settings, Computer Use.",
+    "{name} is part of E6 Code, so the MCP tools cannot test, turn on or off, or remove it. The user controls it on the computer that runs E6 Code: the GitHub connection in Marketplace, Apps, GitHub, and Computer Use in Settings, Computer Use.",
   "error.agent.mcpServerUnknown": "No MCP server is named {name}. Call list_mcp_servers for the names.",
   "error.agent.screenCaptureWindowMissing":
     "That window is not open now. Call list_capture_sources to get the current window ids.",
@@ -204,9 +204,9 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureRegionOutside":
     "The region is not inside one display. Use desktop points inside the bounds of one display from list_capture_sources.",
   "error.agent.screenCapturePermissionMissing":
-    "OpenBot does not have the Screen Recording permission. Ask the user to open System Settings > Privacy & Security > Screen & System Audio Recording, turn on OpenBot, then quit and open OpenBot again.",
+    "E6 Code does not have the Screen Recording permission. Ask the user to open System Settings > Privacy & Security > Screen & System Audio Recording, turn on E6 Code, then quit and open E6 Code again.",
   "error.agent.screenCaptureListPermission":
-    "OpenBot does not have the Screen Recording permission yet, so it cannot list the windows. To capture a display, call capture_screen with target screen. The user approves the capture first, and then macOS can ask the user for the permission.",
+    "E6 Code does not have the Screen Recording permission yet, so it cannot list the windows. To capture a display, call capture_screen with target screen. The user approves the capture first, and then macOS can ask the user for the permission.",
   "error.agent.screenCaptureEmptyWindows":
     "Windows gave an empty image. Ask the user to unlock the computer and close protected content. A policy of the organization can also stop screen capture.",
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
