@@ -95,9 +95,38 @@ describe("settings offer nothing that is sold (LIC-1: E6 Code 2 and its features
     expect(keys.filter((key) => PAID.test(key))).toEqual([]);
   });
 
-  it("shows every remaining tab with central services on or off, except the ones that need an account", () => {
+  it("lists exactly these tabs with central services on", () => {
+    const shown = navItems.filter((item) => settingsTabShown(item.value, mac)).map((item) => item.value);
+    expect([...shown].sort()).toEqual([
+      "agent-dock",
+      "app-behavior",
+      "appearance",
+      "computer-use",
+      "dynamic-island",
+      "general",
+      "keyboard",
+      "mobile-connect",
+      "notifications",
+      "profile",
+      "updates",
+      "voice",
+    ]);
+  });
+
+  it("lists exactly the same tabs but the mobile connection one while central services are off", () => {
     const shown = navItems.filter((item) => settingsTabShown(item.value, off)).map((item) => item.value);
-    expect(shown).not.toContain("mobile-connect");
-    expect(shown).toContain("profile");
+    expect([...shown].sort()).toEqual([
+      "agent-dock",
+      "app-behavior",
+      "appearance",
+      "computer-use",
+      "dynamic-island",
+      "general",
+      "keyboard",
+      "notifications",
+      "profile",
+      "updates",
+      "voice",
+    ]);
   });
 });
