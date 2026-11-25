@@ -42,35 +42,19 @@ export class ManagedSkillService {
     },
     private readonly slug = MANAGED_SKILL_SLUG,
     /**
-     * HIDE-1: while the feature of this skill is hidden, nothing is written for it and nothing is removed or moved: a
-     * copy that is already in a workspace stays exactly as it is, and `reportHiddenCopy` is told once per workspace.
-     * The normal sync writes the skill again when the feature is shown.
+     * HIDE-1: while the feature of this skill is hidden, this service makes no file-system call at all: nothing is
+     * written, read, probed, moved or removed, so a copy that is already in a workspace is left exactly as it is. The
+     * normal sync writes the skill again when the feature is shown.
      */
     private readonly hidden = false,
-    private readonly reportHiddenCopy: (workspacePath: string) => void = (workspacePath) => {
-      logger.info(`OpenBot left the hidden site hosting skill in ${workspacePath} as it is.`);
-    },
   ) {}
 
   private sync(workspacePath: string, content: string) {
-    return this.hidden ? this.leaveCopies(workspacePath) : syncTargets(workspacePath, content, this.slug);
-  }
-
-  /** Looks (with lstat, the way sync does) for a copy and says so. It reads, writes, moves and removes nothing. */
-  private leaveCopies(workspacePath: string): Effect.Effect<SyncTargetsResult, ManagedSkillFailure> {
-    return Effect.gen({ self: this }, function* () {
-      for (const folder of MANAGED_SKILL_FOLDERS) {
-        const found = yield* optionalStats(join(workspacePath, folder, this.slug));
-        if (found !== null) {
-          this.reportHiddenCopy(workspacePath);
-          break;
-        }
-      }
-      return { collisions: [], failures: [] };
-    });
+    return syncTargets(workspacePath, content, this.slug);
   }
 
   syncAll(agents: AgentSummary[]): Effect.Effect<void> {
+    if (this.hidden) return Effect.void;
     return Effect.gen({ self: this }, function* () {
       const content = yield* Effect.result(this.content());
       if (Result.isFailure(content)) {
@@ -90,6 +74,7 @@ export class ManagedSkillService {
   }
 
   syncAgent(agent: AgentSummary): Effect.Effect<void> {
+    if (this.hidden) return Effect.void;
     return Effect.gen({ self: this }, function* () {
       const result = yield* Effect.result(
         this.content().pipe(Effect.flatMap((content) => this.sync(agent.workspacePath, content))),
@@ -180,12 +165,6 @@ const syncTarget = Effect.fn("ManagedSkill.syncTarget")(function* (
 }, Effect.uninterruptible);
 
 const ownershipText = (slug: string) => `${JSON.stringify({ managedBy: "openbot", slug, version: 1 })}\n`;
-
-const optionalStats = Effect.fn("ManagedSkill.optionalStats")((path: string) =>
-  managedIO(() => lstat(path)).pipe(
-    Effect.catch((error) => (isMissingFileError(error.cause) ? Effect.succeed(null) : Effect.fail(error))),
-  ),
-);
 
 const atomicWrite = Effect.fn("ManagedSkill.atomicWrite")(function* (
   workspaceRoot: string,

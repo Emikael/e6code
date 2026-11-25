@@ -11,7 +11,8 @@ import { listManagedSkillsForChat, ManagedSkillService, OWNERSHIP_MARKER } from 
 /** The file-system calls that remove or move something. HIDE-1 code must never make one on a workspace path. */
 const destructive = vi.hoisted(() => {
   const calls: string[] = [];
-  return { calls };
+  const probes: string[] = [];
+  return { calls, probes, armed: false };
 });
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
@@ -21,12 +22,24 @@ vi.mock("node:fs/promises", async (original) => {
       destructive.calls.push(`${name} ${String(args[0])}`);
       return fn(...args);
     };
+  const probe =
+    <Args extends unknown[], Result>(name: string, fn: (...args: Args) => Promise<Result>) =>
+    (...args: Args) => {
+      if (destructive.armed) destructive.probes.push(`${name} ${String(args[0])}`);
+      return fn(...args);
+    };
   return {
     ...real,
     rm: watch("rm", real.rm),
     unlink: watch("unlink", real.unlink),
     rmdir: watch("rmdir", real.rmdir),
     rename: watch("rename", real.rename),
+    lstat: probe("lstat", real.lstat),
+    stat: probe("stat", real.stat),
+    readdir: probe("readdir", real.readdir),
+    readFile: probe("readFile", real.readFile),
+    open: probe("open", real.open),
+    realpath: probe("realpath", real.realpath),
   };
 });
 
@@ -38,7 +51,6 @@ const FOLDERS = [".agents/skills", ".claude/skills"] as const;
 let root: string;
 let workspace: string;
 let source: string;
-let kept: string[];
 
 const agent = (workspacePath: string) => Object.create({ id: "agent-1", provider: "claude", workspacePath });
 const run = (effect: Effect.Effect<unknown>) => Effect.runPromise(effect);
@@ -70,7 +82,7 @@ async function fingerprint(folder: string): Promise<string[]> {
 }
 
 function service(hidden: boolean): ManagedSkillService {
-  return new ManagedSkillService(source, undefined, undefined, SLUG, hidden, (target) => kept.push(target));
+  return new ManagedSkillService(source, undefined, undefined, SLUG, hidden);
 }
 
 beforeEach(async () => {
@@ -79,8 +91,9 @@ beforeEach(async () => {
   await mkdir(workspace, { recursive: true });
   source = join(root, "SKILL.md");
   await writeFile(source, SKILL);
-  kept = [];
   destructive.calls.length = 0;
+  destructive.probes.length = 0;
+  destructive.armed = false;
 });
 
 afterEach(async () => {
@@ -92,7 +105,6 @@ describe("the site-hosting managed skill while hosted sites are hidden", () => {
     await run(service(true).syncAll([agent(workspace)]));
     await run(service(true).syncAgent(agent(workspace)));
     expect(await readdir(workspace)).toEqual([]);
-    expect(kept).toEqual([]);
   });
 
   it("writes the bundled bytes and the marker once the entry is flipped", async () => {
@@ -121,20 +133,25 @@ describe("the site-hosting managed skill while hosted sites are hidden", () => {
     expect([await fingerprint(workspace), await fingerprint(elsewhere)]).toEqual(before);
   });
 
-  it("says so, once per workspace that has a copy, and not for one that has none", async () => {
-    await place(".agents/skills", { "SKILL.md": SKILL, [OWNERSHIP_MARKER]: OWNED });
-    await place(".claude/skills", { "SKILL.md": SKILL, [OWNERSHIP_MARKER]: OWNED });
-    const empty = join(root, "empty");
-    await mkdir(empty);
-    await run(service(true).syncAll([agent(workspace), agent(empty)]));
-    expect(kept).toEqual([workspace]);
-  });
-
   it("calls no rm, unlink, rmdir or rename on a workspace path", async () => {
     await place(".agents/skills", { "SKILL.md": SKILL, [OWNERSHIP_MARKER]: OWNED });
     await run(service(true).syncAll([agent(workspace)]));
     await run(service(true).syncAgent(agent(workspace)));
     expect(destructive.calls.filter((call) => call.includes(workspace))).toEqual([]);
+  });
+
+  it("makes no file-system call at all on the site skill path or the workspace: not even with symlinked .agents and skills", async () => {
+    const outside = join(root, "outside");
+    await place(".agents/skills", { "SKILL.md": SKILL, [OWNERSHIP_MARKER]: OWNED }, outside);
+    await place(".claude/skills", { "SKILL.md": SKILL, [OWNERSHIP_MARKER]: OWNED }, outside);
+    await symlink(join(outside, ".agents"), join(workspace, ".agents"));
+    await mkdir(join(workspace, ".claude"), { recursive: true });
+    await symlink(join(outside, ".claude/skills"), join(workspace, ".claude/skills"));
+    destructive.armed = true;
+    await run(service(true).syncAll([agent(workspace)]));
+    await run(service(true).syncAgent(agent(workspace)));
+    destructive.armed = false;
+    expect(destructive.probes).toEqual([]);
   });
 
   it("is missing from the managed skill lists while hidden, even with a copy in the workspace, and listed when flipped", async () => {
