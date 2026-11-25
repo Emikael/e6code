@@ -5,8 +5,6 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
-import { WEBHOOK_DELIVERY_BODY_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/messages";
-import { WEBHOOK_ROUTES_LIMIT } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { HostOpenPanelClient } from "../src/main/analytics";
@@ -110,7 +108,6 @@ const report: {
   deliveries: Properties[];
   routineRuns: Properties[];
   cap?: { sentInWindow: number; skippedCount: unknown };
-  routeLimitCode?: string;
   checks: { name: string; passed: boolean }[];
   passed: boolean;
   error?: string;
@@ -164,20 +161,6 @@ function pass(name: string, condition: boolean, detail?: unknown) {
   report.checks.push({ name, passed: condition });
   assert.ok(condition, detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
 }
-
-const DELIVERY_KEYS = new Set([
-  "profileId",
-  "owner_kind",
-  "format",
-  "result",
-  "ignored_reason",
-  "status_code",
-  "body_bytes",
-  "handle_ms",
-  "delivery_age_ms",
-  "test",
-  "skipped_count",
-]);
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
@@ -258,7 +241,10 @@ try {
       .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
   );
   const owner = { kind: "agent", id: agent.id } as const;
-  const saved = await Effect.runPromise(
+  // T7: a webhook routine needs OpenBot's online services, which this build does not use. A save is refused with this
+  // text (the script's own literal) and creates no routine and no route; the checks below that need no routine keep
+  // running through the real receive path.
+  const webhookRefusal = await runCauseEffect(
     events.saveRoutine({
       owner,
       name: ROUTINE_NAME,
@@ -267,12 +253,25 @@ try {
       timezone: "UTC",
       trigger: { kind: "webhook", eventType: "build.failed", filters: [] },
     }),
+  ).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
-  const secret = saved.secret;
-  assert.ok(secret, "The save made no secret.");
-  const route = agents.routineRecords.routes.list().find((item) => item.routineId === saved.routine.id);
-  assert.ok(route, "The save made no route.");
-  const routeId = route.routeId;
+  pass(
+    "A webhook routine save is refused as needing the online services",
+    webhookRefusal?.includes(
+      "A webhook routine is not available in this build: it needs OpenBot’s online services, which this build does not use. You can still pause or delete it.",
+    ) === true,
+    webhookRefusal,
+  );
+  pass("The refused save made no route", agents.routineRecords.routes.list().length === 0);
+  pass(
+    "The refused save made no routine",
+    (await Effect.runPromise(events.listRoutines({ owner }))).every((routine) => routine.name !== ROUTINE_NAME),
+  );
+  pass("No analytics event came from the refused save", sent.length === 0, sent);
+  const secret = "whsec_not-a-routine-secret";
+  const routeId = randomUUID();
   const deliveryIds: string[] = [];
 
   const sign = (key: string, body: Uint8Array, timestamp: string, deliveryId: string) =>
@@ -299,159 +298,20 @@ try {
     report.statuses[label] = status;
     return status;
   };
-  const lastDelivery = async (count: number) => {
-    await waitFor(`delivery event ${count}`, () => deliveries().length >= count);
-    return deliveries()[count - 1] ?? {};
-  };
 
-  pass("A signed request starts the routine", (await deliver("started")) === 202);
-  const started = await lastDelivery(1);
-  pass(
-    "The started request reports its owner, result, status and size",
-    started.owner_kind === "agent" &&
-      started.format === "openbot" &&
-      started.result === "started" &&
-      started.status_code === 202 &&
-      typeof started.body_bytes === "number" &&
-      started.body_bytes > 0 &&
-      started.test === false,
-    started,
-  );
-  pass(
-    "The started request reports whole-number timings",
-    Number.isInteger(started.handle_ms) && Number.isInteger(started.delivery_age_ms),
-    started,
-  );
-
-  const run = await waitFor("the finished webhook run event", () =>
-    routineRuns().find((event) => event.status !== "running"),
-  );
-  pass(
-    "The webhook run reports trigger_type webhook and run_source webhook",
-    run.status === "succeeded" && run.trigger_type === "webhook" && run.run_source === "webhook",
-    run,
-  );
-
-  pass("Another event type is ignored", (await deliver("ignored", { type: "build.passed" })) === 202);
-  const ignored = await lastDelivery(2);
-  pass(
-    "The ignored request reports its reason",
-    ignored.result === "ignored" && ignored.ignored_reason === "event-type" && ignored.status_code === 202,
-    ignored,
-  );
-  pass("A wrong secret is refused", (await deliver("badSignature", { key: "whsec_not-the-secret" })) === 401);
-  const badSignature = await lastDelivery(3);
-  pass(
-    "The refused signature reports its owner and no delivery age",
-    badSignature.result === "bad_signature" &&
-      badSignature.status_code === 401 &&
-      badSignature.owner_kind === "agent" &&
-      badSignature.delivery_age_ms === undefined,
-    badSignature,
-  );
+  // T8: analytics are inert in this build, so the host receives deliveries but reports none, however many arrive.
   pass("An unknown route is refused", (await deliver("unknownRoute", { route: randomUUID() })) === 404);
-  const unknown = await lastDelivery(4);
-  pass(
-    "The unknown route reports no owner",
-    unknown.result === "unknown_route" && unknown.status_code === 404 && unknown.owner_kind === undefined,
-    unknown,
-  );
-  pass(
-    "A body that is not an event is refused",
-    (await deliver("badBody", { body: new TextEncoder().encode(`not json ${BODY_MARK}`) })) === 400,
-  );
-  const badBody = await lastDelivery(5);
-  pass(
-    "The bad body reports a delivery age, as it was signed",
-    badBody.result === "bad_body" && badBody.status_code === 400 && Number.isInteger(badBody.delivery_age_ms),
-    badBody,
-  );
-  pass(
-    "A body over the limit is refused",
-    (await deliver("tooLarge", { body: new Uint8Array(WEBHOOK_DELIVERY_BODY_BYTES_LIMIT + 1) })) === 413,
-  );
-  const tooLarge = await lastDelivery(6);
-  pass(
-    "The large body reports too_large and its size",
-    tooLarge.result === "too_large" &&
-      tooLarge.status_code === 413 &&
-      tooLarge.body_bytes === WEBHOOK_DELIVERY_BODY_BYTES_LIMIT + 1,
-    tooLarge,
-  );
   principal = null;
   pass("A signed-out host is unavailable", (await deliver("signedOut")) === 503);
   principal = "account-1";
-  const signedOut = await lastDelivery(7);
-  pass(
-    "The signed-out request reports signed_out",
-    signedOut.result === "signed_out" && signedOut.status_code === 503,
-    signedOut,
-  );
-
-  const test = await Effect.runPromise(events.sendTestEvent({ owner, id: saved.routine.id }));
-  pass("The test event starts the routine", test.status === "started");
-  const testEvent = await lastDelivery(8);
-  pass("The test event reports test: true", testEvent.test === true && testEvent.result === "started", testEvent);
-  await waitFor(
-    "the test run to finish",
-    () => routineRuns().filter((event) => event.status !== "running").length >= 2,
-  );
-
+  for (let index = 0; index < 65; index += 1) await deliver("repeated", { route: randomUUID() });
   clockOffset += 61_000;
-  const windowStart = deliveries().length;
-  for (let index = 0; index < 65; index += 1) await deliver("capped", { route: randomUUID() });
-  await waitFor("the capped window", () => deliveries().length >= windowStart + 60);
-  const sentInWindow = deliveries().length - windowStart;
-  clockOffset += 61_000;
-  await deliver("afterCap", { route: randomUUID() });
-  const afterCap = await lastDelivery(windowStart + 61);
-  report.cap = { sentInWindow, skippedCount: afterCap.skipped_count };
-  pass("Only 60 delivery events go in one minute", sentInWindow === 60, sentInWindow);
-  pass("The next event counts the 5 that did not go", afterCap.skipped_count === 5, afterCap);
-
+  await deliver("afterWindow", { route: randomUUID() });
+  pass("No delivery event is sent", deliveries().length === 0, deliveries());
+  pass("No routine run event is sent", routineRuns().length === 0, routineRuns());
+  pass("Nothing at all is sent", sent.length === 0, sent);
   report.deliveries = deliveries();
   report.routineRuns = routineRuns();
-  pass(
-    "Delivery events carry only the allowed keys",
-    report.deliveries.every((properties) => Object.keys(properties).every((key) => DELIVERY_KEYS.has(key))),
-  );
-  const body = JSON.stringify(sent);
-  const leaks = [routeId, secret, saved.routine.id, ROUTINE_NAME, BODY_MARK, ...deliveryIds].filter((value) =>
-    body.includes(value),
-  );
-  pass("No event has a route ID, delivery ID, secret, routine name or body text", leaks.length === 0, leaks);
-
-  for (let index = agents.routineRecords.routes.list().length; index < WEBHOOK_ROUTES_LIMIT; index += 1) {
-    await Effect.runPromise(
-      events.saveRoutine({
-        owner,
-        name: `Filler ${index}`,
-        instruction: "Never runs.",
-        active: false,
-        timezone: "UTC",
-        trigger: { kind: "webhook", eventType: null, filters: [] },
-      }),
-    );
-  }
-  const limitError = await runCauseEffect(
-    events.saveRoutine({
-      owner,
-      name: "Over the limit",
-      instruction: "Never runs.",
-      active: false,
-      timezone: "UTC",
-      trigger: { kind: "webhook", eventType: null, filters: [] },
-    }),
-  ).then(
-    () => null,
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
-  );
-  assert.ok(limitError, "The save over the route limit did not fail.");
-  report.routeLimitCode = webhookFailureCode(
-    new Error(`Error invoking remote method 'events:save-routine': Error: ${limitError}`),
-    "save_failed",
-  );
-  pass("The route limit failure maps to webhook_route_limit", report.routeLimitCode === "webhook_route_limit");
   pass(
     "Another failure keeps its fallback code",
     webhookFailureCode(new Error("Other."), "save_failed") === "save_failed",

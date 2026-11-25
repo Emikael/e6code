@@ -715,7 +715,8 @@ type RefusalKey =
   | "error.workflow.stepMissing"
   | "error.workflow.runMissing"
   | "error.team.adminRequired"
-  | "error.app.featureHidden";
+  | "error.app.featureHidden"
+  | "error.workflow.webhookUnavailable";
 
 async function refused(path: string, token: string, body: unknown, status: number, key: RefusalKey) {
   const response = await wire(path, token, body);
@@ -1707,25 +1708,28 @@ try {
     },
   );
 
-  await step("webhook: the URL goes to the owner only, and only the owner makes a new secret", async () => {
+  await step("webhook: a webhook trigger is refused for everyone, and nothing of it is saved", async () => {
+    // T7: a webhook trigger needs OpenBot's online services, which this build does not use.
     const graph: WorkflowGraph = {
       nodes: [{ id: "hook", kind: "trigger", at: at(0), fields: { trigger: "webhook" } }, agentNode("agent", open)],
       edges: [{ id: "edge", from: "hook", to: "agent", type: "text" }],
       strokes: [],
     };
-    const hook = await hostWorkflow("Webhook", graph);
-    const urlOf = (detail: JsonObject) =>
-      record(
-        list(detail.triggers, "triggers").find((row) => record(row, "trigger").nodeId === "hook"),
-        "trigger",
-      ).webhookUrl;
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: hook.id })), WEBHOOK_URL);
-    assert.equal(urlOf(await ok(WORKFLOWS_ROUTES.get, member, { workflowId: hook.id })), null);
-    const rotate = { workflowId: hook.id, nodeId: "hook" };
-    const denied = await refused(WORKFLOWS_ROUTES.rotateWebhookSecret, member, rotate, 403, "error.team.adminRequired");
-    const rotated = await ok(WORKFLOWS_ROUTES.rotateWebhookSecret, ownerToken, rotate);
-    assert.equal(rotated.secret, SECRET);
-    return { ownerUrl: "shown", memberUrl: null, memberRotate: denied, ownerRotate: 200 };
+    const created = await runCauseEffect(current().workflows.create({ title: "Webhook" }));
+    const body = { workflowId: created.summary.id, baseRevision: created.revision, graph };
+    const owner = await refused(WORKFLOWS_ROUTES.saveGraph, ownerToken, body, 400, "error.workflow.webhookUnavailable");
+    const memberRefused = await refused(
+      WORKFLOWS_ROUTES.saveGraph,
+      member,
+      body,
+      400,
+      "error.workflow.webhookUnavailable",
+    );
+    const after = await ok(WORKFLOWS_ROUTES.get, ownerToken, { workflowId: created.summary.id });
+    assert.equal(after.revision, created.revision, "A refused graph moved the revision.");
+    assert.equal(list(after.triggers, "triggers").length, 0, "A refused graph left a trigger behind.");
+    await runCauseEffect(current().workflows.remove(created.summary.id));
+    return { owner, member: memberRefused };
   });
 
   await step("run: a member's run crosses with its step output clipped to the wire limit", async () => {
