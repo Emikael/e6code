@@ -55,7 +55,8 @@ function hashes(database: OpenBotDatabase): Record<string, string> {
   );
 }
 
-async function seeded() {
+/** A connection whose orchestrator is the agent, with one allowed role, and no chat of that agent yet. */
+async function seededConnection() {
   const root = await mkdtemp(join(tmpdir(), "openbot-bridge-store-"));
   roots.push(root);
   const database = new OpenBotDatabase(root);
@@ -65,6 +66,12 @@ async function seeded() {
   const connection = visible.ensureConnection("slack", "T1", "Acme");
   visible.updateConnection(connection.connectionId, { enabled: true, orchestratorAgentId: agent.id });
   visible.replaceAllowedRoles(connection.connectionId, [{ id: "r1", name: "Staff" }]);
+  return { database, visible, connection };
+}
+
+/** The same, plus one chat that the agent answers. */
+async function seeded() {
+  const { database, visible, connection } = await seededConnection();
   const link = visible.ensureLink({
     connectionId: connection.connectionId,
     agentId: agent.id,
@@ -129,5 +136,74 @@ describe("the messaging store while the chat bridges are hidden", () => {
     expect(flipped.allowedRoles(connection.connectionId)).toEqual([{ id: "r1", name: "Staff" }]);
     expect(hashes(database)).toEqual(before);
     database.close();
+  });
+
+  /** Every bridge row of one table that a delete could touch, in full, read straight from SQLite. */
+  const count = (database: OpenBotDatabase, sql: string): number => Number(database.connection.prepare(sql).get()?.n);
+  const connectionRows = (database: OpenBotDatabase) =>
+    database.connection.prepare("SELECT * FROM projection_messaging_connections ORDER BY connection_id").all();
+
+  it("puts the orchestrator link back after a failed agent delete while the bridges are hidden, exactly as it was", async () => {
+    const { database, connection } = await seededConnection();
+    const before = hashes(database);
+    const rowBefore = connectionRows(database);
+    const hidden = new MessagingStore(database, { hidden: true });
+    // The delete cascade runs and commits, then a later stage fails: the removal rolls the role back.
+    const orchestratorOf = hidden.deleteForAgent(agent.id);
+    expect(orchestratorOf).toEqual([connection.connectionId]);
+    expect(
+      database.connection.prepare("SELECT orchestrator_agent_id AS id FROM projection_messaging_connections").get(),
+    ).toEqual({ id: null });
+    hidden.restoreOrchestrator(agent.id, orchestratorOf);
+    expect(connectionRows(database)).toEqual(rowBefore);
+    expect(hashes(database)).toEqual(before);
+    database.close();
+  });
+
+  it("restores the same way when the bridges are not hidden", async () => {
+    const { database, connection } = await seededConnection();
+    const rowBefore = connectionRows(database);
+    const shown = new MessagingStore(database, { hidden: false });
+    shown.restoreOrchestrator(agent.id, shown.deleteForAgent(agent.id));
+    expect(connectionRows(database)).toEqual(rowBefore);
+    expect(shown.connection(connection.connectionId)?.orchestratorAgentId).toBe(agent.id);
+    database.close();
+  });
+
+  it("does not take a connection that another agent has since taken, and reads nothing while hidden", async () => {
+    const { database, connection } = await seededConnection();
+    const hidden = new MessagingStore(database, { hidden: true });
+    const orchestratorOf = hidden.deleteForAgent(agent.id);
+    database.connection
+      .prepare(
+        "UPDATE projection_messaging_connections SET orchestrator_agent_id = 'someone-else' WHERE connection_id = ?",
+      )
+      .run(connection.connectionId);
+    hidden.restoreOrchestrator(agent.id, orchestratorOf);
+    expect(
+      database.connection.prepare("SELECT orchestrator_agent_id AS id FROM projection_messaging_connections").get(),
+    ).toEqual({ id: "someone-else" });
+    expect(hidden.connections()).toEqual([]);
+    database.close();
+  });
+
+  it("runs the same delete cascade hidden or not: the agent's thread, the roles of nobody else, and one orchestrator link", async () => {
+    const results: Array<{ returned: number; links: number; connectionLinks: number }> = [];
+    for (const isHidden of [false, true]) {
+      const { database } = await seeded();
+      const store = new MessagingStore(database, { hidden: isHidden });
+      const returned = store.deleteForAgent(agent.id).length;
+      results.push({
+        returned,
+        links: count(database, "SELECT COUNT(*) AS n FROM projection_messaging_threads"),
+        connectionLinks: count(
+          database,
+          "SELECT COUNT(*) AS n FROM projection_messaging_connections WHERE orchestrator_agent_id IS NOT NULL",
+        ),
+      });
+      database.close();
+    }
+    expect(results[1]).toEqual(results[0]);
+    expect(results[0]).toEqual({ returned: 1, links: 0, connectionLinks: 0 });
   });
 });

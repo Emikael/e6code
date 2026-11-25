@@ -451,10 +451,16 @@ export class MessagingStore {
     return orchestratorOf;
   }
 
+  /**
+   * The rollback of `deleteForAgent`: puts the agent back as the orchestrator of the connections whose link the
+   * cascade cleared, and only where the link is still clear. It writes the stored row directly, as the cascade did, so
+   * it does not depend on what a reader may see (the hidden reads) and changes nothing else, not even `updated_at`.
+   */
   restoreOrchestrator(agentId: string, connectionIds: readonly string[]): void {
-    for (const connectionId of connectionIds)
-      if (this.connection(connectionId)?.orchestratorAgentId === null)
-        this.updateConnection(connectionId, { orchestratorAgentId: agentId });
+    const restore = this.#database.connection.prepare(
+      "UPDATE projection_messaging_connections SET orchestrator_agent_id = ? WHERE connection_id = ? AND orchestrator_agent_id IS NULL",
+    );
+    for (const connectionId of connectionIds) restore.run(agentId, connectionId);
   }
 
   threadIdsForAgent(agentId: string): string[] {
