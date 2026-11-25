@@ -1,5 +1,6 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import type {
   ConversationFileSearchPage,
   ConversationFileSearchResult,
@@ -447,6 +448,7 @@ export class ConversationQueries {
     cursor?: string,
     requestedLimit = 100,
     includeSideThreads = false,
+    hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES,
   ): ConversationSearchPage {
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     if (!normalized) return { results: [], total: 0, nextCursor: null };
@@ -464,6 +466,11 @@ export class ConversationQueries {
     const textParameters = terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern];
     const filter = agentId ? "AND thread.agent_id = ?" : "";
     const parameters = agentId ? [...textParameters, agentId] : textParameters;
+    // HIDE-1: an old Vault card prompt keeps its answers (expiry, brand) in its text. While cards are hidden it is
+    // left out before matching and paging, so it gives no hit, no count and no snippet. The stored message is not changed.
+    const cardPromptExclusion = isHidden("vault-cards", hiddenFeatures)
+      ? "AND COALESCE(json_extract(message.message_json, '$.uiBlock.vault.kind'), '') <> 'card'"
+      : "";
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -480,6 +487,7 @@ export class ConversationQueries {
                AND COALESCE(message.item_type, '') NOT LIKE '${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}%'
                AND COALESCE(message.item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'
                AND json_extract(message.message_json, '$.routine') IS NULL
+               ${cardPromptExclusion}
                ${includeSideThreads ? ARCHIVED_SIDE_THREAD_EXCLUSION : SIDE_THREAD_EXCLUSION}
                ${filter}
            )

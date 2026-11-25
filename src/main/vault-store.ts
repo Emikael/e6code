@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, readFile, rm } from "node:fs/promises";
+import { lstat, open, readFile, rm } from "node:fs/promises";
+import { dirname } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema, Semaphore } from "effect";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
@@ -91,17 +92,57 @@ function unreadable() {
 
 const BACKUP_ATTEMPTS = 5;
 
+/** The file operations of the backup of an unreadable file, in the order that they run. Tests wrap them. */
+export interface VaultFileOps {
+  /** Creates the file exclusively with mode 0600 and writes the bytes. Fails with EEXIST when the name is taken. */
+  createExclusive(path: string, bytes: Buffer): Promise<void>;
+  syncFile(path: string): Promise<void>;
+  syncDirectory(path: string): Promise<void>;
+  remove(path: string): Promise<void>;
+}
+
 export interface VaultStoreOptions {
   /** The suffix of the copy that a reset of an unreadable file keeps. Tests give fixed names to make a clash. */
   backupName?: () => string;
+  fileOps?: VaultFileOps;
 }
 
 const defaultBackupName = () => `.unreadable-${Date.now()}-${randomBytes(4).toString("hex")}`;
+
+export const realVaultFileOps: VaultFileOps = {
+  async createExclusive(path, bytes) {
+    const handle = await open(path, "wx", 0o600);
+    try {
+      await handle.chmod(0o600);
+      await handle.writeFile(bytes);
+    } finally {
+      await handle.close();
+    }
+  },
+  async syncFile(path) {
+    const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  },
+  async syncDirectory(path) {
+    const handle = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  },
+  remove: (path) => rm(path, { force: true }),
+};
 
 export class VaultStore {
   readonly #path: string;
   readonly #cipher: SecretCipher;
   readonly #backupName: () => string;
+  readonly #files: VaultFileOps;
   #record: VaultRecord = EMPTY_VAULT_RECORD;
   readonly #queue = Semaphore.makeUnsafe(1);
 
@@ -109,6 +150,7 @@ export class VaultStore {
     this.#path = path;
     this.#cipher = cipher;
     this.#backupName = options.backupName ?? defaultBackupName;
+    this.#files = options.fileOps ?? realVaultFileOps;
   }
 
   load(): Effect.Effect<boolean> {
@@ -153,30 +195,55 @@ export class VaultStore {
 
   /**
    * The reset of a file that cannot be read. The file may hold items that a newer build or the right key can still
-   * read (hidden payment cards among them), so it is never deleted: it is copied next to itself under a new name
-   * that is created exclusively (nothing is overwritten), and only then is the original removed. When no copy can
-   * be made the reset fails and the file stays where it is.
+   * read (hidden payment cards among them), so it is never deleted before it is safely kept elsewhere. In this order:
+   * the source must be a regular file (a symlink or anything else is refused), the bytes are written to a new name
+   * that is created exclusively with mode 0600, the copy is synced, its folder is synced, and only then is the
+   * original removed. A failure before the last step keeps the original and refuses the reset.
    */
   clearKeepingUnreadable(): Effect.Effect<void, PasswordVaultError> {
     return this.#serialize(
       Effect.gen({ self: this }, function* () {
         yield* vaultCall(async () => {
-          let failure: unknown = null;
-          for (let attempt = 0; attempt < BACKUP_ATTEMPTS; attempt += 1) {
-            try {
-              await copyFile(this.#path, `${this.#path}${this.#backupName()}`, constants.COPYFILE_EXCL);
-              await rm(this.#path, { force: true });
-              return;
-            } catch (error) {
-              if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-              failure = error;
-            }
+          const bytes = await this.#readRegularFile();
+          const backup = await this.#writeBackup(bytes);
+          try {
+            await this.#files.syncFile(backup);
+            await this.#files.syncDirectory(dirname(backup));
+          } catch (error) {
+            await this.#files.remove(backup).catch(() => undefined);
+            throw error;
           }
-          throw failure;
+          await this.#files.remove(this.#path);
         });
         this.#record = EMPTY_VAULT_RECORD;
       }),
     );
+  }
+
+  async #readRegularFile(): Promise<Buffer> {
+    if (!(await lstat(this.#path)).isFile()) throw new Error(sourceText("error.vault.unreadable"));
+    const handle = await open(this.#path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      if (!(await handle.stat()).isFile()) throw new Error(sourceText("error.vault.unreadable"));
+      return await handle.readFile();
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async #writeBackup(bytes: Buffer): Promise<string> {
+    let failure: unknown = null;
+    for (let attempt = 0; attempt < BACKUP_ATTEMPTS; attempt += 1) {
+      const backup = `${this.#path}${this.#backupName()}`;
+      try {
+        await this.#files.createExclusive(backup, bytes);
+        return backup;
+      } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+        failure = error;
+      }
+    }
+    throw failure;
   }
 
   #serialize<A>(change: Effect.Effect<A, PasswordVaultError>): Effect.Effect<A, PasswordVaultError> {

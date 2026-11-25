@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import type {
   AgentProviderId,
   AgentSummary,
@@ -305,8 +306,16 @@ export class OpenBotDatabase {
     cursor?: string,
     requestedLimit = 100,
     includeSideThreads = false,
+    hiddenFeatures?: HiddenFeatures,
   ): ConversationSearchPage {
-    return this.#conversations.searchConversationMessages(query, agentId, cursor, requestedLimit, includeSideThreads);
+    return this.#conversations.searchConversationMessages(
+      query,
+      agentId,
+      cursor,
+      requestedLimit,
+      includeSideThreads,
+      hiddenFeatures,
+    );
   }
 
   searchConversationFiles(query: string, cursor?: string, requestedLimit = 50): ConversationFileSearchPage {

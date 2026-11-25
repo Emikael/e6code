@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
@@ -10,7 +10,7 @@ import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { VaultService } from "./vault-service";
-import { VaultStore } from "./vault-store";
+import { realVaultFileOps, type VaultFileOps, VaultStore } from "./vault-store";
 
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
@@ -229,11 +229,15 @@ describe("a reset of a Vault file that cannot be read", () => {
   async function unreadable(
     hiddenFeatures: HiddenFeatures,
     backupName?: () => string,
+    fileOps?: VaultFileOps,
   ): Promise<{ vault: VaultService; original: Buffer }> {
     await seeded();
     const original = await bytes();
     const vault = new VaultService({
-      store: new VaultStore(path, otherCipher, backupName ? { backupName } : {}),
+      store: new VaultStore(path, otherCipher, {
+        ...(backupName ? { backupName } : {}),
+        ...(fileOps ? { fileOps } : {}),
+      }),
       canPersist: () => true,
       hiddenFeatures,
     });
@@ -277,5 +281,64 @@ describe("a reset of a Vault file that cannot be read", () => {
     expect(hash(await bytes())).toBe(hash(original));
     expect(await readFile(`${path}.unreadable-taken`, "utf8")).toBe("someone else's file");
     expect(vault.state().status).toBe("unreadable");
+  });
+
+  /** The real operations, each one recorded by name. `fail` makes the named one throw (after it is recorded). */
+  function recording(calls: string[], fail?: string): VaultFileOps {
+    const wrap =
+      <Args extends unknown[]>(name: string, run: (...args: Args) => Promise<void>) =>
+      async (...args: Args) => {
+        calls.push(name);
+        if (fail === name) throw new Error(`${name} failed`);
+        await run(...args);
+      };
+    return {
+      createExclusive: wrap("copy", realVaultFileOps.createExclusive),
+      syncFile: wrap("sync file", realVaultFileOps.syncFile),
+      syncDirectory: wrap("sync folder", realVaultFileOps.syncDirectory),
+      remove: wrap("unlink", realVaultFileOps.remove),
+    };
+  }
+
+  it("writes the backup with mode 0600, then syncs the file, then its folder, and only then removes the original", async () => {
+    const calls: string[] = [];
+    const { vault } = await unreadable(hidden, undefined, recording(calls));
+    await Effect.runPromise(vault.reset());
+    expect(calls).toEqual(["copy", "sync file", "sync folder", "unlink"]);
+    const [kept] = await backups();
+    expect((await stat(join(directory, kept ?? ""))).mode & 0o777).toBe(0o600);
+  });
+
+  for (const failing of ["copy", "sync file", "sync folder"]) {
+    it(`keeps the original and refuses the reset when the ${failing} fails, and removes only the partial copy`, async () => {
+      const calls: string[] = [];
+      const { vault, original } = await unreadable(hidden, undefined, recording(calls, failing));
+      await expect(Effect.runPromise(vault.reset())).rejects.toThrow();
+      // The only unlink allowed is the clean-up of the partial copy, after the failure: never one before it.
+      const unlink = calls.indexOf("unlink");
+      expect(unlink === -1 || unlink > calls.indexOf(failing)).toBe(true);
+      expect(await backups()).toEqual([]);
+      expect(hash(await bytes())).toBe(hash(original));
+      expect(vault.state().status).toBe("unreadable");
+    });
+  }
+
+  it("refuses a symlink as the file, leaves its target untouched and makes no backup", async () => {
+    await seeded();
+    const target = join(directory, "elsewhere.json");
+    await writeFile(target, "the target");
+    await rm(path);
+    await symlink(target, path);
+    const calls: string[] = [];
+    const vault = new VaultService({
+      store: new VaultStore(path, otherCipher, { fileOps: recording(calls) }),
+      canPersist: () => true,
+      hiddenFeatures: hidden,
+    });
+    await Effect.runPromise(vault.load());
+    await expect(Effect.runPromise(vault.reset())).rejects.toThrow();
+    expect(calls).toEqual([]);
+    expect(await readFile(target, "utf8")).toBe("the target");
+    expect(await backups()).toEqual([]);
   });
 });
