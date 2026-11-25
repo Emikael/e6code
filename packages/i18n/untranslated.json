@@ -3994,7 +3994,6 @@
   "vault.request.privateUnnamed": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.request.saved": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.reset": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
-  "vault.resetDescription": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.resetTitle": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.revealFailed": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
   "vault.search": ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr"],
