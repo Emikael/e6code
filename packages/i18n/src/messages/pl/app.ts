@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "Wczytywanie OpenBot",
+  "app.loading": "Wczytywanie E6 Code",
   "app.link.unavailable.title": "Ten link nie jest dostępny w tej wersji",
   "app.link.unavailable.body":
     "Ta wersja działa tylko na tym komputerze. Zaproszenia, udostępnieni agenci i wpisy w sklepie wymagają usług internetowych OpenBot, z których ta wersja nie korzysta.",
@@ -33,14 +33,14 @@ export const messages = {
   "app.provider.connectFailed": "Nie udało się połączyć: {name}",
   "app.provider.connectFailedRetry": "Nie udało się połączyć: {name}. Spróbuj ponownie.",
   "app.provider.restartFailed": "Nie udało się uruchomić ponownie: {name}",
-  "app.provider.included": "{name} jest dołączony do OpenBot.",
+  "app.provider.included": "{name} jest dołączony do E6 Code.",
   "app.clipboard.copyFailed": "Nie udało się skopiować tekstu.",
   "app.voice.tooLong": "Nagrania głosowe są ograniczone do 10 minut.",
   "app.avatar.type": "Wybierz obraz PNG, JPEG, GIF lub WebP.",
   "app.avatar.size": "Wybierz obraz mniejszy niż 10 MB.",
   "app.avatar.processingUnavailable": "Przetwarzanie obrazów jest niedostępne.",
-  "app.avatar.tooLarge": "OpenBot nie mógł wystarczająco zmniejszyć tego obrazu. Wybierz prostszy obraz.",
-  "app.avatar.processFailed": "OpenBot nie mógł przetworzyć tego obrazu.",
+  "app.avatar.tooLarge": "E6 Code nie mógł wystarczająco zmniejszyć tego obrazu. Wybierz prostszy obraz.",
+  "app.avatar.processFailed": "E6 Code nie mógł przetworzyć tego obrazu.",
   "app.chart.total": "Łącznie",
   "app.modelVariant.default": "Domyślny",
   "app.qrCode.label": "Kod QR",

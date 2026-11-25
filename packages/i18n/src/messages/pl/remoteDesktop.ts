@@ -9,7 +9,7 @@ export const messages = {
   "remoteDesktop.workspaceLabel": "Zdalne sterowanie",
   "remoteDesktop.displayLabel": "Zdalny ekran",
   "remoteDesktop.selectDisplay": "Wybierz ekran",
-  "remoteDesktop.backToOpenBot": "Wróć do OpenBot",
+  "remoteDesktop.backToOpenBot": "Wróć do E6 Code",
   "remoteDesktop.disconnect": "Rozłącz",
   "remoteDesktop.viewerTitle": "Zdalny pulpit Sunshine",
   "remoteDesktop.viewerLoadFailed": "Nie udało się wczytać podglądu Moonlight.",
@@ -20,7 +20,7 @@ export const messages = {
   "remoteDesktop.openFailed": "Nie udało się otworzyć pulpitu",
   "remoteDesktop.notSharingTitle": "{name} nie udostępnia ekranu",
   "remoteDesktop.notSharingDescription":
-    "Serwer blokuje OpenBot przed nagrywaniem ekranu. Na tamtym serwerze otwórz Ustawienia systemowe → Prywatność i ochrona → Nagrywanie ekranu, włącz OpenBot, a potem spróbuj ponownie tutaj.",
+    "Serwer blokuje E6 Code przed nagrywaniem ekranu. Na tamtym serwerze otwórz Ustawienia systemowe → Prywatność i ochrona → Nagrywanie ekranu, włącz E6 Code, a potem spróbuj ponownie tutaj.",
   "remoteDesktop.setup.check.screenRecording": "Nagrywanie ekranu",
   "remoteDesktop.setup.check.accessibility": "Dostępność",
   "remoteDesktop.setup.check.service": "Usługa Sunshine",
@@ -40,7 +40,7 @@ export const messages = {
   "remoteDesktop.setup.startFailed": "Nie udało się uruchomić testu zdalnego pulpitu.",
   "remoteDesktop.setup.connectionLost": "Utracono połączenie testowe.",
   "remoteDesktop.setup.hostUpdateRequired":
-    "Zaktualizuj OpenBot na serwerze, aby sprawdzić uprawnienia i przetestować zdalny pulpit.",
+    "Zaktualizuj E6 Code na serwerze, aby sprawdzić uprawnienia i przetestować zdalny pulpit.",
   "remoteDesktop.setup.permissions": "Uprawnienia",
   "remoteDesktop.setup.checked": "Sprawdzono",
   "remoteDesktop.setup.checkAgain": "Sprawdź ponownie",
@@ -75,12 +75,12 @@ export const messages = {
   "remoteDesktop.setup.finishTest": "Zakończ test",
   "remoteDesktop.host.questionTitle": "{name} chce sterować tym komputerem",
   "remoteDesktop.host.questionDetail":
-    "{name} zobaczy twój ekran i uzyska dostęp do myszy i klawiatury. Jeśli nie odpowiesz w ciągu 30 sekund, OpenBot odrzuci prośbę.",
+    "{name} zobaczy twój ekran i uzyska dostęp do myszy i klawiatury. Jeśli nie odpowiesz w ciągu 30 sekund, E6 Code odrzuci prośbę.",
   "remoteDesktop.host.allow": "Zezwól",
   "remoteDesktop.host.deny": "Odrzuć",
   "remoteDesktop.host.startedTitle": "Rozpoczęto zdalne sterowanie",
   "remoteDesktop.host.startedBody": "{name} steruje teraz tym komputerem.",
-  "remoteDesktop.host.trayTooltip": "OpenBot: zdalne sterowanie jest włączone",
+  "remoteDesktop.host.trayTooltip": "E6 Code: zdalne sterowanie jest włączone",
   "remoteDesktop.host.trayControlledBy": "{name} steruje tym komputerem",
   "remoteDesktop.host.stopAll": "Zatrzymaj całe zdalne sterowanie",
 } as const satisfies PartialTranslation<typeof source>;

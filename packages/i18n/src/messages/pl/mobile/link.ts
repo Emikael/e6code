@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "OpenBot nie mógł się połączyć. Spróbuj ponownie.",
+  "mobile.link.connectFailed": "E6 Code nie mógł się połączyć. Spróbuj ponownie.",
   "mobile.link.invite.signInTitle": "Zaloguj się, aby dołączyć do tego serwera",
   "mobile.link.invite.signInDescription":
-    "Zeskanuj kod QR w OpenBot na komputerze. Potem możesz przejrzeć zaproszenie.",
+    "Zeskanuj kod QR w E6 Code na komputerze. Potem możesz przejrzeć zaproszenie.",
   "mobile.link.invite.cancel": "Anuluj zaproszenie",
   "mobile.link.pairing.title": "Połącz ten telefon",
   "mobile.link.pairing.alreadySignedIn":
@@ -23,7 +23,7 @@ export const messages = {
     "Ten link jest nieprawidłowy, nie jest już dostępny albo nie działa na telefonie.",
   "mobile.link.template.signInTitle": "Zaloguj się, aby dodać tego agenta",
   "mobile.link.template.signInDescription":
-    "Zeskanuj kod QR w OpenBot na komputerze. Potem możesz przejrzeć agenta, zanim go dodasz.",
+    "Zeskanuj kod QR w E6 Code na komputerze. Potem możesz przejrzeć agenta, zanim go dodasz.",
   "mobile.link.template.loading": "Wczytywanie agenta…",
   "mobile.link.template.creator": "Autor: {name}",
   "mobile.link.template.section.instructions": "Instrukcje",
@@ -37,7 +37,7 @@ export const messages = {
   "mobile.link.template.server.footer":
     "Lista zawiera tylko serwery, na których jesteś właścicielem lub administratorem.",
   "mobile.link.template.server.updateRequired":
-    "Zaktualizuj OpenBot na tym serwerze, aby dodawać udostępnionych agentów.",
+    "Zaktualizuj E6 Code na tym serwerze, aby dodawać udostępnionych agentów.",
   "mobile.link.template.server.none":
     "Aby dodać udostępnionego agenta, musisz być właścicielem lub administratorem serwera.",
   "mobile.link.template.install.action": "Dodaj agenta",
@@ -49,5 +49,5 @@ export const messages = {
   "mobile.link.template.error.title": "Nie udało się wczytać agenta",
   "mobile.link.template.error.loadFailed": "Nie udało się odczytać udostępnionego agenta. Spróbuj ponownie.",
   "mobile.link.template.error.unsupported":
-    "Ten serwer nie może dodawać udostępnionych agentów. Zaktualizuj OpenBot na komputerze, na którym działa serwer.",
+    "Ten serwer nie może dodawać udostępnionych agentów. Zaktualizuj E6 Code na komputerze, na którym działa serwer.",
 } as const satisfies PartialTranslation<typeof source>;

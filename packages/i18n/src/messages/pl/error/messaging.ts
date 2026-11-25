@@ -5,19 +5,19 @@ export const messages = {
   "error.messaging.notConnected": "Ten obszar roboczy Slack nie jest połączony.",
   "error.messaging.unsupported": "Ten komputer nie może połączyć się ze Slackiem.",
   "error.messaging.relayUnavailable":
-    "OpenBot nie może odbierać zdarzeń Slack na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
+    "E6 Code nie może odbierać zdarzeń Slack na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
   "error.messaging.discordNotConnected": "Ten serwer Discord nie jest połączony.",
   "error.messaging.discordUnsupported": "Ten komputer nie może połączyć się z Discordem.",
   "error.messaging.discordRelayUnavailable":
-    "OpenBot nie może odbierać zdarzeń Discord na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
-  "error.messaging.discordRolesUnsupported": "OpenBot nie może jeszcze pokazać ról Discorda. Spróbuj ponownie później.",
+    "E6 Code nie może odbierać zdarzeń Discord na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
+  "error.messaging.discordRolesUnsupported": "E6 Code nie może jeszcze pokazać ról Discorda. Spróbuj ponownie później.",
   "error.messaging.telegramNotConnected": "Ten czat Telegram nie jest połączony.",
   "error.messaging.telegramUnsupported": "Ten komputer nie może połączyć się z Telegramem.",
   "error.messaging.telegramRelayUnavailable":
-    "OpenBot nie może połączyć się z Telegramem na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
+    "E6 Code nie może połączyć się z Telegramem na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę i spróbuj ponownie.",
   "error.messaging.telegramRelayUnreachable":
-    "OpenBot nie może połączyć się ze swoją usługą z tego komputera. Sprawdź połączenie z internetem, VPN, serwer proxy lub zaporę sieciową i spróbuj ponownie.",
-  "error.messaging.telegramServiceUnavailable": "OpenBot nie może teraz połączyć Telegrama. Spróbuj ponownie później.",
+    "E6 Code nie może połączyć się ze swoją usługą z tego komputera. Sprawdź połączenie z internetem, VPN, serwer proxy lub zaporę sieciową i spróbuj ponownie.",
+  "error.messaging.telegramServiceUnavailable": "E6 Code nie może teraz połączyć Telegrama. Spróbuj ponownie później.",
   "error.messaging.whatsappNotConnected": "Ten numer WhatsApp nie jest połączony.",
   "error.messaging.whatsappUnsupported": "Ten komputer nie może połączyć się z WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Numer WhatsApp może dopuścić maksymalnie 200 kontaktów i grup.",

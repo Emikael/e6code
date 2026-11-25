@@ -8,7 +8,7 @@ export const messages = {
   "error.team.alreadyConfigured": "Serwer zespołu jest już skonfigurowany.",
   "error.team.identityCreateFailed": "Nie udało się utworzyć tożsamości zespołu.",
   "error.team.accountChangedDuringCreate": "Zalogowane konto zmieniło się podczas tworzenia tego serwera.",
-  "error.team.notConfigured": "Ten OpenBot nie został skonfigurowany.",
+  "error.team.notConfigured": "Ten E6 Code nie został skonfigurowany.",
   "error.team.keyRotationMissing": "Żadna zmiana klucza serwera nie czeka.",
   "error.team.serverNotActive": "Ten serwer nie jest już aktywnym serwerem zalogowanego konta.",
   "error.team.logoInvalid": "Wybierz prawidłowy obraz PNG, JPEG lub WebP o rozmiarze do 512 KB.",
@@ -51,16 +51,16 @@ export const messages = {
   "error.team.routeNotFound": "Nie znaleziono ścieżki.",
   "error.team.requestFailed": "Żądanie nie powiodło się.",
   "error.team.tooManySignInAttempts": "Zbyt wiele prób logowania. Spróbuj ponownie później.",
-  "error.team.clientUpdateRequired": "Zaktualizuj tego klienta OpenBot przed połączeniem z tym hostem.",
-  "error.team.hostUpdateRequired": "Zaktualizuj OpenBot na hoście przed połączeniem.",
-  "error.team.serverSafeMode": "Ten serwer działa w trybie awaryjnym, ponieważ OpenBot się na nim nie uruchamia.",
+  "error.team.clientUpdateRequired": "Zaktualizuj tego klienta E6 Code przed połączeniem z tym hostem.",
+  "error.team.hostUpdateRequired": "Zaktualizuj E6 Code na hoście przed połączeniem.",
+  "error.team.serverSafeMode": "Ten serwer działa w trybie awaryjnym, ponieważ E6 Code się na nim nie uruchamia.",
   "error.team.serverSafeModeNewerDatabase":
-    "OpenBot {version} na tym serwerze nie może otworzyć swoich danych, ponieważ zapisała je nowsza wersja OpenBot. Nowsze wydanie OpenBot na serwerze rozwiąże ten problem.",
+    "E6 Code {version} na tym serwerze nie może otworzyć swoich danych, ponieważ zapisała je nowsza wersja E6 Code. Nowsze wydanie E6 Code na serwerze rozwiąże ten problem.",
   "error.team.serverSafeModeStartFailed":
-    "OpenBot {version} na tym serwerze zatrzymał się po wielu nieudanych próbach uruchomienia. Nowsze wydanie OpenBot na serwerze rozwiąże ten problem.",
+    "E6 Code {version} na tym serwerze zatrzymał się po wielu nieudanych próbach uruchomienia. Nowsze wydanie E6 Code na serwerze rozwiąże ten problem.",
   "error.team.sidebarLayoutUnavailable": "Układ paska bocznego jest niedostępny.",
   "error.team.providersUnsupported": "To połączenie nie obsługuje ustawień dostawców.",
-  "error.team.providerNotManaged": "OpenBot nie zarządza CLI tego dostawcy.",
+  "error.team.providerNotManaged": "E6 Code nie zarządza CLI tego dostawcy.",
   "error.team.channelsUnsupported": "To połączenie nie obsługuje czatów kanałów.",
   "error.team.channelContextUnsupported": "To połączenie nie obsługuje nowej rozmowy ani kompaktowania w kanale.",
   "error.team.channelPictureUnsupported": "To połączenie nie obsługuje obrazów kanałów.",
@@ -93,9 +93,9 @@ export const messages = {
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
-    "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj OpenBot na komputerze, na którym działa.",
+    "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj E6 Code na komputerze, na którym działa.",
   "error.team.sidebarPinsUnsupported":
-    "Ten serwer nie może zapisać przypiętych czatów dla wszystkich Twoich urządzeń. Zaktualizuj OpenBot na komputerze, na którym działa.",
+    "Ten serwer nie może zapisać przypiętych czatów dla wszystkich Twoich urządzeń. Zaktualizuj E6 Code na komputerze, na którym działa.",
   "error.team.agentInstructionsUnsupported": "To połączenie nie obsługuje edytowania instrukcji agentów.",
   "error.team.agentPublishUnsupported": "To połączenie nie obsługuje publikowania agentów.",
   "error.team.agentUpdateUnsupported": "To połączenie nie obsługuje aktualizowania agentów.",
@@ -107,9 +107,9 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "To połączenie nie obsługuje wyszukiwania w wątkach pobocznych.",
   "error.team.sideQuestionUnsupported": "To połączenie nie obsługuje pytań pobocznych.",
   "error.team.liveVoiceUnsupported":
-    "Ten serwer nie obsługuje głosu na żywo Codex. Zaktualizuj OpenBot na komputerze, na którym działa.",
+    "Ten serwer nie obsługuje głosu na żywo Codex. Zaktualizuj E6 Code na komputerze, na którym działa.",
   "error.team.routineFlowsUnsupported":
-    "Ten serwer nie obsługuje przepływów rutyn. Zaktualizuj OpenBot na komputerze, na którym działa.",
+    "Ten serwer nie obsługuje przepływów rutyn. Zaktualizuj E6 Code na komputerze, na którym działa.",
   "error.team.routineCanvasTooLarge":
     "Ta kanwa rutyn jest za duża, aby wysłać ją na to urządzenie. Skróć instrukcje rutyn na komputerze, na którym działa serwer.",
   "error.team.conversationPageTooLarge":
@@ -153,9 +153,9 @@ export const messages = {
   "error.team.browserSessionNotFound": "Nie znaleziono sesji podglądu przeglądarki.",
   "error.team.mcpUnsupported": "To połączenie nie obsługuje serwerów MCP.",
   "error.team.mcpServerListNeedsUpdate":
-    "Zaktualizuj OpenBot na tym urządzeniu, aby używać na tym serwerze więcej niż {limit} serwerów MCP.",
+    "Zaktualizuj E6 Code na tym urządzeniu, aby używać na tym serwerze więcej niż {limit} serwerów MCP.",
   "error.team.providerAccountListNeedsUpdate":
-    "Zaktualizuj OpenBot na tym urządzeniu, aby używać na tym serwerze więcej niż {limit} kont jednego dostawcy.",
+    "Zaktualizuj E6 Code na tym urządzeniu, aby używać na tym serwerze więcej niż {limit} kont jednego dostawcy.",
   "error.team.storageUnsupported": "To połączenie nie obsługuje pamięci dyskowej.",
   "error.team.machineResourcesUnsupported": "To połączenie nie obsługuje użycia maszyny.",
   "error.team.machineAlertMemberInvalid":
@@ -185,11 +185,11 @@ export const messages = {
   "error.team.mcpServerNotYours": "Ten serwer MCP może zmienić tylko osoba, która go dodała, albo administrator.",
   "error.team.ownerRequired": "Tylko właściciel tego serwera może to zrobić.",
   "error.team.requestTooLarge": "Treść żądania jest za duża.",
-  "error.team.signInRelayUnsupported": "Ten serwer nie może przekazywać logowań. Zaktualizuj OpenBot na hoście.",
+  "error.team.signInRelayUnsupported": "Ten serwer nie może przekazywać logowań. Zaktualizuj E6 Code na hoście.",
   "error.team.connectorsUnsupported":
-    "Połączeniami tego serwera nie można zarządzać stąd. Zaktualizuj OpenBot na hoście.",
-  "error.team.discordAccessUnsupported": "Ten serwer nie może ustawić ról Discorda. Zaktualizuj na nim OpenBot.",
-  "error.team.connectorPageRefused": "Serwer wysłał stronę, której OpenBot nie otwiera.",
+    "Połączeniami tego serwera nie można zarządzać stąd. Zaktualizuj E6 Code na hoście.",
+  "error.team.discordAccessUnsupported": "Ten serwer nie może ustawić ról Discorda. Zaktualizuj na nim E6 Code.",
+  "error.team.connectorPageRefused": "Serwer wysłał stronę, której E6 Code nie otwiera.",
   "error.team.signInRelayUnknown": "To logowanie się zakończyło albo nie istnieje.",
   "error.team.signInRelayUsed": "To logowanie zostało już wysłane.",
   "error.team.signInRelayMismatch": "Ten adres nie pochodzi z tego logowania.",

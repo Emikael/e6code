@@ -19,7 +19,7 @@ export const messages = {
   "mobile.workspace.error.removeOwnedServerOnly": "Tylko właściciel może usunąć ten serwer.",
   "mobile.workspace.error.agentNotOnHost": "Agenta nie ma na tym hoście.",
   "mobile.workspace.error.filesUnsupported":
-    "Ten host nie obsługuje zarządzania plikami. Zaktualizuj OpenBot na hoście.",
+    "Ten host nie obsługuje zarządzania plikami. Zaktualizuj E6 Code na hoście.",
   "mobile.workspace.error.agentUnavailableOnHost": "Agent jest niedostępny na tym hoście.",
   "mobile.workspace.error.agentUnavailable": "Agent jest niedostępny.",
   "mobile.workspace.error.formUnavailable": "Ten formularz nie jest już dostępny.",

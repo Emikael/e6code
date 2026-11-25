@@ -5,7 +5,7 @@ export const messages = {
   "error.app.externalLinkProtocol": "W zewnętrznej przeglądarce można otwierać tylko linki HTTP(S).",
   "error.app.notificationsUnsupported": "Ten system nie obsługuje powiadomień na pulpicie.",
   "error.app.notificationSettingsMissing": "Ten system nie ma strony ustawień powiadomień.",
-  "error.app.notReady": "OpenBot nie jest gotowy.",
+  "error.app.notReady": "E6 Code nie jest gotowy.",
   "error.app.macSecureStorageUnavailable": "Bezpieczny magazyn macOS jest niedostępny.",
   "error.app.secretStorageUnavailable": "Systemowy magazyn sekretów jest niedostępny.",
   "error.app.remoteIdentityUnavailable": "Tożsamość zdalnego hosta jest niedostępna.",
