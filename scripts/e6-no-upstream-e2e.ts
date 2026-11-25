@@ -5,6 +5,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:f
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
@@ -27,6 +28,13 @@ import {
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
+import {
+  type BrandCapture,
+  brandScreenVerdict,
+  mergeCaptures,
+  nameBearingKeys,
+  pageCaptureSource,
+} from "./e6-brand-surfaces";
 import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
 import {
   exerciseLocalOwner,
@@ -143,6 +151,31 @@ async function shot(page: Page, directory: string, name: string): Promise<string
   return path;
 }
 
+/**
+ * T10 (10f): reads one screen for the product name. Only counts and key names leave the page (never text), and
+ * what a person or an agent wrote is not read. `null` when the page could not be read.
+ */
+async function captureBrand(page: Page, t: ReturnType<typeof translateFor>): Promise<BrandCapture | null> {
+  try {
+    const pairs = nameBearingKeys(t).map((key) => [key, t(key)] as const);
+    const answer = await bridge(page, pageCaptureSource(pairs));
+    if (!answer.ok) return null;
+    const value = answer.value;
+    if (typeof value !== "object" || value === null) return null;
+    if (!isDynamicRecord(value)) return null;
+    const { readElements, oldNameElements, foundKeys } = value;
+    if (typeof readElements !== "number" || typeof oldNameElements !== "number" || !Array.isArray(foundKeys))
+      return null;
+    return {
+      readElements,
+      oldNameElements,
+      foundKeys: foundKeys.filter((key): key is string => typeof key === "string"),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // The startup splash covers the window until it has played out; wait for it to leave the page.
 async function waitForSplashToLeave(page: Page, t: ReturnType<typeof translateFor>): Promise<void> {
   await page
@@ -256,6 +289,7 @@ async function walkFreshOnboarding(
   page: Page,
   screens: string,
   realFirstRun: boolean,
+  brand: (BrandCapture | null)[],
 ): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
@@ -269,6 +303,7 @@ async function walkFreshOnboarding(
     await continueButton.waitFor({ state: "visible", timeout: START_TIMEOUT_MS });
     await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-1-language");
+    brand.push(await captureBrand(page, first.t));
     await continueButton.click({ timeout: UI_TIMEOUT_MS });
     seen.push("language");
     const ui = await uiTranslator(page);
@@ -276,6 +311,7 @@ async function walkFreshOnboarding(
     await field.waitFor({ timeout: UI_TIMEOUT_MS });
     await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-2-name");
+    brand.push(await captureBrand(page, ui.t));
     await field.fill("E6 Test");
     await page
       .getByRole("button", { name: ui.t("onboarding.profile.continue"), exact: true })
@@ -315,6 +351,7 @@ async function walkFreshOnboarding(
     }
     seen.push("workspace");
     await shot(page, screens, "onboarding-4-workspace");
+    brand.push(await captureBrand(page, ui.t));
     const note = !firstRunSeen
       ? ""
       : realFirstRun
@@ -401,8 +438,11 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   if (fresh) {
     const screens = join(runDirectory, "screens");
     mkdirSync(screens, { mode: 0o700, recursive: true });
-    const walk = await walkFreshOnboarding(page, screens, options.realFirstRun);
+    const brandReads: (BrandCapture | null)[] = [];
+    const walk = await walkFreshOnboarding(page, screens, options.realFirstRun, brandReads);
     step("fresh-onboarding", walk.ok, walk.detail);
+    const onboardingBrand = brandScreenVerdict("onboarding", mergeCaptures(brandReads));
+    step("brand-onboarding", onboardingBrand.ok, onboardingBrand.detail);
     if (!walk.ok) throw new Error(walk.detail);
   }
   const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
@@ -447,15 +487,25 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   await checkServerMenu(page, ui, screens, step, []);
   try {
     shots.push(await shot(page, screens, "sidebar"));
+    const sidebarBrand = brandScreenVerdict("sidebar", await captureBrand(page, ui.t));
+    step("brand-sidebar", sidebarBrand.ok, `${sidebarBrand.detail} Screenshot: ${shots.at(-1)}.`);
+  } catch (error) {
+    step("brand-sidebar", false, errorText(error));
+  }
+  try {
     const detail = await clickByName(page, ui.t("app.rail.settings"));
     await sleep(SETTLE_MS);
     shots.push(await shot(page, screens, "settings"));
+    const settingsReads = [await captureBrand(page, ui.t)];
     await clickLabel(page, ui.t("settings.tab.profile.title"));
     await sleep(SETTLE_MS / 4);
     shots.push(await shot(page, screens, "settings-profile"));
     await clickLabel(page, ui.t("settings.tab.updates.title"));
     await sleep(SETTLE_MS / 4);
     shots.push(await shot(page, screens, "settings-updates"));
+    settingsReads.push(await captureBrand(page, ui.t));
+    const settingsBrand = brandScreenVerdict("settings", mergeCaptures(settingsReads));
+    step("brand-settings", settingsBrand.ok, `${settingsBrand.detail} Screenshots: ${shots.slice(-3).join(", ")}.`);
     step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
   } catch (error) {
     step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
@@ -1353,13 +1403,15 @@ const BASE_REQUIRED = [
   "hidden-vault-tabs",
   "hidden-rail",
   "hidden-marketplace-apps",
+  "brand-sidebar",
+  "brand-settings",
   "marketplace",
   "marketplace-icons",
   "marketplace-requests",
   "page-pointer",
 ] as const;
 // These two write to the profile, so they run only on a profile that the run created.
-const FRESH_PROFILE_REQUIRED = ["old-preferences", "paid-model-list"] as const;
+const FRESH_PROFILE_REQUIRED = ["old-preferences", "paid-model-list", "brand-onboarding"] as const;
 const DEFAULT_REQUIRED: readonly string[] = FRESH_PROFILE
   ? [...BASE_REQUIRED, ...FRESH_PROFILE_REQUIRED]
   : BASE_REQUIRED;
