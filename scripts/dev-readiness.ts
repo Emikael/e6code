@@ -24,9 +24,31 @@ export async function waitUntilReady(options: ReadinessOptions, fetchImpl: typeo
     try {
       const response = await fetchImpl(options.url, { signal: AbortSignal.timeout(limit) });
       await response.body?.cancel();
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, options.retryDelayMs));
+      if (response.ok) {
+        // An answer from a service whose process is already gone is not readiness.
+        if (!options.isChildAlive()) throw new Error(`The ${options.label} stopped before it became ready.`);
+        return;
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.endsWith("stopped before it became ready.")) throw error;
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.min(options.retryDelayMs, remaining)));
   }
   throw new Error(`The ${options.label} did not become ready on ${new URL(options.url).host}.`);
+}
+
+/** A child process that has neither exited with a code nor ended on a signal. */
+export function childIsAlive(child: { exitCode: number | null; signalCode: NodeJS.Signals | null }): boolean {
+  return child.exitCode === null && child.signalCode === null;
+}
+
+/**
+ * The URL to probe a service that listens on `bind`. Every interface and an unset address are probed on the loopback
+ * address; IPv6 goes in brackets.
+ */
+export function readinessUrl(bind: string | undefined, port: number, path: string): string {
+  const host = bind === undefined || bind.trim() === "" || bind === "0.0.0.0" ? "127.0.0.1" : bind;
+  return `http://${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}${path}`;
 }

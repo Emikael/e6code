@@ -29,7 +29,7 @@ import {
   removeDevStackRecord,
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
-import { waitUntilReady } from "./dev-readiness";
+import { childIsAlive, readinessUrl, waitUntilReady } from "./dev-readiness";
 import { attachSlackTunnels } from "./dev-slack-tunnels";
 import {
   developmentChildEnvironment,
@@ -525,8 +525,10 @@ async function runDevelopmentServices(specs: DevelopmentServiceSpec[], stack: De
         process.exitCode = code ?? 1;
       });
     });
-    if (spec.name === "api") await waitForDevelopmentApi(spec.env.OPENBOT_API_PORT, child);
-    if (spec.name === "remote") await waitForDevelopmentRemote(spec.env.REMOTE_HEALTH_PORT, child);
+    if (spec.name === "api") await waitForDevelopmentApi(spec.env.OPENBOT_API_PORT, child, spec.env.OPENBOT_API_HOST);
+    if (spec.name === "remote") {
+      await waitForDevelopmentRemote(spec.env.REMOTE_HEALTH_PORT, child, spec.env.REMOTE_HEALTH_HOST);
+    }
   };
 
   const testClient = specs.find((spec) => spec.name === "test-client");
@@ -662,26 +664,34 @@ const READINESS_DEADLINE_MS = 120_000;
 const READINESS_REQUEST_TIMEOUT_MS = 30_000;
 const READINESS_RETRY_MS = 100;
 
-async function waitForDevelopmentApi(portValue: string | undefined, child: ChildProcess): Promise<void> {
+async function waitForDevelopmentApi(
+  portValue: string | undefined,
+  child: ChildProcess,
+  bindValue?: string,
+): Promise<void> {
   const port = readPort(portValue);
   if (!port) throw new Error("The development API port is missing.");
   await waitUntilReady({
-    url: `http://127.0.0.1:${port}/health/live`,
+    url: readinessUrl(bindValue, port, "/health/live"),
     label: "development Auth API",
-    isChildAlive: () => child.exitCode === null,
+    isChildAlive: () => childIsAlive(child),
     deadlineMs: READINESS_DEADLINE_MS,
     requestTimeoutMs: READINESS_REQUEST_TIMEOUT_MS,
     retryDelayMs: READINESS_RETRY_MS,
   });
 }
 
-async function waitForDevelopmentRemote(portValue: string | undefined, child: ChildProcess): Promise<void> {
+async function waitForDevelopmentRemote(
+  portValue: string | undefined,
+  child: ChildProcess,
+  bindValue?: string,
+): Promise<void> {
   const port = readPort(portValue);
   if (!port) throw new Error("The development Signal health port is missing.");
   await waitUntilReady({
-    url: `http://127.0.0.1:${port}/health/ready`,
+    url: readinessUrl(bindValue, port, "/health/ready"),
     label: "development Signal service",
-    isChildAlive: () => child.exitCode === null,
+    isChildAlive: () => childIsAlive(child),
     deadlineMs: READINESS_DEADLINE_MS,
     requestTimeoutMs: READINESS_REQUEST_TIMEOUT_MS,
     retryDelayMs: READINESS_RETRY_MS,

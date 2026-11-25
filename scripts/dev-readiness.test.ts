@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { waitUntilReady } from "./dev-readiness";
+import { childIsAlive, readinessUrl, waitUntilReady } from "./dev-readiness";
 
 interface FakeService {
   url: string;
@@ -124,5 +124,64 @@ describe("waiting for a development service to answer", () => {
       /stopped before it became ready/u,
     );
     expect(fake.requests).toBe(0);
+  });
+
+  it("never sleeps or starts a request past the deadline: the last abort ends the wait", async () => {
+    const fake = await service({ answerAfterMs: 60_000, restartOnAbandon: true });
+    const started = Date.now();
+    await expect(
+      waitUntilReady({ ...base, url: fake.url, deadlineMs: 500, requestTimeoutMs: 450, retryDelayMs: 300 }),
+    ).rejects.toThrow(/did not become ready/u);
+    expect(Date.now() - started).toBeLessThan(620);
+    expect(fake.requests).toBe(1);
+  });
+
+  it("does not accept a success when the child has exited by the time the answer arrives", async () => {
+    const fake = await service({ answerAfterMs: 150, restartOnAbandon: false });
+    let calls = 0;
+    await expect(
+      waitUntilReady({
+        ...base,
+        url: fake.url,
+        isChildAlive: () => {
+          calls += 1;
+          return calls < 2;
+        },
+      }),
+    ).rejects.toThrow(/stopped before it became ready/u);
+  });
+});
+
+describe("a child process that is gone", () => {
+  it("is one that exited with a code or ended on a signal", () => {
+    expect(childIsAlive({ exitCode: null, signalCode: null })).toBe(true);
+    expect(childIsAlive({ exitCode: 1, signalCode: null })).toBe(false);
+    expect(childIsAlive({ exitCode: null, signalCode: "SIGKILL" })).toBe(false);
+  });
+});
+
+describe("the address that is probed", () => {
+  it("is the effective bind address: the loopback address as it was bound, IPv6 in brackets", () => {
+    expect(readinessUrl("127.0.0.1", 3100, "/health/live")).toBe("http://127.0.0.1:3100/health/live");
+    expect(readinessUrl("::1", 3100, "/health/live")).toBe("http://[::1]:3100/health/live");
+  });
+
+  it("is the loopback address when the service listens on every interface or no address was set", () => {
+    expect(readinessUrl("0.0.0.0", 8080, "/health/ready")).toBe("http://127.0.0.1:8080/health/ready");
+    expect(readinessUrl(undefined, 8080, "/health/ready")).toBe("http://127.0.0.1:8080/health/ready");
+    expect(readinessUrl("", 8080, "/health/ready")).toBe("http://127.0.0.1:8080/health/ready");
+  });
+
+  it("an IPv6-only service answers a probe built that way", async () => {
+    const server = createServer((_request, response) => void response.writeHead(200).end());
+    const listening = await new Promise<boolean>((done) => {
+      server.once("error", () => done(false));
+      server.listen(0, "::1", () => done(true));
+    });
+    if (!listening) return;
+    open.push(server);
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    await waitUntilReady({ ...base, url: readinessUrl("::1", port, "/health/live") });
   });
 });
