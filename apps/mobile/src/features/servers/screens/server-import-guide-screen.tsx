@@ -5,7 +5,6 @@ import {
   type AgentImportPreviewChannel,
   GROK_BOT_EXPORT_URL,
   HERMES_EXPORT_PROMPT,
-  HERMES_SKILL_COMMAND,
   parseAgentImportSkillSource,
   type RemoteAgentImportResult,
 } from "@openbot/contracts/ipc";
@@ -36,6 +35,9 @@ import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/worksp
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
+
+/** The mobile app's own copy of the install command; the desktop app no longer shows one. */
+const HERMES_SKILL_COMMAND = "/skills install nightly-labs/openbot/resources/agent-import/hermes-agent";
 
 type Phase = "guide" | "reading" | "review" | "importing" | "done";
 

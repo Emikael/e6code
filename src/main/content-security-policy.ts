@@ -1,10 +1,15 @@
 import { isMobileConnectDevelopmentHost } from "@openbot/contracts/mobile-connect";
+import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 
 export function buildContentSecurityPolicy(
   packaged: boolean,
   developmentSignalUrl?: string,
   selfHostedSignalOrigin?: string | null,
+  centralServices: boolean = CENTRAL_SERVICES_AVAILABLE,
 ): string {
+  // OpenBot's own hosts are allowed to connect and to be framed only when central services are on (never in this build).
+  const centralConnect = centralServices ? " wss://*.openbot.run" : "";
+  const centralFrame = centralServices ? " https://*.openbot.run" : "";
   const selfHostedSignalSource = selfHostedSignalOrigin ? ` ${selfHostedSignalOrigin}` : "";
   const developmentSources = packaged
     ? ""
@@ -18,9 +23,9 @@ export function buildContentSecurityPolicy(
     `img-src 'self' data: openbot-attachment: openbot-remote-attachment: openbot-avatar: openbot-remote-avatar: openbot-server-logo: openbot-remote-server-logo: https:${developmentImageSources}`,
     "font-src 'self' data:",
     "media-src 'self' blob: openbot-attachment: openbot-remote-attachment:",
-    `connect-src 'self' openbot-attachment: openbot-remote-attachment: ws://127.0.0.1:* wss://*.openbot.run${selfHostedSignalSource}${developmentSources}`,
+    `connect-src 'self' openbot-attachment: openbot-remote-attachment: ws://127.0.0.1:*${centralConnect}${selfHostedSignalSource}${developmentSources}`,
     "object-src 'none'",
-    "frame-src 'self' openbot-attachment: openbot-remote-attachment: openbot-visual: openbot-remote-visual: https://*.openbot.run http://127.0.0.1:* http://localhost:*",
+    `frame-src 'self' openbot-attachment: openbot-remote-attachment: openbot-visual: openbot-remote-visual:${centralFrame} http://127.0.0.1:* http://localhost:*`,
     "base-uri 'none'",
   ].join("; ");
 }

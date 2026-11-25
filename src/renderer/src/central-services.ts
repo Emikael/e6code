@@ -15,6 +15,14 @@ export function centralServicesOff(appInfo: AppInfo | null | undefined): boolean
   return appInfo === null || appInfo === undefined || appInfo.centralServicesUnavailable === true;
 }
 
+/**
+ * A hosted-site event in chat history (imported history, an archive) names a site on OpenBot's hosting. With central
+ * services off there is no opener, so the host name is plain text and the rest of the event is kept.
+ */
+export function hostedSiteOpener<Open extends (url: string) => void>(off: boolean, open: Open): Open | undefined {
+  return off ? undefined : open;
+}
+
 export function useCentralServicesOff(): () => boolean {
   const platform = usePlatform();
   return () => centralServicesOff(platform.appInfo());

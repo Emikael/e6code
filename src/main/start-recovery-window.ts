@@ -3,10 +3,11 @@ import { localeDirection } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
-import { DOWNLOAD_URL, RELEASES_URL } from "./download-url";
+import { DOWNLOAD_URL } from "./download-url";
 import { exportStartDiagnostics } from "./maintenance-service";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { recoveryPlushSvg } from "./start-recovery-plush";
+import { UPDATES_AVAILABLE } from "./update-policy";
 
 const logger = createOpenBotLogger("start-recovery");
 const ACTION_ORIGIN = "https://openbot.invalid";
@@ -36,7 +37,24 @@ export interface StartRecovery {
   close(): void;
 }
 
-export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRecovery {
+/**
+ * The previous version that the window may offer. While updates are off (T6) there is none: E6 has no release feed or
+ * release tags, so only the one download link is shown, and it goes to E6's home page.
+ */
+export function recoveryRelease(
+  previousRelease: string | null,
+  updatesAvailable: boolean = UPDATES_AVAILABLE,
+): string | null {
+  return updatesAvailable ? previousRelease : null;
+}
+
+/** Where the version download goes: E6's home page, never a release tag of another project's repository. */
+export function recoveryVersionUrl(): string {
+  return DOWNLOAD_URL;
+}
+
+export function openStartRecoveryWindow(given: StartRecoveryOptions): StartRecovery {
+  const options = { ...given, previousRelease: recoveryRelease(given.previousRelease) };
   const recoverySession = session.fromPartition(PARTITION);
   recoverySession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   recoverySession.setPermissionCheckHandler(() => false);
@@ -124,14 +142,12 @@ type Notice = "diagnosticsSaved" | "actionFailed";
 
 async function runAction(
   action: Exclude<RecoveryAction, "retry" | "quit">,
-  { summary, previousRelease, translate }: StartRecoveryOptions,
+  { summary, translate }: StartRecoveryOptions,
   window: BrowserWindow,
 ): Promise<Notice | null> {
   try {
     if (action === "previous-version" || action === "latest-version") {
-      await shell.openExternal(
-        previousRelease ? `${RELEASES_URL}/tag/v${encodeURIComponent(previousRelease)}` : DOWNLOAD_URL,
-      );
+      await shell.openExternal(recoveryVersionUrl());
       return null;
     }
     if (action === "open-data-folder") {
@@ -169,7 +185,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function recoveryPage(options: StartRecoveryOptions, plush: string | null, notice: Notice | null): string {
+export function recoveryPage(options: StartRecoveryOptions, plush: string | null, notice: Notice | null): string {
   const t = options.translate;
   const text = (value: string) => escapeHtml(value).replaceAll("\n", "<br>");
   const link = (action: RecoveryAction, label: string, primary = false) =>

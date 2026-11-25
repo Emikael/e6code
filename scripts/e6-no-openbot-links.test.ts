@@ -1,165 +1,278 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { type LinkHit, scanForOpenBotLinks, sourceFilesUnder } from "./e6-openbot-links";
 
 /**
- * No user-reachable OpenBot website, community or social link in the app (SVC-1, T8). The scan reads every source
- * file of `src/` and `packages/ui/src` and fails on a hit that is not in the allowlist below. Every allowlist entry
- * says why a hit there cannot reach the user or cannot start a request in this build, and an entry that no longer
- * matches anything fails too, so the list cannot go stale.
+ * No user-reachable OpenBot website, community, social or upstream-repository link in the app (SVC-1, T8). The scan
+ * reads the source of `src/`, `packages/ui`, `packages/contracts`, `packages/team-client`, `packages/logging` and the
+ * English messages, and fails on a hit that is not allowed below.
+ *
+ * Each exemption names its file and the exact text that is allowed there, with the number of lines it may match, and
+ * says why it cannot reach the user or start a request in this build. Any other OpenBot link in the same file fails,
+ * and so does an exemption that no longer matches anything.
  */
 
 const ROOT = join(import.meta.dirname, "..");
-const SCANNED = ["src", "packages/ui/src"];
-const EXTENSIONS = /\.(?:ts|tsx|json|css|md|html)$/u;
-const SKIPPED_NAMES = /\.(?:test|stories)\.tsx?$/u;
+const SCANNED = [
+  "src",
+  "packages/ui/src",
+  "packages/contracts/src",
+  "packages/team-client/src",
+  "packages/logging/src",
+  "packages/i18n/src/messages/en",
+];
 
-const OPENBOT_SITE = /\bopenbot\.(?:run|site)\b/iu;
-const OPENBOT_COMMUNITY =
-  /discord\.openbot|x\.com\/(?:OpenBot_|norbertbodziony)|twitter\.com\/OpenBot|github\.com\/nightly-labs|facebook\.com\/profile\.php\?id=61595425259628|linkedin\.com\/company\/openbot|reddit\.com\/r\/OpenBot_|@openbot\.run|hello@openbot/iu;
-
-interface Allowed {
-  /** A file, or a folder when it ends with "/". */
-  readonly path: string;
+interface Exact {
+  readonly file: string;
+  /** Part of the line that is allowed to carry the link. */
+  readonly text: string;
+  /** How many lines of the file match; a further one fails. */
+  readonly count?: number;
   readonly reason: string;
 }
 
-const ALLOWED: readonly Allowed[] = [
+interface Folder {
+  /** Everything under this folder. */
+  readonly prefix: string;
+  readonly reason: string;
+}
+
+const CENTRAL = "central-only: not offered while central services are off (CENTRAL_SERVICES_AVAILABLE is false).";
+
+const EXACT: readonly Exact[] = [
   {
-    path: "src/main/account-service-access.ts",
-    reason: "The account service address, used only behind CENTRAL_SERVICES_AVAILABLE (false in this build).",
+    file: "src/main/account-service-access.ts",
+    text: '"https://api.openbot.run"',
+    reason: `The account service address, read only behind CENTRAL_SERVICES_AVAILABLE (false in this build).`,
   },
   {
-    path: "src/main/content-security-policy.ts",
-    reason:
-      "Content security policy allowances for the central origins. A policy line is not a request: the release gate counts 0 requests to any openbot.run host.",
+    file: "src/main/content-security-policy.ts",
+    text: 'centralServices ? " wss://*.openbot.run"',
+    reason: "Added to the policy only when central services are on; the policy test proves the default has none.",
   },
   {
-    path: "src/main/routine-feed-ics.ts",
+    file: "src/main/content-security-policy.ts",
+    text: 'centralServices ? " https://*.openbot.run"',
+    reason: "Added to the policy only when central services are on; the policy test proves the default has none.",
+  },
+  {
+    file: "src/main/routine-feed-ics.ts",
+    text: "@routines.openbot.run",
     reason: "The domain part of a calendar event UID: an identifier, not a link. Changing it would duplicate events.",
   },
   {
-    path: "src/main/download-url.ts",
+    file: "src/main/host-release-service.ts",
+    text: "github.com/nightly-labs/openbot/releases/latest/download/",
+    reason: "The Linux host release check, stopped by UPDATES_AVAILABLE = false (T6): it never requests the feed.",
+  },
+  {
+    file: "src/main/request-log.ts",
+    text: "/nightly-labs/openbot/main/provider-runtime-blocklist.json",
     reason:
-      "The previous-release page of the newer-database recovery is a GitHub releases page of the OpenBot repository; E6 has no releases page yet (T12).",
+      "A route label of the dev-only request log. The blocklist has been bundled since T6 and is not fetched; the label only lets a log line be recognised.",
   },
   {
-    path: "src/backend/agent/hosted-site-events.ts",
-    reason: "Hosted sites are a central-only tool (CENTRAL_ONLY_TOOL_NAMES): never offered in this build.",
+    file: "src/backend/agent/hosted-site-coordinator.ts",
+    text: "openbot.site",
+    count: 2,
+    reason: `Hosted sites are a ${CENTRAL}`,
   },
   {
-    path: "src/backend/agent/hosted-site-coordinator.ts",
-    reason: "Hosted sites are a central-only tool (CENTRAL_ONLY_TOOL_NAMES): never offered in this build.",
+    file: "src/backend/agent/hosted-site-events.ts",
+    text: '.endsWith(".openbot.site")',
+    reason: "Reads a stored hosted-site event; the chat link to it is removed while central services are off (tested).",
   },
   {
-    path: "src/main/host-release-service.ts",
-    reason:
-      "The Linux host release check. It is stopped by UPDATES_AVAILABLE = false (T6), so it never requests the release feed.",
+    file: "src/backend/agent/openbot-tool-router.ts",
+    text: "nightly-labs",
+    count: 4,
+    reason: `The text of the send_feedback and withdraw_feedback tools, which are ${CENTRAL}`,
   },
   {
-    path: "src/backend/agent/openbot-tool-router.ts",
-    reason:
-      "Text of the send_feedback and withdraw_feedback tools, which are central-only (CENTRAL_ONLY_TOOL_NAMES): not offered to an agent and refused if called in this build.",
+    file: "src/backend/agent/tool-guidance.ts",
+    text: "problem in OpenBot itself",
+    reason: `Guidance for the send_feedback tool, which is ${CENTRAL}`,
   },
   {
-    path: "src/backend/agent/tool-guidance.ts",
-    reason: "Guidance for the send_feedback tool, which is central-only (CENTRAL_ONLY_TOOL_NAMES) and not offered.",
-  },
-  {
-    path: "src/backend/mcp-oauth-provider.ts",
+    file: "src/backend/mcp-oauth-provider.ts",
+    text: "openbot.run",
+    count: 4,
     reason: "The MCP sign-in client metadata and relay: removed in stage 8c (D3).",
   },
   {
-    path: "src/renderer/src/features/servers/AddServerOverlay.tsx",
+    file: "packages/contracts/src/marketplace-links.ts",
+    text: 'OPENBOT_MARKETPLACE_ORIGIN = "https://openbot.run"',
     reason:
-      "The hosted-server purchase page. It loads its plans through the hostedServers IPC, which this build rejects (hosted-servers:list is invoked 0 times in the release gate), so its Terms and Privacy buttons are never shown.",
+      "Builds and reads links of OpenBot's marketplace. Its Agents and Skills tabs, which copy them, are hidden while central services are off; the app page's Copy link is removed.",
   },
   {
-    path: "src/renderer/src/features/updates/whats-new",
+    file: "packages/contracts/src/agent-template-links.ts",
+    text: 'OPENBOT_AGENT_TEMPLATE_ORIGIN = "https://openbot.run"',
+    reason: "Share links of published agents: publishing goes through the central marketplace API (rejected).",
+  },
+  {
+    file: "packages/contracts/src/plugin-links.ts",
+    text: 'OPENBOT_PLUGIN_ORIGIN = "https://openbot.run"',
+    reason: "Reads a plugin link from a deep link; nothing in the app builds or copies one any more.",
+  },
+  {
+    file: "packages/contracts/src/invite-links.ts",
+    text: 'OPENBOT_INVITE_ORIGIN = "https://openbot.run"',
+    reason: "Invite links of OpenBot's service: invites are refused while central services are off.",
+  },
+  {
+    file: "packages/contracts/src/invite-links.ts",
+    text: 'OPENBOT_CONTROL_PLANE_ORIGIN = "https://api.openbot.run"',
+    reason: "The control-plane address of the account service, used only behind central services.",
+  },
+  {
+    file: "packages/contracts/src/ipc-conversation-events.ts",
+    text: '".openbot.site"',
+    count: 2,
+    reason: "Validates the host name of a stored hosted-site event; no link is made from it while central is off.",
+  },
+  {
+    file: "packages/contracts/src/ipc-conversation-events.ts",
+    text: 'value.endsWith(".openbot.site")',
+    reason: "Validates the host name of a stored hosted-site event; no link is made from it while central is off.",
+  },
+  {
+    file: "packages/contracts/src/feedback.ts",
+    text: 'ISSUE_FORM = "https://github.com/nightly-labs/openbot/issues/new?template="',
+    reason: `The bug report form of the upstream repository, used only by the feedback tools, which are ${CENTRAL}`,
+  },
+  {
+    file: "packages/contracts/src/feedback.ts",
+    text: 'FEEDBACK_REPOSITORY = "nightly-labs/openbot"',
+    reason: `The repository that feedback issues were filed in, used only by the feedback tools, which are ${CENTRAL}`,
+  },
+  {
+    file: "packages/contracts/src/hosted-servers.ts",
+    text: "raw.githubusercontent.com/nightly-labs/openbot/main/scripts/install-server.sh",
+    reason:
+      "The install command of a hosted or claimed server needs a server claim from the account service (create_server_install_command is central-only).",
+  },
+  {
+    file: "packages/team-client/src/remote-directory.ts",
+    text: "https://openbot.run",
+    reason: "Compares an invite origin with OpenBot's; no invite is accepted while central services are off.",
+  },
+  {
+    file: "packages/team-client/src/remote-directory.ts",
+    text: "https://api.openbot.run",
+    reason: "Compares an invite origin with OpenBot's; no invite is accepted while central services are off.",
+  },
+  {
+    file: "packages/team-client/src/ice-diagnostics.ts",
+    text: '"openbot.run"',
+    reason: "Classifies a host name in a connection diagnostic: a name test, not a link.",
+  },
+  {
+    file: "packages/logging/src/identifiers.ts",
+    text: '"openbot.run"',
+    reason: "Classifies a host name for log redaction: a name test, not a link.",
+  },
+  {
+    file: "packages/i18n/src/messages/en/billing.ts",
+    text: "licenses@openbot.run",
+    reason: "The license section is in the Billing tab, which is hidden while central services are off (tested).",
+  },
+  {
+    file: "packages/i18n/src/messages/en/error/update.ts",
+    text: "openbot.run/download",
+    reason: "An update verification error: updates are off (UPDATES_AVAILABLE is false), so no update is verified.",
+  },
+  {
+    file: "packages/i18n/src/messages/en/server.ts",
+    text: "published to openbot.site",
+    reason: "The Sites section of server settings is in CENTRAL_ONLY_SECTIONS: hidden while central services are off.",
+  },
+  {
+    file: "packages/i18n/src/messages/en/server.ts",
+    text: "github.com/nightly-labs/openbot/releases",
+    reason: "A host self-update message: host updates are off (UPDATES_AVAILABLE is false).",
+  },
+  {
+    file: "packages/i18n/src/messages/en/mobile/server.ts",
+    text: "github.com/nightly-labs/openbot/releases",
+    reason: "A host self-update message of the mobile app, which E6 release 1 does not ship.",
+  },
+  {
+    file: "packages/i18n/src/messages/en/onboarding.ts",
+    text: "https://openbot.run/join",
+    reason:
+      "The placeholder of the invitation step, which is shown only when an invite link is pending (central only).",
+  },
+  {
+    file: "packages/i18n/src/messages/en/sitePage.ts",
+    text: "an openbot.site address",
+    reason: "A line of the abuse report page of the account service's own site, which E6 does not run.",
+  },
+];
+
+const FOLDERS: readonly Folder[] = [
+  {
+    prefix: "src/renderer/src/features/updates/whats-new",
     reason:
       "Bundled release notes of OpenBot's history. Nothing shows them in this build (the What's new dialog and help news are not mounted); T12 replaces them with E6's notes.",
   },
   {
-    path: "src/renderer/src/features/updates/whats-new-releases.json",
-    reason: "The same bundled release notes, in English.",
-  },
-  {
-    path: "src/renderer/src/preview/",
+    prefix: "src/renderer/src/preview/",
     reason: "Fixtures of the browser preview and its mock services, which the application windows do not load.",
   },
-  {
-    path: "src/renderer/stories/",
-    reason: "Storybook fixtures: never part of the application.",
-  },
+  { prefix: "src/renderer/stories/", reason: "Storybook fixtures: never part of the application." },
 ];
 
-interface Hit {
-  readonly file: string;
-  readonly line: number;
-  readonly text: string;
-}
-
-function files(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : files(path);
-    return EXTENSIONS.test(entry.name) && !SKIPPED_NAMES.test(entry.name) ? [path] : [];
-  });
-}
-
-function scan(): Hit[] {
-  return SCANNED.flatMap((folder) => files(join(ROOT, folder))).flatMap((path) => {
-    const file = relative(ROOT, path).split("\\").join("/");
-    return readFileSync(path, "utf8")
-      .split("\n")
-      .flatMap((text, index) =>
-        OPENBOT_SITE.test(text) || OPENBOT_COMMUNITY.test(text) ? [{ file, line: index + 1, text: text.trim() }] : [],
-      );
-  });
-}
-
-function covers(entry: Allowed, file: string): boolean {
-  return entry.path.endsWith("/")
-    ? file.startsWith(entry.path)
-    : file === entry.path || file.startsWith(`${entry.path}/`);
+function allowed(hit: LinkHit): boolean {
+  if (FOLDERS.some((folder) => hit.file.startsWith(folder.prefix))) return true;
+  return EXACT.some((entry) => entry.file === hit.file && hit.text.includes(entry.text));
 }
 
 describe("no user-reachable OpenBot link in the application", () => {
-  const hits = scan();
+  const hits = scanForOpenBotLinks(ROOT, SCANNED);
 
-  it("finds nothing outside the allowlist", () => {
-    const loose = hits.filter((hit) => !ALLOWED.some((entry) => covers(entry, hit.file)));
-    expect(loose.map((hit) => `${hit.file}:${hit.line}: ${hit.text.slice(0, 120)}`)).toEqual([]);
+  it("finds nothing that is not allowed, in a file that has an allowed link too", () => {
+    const loose = hits.filter((hit) => !allowed(hit));
+    expect(loose.map((hit) => `${hit.file}:${hit.line} [${hit.kinds.join()}]: ${hit.text.slice(0, 120)}`)).toEqual([]);
   });
 
-  it("has no allowlist entry that matches nothing, and says why for every entry", () => {
-    for (const entry of ALLOWED) {
-      expect(entry.reason.length, entry.path).toBeGreaterThan(30);
+  it("matches every exemption on exactly the number of lines it names, and none on fewer or more", () => {
+    for (const entry of EXACT) {
+      const matched = hits.filter((hit) => hit.file === entry.file && hit.text.includes(entry.text));
+      expect(matched.length, `${entry.file}: ${entry.text}`).toBe(entry.count ?? 1);
+    }
+    for (const folder of FOLDERS) {
       expect(
-        hits.some((hit) => covers(entry, hit.file)),
-        `${entry.path} no longer has a hit: remove it from the allowlist`,
+        hits.some((hit) => hit.file.startsWith(folder.prefix)),
+        `${folder.prefix} no longer has a hit: remove it from the allowlist`,
       ).toBe(true);
     }
   });
 
-  it("does not allow the files that the user reaches: windows, menus, help, onboarding, settings", () => {
-    const reachable =
-      /^(?:src\/renderer\/src\/(?:features\/(?:window|sidebar|onboarding|settings|conversation)|[A-Za-z]+\.tsx)|packages\/ui\/)/u;
-    expect(ALLOWED.filter((entry) => reachable.test(entry.path)).map((entry) => entry.path)).toEqual([]);
+  it("gives a reason for every exemption", () => {
+    for (const entry of [...EXACT, ...FOLDERS]) expect(entry.reason.length).toBeGreaterThan(30);
   });
 
-  it("sees a link when one is added (the scan itself works)", () => {
-    expect(OPENBOT_SITE.test('const URL = "https://openbot.run/terms";')).toBe(true);
-    expect(OPENBOT_SITE.test("https://hooks.openbot.site/x")).toBe(true);
-    expect(OPENBOT_COMMUNITY.test("https://discord.openbot.run")).toBe(true);
-    expect(OPENBOT_SITE.test("https://e6code.com")).toBe(false);
+  it("does not exempt a whole file of the windows, menus, help, onboarding or settings", () => {
+    const reachable =
+      /^(?:src\/renderer\/src\/(?:features\/(?:window|sidebar|onboarding|settings|conversation)|[A-Za-z]+\.tsx)|packages\/ui\/)/u;
+    expect(
+      [...EXACT.map((entry) => entry.file), ...FOLDERS.map((folder) => folder.prefix)].filter((path) =>
+        reachable.test(path),
+      ),
+    ).toEqual([]);
   });
 
   it("has none of the features that sent the user to OpenBot's community, repository or website", () => {
-    const sources = SCANNED.flatMap((folder) => files(join(ROOT, folder))).filter((path) => /\.tsx?$/u.test(path));
     const gone =
-      /SidebarCommunityCard|SocialFollow|social-follow|GitHubStar|github-star|noteSocialFollow|createPluginShareUrl|WhatsNewOverlay|HOSTED_SERVER_CONTACT_URL|openExternal\("(?:discord|github|x|feedback|changelog|report-problem|hosted-server-contact)"\)/u;
-    const found = sources.filter((path) => gone.test(readFileSync(path, "utf8"))).map((path) => relative(ROOT, path));
+      /SidebarCommunityCard|SocialFollow|social-follow|GitHubStar|github-star|noteSocialFollow|createPluginShareUrl|WhatsNewOverlay|HOSTED_SERVER_CONTACT_URL|HERMES_SKILL_COMMAND|RELEASES_URL|openExternal\("(?:discord|github|x|feedback|changelog|report-problem|hosted-server-contact)"\)/u;
+    const found = sourceFilesUnder(ROOT, SCANNED).filter(
+      (file) =>
+        /\.tsx?$/u.test(file) &&
+        !file.startsWith("packages/contracts/") &&
+        gone.test(readFileSync(join(ROOT, file), "utf8")),
+    );
     expect(found).toEqual([]);
   });
 });

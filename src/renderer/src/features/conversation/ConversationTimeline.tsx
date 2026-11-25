@@ -49,6 +49,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show, untrack } from "solid-js";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
+import { hostedSiteOpener, useCentralServicesOff } from "../../central-services";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
 import {
@@ -132,6 +133,7 @@ function routineMarkerAvailable(
 const REPLY_KINDS: ReadonlySet<MessageKind> = new Set(["text", "question"]);
 
 export function ConversationTimeline() {
+  const centralOff = useCentralServicesOff();
   const {
     activeChatSearchIndex,
     agentActivitySpaceReserved,
@@ -1056,7 +1058,10 @@ export function ConversationTimeline() {
                                                             onOpenRoutine={openRoutineSettings}
                                                             openRoutineThread={openRoutineThread}
                                                             routineRunFailure={routineRunFailure}
-                                                            onOpenHostedSite={(url) => void openExternalMessageUrl(url)}
+                                                            onOpenHostedSite={hostedSiteOpener(
+                                                              centralOff(),
+                                                              (url) => void openExternalMessageUrl(url),
+                                                            )}
                                                             onOpenLink={(url) => void openExternalMessageUrl(url)}
                                                             onWithdrawFeedback={withdrawFeedback()}
                                                             onRequestFeedbackChange={requestFeedbackChange()}

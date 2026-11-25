@@ -49,9 +49,6 @@ import type { PricingPagePlacement } from "../window/window-page-context";
 
 type PlansEvent = DesktopAnalyticsProperties<"hosted_server_plans_action">;
 
-const PRIVACY_URL = "https://openbot.run/privacy";
-const TERMS_URL = "https://openbot.run/terms";
-
 const SETUP_POLL_INTERVAL_MS = 3_000;
 const RAIL_ANSWER_WAIT_MS = 60_000;
 
@@ -598,8 +595,6 @@ function AddServerSession(
                   }
                   onSubmit={(order, consent) => void submitOrder(order, consent)}
                   onClose={close}
-                  onOpenPrivacy={() => props.onOpenUrl(PRIVACY_URL)}
-                  onOpenTerms={() => props.onOpenUrl(TERMS_URL)}
                   onContactUs={contactUs()}
                   onManageServers={manageServers()}
                   onCreateLocal={props.onCreateLocal}

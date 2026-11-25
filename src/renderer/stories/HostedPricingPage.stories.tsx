@@ -20,8 +20,6 @@ function PricingStory(props: { details: BillingDetailsDraft; offerLicense?: bool
       onBillingDetailsChange={setDetails}
       onSubmit={() => undefined}
       onClose={() => undefined}
-      onOpenPrivacy={() => undefined}
-      onOpenTerms={() => undefined}
       onContactUs={() => undefined}
     />
   );

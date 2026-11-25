@@ -25,6 +25,7 @@ import { type BillingDetailsDraft, BillingDetailsFields, billingDetailsRequest }
 import { OrderForm, type OrderFormOrder } from "../billing/OrderForm";
 import { PageHeader, type PageHeaderFrame } from "../window/PageHeader";
 import { AddServerOtherOptions } from "./AddServerDialog";
+import { ConsentStatement } from "./HostedPricingConsent";
 
 const RARITY = ["154, 163, 184", "56, 168, 255", "56, 71, 255", "164, 108, 245", "236, 72, 153", "255, 106, 43"];
 
@@ -34,10 +35,6 @@ const FIRST_SERVER: BillingPlanId = "standard";
 const FIRST_LICENSE: LicenseTier = "team";
 
 const PRICING_MAX_MEMBERS = Math.max(LICENSE_MAX_USERS, ...BILLING_PLANS.map((plan) => plan.memberLimit));
-
-const CONSENT_POLICY_MARKER = "";
-const CONSENT_TERMS_MARKER = "";
-const CONSENT_MARKERS = new RegExp(`(${CONSENT_POLICY_MARKER}|${CONSENT_TERMS_MARKER})`);
 
 export interface HostedPricingPageProps {
   plans: readonly HostedServerCatalogPlan[];
@@ -58,8 +55,8 @@ export interface HostedPricingPageProps {
   onBillingDetailsChange?: ((details: BillingDetailsDraft) => void) | undefined;
   onSubmit: (order: PricingOrder, consent: OrderConsent) => void;
   onClose: () => void;
-  onOpenPrivacy: () => void;
-  onOpenTerms: () => void;
+  onOpenPrivacy?: (() => void) | undefined;
+  onOpenTerms?: (() => void) | undefined;
   onContactUs?: (() => void) | undefined;
   onManageServers?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
@@ -250,8 +247,8 @@ function OrderAction(props: {
   onBillingDetailsChange: ((details: BillingDetailsDraft) => void) | undefined;
   onSubmit: (order: PricingOrder, consent: OrderConsent) => void;
   onClose: () => void;
-  onOpenPrivacy: () => void;
-  onOpenTerms: () => void;
+  onOpenPrivacy?: (() => void) | undefined;
+  onOpenTerms?: (() => void) | undefined;
 }) {
   const { t } = useText();
   const id = `hosted-pricing-consent-${createUniqueId()}`;
@@ -283,27 +280,6 @@ function OrderAction(props: {
       {keepContent()}
     </Button>
   );
-  const part = (piece: string) => {
-    if (piece === CONSENT_POLICY_MARKER) {
-      return (
-        <Button variant="link" class="hosted-pricing-link" onClick={() => props.onOpenPrivacy()}>
-          {t("sitePage.pricing.consent.policy")}
-        </Button>
-      );
-    }
-    if (piece === CONSENT_TERMS_MARKER) {
-      return (
-        <Button variant="link" class="hosted-pricing-link" onClick={() => props.onOpenTerms()}>
-          {t("sitePage.pricing.consent.terms")}
-        </Button>
-      );
-    }
-    return piece;
-  };
-  const pieces = () =>
-    t("sitePage.pricing.consent.statement", { policy: CONSENT_POLICY_MARKER, terms: CONSENT_TERMS_MARKER })
-      .split(CONSENT_MARKERS)
-      .filter((piece) => piece !== "");
   return (
     <Show when={buying()} fallback={keep()}>
       <div class="hosted-pricing-consent-action">
@@ -324,7 +300,7 @@ function OrderAction(props: {
             onChange={(event) => props.onAccept(event.currentTarget.checked)}
           />
           <label id={`${id}-label`} for={id}>
-            {pieces().map(part)}
+            <ConsentStatement onOpenPrivacy={props.onOpenPrivacy} onOpenTerms={props.onOpenTerms} />
           </label>
         </div>
         <Show when={props.earlyStartAsked}>
