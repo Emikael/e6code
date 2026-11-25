@@ -1,4 +1,4 @@
-import { type GitState, sameCommitAndClean } from "./e6-git-state";
+import { GIT_COMMIT, type GitState, sameCommitAndClean } from "./e6-git-state";
 
 export type RunMode = { kind: "reanalyze"; target: string } | { kind: "release-gate" } | { kind: "single" };
 
@@ -35,6 +35,8 @@ export interface PhaseResult {
   survivorsClear: boolean;
   /** The agent that the phase made, which the planted routine belongs to. */
   agentId: string | null;
+  /** The commit and tracked-file state that the phase's own launch saw when it started. */
+  git: GitState;
 }
 
 export interface TeardownState {
@@ -90,6 +92,16 @@ export const GATE_REQUIRED_STEPS = [
 ] as const;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** A phase counts only when it started clean, on the commit that the gate started on. */
+function phaseGitNote(phase: PhaseResult, gate: GitState): { ok: boolean; text: string } {
+  const ok = GIT_COMMIT.test(phase.git.commit) && phase.git.commit === gate.commit && phase.git.clean;
+  const where = phase.git.commit === gate.commit ? "the gate's commit" : `commit ${phase.git.commit}`;
+  return {
+    ok,
+    text: `${phase.label} started on ${where} with ${phase.git.trackedChanges} tracked file${phase.git.trackedChanges === 1 ? "" : "s"} changed`,
+  };
+}
 
 /**
  * One profile, two launches. Phase 1 is a first run. Between the phases, with the app stopped, the planter writes what
@@ -152,11 +164,12 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
         : `${connections} accepted connection${connections === 1 ? "" : "s"} and ${hits.length} request${hits.length === 1 ? "" : "s"} reached the planted server's address ${tripwire.url}${hits.length > 0 ? `: ${hits.join(", ")}` : ""}.`,
   });
   const gitEnd = deps.gitState();
-  const sameHead = sameCommitAndClean(gitStart, gitEnd);
+  const phaseNotes = phases.map((phase) => phaseGitNote(phase, gitStart));
+  const sameHead = sameCommitAndClean(gitStart, gitEnd) && phaseNotes.every((note) => note.ok);
   summary.push({
     name: "git-state",
     ok: sameHead,
-    detail: `Commit ${gitStart.commit}${gitEnd.commit === gitStart.commit ? "" : ` at the start and ${gitEnd.commit} at the end`}; tracked files changed: ${gitStart.trackedChanges} at the start, ${gitEnd.trackedChanges} at the end; untracked: ${gitEnd.untracked.length === 0 ? "none" : gitEnd.untracked.join(", ")}.${sameHead ? "" : " The run is not proof of one clean commit."}`,
+    detail: `Commit ${gitStart.commit}${gitEnd.commit === gitStart.commit ? "" : ` at the start and ${gitEnd.commit} at the end`}; tracked files changed: ${gitStart.trackedChanges} at the start, ${gitEnd.trackedChanges} at the end; ${phaseNotes.map((note) => note.text).join("; ")}; untracked: ${gitEnd.untracked.length === 0 ? "none" : gitEnd.untracked.join(", ")}.${sameHead ? "" : " The run is not proof of one clean commit."}`,
   });
   const both = phases.length === 2 && !crashed;
   const cleanup = deps.removeProfile(profile, {

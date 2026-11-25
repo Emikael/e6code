@@ -919,6 +919,7 @@ function phaseResult(label: string, outcome: LaunchOutcome): PhaseResult {
     stopOk: outcome.stopOk,
     survivorsClear: outcome.survivorsClear,
     agentId: outcome.outputs.agentId,
+    git: outcome.report.git,
   };
 }
 

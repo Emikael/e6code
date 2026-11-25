@@ -16,6 +16,8 @@ interface Fakes {
   removal: { state: { ownershipEstablished: boolean; stopSucceeded: boolean; survivorsClear: boolean } | null };
 }
 
+const CLEAN_HEAD: GitState = { commit: "c".repeat(40), clean: true, trackedChanges: 0, untracked: [".serena/"] };
+
 function phase(label: string, change: Partial<PhaseResult> = {}): PhaseResult {
   return {
     label,
@@ -28,6 +30,7 @@ function phase(label: string, change: Partial<PhaseResult> = {}): PhaseResult {
     stopOk: true,
     survivorsClear: true,
     agentId: label === "phase 1" ? "agent-1" : null,
+    git: CLEAN_HEAD,
     ...change,
   };
 }
@@ -114,8 +117,6 @@ function fakes(
   };
   return { deps, calls, tripwire, removal };
 }
-
-const CLEAN_HEAD: GitState = { commit: "c".repeat(40), clean: true, trackedChanges: 0, untracked: [".serena/"] };
 
 const names = (result: Awaited<ReturnType<typeof runGate>>) => result.summary.map((entry) => entry.name);
 
@@ -341,6 +342,53 @@ describe("the gate records the commit it ran on and whether the tree was clean",
 
   it("does not mind untracked files, which are listed but are not part of the commit", async () => {
     const result = await runGate(fakes({ git: [{ ...CLEAN_HEAD, untracked: ["a.txt", ".serena/"] }] }).deps);
+    expect(result.passed).toBe(true);
+  });
+
+  it("fails the gate when phase 2 started on another commit than the gate, though the gate itself was clean at both ends", async () => {
+    const other: GitState = { ...CLEAN_HEAD, commit: "d".repeat(40) };
+    const result = await runGate(fakes({ phase2: { git: other } }).deps);
+    expect(result.git).toEqual({ start: CLEAN_HEAD, end: CLEAN_HEAD });
+    const step = result.summary.find((entry) => entry.name === "git-state");
+    expect(step).toMatchObject({ ok: false });
+    expect(step?.detail).toContain("phase 2");
+    expect(step?.detail).toContain("d".repeat(40));
+    expect(result.passed).toBe(false);
+  });
+
+  it("fails the gate when phase 2 started with a tracked edit, though the gate was clean at both ends", async () => {
+    const edited: GitState = { ...CLEAN_HEAD, clean: false, trackedChanges: 1 };
+    const result = await runGate(fakes({ phase2: { git: edited } }).deps);
+    expect(result.summary.find((entry) => entry.name === "git-state")).toMatchObject({ ok: false });
+    expect(result.passed).toBe(false);
+  });
+
+  it("fails the gate when phase 1 started on another commit or dirty, and when a phase's commit could not be read", async () => {
+    const unknown: GitState = { commit: "unknown", clean: false, trackedChanges: 0, untracked: [] };
+    for (const git of [
+      { ...CLEAN_HEAD, commit: "d".repeat(40) },
+      { ...CLEAN_HEAD, clean: false, trackedChanges: 3 },
+      unknown,
+    ]) {
+      const result = await runGate(fakes({ phase1: { git } }).deps);
+      expect(result.passed).toBe(false);
+      expect(result.summary.find((entry) => entry.name === "git-state")).toMatchObject({ ok: false });
+    }
+    const unreadable = await runGate(fakes({ phase2: { git: unknown } }).deps);
+    expect(unreadable.passed).toBe(false);
+  });
+
+  it("passes when the gate and every phase are clean at the same commit, and says so for each phase", async () => {
+    const result = await runGate(fakes().deps);
+    const step = result.summary.find((entry) => entry.name === "git-state");
+    expect(step).toMatchObject({ ok: true });
+    expect(step?.detail).toContain("phase 1");
+    expect(step?.detail).toContain("phase 2");
+    expect(result.passed).toBe(true);
+  });
+
+  it("does not mind untracked files in a phase", async () => {
+    const result = await runGate(fakes({ phase2: { git: { ...CLEAN_HEAD, untracked: ["a.txt"] } } }).deps);
     expect(result.passed).toBe(true);
   });
 
