@@ -241,3 +241,66 @@ describe.skipIf(!lsofAvailable)("the real lsof, on a socket that this test proce
     expect(run.stdout).toBe("");
   });
 });
+
+describe("the diagnostics of every lsof run are kept, so an exit-0 scan can be audited", () => {
+  const warning = "lsof: WARNING: can't stat() apfs file system /System/Volumes/Data/home";
+
+  it("keeps the stderr of an exit-0 scan, in full, beside what was asked and what came back", () => {
+    const { result } = listWith({
+      pids: [[1, 2, 3]],
+      lsof: [run({ output: listing(1, "127.0.0.1:3100"), stderr: warning })],
+    });
+    expect(result.status).toBe(0);
+    expect(result.runs).toEqual([
+      {
+        kind: "listing",
+        attempt: 1,
+        pids: [1, 2, 3],
+        status: 0,
+        failed: false,
+        outputBytes: listing(1, "127.0.0.1:3100").length,
+        stderr: warning,
+      },
+    ]);
+  });
+
+  it("keeps every attempt and every inventory run, with the stderr of each", () => {
+    const { result } = listWith({
+      pids: [[1, 2]],
+      lsof: [
+        run({ status: 1, stderr: "first" }),
+        run({ status: 1, stderr: "second" }),
+        run({ status: 1, stderr: "third" }),
+      ],
+      inventories: {
+        1: run({ output: inventory(1), stderr: "inventory one" }),
+        2: run({ output: inventory(2), stderr: "inventory two" }),
+      },
+    });
+    expect(result.runs.map((entry) => [entry.kind, entry.stderr])).toEqual([
+      ["listing", "first"],
+      ["listing", "second"],
+      ["listing", "third"],
+      ["inventory", "inventory one"],
+      ["inventory", "inventory two"],
+    ]);
+    expect(result.runs.filter((entry) => entry.kind === "inventory").map((entry) => entry.pids)).toEqual([[1], [2]]);
+  });
+
+  it("keeps the stderr of an inventory that was not usable", () => {
+    const { result } = listWith({
+      pids: [[1]],
+      lsof: [run({ status: 1 })],
+      inventories: { 1: run({ status: 1, stderr: "lsof: no permission" }) },
+    });
+    expect(result.unverified).toEqual([1]);
+    expect(result.runs.at(-1)).toMatchObject({ kind: "inventory", status: 1, stderr: "lsof: no permission" });
+  });
+
+  it("limits a runaway stderr, and says it was cut", () => {
+    const { result } = listWith({ lsof: [run({ output: listing(1, "127.0.0.1:3100"), stderr: "x".repeat(20_000) })] });
+    const kept = result.runs[0]?.stderr ?? "";
+    expect(kept.length).toBeLessThan(5_000);
+    expect(kept).toMatch(/\[cut\]$/u);
+  });
+});

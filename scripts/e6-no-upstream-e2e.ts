@@ -681,12 +681,23 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
         inventory: (pid) => runLsof(["-nP", "-p", String(pid), "-T", "s", "-F", "pcfPTn"]),
         pidState,
       });
+      // Every lsof run, with its exit and its stderr, goes to a file of the run, so that a scan that exited 0 with
+      // warnings can be audited and a scan that was settled by inventories can be re-judged.
+      const diagnostics = writeNewFile(
+        runDirectory,
+        "listeners",
+        JSON.stringify(
+          { method: listening.method, attempts: listening.attempts, log: listening.log, runs: listening.runs },
+          null,
+          2,
+        ),
+      );
       const listeners = mergeListeners(listening.output, listening.outputs, parseListeners);
       report.listeners = { all: listeners, allInterfaces: listeners.filter((item) => item.scope === "all interfaces") };
       step(
         "listeners",
         true,
-        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces; listing by ${listening.method}${listening.attempts > 1 || listening.method === "inventory" ? `: ${listening.log.join("; ")}` : ""}.`,
+        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces; listing by ${listening.method}${listening.attempts > 1 || listening.method === "inventory" ? `: ${listening.log.join("; ")}` : ""}. Every lsof run: ${diagnostics}.`,
       );
       const listenerVerdict = appListenerVerdict(
         { status: listening.status, failed: listening.failed, output: listening.output },

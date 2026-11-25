@@ -23,7 +23,26 @@ export interface ListenerListing {
   unverified: number[];
   /** One line per attempt and per inventory: its exit, its stderr, and which processes were gone or unreadable. */
   log: string[];
+  /** Every lsof run, in order, with its exit and its full stderr; for a file of the run. */
+  runs: LsofRecord[];
 }
+
+export interface LsofRecord {
+  kind: "listing" | "inventory";
+  /** The attempt number of a listing; 0 for an inventory run. */
+  attempt: number;
+  pids: number[];
+  status: number | null;
+  failed: boolean;
+  outputBytes: number;
+  /** lsof's stderr, cut at STDERR_LIMIT, so the warnings of a scan that exited 0 can still be read. */
+  stderr: string;
+}
+
+const STDERR_LIMIT = 4_000;
+
+const keepStderr = (text: string): string =>
+  text.length > STDERR_LIMIT ? `${text.slice(0, STDERR_LIMIT)} [cut]` : text;
 
 export interface InventoryListener {
   pid: number;
@@ -92,7 +111,8 @@ export function listListeners(options: {
   const log: string[] = [];
   const outputs: string[] = [];
   const none: number[] = [];
-  const base = { outputs, unverified: none, log };
+  const runs: LsofRecord[] = [];
+  const base = { outputs, unverified: none, log, runs };
   let last: ListenerListing = { status: null, failed: true, output: "", method: "listing", attempts: 0, ...base };
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const pids = options.pids();
@@ -101,6 +121,15 @@ export function listListeners(options: {
       return { ...last, attempts: attempt - 1 };
     }
     const answer = options.lsof(pids);
+    runs.push({
+      kind: "listing",
+      attempt,
+      pids: [...pids],
+      status: answer.status,
+      failed: answer.failed,
+      outputBytes: answer.output.length,
+      stderr: keepStderr(answer.stderr),
+    });
     outputs.push(answer.output);
     log.push(
       `attempt ${attempt}: exit ${answer.failed ? "none (lsof did not run)" : (answer.status ?? "none")}, ${pids.length} processes asked for${snippet(answer.stderr)}`,
@@ -135,6 +164,15 @@ export function listListeners(options: {
       continue;
     }
     const inventory = options.inventory(pid);
+    runs.push({
+      kind: "inventory",
+      attempt: 0,
+      pids: [pid],
+      status: inventory.status,
+      failed: inventory.failed,
+      outputBytes: inventory.output.length,
+      stderr: keepStderr(inventory.stderr),
+    });
     if (!inventory.failed && inventory.status === 0 && namesPid(inventory.output, pid)) {
       for (const listener of inventoryListeners(inventory.output)) {
         synthesized += `p${listener.pid}\nc${listener.command}\nn${listener.name}\n`;
@@ -157,7 +195,17 @@ export function listListeners(options: {
   }
   log.push(`accepted: ${inventoried} live process(es) have a successful inventory, and the listeners come from them`);
   outputs.push(synthesized);
-  return { status: 0, failed: false, output: synthesized, method: "inventory", attempts, outputs, unverified, log };
+  return {
+    status: 0,
+    failed: false,
+    output: synthesized,
+    method: "inventory",
+    attempts,
+    outputs,
+    unverified,
+    log,
+    runs,
+  };
 }
 
 /**
