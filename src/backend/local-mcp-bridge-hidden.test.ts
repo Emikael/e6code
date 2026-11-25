@@ -6,6 +6,7 @@ import { runCauseEffect } from "./effect-boundary";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
+const CRM_TOOLS = ["crm_find", "crm_customer", "crm_payments", "crm_propose"];
 const tool = (name: string): DynamicToolNamespace["tools"][number] => ({
   type: "function",
   name,
@@ -16,7 +17,7 @@ const tool = (name: string): DynamicToolNamespace["tools"][number] => ({
 const stale: DynamicToolNamespace = {
   type: "namespace",
   name: "openbot",
-  tools: [...SITE_TOOLS, "list_agents", "send_message"].map(tool),
+  tools: [...SITE_TOOLS, ...CRM_TOOLS, "list_agents", "send_message"].map(tool),
 };
 
 describe("the local MCP bridge and the tools that a hidden feature takes away", () => {
@@ -64,7 +65,7 @@ describe("the local MCP bridge and the tools that a hidden feature takes away", 
 
   it("answers a stale tools/call of a hidden tool as an unknown tool, and never calls the router", async () => {
     const { client, called } = await connect();
-    for (const name of SITE_TOOLS) {
+    for (const name of [...SITE_TOOLS, ...CRM_TOOLS]) {
       const result = await client
         .callTool({ name, arguments: {} })
         .catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
@@ -80,7 +81,7 @@ describe("the local MCP bridge and the tools that a hidden feature takes away", 
     vi.resetModules();
     vi.doMock("@openbot/contracts/hidden-features", async (original) => {
       const real = await original<typeof import("@openbot/contracts/hidden-features")>();
-      return { ...real, HIDDEN_FEATURES: { ...real.HIDDEN_FEATURES, "hosted-sites": false } };
+      return { ...real, HIDDEN_FEATURES: { ...real.HIDDEN_FEATURES, "hosted-sites": false, crm: false } };
     });
     const bridge = await import("./local-mcp-bridge");
     const instance = new bridge.LocalMcpBridge();
@@ -108,6 +109,6 @@ describe("the local MCP bridge and the tools that a hidden feature takes away", 
     await runCauseEffect(instance.close());
     vi.doUnmock("@openbot/contracts/hidden-features");
     vi.resetModules();
-    expect(names).toEqual([...SITE_TOOLS, "list_agents", "send_message"]);
+    expect(names).toEqual([...SITE_TOOLS, ...CRM_TOOLS, "list_agents", "send_message"]);
   });
 });
