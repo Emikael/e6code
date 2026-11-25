@@ -323,6 +323,19 @@ describe("two producers that write to one log file, as the app and a local child
   });
 });
 
+class FakeSocket extends EventEmitter {
+  remoteAddress: string | undefined;
+  remotePort: number | undefined;
+}
+
+class FakeRequest extends EventEmitter {
+  protocol = "https:";
+  host = "a.test";
+  method = "GET";
+  path = "/x";
+  socket: FakeSocket | undefined;
+}
+
 describe("a node:http request that fails before it has a socket is still an attempt", () => {
   it("is logged when it is destroyed right after it is created, with no peer", async () => {
     const written = logRealRequests();
@@ -360,6 +373,50 @@ describe("a node:http request that fails before it has a socket is still an atte
     handlers.get("http.client.request.created")?.({ request });
     handlers.get("http.client.request.start")?.({ request });
     expect(written.entries.map((item) => item.host)).toEqual(["a.test"]);
+  });
+
+  it("is one attempt and one peer when a connected socket is already there before the start event, as with a reused connection", () => {
+    const { written, write, writePeer } = sinks();
+    const handlers = new Map<string, (message: unknown) => void>();
+    subscribeNodeRequests({
+      write,
+      writePeer,
+      now: () => NOW,
+      sources: { subscribe: (channel, handler) => void handlers.set(channel, handler) },
+    });
+    const socket = new FakeSocket();
+    socket.remoteAddress = "104.16.7.34";
+    socket.remotePort = 443;
+    const request = new FakeRequest();
+    handlers.get("http.client.request.created")?.({ request });
+    request.socket = socket;
+    request.emit("socket", socket);
+    handlers.get("http.client.request.start")?.({ request });
+    request.emit("socket", socket);
+    expect(written.entries.map((item) => item.host)).toEqual(["a.test"]);
+    expect(written.peers.map((peer) => [peer.id, peer.ip, peer.port])).toEqual([
+      [written.entries[0]?.id, "104.16.7.34", 443],
+    ]);
+  });
+
+  it("is one attempt and one peer for a real request, whichever order the two events come in", async () => {
+    const written = logRealRequests();
+    const { port } = await localServer();
+    await new Promise<void>((done) => {
+      get(`http://127.0.0.1:${port}/once`, (response) => {
+        response.resume();
+        response.on("end", done);
+      });
+    });
+    await new Promise<void>((done) => {
+      get(`http://127.0.0.1:${port}/twice`, (response) => {
+        response.resume();
+        response.on("end", done);
+      });
+    });
+    expect(written.entries.filter((item) => item.via === "node-http")).toHaveLength(2);
+    expect(written.peers).toHaveLength(2);
+    expect(new Set(written.peers.map((peer) => peer.id)).size).toBe(2);
   });
 
   it("subscribes at creation, and the start event stays as a fallback", () => {

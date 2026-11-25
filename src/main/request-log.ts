@@ -251,22 +251,27 @@ export function subscribeNodeRequests(
 ): void {
   const now = options.now ?? (() => new Date());
   const session = options.session ?? randomUUID();
-  const ids = new WeakMap<object, number>();
+  // Every request that was written keeps its entry here, settled or not: the creation and the start event of one
+  // request must not make two attempts, and a request whose peer is written must not be announced again.
+  const seen = new WeakMap<object, { id: number; settled: boolean }>();
   let nextId = 1;
   const begin = (request: object, entry: RequestLogEntry | null): void => {
     // A request announces itself at creation and again at start; the first one is the attempt.
-    if (entry === null || ids.has(request)) return;
+    if (entry === null || seen.has(request)) return;
     const id = nextId;
     nextId += 1;
-    ids.set(request, id);
+    seen.set(request, { id, settled: false });
     options.write({ ...entry, session, id });
   };
+  // True once the request has its peer, now or before; false while its socket has no address.
   const connected = (request: object, socket: unknown): boolean => {
-    const id = ids.get(request);
+    const known = seen.get(request);
+    if (known === undefined) return false;
+    if (known.settled) return true;
     const peer = peerOf(socket);
-    if (id === undefined || peer === null) return false;
-    ids.delete(request);
-    options.writePeer({ type: "peer", session, id, ...peer });
+    if (peer === null) return false;
+    known.settled = true;
+    options.writePeer({ type: "peer", session, id: known.id, ...peer });
     return true;
   };
   options.sources.subscribe("undici:request:create", (message) => {
@@ -285,7 +290,7 @@ export function subscribeNodeRequests(
     const parts = partsFromHttpMessage(message);
     if (parts === null || !isDynamicRecord(message) || !isDynamicRecord(message.request)) return;
     const request = message.request;
-    const first = !ids.has(request);
+    const first = !seen.has(request);
     begin(request, entryFromNode(parts, "node-http", now()));
     if (!first) {
       // The start event comes with a socket that was assigned meanwhile.
