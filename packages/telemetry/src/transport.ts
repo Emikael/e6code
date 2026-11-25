@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { ANALYTICS_AVAILABLE } from "./policy";
 import { type ReportTransport, telemetryIO } from "./queue";
 
 export function openPanelTransport(options: {
@@ -7,10 +9,13 @@ export function openPanelTransport(options: {
   endpoint?: string;
   fetch?: typeof fetch;
 }): ReportTransport {
+  const endpoint = options.endpoint;
+  // There is no default endpoint: a transport that has none, or that is built while analytics are cut, sends nothing.
+  if (!ANALYTICS_AVAILABLE || endpoint === undefined) return () => Effect.succeed(false);
   const send = options.fetch ?? globalThis.fetch;
   return (report, signal) =>
     telemetryIO(async () => {
-      const response = await send(options.endpoint ?? "https://analytics.openbot.run/api/track", {
+      const response = await send(endpoint, {
         method: "POST",
         signal,
         credentials: "omit",

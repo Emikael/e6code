@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { navItems, settingsNavGroup, settingsRowShown, settingsTabShown } from "./settings-tabs";
 
@@ -60,5 +62,18 @@ describe("the update row for server members in the settings search", () => {
       expect(settingsRowShown(row, "darwin", true)).toBe(false);
       expect(settingsRowShown(row, "darwin", false)).toBe(true);
     }
+  });
+});
+
+describe("settings have no analytics switch", () => {
+  it("lists no analytics row in the search of any tab", () => {
+    const keys = navItems.flatMap((item) => item.rows.flatMap((row) => [row.titleKey, row.descriptionKey ?? ""]));
+    expect(keys.filter((key) => /analytics/iu.test(key))).toEqual([]);
+  });
+
+  it("does not draw an analytics switch, its wording or a product-analytics setting in the General tab", () => {
+    const source = readFileSync(join(import.meta.dirname, "SettingsGeneralTab.tsx"), "utf8");
+    expect(source).not.toMatch(/analytics/iu);
+    expect(source).not.toContain("settings.permissions.title");
   });
 });

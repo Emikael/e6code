@@ -200,7 +200,7 @@ describe("the sites in the application that start central activity", () => {
   it("does not refresh the profile, and builds the analytics transport and failure reports only when on", () => {
     const source = read("application-services.ts");
     expect(source).toMatch(/if \(!\(CENTRAL_SERVICES_AVAILABLE && profileRefreshActive\)\) return;/u);
-    expect(source).toMatch(/const analyticsEnabled =\s+CENTRAL_SERVICES_AVAILABLE &&/u);
+    expect(source).toMatch(/const analyticsEnabled =\s+ANALYTICS_AVAILABLE &&\s+CENTRAL_SERVICES_AVAILABLE &&/u);
     expect(source).toMatch(/trackingEnabled: CENTRAL_SERVICES_AVAILABLE && analyticsPreference\.enabled/u);
   });
 
@@ -228,9 +228,11 @@ describe("the sites in the application that start central activity", () => {
   });
 
   it("sends no analytics from the renderer, and no capture URL from the main process", () => {
-    expect(read("index.ts")).toMatch(/CENTRAL_SERVICES_AVAILABLE && !app\.isPackaged\s*\? readAnalyticsCaptureUrl/u);
+    expect(read("index.ts")).toMatch(
+      /ANALYTICS_AVAILABLE && CENTRAL_SERVICES_AVAILABLE && !app\.isPackaged\s*\? readAnalyticsCaptureUrl/u,
+    );
     expect(readFileSync(join(root, "..", "renderer", "src", "analytics.ts"), "utf8")).toMatch(
-      /appInfo\.centralServicesUnavailable === true\) return false/u,
+      /!ANALYTICS_AVAILABLE \|\| appInfo\.centralServicesUnavailable === true\) return null/u,
     );
   });
 });

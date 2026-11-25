@@ -53,7 +53,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
-import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
+import { ANALYTICS_AVAILABLE, ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
@@ -3512,7 +3512,9 @@ export async function createApplicationServices({
   }
   performance.mark("openbot:services.remote-desktop");
   const analyticsEnabled =
-    CENTRAL_SERVICES_AVAILABLE && ((app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null);
+    ANALYTICS_AVAILABLE &&
+    CENTRAL_SERVICES_AVAILABLE &&
+    ((app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null);
   const analyticsInstallId = analyticsEnabled
     ? await Effect.runPromise(
         readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),

@@ -15,6 +15,7 @@ import { createFormat, localeDirection, resolveLocale, translateFor, withHourCyc
 import { localizeSourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { createRemoteDirectoryRefresh } from "@openbot/team-client/remote-directory";
+import { ANALYTICS_AVAILABLE } from "@openbot/telemetry";
 import { Effect, Semaphore } from "effect";
 import {
   app,
@@ -303,7 +304,7 @@ const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
 const analyticsCaptureUrl =
-  CENTRAL_SERVICES_AVAILABLE && !app.isPackaged
+  ANALYTICS_AVAILABLE && CENTRAL_SERVICES_AVAILABLE && !app.isPackaged
     ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL)
     : null;
 app.commandLine.appendSwitch("disable-features", "FedCm");

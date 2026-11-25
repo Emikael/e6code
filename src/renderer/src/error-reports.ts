@@ -1,6 +1,7 @@
 import type { AppInfo, CentralAuthUser } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import {
+  ANALYTICS_AVAILABLE,
   ANALYTICS_GENERATIONS,
   analyticsOnByDefault,
   classifyFailure,
@@ -13,7 +14,6 @@ import {
 } from "@openbot/telemetry";
 import { indexedReportStorage } from "@openbot/telemetry/browser";
 import { Effect } from "effect";
-import { version } from "../../../package.json";
 
 export const ANALYTICS_SCHEMA_VERSION = ANALYTICS_GENERATIONS.desktop;
 
@@ -35,13 +35,10 @@ export function configureDesktopReports(
   user: Pick<CentralAuthUser, "id" | "email"> | null,
 ): void {
   const capture = info.analyticsCaptureUrl;
-  if (capture === undefined && (!import.meta.env.PROD || info.variant !== "production")) return;
+  if (!ANALYTICS_AVAILABLE || capture === undefined) return;
   queue ??= new ReportQueue(
     indexedReportStorage("openbot-desktop-error-reports-v1"),
-    openPanelTransport({
-      clientId: "6c989975-87ef-4f0c-857e-ab449a65b5c2",
-      ...(capture === undefined ? {} : { endpoint: `${capture}/track` }),
-    }),
+    openPanelTransport({ clientId: "6c989975-87ef-4f0c-857e-ab449a65b5c2", endpoint: `${capture}/track` }),
     {
       surface: "desktop",
       platform: info.platform,
@@ -109,14 +106,8 @@ function webAnalyticsDefault(): boolean {
 
 export function configureWebReports(user: Pick<CentralAuthUser, "id" | "email"> | null): void {
   webSignedIn = user !== null;
-  if (!import.meta.env.PROD || window.location.origin !== "https://openbot.run") return;
-  queue ??= new ReportQueue(
-    indexedReportStorage("openbot-web-error-reports-v1"),
-    openPanelTransport({ clientId: "6c989975-87ef-4f0c-857e-ab449a65b5c2" }),
-    { surface: "web", platform: "web", app_version: version, event_schema_version: ANALYTICS_GENERATIONS.web },
-  );
-  installId = webAnalyticsInstallId();
-  configureErrorReports(webReportsEnabled(), user?.id ?? null);
+  // The hosted web client has no collector: nothing is queued or sent from it.
+  if (!ANALYTICS_AVAILABLE) return;
 }
 
 export function webAnalyticsInstallId(): string | null {

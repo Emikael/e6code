@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../computer-use/ComputerUseSetup", () => ({ ComputerUseSetup: () => <p>Computer Use setup</p> }));
 vi.mock("./onboarding-port", () => ({
   onboardingPort: () => ({
-    getAnalyticsDefault: async () => ({ enabled: false }),
     openUrl: async () => undefined,
   }),
 }));
@@ -23,7 +22,6 @@ function mount(platform: "darwin" | "linux") {
       state={{ completed: false, preferredProvider: null, preferredModel: null }}
       platform={platform}
       onSave={onSave}
-      onAnalyticsChoice={() => undefined}
       agentStatus={{
         phase: "ready",
         cliVersion: null,
@@ -64,5 +62,12 @@ describe("the first-run screens, as the release gate clicks them", () => {
     await screen.findByRole("heading", { name: t("onboarding.plan.title") });
     expect(await screen.findByRole("button", { name: t("onboarding.action.open") })).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("onboarding.action.next") })).toBeNull();
+  });
+
+  it("has no analytics opt-in on the choice screen: no checkbox, no wording about sharing usage", async () => {
+    mount("darwin");
+    expect(await screen.findByRole("heading", { name: t("onboarding.choice.title") })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/help make|share usage|analytics/iu)).toBeNull();
   });
 });

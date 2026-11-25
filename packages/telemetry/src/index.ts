@@ -11,6 +11,7 @@ export {
   structuredCause,
 } from "./events";
 export { currentAnalyticsInstallId, newAnalyticsInstallId } from "./install-id";
+export { ANALYTICS_AVAILABLE } from "./policy";
 export type { ReportStorage, ReportTransport } from "./queue";
 export { REPORT_BYTES, REPORT_LIMIT, REPORT_TTL, ReportQueue, TelemetryFailure, telemetryIO } from "./queue";
 export { openPanelTransport } from "./transport";

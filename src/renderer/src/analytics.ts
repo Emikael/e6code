@@ -24,17 +24,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isFunction, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
-import { ANALYTICS_GENERATIONS } from "@openbot/telemetry";
+import { ANALYTICS_AVAILABLE } from "@openbot/telemetry";
 import { OpenPanelBase, type OpenPanelOptions } from "@openpanel/web";
-import {
-  ANALYTICS_SCHEMA_VERSION,
-  configureDesktopReports,
-  configureErrorReports,
-  webAnalyticsInstallId,
-} from "./error-reports";
+import { ANALYTICS_SCHEMA_VERSION, configureDesktopReports, configureErrorReports } from "./error-reports";
 import { MARKETPLACE_PLUGINS } from "./features/settings/marketplace-plugin-catalog";
 
-const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
 const OPENPANEL_CLIENT_ID = "6c989975-87ef-4f0c-857e-ab449a65b5c2";
 const MAX_PENDING_EVENTS = 100;
 const CURATED_LISTING_PATTERN = /^openbot-curated-(?:skill|agent)-([a-z0-9][a-z0-9-]{0,63})$/u;
@@ -721,9 +715,10 @@ const UPDATE_PHASES = new Set([
   "unsupported",
 ]);
 
-function shouldEnableDesktopAnalytics(appInfo: AppInfo, productionBuild: boolean): boolean {
-  if (appInfo.centralServicesUnavailable === true) return false;
-  return appInfo.analyticsCaptureUrl !== undefined || (productionBuild && appInfo.variant === "production");
+/** The collector's address, or null when analytics are off: there is no default address, and in this build no collector. */
+function desktopAnalyticsUrl(appInfo: AppInfo): string | null {
+  if (!ANALYTICS_AVAILABLE || appInfo.centralServicesUnavailable === true) return null;
+  return appInfo.analyticsCaptureUrl ?? null;
 }
 
 function sanitizeDesktopAnalyticsEvent(
@@ -819,9 +814,8 @@ function safeNumber(value: unknown, minimum: number, maximum: number): number | 
   return isNumber(value) && Number.isFinite(value) && value >= minimum && value <= maximum ? value : undefined;
 }
 
-class DesktopAnalytics {
+export class DesktopAnalytics {
   readonly #createClient: ClientFactory;
-  readonly #productionBuild: boolean;
   #client: OpenPanelClient | null = null;
   #anonymousClient: OpenPanelClient | null = null;
   #disabled = false;
@@ -832,27 +826,21 @@ class DesktopAnalytics {
   readonly #clientQueue: AnalyticsOperationQueue = { active: false, operations: [] };
   readonly #anonymousQueue: AnalyticsOperationQueue = { active: false, operations: [] };
 
-  constructor(
-    createClient: ClientFactory = (options) => new OpenPanelBase(options),
-    productionBuild = import.meta.env.PROD,
-  ) {
+  constructor(createClient: ClientFactory = (options) => new OpenPanelBase(options)) {
     this.#createClient = createClient;
-    this.#productionBuild = productionBuild;
   }
 
   configure(appInfo: AppInfo): boolean {
     configureDesktopReports(appInfo, this.#trackingEnabled, this.#identity);
     if (this.#client) return true;
-    if (!shouldEnableDesktopAnalytics(appInfo, this.#productionBuild)) {
+    const apiUrl = desktopAnalyticsUrl(appInfo);
+    if (apiUrl === null) {
       this.#disabled = true;
       this.#pending = [];
       return false;
     }
     try {
-      const clientOptions = {
-        apiUrl: appInfo.analyticsCaptureUrl ?? OPENPANEL_API_URL,
-        clientId: OPENPANEL_CLIENT_ID,
-      };
+      const clientOptions = { apiUrl, clientId: OPENPANEL_CLIENT_ID };
       const client = this.#createClient(clientOptions);
       const anonymousClient = this.#createClient(clientOptions);
       this.#installId = appInfo.analyticsInstallId ?? null;
@@ -876,39 +864,11 @@ class DesktopAnalytics {
     }
   }
 
-  configureWeb(options: { version: string; user: AnalyticsIdentity | null; enabled: boolean }): boolean {
-    if (!this.#client && (!this.#productionBuild || window.location.origin !== "https://openbot.run")) {
-      this.#disabled = true;
-      this.#pending = [];
-      return false;
-    }
-    this.setTrackingEnabled(options.enabled);
-    if (!this.#client) {
-      try {
-        const clientOptions = { apiUrl: OPENPANEL_API_URL, clientId: OPENPANEL_CLIENT_ID };
-        const client = this.#createClient(clientOptions);
-        const anonymousClient = this.#createClient(clientOptions);
-        this.#installId = webAnalyticsInstallId();
-        const globalProperties = {
-          __referrer: "",
-          surface: "web",
-          environment: "production",
-          event_schema_version: ANALYTICS_GENERATIONS.web,
-          app_version: options.version,
-          platform: "web",
-        };
-        client.setGlobalProperties(globalProperties);
-        anonymousClient.setGlobalProperties(globalProperties);
-        this.#client = client;
-        this.#anonymousClient = anonymousClient;
-        if (this.#trackingEnabled && this.#identity) this.#identifyClient(this.#identity);
-        this.#flush();
-      } catch {
-        return false;
-      }
-    }
-    this.setUser(options.user);
-    return true;
+  /** The hosted web client has no collector either: this only records that analytics are off. */
+  configureWeb(_options: { version: string; user: AnalyticsIdentity | null; enabled: boolean }): boolean {
+    this.#disabled = true;
+    this.#pending = [];
+    return false;
   }
 
   setUser(user: AnalyticsIdentity | null): void {

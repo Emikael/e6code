@@ -35,8 +35,7 @@ import {
 } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
-import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConsent";
-import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
+import { ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
@@ -554,7 +553,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     };
   });
   const variant: AppVariant = import.meta.env.DEV ? "dev" : "production";
-  const consentAgents = createOnboardingTeam(onboardingSessionSeed(), 3);
   const languagePreference = createWebLanguagePreference();
   const appearancePreference = createWebAppearancePreference();
   onSettled(() => syncWebChatBackground());
@@ -609,19 +607,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         draft.resendAt = 0;
                       });
                     }}
-                    consent={
-                      <Show when={!analyticsAgreed()}>
-                        <AnalyticsConsentRow
-                          class="web-consent-row"
-                          checked={analyticsChoice()}
-                          agents={consentAgents}
-                          onChange={(checked) => {
-                            analyticsTouched = true;
-                            setAnalyticsChoice(checked);
-                          }}
-                        />
-                      </Show>
-                    }
                     notice={
                       <ConsentNotice
                         onOpenTerms={() => window.open("/terms", "_blank", "noopener")}

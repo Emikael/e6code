@@ -146,8 +146,13 @@ Before T6, a development run read `raw.githubusercontent.com/nightly-labs/openbo
 
 ## Telemetry and error reports
 
-- Product analytics: see `analytics.openbot.run` above (OpenPanel, `@openpanel/web` in the window, `packages/telemetry`).
-- Error reports: sent through the same transport, and only from the hosted web client (`src/renderer/src/error-reports.ts:112` needs the origin `https://openbot.run`). The desktop app does not send them.
+**Cut since T8 stage 8a (ENG-352).** One constant, `ANALYTICS_AVAILABLE = false` in `packages/telemetry/src/policy.ts`, makes product analytics and error reports unavailable by construction: no OpenPanel client, report queue, report file or transport is created, whatever the user's choice, the build variant or `OPENBOT_ANALYTICS_CAPTURE_URL`. There is no default collector address left in the code (`HostAnalytics`, the window's analytics, `openPanelTransport`), and the window's content security policy no longer allows `analytics.openbot.run`.
+
+- The first-run "Help make OpenBot better" opt-in, the Settings analytics switch (and its "Permissions" section) and their i18n keys are removed. The Terms and Privacy notice on the first-run screen stays until stage 8b.
+- The Electron crash reporter was never an upload: `crashReporter.start({ uploadToServer: false })` (`src/main/index.ts`), so crash dumps stay on this computer.
+- The hosted web client (`src/renderer/src/features/web-client`) is unreachable from the desktop app; its analytics consent row and Settings switch are removed, and nothing from it is queued or sent.
+- Left in place, inert: the saved analytics preference (`src/main/analytics-preference-*.ts`, a local file) and its IPC. Nothing in the window reads or writes them any more. Delete them together with the mobile analytics in the mobile phase.
+- Per-agent and per-host usage analytics (`getAnalytics`, `getHostAnalytics`) are local features of the app, not telemetry, and stay.
 - No other telemetry SDK is a dependency of the desktop app or its packages (no Sentry, PostHog or Datadog client). Those names in the catalog data are vendor links.
 
 ## Marketplace and plugin catalogs
