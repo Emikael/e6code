@@ -29,10 +29,11 @@ import { allowedSignInPage } from "./password-managers-service";
 const logger = createOpenBotLogger("proton-pass");
 const { io } = causeHelpers(PasswordManagerError);
 
-const PROTON_PASS_SHARED_VAULT = "Shared with OpenBot";
+/** The only vault name that is found and used. A vault with the name of the other product is never read (SAFE-1). */
+export const PROTON_PASS_SHARED_VAULT = "Shared with E6 Code";
 const PROTON_PASS_SIGN_IN_HOSTS = ["account.proton.me"] as const;
 const TOKEN_VARIABLE = "PROTON_PASS_PERSONAL_ACCESS_TOKEN";
-const READ_REASON = "OpenBot fills this login in its browser.";
+const READ_REASON = "E6 Code fills this login in its browser.";
 const AGENT_EXPIRATION = "1y";
 const AGENT_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 const COMMAND_MS = 60_000;
@@ -157,7 +158,12 @@ function vaultNames(output: string): string[] {
   return namesIn(JSON.parse(output));
 }
 
-function sharedVaultFirst(names: readonly string[]): string[] {
+/** Whether the shared vault has to be made: only the exact name counts. */
+export function sharedVaultMissing(names: readonly string[]): boolean {
+  return !names.includes(PROTON_PASS_SHARED_VAULT);
+}
+
+export function sharedVaultFirst(names: readonly string[]): string[] {
   return [...names].sort((a, b) => Number(b === PROTON_PASS_SHARED_VAULT) - Number(a === PROTON_PASS_SHARED_VAULT));
 }
 
@@ -592,11 +598,11 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
           try: () => vaultNames(vaults.stdout),
           catch: () => fail(sourceText("error.connector.protonPassSetupFailed")),
         });
-        if (!names.includes(PROTON_PASS_SHARED_VAULT)) {
+        if (sharedVaultMissing(names)) {
           const created = yield* call(["vault", "create", "--name", PROTON_PASS_SHARED_VAULT]);
           if (created.code !== 0) return yield* fail(sourceText("error.connector.protonPassSetupFailed"));
         }
-        const hostPart = `OpenBot ${this.#options.hostName}`.slice(0, 57);
+        const hostPart = `E6 Code ${this.#options.hostName}`.slice(0, 57);
         const agentName = `${hostPart} ${randomBytes(3).toString("hex")}`;
         const agent = yield* call([
           "agent",

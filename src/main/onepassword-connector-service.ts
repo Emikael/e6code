@@ -28,7 +28,7 @@ import type { RuntimeTarget } from "./provider-runtime-descriptors";
 
 const logger = createOpenBotLogger("onepassword-connector");
 
-const ONEPASSWORD_SHARED_VAULT = "Shared with OpenBot";
+const ONEPASSWORD_SHARED_VAULT = "Shared with E6 Code";
 const MIN_CLI_VERSION = [2, 18] as const;
 const CLI_TIMEOUT_MS = 2 * 60_000;
 const SETUP_CHECK_TIMEOUT_MS = 15_000;
@@ -629,7 +629,7 @@ export class OnePasswordConnectorService implements PasswordVault {
           "create",
           ONEPASSWORD_SHARED_VAULT,
           "--description",
-          "Logins that OpenBot agents may use to sign in to sites.",
+          "Logins that E6 Code agents may use to sign in to sites.",
           ...scope,
           "--format",
           "json",
@@ -640,7 +640,7 @@ export class OnePasswordConnectorService implements PasswordVault {
       [
         "service-account",
         "create",
-        `OpenBot on ${this.#hostName}`,
+        `E6 Code on ${this.#hostName}`,
         "--vault",
         `${vaultId}:read_items`,
         ...scope,
