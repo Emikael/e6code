@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   addMenuVerdict,
@@ -177,5 +179,59 @@ describe("the old preferences of the e2e run", () => {
     expect(oldPreferencesVerdict(seeded, read).ok).toBe(true);
     run(restoreExpression(previous));
     expect([...store.entries()]).toEqual([["openbot.referral-code.v1", "before"]]);
+  });
+});
+
+describe("the profile that the paid-surface steps write to", () => {
+  const source = () => {
+    const full = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+    const start = full.indexOf("async function checkPaidSurfaces(");
+    const end = full.indexOf("async function runLaunch(");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return full.slice(start, end);
+  };
+
+  it("is written only by steps that sit inside an `owned` branch, with a skip message in the other", () => {
+    const code = source();
+    const seeding = code.indexOf("plantExpression(seeded)");
+    const seedingBranch = code.lastIndexOf("if (owned) {", seeding);
+    expect(seedingBranch).toBeGreaterThan(-1);
+    expect(code.slice(seedingBranch, seeding)).not.toContain("} else {");
+    expect(code).toContain('skipped("old-preferences"');
+    const probe = code.indexOf('ui.t("workflow.image.title")');
+    const probeBranch = code.lastIndexOf("if (owned) {", probe);
+    expect(probeBranch).toBeGreaterThan(seedingBranch);
+    expect(code.slice(probeBranch, probe)).not.toContain("} else {");
+    expect(code).toContain('skipped("paid-model-list"');
+    // Nothing else in the function writes: the add menu is only opened and closed, never picked from, outside `owned`.
+    expect(code.match(/ui\.t\("workflow\.image\.title"\)/gu)).toHaveLength(1);
+    expect(code.match(/plantExpression\(/gu)).toHaveLength(1);
+  });
+
+  it("is put back in a `finally`: the old keys, and the probe step", () => {
+    const code = source();
+    const restore = code.indexOf("restoreExpression(previous)");
+    expect(code.lastIndexOf("} finally {", restore)).toBeGreaterThan(code.indexOf("plantExpression(seeded)"));
+    const removal = code.indexOf("toolbar.delete");
+    expect(code.lastIndexOf("} finally {", removal)).toBeGreaterThan(code.indexOf('"workflow.image.title"'));
+    expect(code.indexOf('record(\n        "paid-model-list"', removal)).toBeGreaterThan(removal);
+  });
+
+  it("is required only where the run created it: the two writing steps are not in the base list", () => {
+    const full = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+    const base = /const BASE_REQUIRED = \[([^\]]*)\]/u.exec(full)?.[1] ?? "";
+    const fresh = /const FRESH_PROFILE_REQUIRED = \[([^\]]*)\]/u.exec(full)?.[1] ?? "";
+    for (const name of ["old-preferences", "paid-model-list"]) {
+      expect(base, name).not.toContain(`"${name}"`);
+      expect(fresh, name).toContain(`"${name}"`);
+    }
+    for (const name of ["paid-language", "paid-settings", "paid-step-menu", "paid-agent-settings"]) {
+      expect(base, name).toContain(`"${name}"`);
+    }
+    expect(full).toMatch(
+      /PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.BASE_REQUIRED, \.\.\.FRESH_PROFILE_REQUIRED\]/u,
+    );
+    expect(full).toMatch(/context\.freshProfile\)/u);
   });
 });
