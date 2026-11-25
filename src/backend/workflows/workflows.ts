@@ -150,7 +150,7 @@ import {
   withRunAnswerSpec,
   workflowAnswerJsonSchema,
 } from "./workflow-answers";
-import { creditStepWriteRefusal, isCreditStepNode } from "./workflow-credit-policy";
+import { creditStepWriteRefusal, isCreditStepRecord } from "./workflow-credit-policy";
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
@@ -202,6 +202,7 @@ const logger = createOpenBotLogger("workflows");
 const GITHUB_CHAIN_RUNS = 3;
 const GITHUB_CHAIN_WINDOW_MS = 10 * 60_000;
 const GITHUB_SELF_WINDOW_MS = 60 * 60_000;
+const SERVICE_MEDIA_AT_ONCE = 4;
 const SUBSCRIPTION_MEDIA_AT_ONCE = 2;
 
 class WorkflowFailed extends Schema.TaggedError<WorkflowFailed>()("WorkflowFailed", {
@@ -426,6 +427,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const scope = yield* Scope.Scope;
         const lock = yield* Semaphore.make(1);
         const generationLock = yield* Semaphore.make(1);
+        // Sunra and Higgsfield run in their own service, up to four steps at once; the subscription providers keep two.
+        const serviceMedia = yield* Semaphore.make(SERVICE_MEDIA_AT_ONCE);
         const subscriptionMedia = yield* Semaphore.make(SUBSCRIPTION_MEDIA_AT_ONCE);
         const { store, runs, github, changed, rearm } = dependencies;
         const now = () => (dependencies.now ?? (() => new Date()))();
@@ -698,7 +701,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           run: StoredWorkflowRun | null,
         ): Effect.Effect<void> => {
           // A credit step is never run: there are no credits to pay it with, and nothing is sent.
-          if (isCreditStepNode(node)) {
+          if (isCreditStepRecord(step, node)) {
             settle(step, { status: "failed", error: sourceText("error.workflow.creditStepUnavailable") });
             return requestSweep();
           }
@@ -736,7 +739,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               ? Result.fail({ message: sourceText("error.workflow.mediaEmptyRequest") })
               : !generateMedia || !model
                 ? Result.fail({ message: sourceText("error.workflow.nodeUnsupported") })
-                : yield* subscriptionMedia
+                : yield* (
+                    model.provider === "sunra" || model.provider === "higgsfield" ? serviceMedia : subscriptionMedia
+                  )
                     .withPermit(
                       Effect.suspend(() => {
                         return generateMedia({
@@ -1310,8 +1315,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           if (step.kind !== "image") return false;
           const run = step.runId ? runs.run(step.runId) : null;
           const graph = run?.graph ?? store.detail(step.workflowId)?.graph;
-          const node = graph?.nodes.find((candidate) => candidate.id === step.nodeId);
-          return node !== undefined && isCreditStepNode(node);
+          return isCreditStepRecord(
+            step,
+            graph?.nodes.find((candidate) => candidate.id === step.nodeId),
+          );
         };
 
         const stopNow = Effect.fn("Workflows.stopNow")(function* (step: StoredWorkflowStep) {

@@ -2693,6 +2693,21 @@ fieldset.wfn-picker-group {
   text-align: center;
 }
 
+.wfn-media-unavailable {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  gap: var(--openbot-space-2);
+  align-items: center;
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  background: color-mix(in srgb, var(--openbot-surface-light) 86%, transparent);
+  color: var(--openbot-text-secondary);
+  font-size: var(--wfn-small);
+  line-height: 1.3;
+}
+
 .wfn-media-failed-icon {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);

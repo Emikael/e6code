@@ -1,4 +1,9 @@
-import { WORKFLOW_CREDIT_MODEL_PREFIX, type WorkflowGraph, type WorkflowNode } from "@openbot/contracts/ipc";
+import {
+  WORKFLOW_CREDIT_MODEL_PREFIX,
+  type WorkflowFields,
+  type WorkflowGraph,
+  type WorkflowNode,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 
 /**
@@ -12,6 +17,17 @@ export function isCreditStepNode(node: WorkflowNode): boolean {
 
 export function isCreditModelId(model: string): boolean {
   return model.startsWith(WORKFLOW_CREDIT_MODEL_PREFIX);
+}
+
+/**
+ * Whether a step that was started is a credit step. What was recorded on the step when it began says what it was:
+ * a step that was running when the node was switched to another service (or the other way) is still what it was. The
+ * node only answers for a step that recorded no model.
+ */
+export function isCreditStepRecord(step: { settings: WorkflowFields | null }, node: WorkflowNode | undefined): boolean {
+  const recorded = step.settings?.model;
+  if (typeof recorded === "string") return isCreditModelId(recorded);
+  return node !== undefined && isCreditStepNode(node);
 }
 
 function canonical(fields: WorkflowNode["fields"]): string {

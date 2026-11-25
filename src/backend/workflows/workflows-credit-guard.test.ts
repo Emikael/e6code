@@ -147,3 +147,55 @@ describe("a stored credit step that is run", () => {
     expect(generateMedia).not.toHaveBeenCalled();
   });
 });
+
+describe("a credit step that was running when the step changed", () => {
+  it("is classified from the settings recorded on the step: a node switched to another service since still ends as unavailable", async () => {
+    const item = await open();
+    const stored = item.store.create(
+      { title: "Old pics", graph: graphOf(trigger("t", "manual"), picture("pic", "sunra-flux")) },
+      new Date(),
+    );
+    // A solo step: it has no run, so the current node is the only graph there is, and it names Sunra now.
+    const step = item.runs.addStep({
+      workflowId: stored.summary.id,
+      runId: null,
+      nodeId: "pic",
+      kind: "image",
+      requestId: "solo-step",
+      agentId: null,
+      status: "running",
+      input: "",
+      settings: { model: "openbot-seedream", prompt: "a cat" },
+    });
+    const restarted = await item.restart();
+    await Effect.runPromise(restarted.sweep());
+    const after = item.runs.step(step.id);
+    expect(after?.status).toBe("failed");
+    expect(after?.error).toMatch(UNAVAILABLE);
+    expect(generateMedia).not.toHaveBeenCalled();
+  });
+
+  it("still ends as interrupted when the recorded step was of another service", async () => {
+    const item = await open();
+    const stored = item.store.create(
+      { title: "Pics", graph: graphOf(trigger("t", "manual"), picture("pic", "openbot-seedream")) },
+      new Date(),
+    );
+    const step = item.runs.addStep({
+      workflowId: stored.summary.id,
+      runId: null,
+      nodeId: "pic",
+      kind: "image",
+      requestId: "solo-step-2",
+      agentId: null,
+      status: "running",
+      input: "",
+      settings: { model: "sunra-flux", prompt: "a cat" },
+    });
+    const restarted = await item.restart();
+    await Effect.runPromise(restarted.sweep());
+    const after = item.runs.step(step.id);
+    expect(after?.status).toBe("failed");
+    expect(after?.error).not.toMatch(UNAVAILABLE);
+  });
+});

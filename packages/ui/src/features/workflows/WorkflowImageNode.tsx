@@ -254,16 +254,8 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
             </div>
           }
         >
-          <Show when={step.creditStep()}>
-            <div class="wfn-media-failed" role="status">
-              <TriangleAlert class="wfn-media-failed-icon" aria-hidden="true" />
-              <span>{t("workflow.image.creditUnavailable")}</span>
-            </div>
-          </Show>
-          <Show when={!step.creditStep() && failedTake()}>
-            {(result) => <FailedTake id={props.id} result={result()} step={step} />}
-          </Show>
-          <Show when={!step.creditStep() && !failedTake()}>
+          <Show when={failedTake()}>{(result) => <FailedTake id={props.id} result={result()} step={step} />}</Show>
+          <Show when={!failedTake()}>
             <Show
               when={shownPicture()}
               fallback={
@@ -311,6 +303,12 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
               )}
             </Show>
           </Show>
+        </Show>
+        <Show when={step.creditStep()}>
+          <div class="wfn-media-unavailable" role="status">
+            <TriangleAlert class="wfn-media-failed-icon" aria-hidden="true" />
+            <span>{t("workflow.image.creditUnavailable")}</span>
+          </div>
         </Show>
         <div class="wfn-overlay wfn-media-overlay" inert>
           <div class="wfn-overlay-bar">

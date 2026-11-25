@@ -1312,6 +1312,9 @@ const WORKFLOW_CATALOG_SOURCE_NAMES: Readonly<Record<WorkflowCatalogSource, stri
 };
 
 export function workflowCatalogMediaModel(entry: WorkflowMediaCatalogModel): WorkflowMediaModel | null {
+  // Never a credit model, and only a model whose id belongs to the service that its entry names: a host cannot offer a
+  // credit model under another service's name.
+  if (entry.provider === "openbot" || workflowCatalogSource(entry.id) !== entry.provider) return null;
   const kind = entry.kinds[0];
   if (kind === undefined || entry.aspects.length === 0) return null;
   if (kind === "video" && entry.durations.length === 0) return null;
