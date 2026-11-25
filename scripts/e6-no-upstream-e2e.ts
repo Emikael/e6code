@@ -5,6 +5,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:f
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isAppLanguage } from "@openbot/contracts/app-language";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -151,6 +152,36 @@ async function shot(page: Page, directory: string, name: string): Promise<string
   return path;
 }
 
+/** Sets the language of the window when `--language=` is given, and waits until the page has taken it. */
+async function applyLanguageOverride(page: Page): Promise<void> {
+  if (LANGUAGE_OVERRIDE === null) return;
+  if (!isAppLanguage(LANGUAGE_OVERRIDE)) throw new Error(`--language=${LANGUAGE_OVERRIDE} is not an app language.`);
+  const set = await bridge(
+    page,
+    `window.openbot.setAppLanguagePreference(${JSON.stringify({ language: LANGUAGE_OVERRIDE })}).then((value) => value.language)`,
+  );
+  if (!set.ok) throw new Error(`The language could not be set: ${set.text}`);
+  const deadline = Date.now() + UI_TIMEOUT_MS;
+  for (;;) {
+    const lang = await bridge(page, "document.documentElement.lang");
+    if (lang.ok && String(lang.value).startsWith(LANGUAGE_OVERRIDE)) return;
+    if (Date.now() > deadline) throw new Error(`The window did not switch to "${LANGUAGE_OVERRIDE}".`);
+    await sleep(500);
+  }
+}
+
+/** The direction of the window and whether the page scrolls sideways: for the right-to-left and CJK runs. */
+async function layoutNote(page: Page): Promise<string> {
+  const answer = await bridge(
+    page,
+    "JSON.stringify({ dir: document.documentElement.dir || getComputedStyle(document.body).direction, overflow: document.documentElement.scrollWidth > window.innerWidth })",
+  );
+  if (!answer.ok) return "Layout unreadable.";
+  const layout = JSON.parse(String(answer.value));
+  if (!isDynamicRecord(layout)) return "Layout unreadable.";
+  return `Direction ${String(layout.dir)}, sideways overflow: ${layout.overflow === true ? "YES" : "no"}.`;
+}
+
 /**
  * T10 (10f): reads one screen for the product name. Only counts and key names leave the page (never text), and
  * what a person or an agent wrote is not read. `null` when the page could not be read.
@@ -200,6 +231,9 @@ async function clickLabel(page: Page, label: string): Promise<void> {
 
 const FRESH_PROFILE = process.argv.includes("--fresh-profile");
 const NARROW_WINDOW = process.argv.includes("--narrow-window");
+/** `--language=ar` sets the app language right after launch, for the focused right-to-left and CJK runs (T10, 10f). */
+const LANGUAGE_OVERRIDE =
+  process.argv.find((value) => value.startsWith("--language="))?.slice("--language=".length) ?? null;
 const START_TIMEOUT_MS = 480_000;
 const CONNECT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
@@ -293,6 +327,7 @@ async function walkFreshOnboarding(
 ): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
+    await applyLanguageOverride(page);
     const first = await uiTranslator(page);
     // The language step is photographed as it is, before it is left: after the startup splash has gone and its own
     // opening animation has ended. Both are waited for on the page, not on the clock.
@@ -442,7 +477,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     const walk = await walkFreshOnboarding(page, screens, options.realFirstRun, brandReads);
     step("fresh-onboarding", walk.ok, walk.detail);
     const onboardingBrand = brandScreenVerdict("onboarding", mergeCaptures(brandReads));
-    step("brand-onboarding", onboardingBrand.ok, onboardingBrand.detail);
+    step("brand-onboarding", onboardingBrand.ok, `${onboardingBrand.detail} ${await layoutNote(page)}`);
     if (!walk.ok) throw new Error(walk.detail);
   }
   const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
@@ -488,7 +523,11 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   try {
     shots.push(await shot(page, screens, "sidebar"));
     const sidebarBrand = brandScreenVerdict("sidebar", await captureBrand(page, ui.t));
-    step("brand-sidebar", sidebarBrand.ok, `${sidebarBrand.detail} Screenshot: ${shots.at(-1)}.`);
+    step(
+      "brand-sidebar",
+      sidebarBrand.ok,
+      `${sidebarBrand.detail} ${await layoutNote(page)} Screenshot: ${shots.at(-1)}.`,
+    );
   } catch (error) {
     step("brand-sidebar", false, errorText(error));
   }
@@ -505,7 +544,11 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     shots.push(await shot(page, screens, "settings-updates"));
     settingsReads.push(await captureBrand(page, ui.t));
     const settingsBrand = brandScreenVerdict("settings", mergeCaptures(settingsReads));
-    step("brand-settings", settingsBrand.ok, `${settingsBrand.detail} Screenshots: ${shots.slice(-3).join(", ")}.`);
+    step(
+      "brand-settings",
+      settingsBrand.ok,
+      `${settingsBrand.detail} ${await layoutNote(page)} Screenshots: ${shots.slice(-3).join(", ")}.`,
+    );
     step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
   } catch (error) {
     step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
