@@ -1,20 +1,10 @@
 import {
-  type CustomServerCheckout,
-  type CustomServerCheckoutRequest,
-  parseCustomServerCheckout,
-} from "@openbot/contracts/custom-server-plans";
-import {
-  type CreateHostedServerInput,
   type DeleteHostedServerInput,
   HOSTING_DEVELOPER_KEY_HEADER,
-  type HostedServerCatalog,
-  type HostedServerCheckout,
   type HostedServerLifecycleInput,
   type HostedServerList,
   type HostedServerStatus,
   type HostedServerSummary,
-  parseHostedServerCatalog,
-  parseHostedServerCheckout,
   parseHostedServerList,
   parseHostedServerStatus,
   parseHostedServerSummary,
@@ -113,12 +103,6 @@ export class HostedServerDesktopService {
     }).pipe(Effect.provide(this.#platform));
   }
 
-  plans(): Effect.Effect<HostedServerCatalog, AccountServiceFailure> {
-    return AccountServicePlatform.use((platform) =>
-      platform.request("/v2/hosting/plans", { method: "GET" }, decodeCatalog),
-    ).pipe(Effect.provide(this.#platform));
-  }
-
   createServerClaim(): Effect.Effect<ServerClaim, AccountServiceFailure> {
     return AccountServicePlatform.use((platform) =>
       platform.request("/v2/server-claims", { method: "POST" }, decodeServerClaim),
@@ -127,71 +111,6 @@ export class HostedServerDesktopService {
       Effect.provide(this.#platform),
     );
   }
-
-  create(input: CreateHostedServerInput): Effect.Effect<HostedServerSummary, AccountServiceFailure> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<
-      HostedServerSummary,
-      AccountServiceFailure,
-      AccountServicePlatform
-    > {
-      const platform = yield* AccountServicePlatform;
-      const checkout = yield* platform.request(
-        "/v2/hosting/servers/",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Idempotency-Key": input.requestId },
-          body: JSON.stringify({
-            name: input.name,
-            plan: input.plan,
-            interval: input.interval,
-            currency: input.currency,
-            ...(input.entryPoint ? { entryPoint: input.entryPoint } : {}),
-            ...(input.license ? { license: input.license } : {}),
-            ...(input.earlyStart ? { earlyStart: true } : {}),
-          }),
-        },
-        decodeCheckout,
-        30_000,
-      );
-      return yield* this.#open(checkout);
-    }).pipe(Effect.provide(this.#platform));
-  }
-
-  openCheckout(serverId: string): Effect.Effect<HostedServerSummary, AccountServiceFailure> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<
-      HostedServerSummary,
-      AccountServiceFailure,
-      AccountServicePlatform
-    > {
-      const platform = yield* AccountServicePlatform;
-      const checkout = yield* platform.request(
-        `/v2/hosting/servers/${encodeURIComponent(serverId)}/checkout`,
-        { method: "POST" },
-        decodeCheckout,
-        30_000,
-      );
-      return yield* this.#open(checkout);
-    }).pipe(Effect.provide(this.#platform));
-  }
-
-  readonly openCustomCheckout = Effect.fn("HostedServer.openCustomCheckout")(
-    function* (input: CustomServerCheckoutRequest) {
-      const platform = yield* AccountServicePlatform;
-      const checkout = yield* platform.request(
-        `/v2/remote/hosts/${encodeURIComponent(input.serverId)}/checkout`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input.earlyStart ? { earlyStart: true } : {}),
-        },
-        decodeCustomCheckout,
-        30_000,
-      );
-      if (checkout.checkoutUrl) yield* platform.openPage(checkout.checkoutUrl);
-      return { opened: checkout.checkoutUrl !== null };
-    },
-    (operation) => operation.pipe(Effect.provide(this.#platform)),
-  );
 
   readonly lifecycle = Effect.fn("HostedServer.lifecycle")(
     function* (this: HostedServerDesktopService, input: HostedServerLifecycleInput) {
@@ -281,20 +200,6 @@ export class HostedServerDesktopService {
     if (WAKE_RECONNECT_STATES.has(server.state)) this.onWake(serverId, server);
     return server;
   });
-
-  #open(
-    checkout: HostedServerCheckout,
-  ): Effect.Effect<HostedServerSummary, AccountServiceFailure, AccountServicePlatform> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<
-      HostedServerSummary,
-      AccountServiceFailure,
-      AccountServicePlatform
-    > {
-      const platform = yield* AccountServicePlatform;
-      if (checkout.checkoutUrl) yield* platform.openPage(checkout.checkoutUrl);
-      return checkout.server;
-    });
-  }
 }
 
 function respond<E extends { cause: unknown }>(
@@ -327,24 +232,6 @@ function decodeStatus(value: unknown): HostedServerStatus {
   const status = parseHostedServerStatus(value);
   if (!status) throw new Error(sourceText("error.auth.invalidHostedServer"));
   return status;
-}
-
-function decodeCustomCheckout(value: unknown): CustomServerCheckout {
-  const checkout = parseCustomServerCheckout(value);
-  if (!checkout) throw new Error(sourceText("error.billing.invalidResponse"));
-  return checkout;
-}
-
-function decodeCheckout(value: unknown): HostedServerCheckout {
-  const checkout = parseHostedServerCheckout(value);
-  if (!checkout) throw new Error(sourceText("error.auth.invalidHostedServer"));
-  return checkout;
-}
-
-function decodeCatalog(value: unknown): HostedServerCatalog {
-  const catalog = parseHostedServerCatalog(value);
-  if (!catalog) throw new Error(sourceText("error.auth.invalidHostedServer"));
-  return catalog;
 }
 
 function decodeServerClaim(value: unknown): ServerClaim {

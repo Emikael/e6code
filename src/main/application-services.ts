@@ -180,7 +180,6 @@ import { ApprovalAutomation, readApprovalAutomation } from "./approval-automatio
 import { AttachmentPreviews } from "./attachment-previews";
 import { AutomationServer } from "./automation-server";
 import { listBackgroundProcesses, stopBackgroundProcess } from "./background-processes";
-import { BillingDesktopService } from "./billing-service";
 import { managedBitwardenCli } from "./bitwarden-cli-installer";
 import { BitwardenConnectorService } from "./bitwarden-connector-service";
 import { BitwardenConnectorStore } from "./bitwarden-connector-store";
@@ -227,7 +226,6 @@ import {
   liveSession,
   pointerOnDesktop,
 } from "./computer-use-target-window";
-import { CreditsDesktopService } from "./credits-service";
 import { createCrmPreferenceStore, crmSettingsStore } from "./crm-preference-store";
 import { CuaDriverActionTap } from "./cua-driver-action-tap";
 import { isSupportedCuaDriverTarget, resolveCuaDriver } from "./cua-driver-artifact";
@@ -304,7 +302,6 @@ import { InterfaceSizeService } from "./interface-size-service";
 import { prepareToolRuntimeForTest } from "./ipc/mcp-server-handlers";
 import { LanguageService } from "./language-service";
 import { LibraryFoldersService } from "./library-folders-service";
-import { LicenseDesktopService } from "./license-service";
 import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
@@ -396,7 +393,6 @@ import { ProviderUseSettingsStore } from "./provider-use-settings-store";
 import { PushNotificationStore } from "./push-notification-store";
 import type { NotificationRelayRequest } from "./push-notifications";
 import { DESKTOP_USE_MS } from "./push-notifications";
-import { ReferralDesktopService } from "./referral-service";
 import { RelayedMessagingInstalls } from "./relayed-messaging-installs";
 import { decodeQueuedMessageReceipt } from "./remote-agent-decoding";
 import { RemoteConnectTrace } from "./remote-connect-trace";
@@ -746,10 +742,6 @@ export interface ApplicationServices {
   centralAuth: CentralAuthManager;
   skills: SkillMarketplaceService;
   hostedSites: HostedSiteDesktopService;
-  billing: BillingDesktopService;
-  referral: ReferralDesktopService;
-  license: LicenseDesktopService;
-  credits: CreditsDesktopService;
   hostedServers: HostedServerDesktopService;
   routineFeed: RoutineFeedServer;
   events: HostEventsService;
@@ -1252,10 +1244,6 @@ export async function createApplicationServices({
     const hostId = teamStore.getIdentity()?.serverId;
     return hostId ? centralAuth.hostSiteCredential(hostId) : null;
   });
-  const billing = new BillingDesktopService(centralAuth, openLink);
-  const referral = new ReferralDesktopService(centralAuth, openLink);
-  const license = new LicenseDesktopService(centralAuth, openLink);
-  const credits = new CreditsDesktopService(centralAuth, openLink);
   const hostedServers = new HostedServerDesktopService(
     withHostingDeveloperKey(centralAuth, hostingDeveloperKey),
     openLink,
@@ -4359,10 +4347,6 @@ export async function createApplicationServices({
     centralAuth,
     skills,
     hostedSites,
-    billing,
-    referral,
-    license,
-    credits,
     hostedServers,
     routineFeed,
     events,

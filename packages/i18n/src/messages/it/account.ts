@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/account";
 
 export const messages = {
-  "account.menu.billing": "Fatturazione",
   "account.menu.signOut": "Esci",
   "account.menu.signingOut": "Uscita in corso…",
   "account.menu.updateFailed": "Impossibile aggiornare OpenBot.",

@@ -44,7 +44,6 @@ import {
   Text,
   UsersRound,
 } from "@openbot/ui";
-import type { LicenseCalls } from "@openbot/ui/features/billing/license-store";
 import type { ProviderSettingsDetail } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import {
   SaveBarDock,
@@ -123,11 +122,9 @@ export interface ServerSettingsModalProps {
   onSetPublished: (published: boolean) => Promise<void>;
   onRotateHostKey?: (() => Promise<void>) | undefined;
   onCreateInvite: (input: { role: "admin" | "member"; email?: string; permanent?: boolean }) => Promise<InviteSummary>;
-  license?: Pick<LicenseCalls, "getState" | "setUsers" | "changePlan"> | undefined;
   companySignIn?: CompanySignInCalls | undefined;
   ownerTransfer?: OwnerTransferCalls | undefined;
   onDownloadDesktopApp?: (() => void) | undefined;
-  onContactUs?: () => void;
   onUpdateMember: (input: UpdateTeamMemberInput) => Promise<void>;
   onRemoveMember: (memberId: string) => Promise<void>;
   onRevokeInvite: (inviteId: string) => Promise<void>;
@@ -177,7 +174,6 @@ export interface ServerHostedSitesOptions {
   api: Pick<HostedSitesDesktopApi, "list" | "delete">;
   onOpenSite: (url: string) => void;
   trackDelete?: () => (result: HostedSiteDeleteResult) => void;
-  onSeePlans?: (() => void) | undefined;
 }
 
 export type ServerSettingsSection =
@@ -855,7 +851,6 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                 available
                 canDelete={serverRoleCanAdminister(props.server)}
                 onOpenSite={sites().onOpenSite}
-                onSeePlans={sites().onSeePlans}
               />
             </Tabs.Content>
           )}

@@ -21,16 +21,11 @@ interface SettingsHostedSitesTabProps {
   available: boolean;
   canDelete: boolean;
   onOpenSite: (url: string) => void;
-  onSeePlans?: (() => void) | undefined;
 }
 
 export function SettingsHostedSitesTab(props: SettingsHostedSitesTabProps) {
   const { t, format } = useText();
   const formatDate = (value: string) => format.date(new Date(value), { dateStyle: "medium" });
-  function plansOffer() {
-    const limit = props.store.state.limit;
-    return limit !== null && props.store.state.used >= limit ? props.onSeePlans : undefined;
-  }
   function usage() {
     const limit = props.store.state.limit;
     return limit === null ? undefined : { count: limit };
@@ -45,13 +40,6 @@ export function SettingsHostedSitesTab(props: SettingsHostedSitesTabProps) {
                 <span class="settings-modal-row-title">
                   {t("settings.hostedSites.usage", { used: props.store.state.used, count: limit().count })}
                 </span>
-                <Show when={plansOffer()}>
-                  {(seePlans) => (
-                    <Button variant="outline" size="sm" onClick={() => seePlans()()}>
-                      {t("server.upsell.seePlans")}
-                    </Button>
-                  )}
-                </Show>
               </div>
             )}
           </Show>

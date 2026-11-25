@@ -44,8 +44,6 @@ export const messages = defineMessages("error.billing", {
     "The EU VAT system cannot check the VAT ID now. Try again later, or continue without a VAT ID.",
   "error.billing.vatUnavailable": "Payment is not available now. Try again later.",
   "error.billing.invalidRequest": "The billing request is invalid.",
-  "error.billing.invalidResponse": "The billing response is invalid.",
-  "error.billing.notStripePage": "The billing page is not a Stripe page.",
   "error.billing.customServerOfferMissing": "This server has no plan to pay for.",
   "error.billing.checkoutUnavailable": "Payment cannot start now. Try again in a minute.",
 });

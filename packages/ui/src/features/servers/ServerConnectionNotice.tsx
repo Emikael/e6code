@@ -69,8 +69,6 @@ export interface ServerConnectionNoticeProps {
   hideDetails?: boolean;
   onRetry: () => void;
   onWaitedLong?: ((waited: boolean) => void) | undefined;
-  onManage?: () => void;
-  upsell?: { onSeePlans: () => void } | null | undefined;
 }
 
 const FIRST_LOAD_TOAST_DELAY_MS = 10_000;
@@ -167,13 +165,6 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
               ? undefined
               : t("server.connection.loadingHint")
             : t("server.connection.cachedHint"));
-  const manageButton = (size: "default" | "sm") => (
-    <Show when={props.onManage && (props.issue === "plan_ended" || props.phase === "blocked")}>
-      <Button variant="outline" size={size} onClick={() => props.onManage?.()}>
-        {t("server.connection.manage")}
-      </Button>
-    </Show>
-  );
   const detailsButton = (size: "default" | "sm") => (
     <Show when={!props.hideDetails}>
       <Button variant="ghost" size={size} onClick={() => setDetailsOpen(true)}>
@@ -186,7 +177,6 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       <Button variant="outline" disabled={props.busy} onClick={retry}>
         {t("server.connection.retry")}
       </Button>
-      {manageButton("default")}
       {detailsButton("default")}
     </>
   );
@@ -206,18 +196,6 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       since={since}
     />
   );
-  const upsell = () => (
-    <Show when={props.upsell}>
-      {(offer) => (
-        <p class="hosted-upsell-offline">
-          <span>{t("server.upsell.offline")}</span>
-          <Button size="sm" variant="link" onClick={() => offer().onSeePlans()}>
-            {t("server.upsell.seePlans")}
-          </Button>
-        </p>
-      )}
-    </Show>
-  );
   const toastCard = () => (
     <section class="server-connection-toast" aria-label={title()}>
       <Show when={!urgent()}>
@@ -234,11 +212,9 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       <strong class="server-connection-toast-title">{title()}</strong>
       <Show when={detail()}>{(text) => <p class="server-connection-toast-body">{text()}</p>}</Show>
       <ErrorReference reference={reference()} />
-      {upsell()}
       <Show when={!starting()}>
         <div class="server-connection-toast-actions ui-toast-card-actions">
           {detailsButton("sm")}
-          {manageButton("sm")}
           <Button variant="default" size="sm" onClick={retry}>
             {t("server.connection.retry")}
           </Button>
@@ -287,7 +263,6 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
               <p>{title()}</p>
               <p class="server-connection-detail">{detail()}</p>
               <ErrorReference reference={reference()} />
-              {upsell()}
             </div>
             <div class="server-connection-actions">{actions()}</div>
           </section>

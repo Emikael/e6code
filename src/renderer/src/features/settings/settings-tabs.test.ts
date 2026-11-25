@@ -7,12 +7,10 @@ const mac = { platform: "darwin", chatWindow: false } as const;
 const off = { ...mac, centralServicesUnavailable: true };
 
 describe("settings tabs while central services are off", () => {
-  for (const tab of ["billing", "referral", "mobile-connect"] as const) {
-    it(`hides ${tab}`, () => {
-      expect(settingsTabShown(tab, off)).toBe(false);
-      expect(settingsTabShown(tab, mac)).toBe(true);
-    });
-  }
+  it("hides the mobile connection tab", () => {
+    expect(settingsTabShown("mobile-connect", off)).toBe(false);
+    expect(settingsTabShown("mobile-connect", mac)).toBe(true);
+  });
 
   it("keeps the profile tab, which becomes the local profile, and the rest", () => {
     for (const tab of ["profile", "general", "appearance", "updates", "notifications"] as const) {
@@ -75,5 +73,31 @@ describe("settings have no analytics switch", () => {
     const source = readFileSync(join(import.meta.dirname, "SettingsGeneralTab.tsx"), "utf8");
     expect(source).not.toMatch(/analytics/iu);
     expect(source).not.toContain("settings.permissions.title");
+  });
+});
+
+describe("settings offer nothing that is sold (LIC-1: E6 Code 2 and its features are never sold)", () => {
+  const PAID =
+    /billing|referral|credit|pricing|paywall|upgrade|purchase|subscription|hosted-?server|storage-?tier|\bplan\b/iu;
+
+  it("has no tab for billing, referral or hosted servers", () => {
+    const values: string[] = navItems.map((item) => item.value);
+    for (const gone of ["billing", "referral", "hosted-servers"]) expect(values).not.toContain(gone);
+  });
+
+  it("names no tab, title, description or searchable row with a plan, credits, a purchase, a referral or a hosted server", () => {
+    const keys = navItems.flatMap((item) => [
+      item.value,
+      item.titleKey,
+      item.descriptionKey ?? "",
+      ...item.rows.flatMap((row) => [row.titleKey, row.descriptionKey ?? ""]),
+    ]);
+    expect(keys.filter((key) => PAID.test(key))).toEqual([]);
+  });
+
+  it("shows every remaining tab with central services on or off, except the ones that need an account", () => {
+    const shown = navItems.filter((item) => settingsTabShown(item.value, off)).map((item) => item.value);
+    expect(shown).not.toContain("mobile-connect");
+    expect(shown).toContain("profile");
   });
 });

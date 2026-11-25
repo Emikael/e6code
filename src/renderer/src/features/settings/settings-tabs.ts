@@ -3,8 +3,6 @@ import type { AppTextKey } from "@openbot/i18n";
 import {
   Bell,
   CircleArrowDown,
-  CreditCard,
-  Gift,
   Keyboard,
   Mic,
   MousePointer2,
@@ -12,7 +10,6 @@ import {
   PanelRight,
   PanelTop,
   Power,
-  Server,
   Settings,
   Smartphone,
   UserRound,
@@ -30,11 +27,8 @@ export type SettingsTab =
   | "agent-dock"
   | "computer-use"
   | "profile"
-  | "billing"
-  | "referral"
   | "mobile-connect"
-  | "updates"
-  | "hosted-servers";
+  | "updates";
 
 type SettingsRow = {
   titleKey: AppTextKey;
@@ -165,22 +159,6 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     ],
   },
   {
-    value: "billing",
-    titleKey: "settings.tab.billing.title",
-    descriptionKey: "settings.tab.billing.description",
-    icon: CreditCard,
-    group: "settings.sections.group.account",
-    rows: [],
-  },
-  {
-    value: "referral",
-    titleKey: "settings.tab.referral.title",
-    descriptionKey: "settings.tab.referral.description",
-    icon: Gift,
-    group: "settings.sections.group.account",
-    rows: [],
-  },
-  {
     value: "mobile-connect",
     titleKey: "settings.tab.mobileConnect.title",
     descriptionKey: "settings.tab.mobileConnect.description",
@@ -273,13 +251,6 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.updates.managed.title", descriptionKey: "settings.updates.managed.description" },
     ],
   },
-  {
-    value: "hosted-servers",
-    titleKey: "settings.tab.hostedServers.title",
-    descriptionKey: "settings.tab.hostedServers.description",
-    icon: Server,
-    rows: [],
-  },
 ];
 
 export function settingsNavGroup(item: SettingsNavItem, centralServicesUnavailable: boolean): AppTextKey | undefined {
@@ -295,7 +266,7 @@ export function navItem(tab: SettingsTab): SettingsNavItem {
   return found;
 }
 
-const CENTRAL_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["billing", "referral", "mobile-connect"]);
+const CENTRAL_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["mobile-connect"]);
 
 export function settingsTabShown(
   tab: SettingsTab,
@@ -305,7 +276,6 @@ export function settingsTabShown(
     centralServicesUnavailable?: boolean | undefined;
   },
 ): boolean {
-  if (tab === "hosted-servers") return false;
   if (window.centralServicesUnavailable === true && CENTRAL_ONLY_TABS.has(tab)) return false;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;

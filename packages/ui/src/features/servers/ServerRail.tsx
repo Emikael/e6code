@@ -16,7 +16,6 @@ import { createScrollFades } from "../../components/createScrollFades";
 import { createVerticalDragPreview } from "../../components/createVerticalDragPreview";
 import { useText } from "../../text";
 import { type ServerActionCallbacks, ServerActionItems, serverMuteDescription } from "./ServerActionItems";
-import { ServerPlanCount, serverPlanDaysLeft, serverPlanStatusLabels } from "./ServerPlanEnd";
 
 const SERVER_RAIL_TOOLTIP_OPEN_DELAY = 150;
 
@@ -49,11 +48,8 @@ export function serverStatusLabels(
   ];
 }
 
-export function addServerLabel(props: {
-  addCreatesServer?: boolean | undefined;
-  onCreateLocal?: (() => void) | undefined;
-}): AppTextKey {
-  return props.addCreatesServer && !props.onCreateLocal ? "server.rail.add" : "server.rail.addRemote";
+export function addServerLabel(): AppTextKey {
+  return "server.rail.addRemote";
 }
 
 export function ServerSleepDot(props: { server: Pick<ServerSummary, "hostedSleep" | "state">; class: string }) {
@@ -74,7 +70,6 @@ interface ServerRailProps extends ServerActionCallbacks {
   onSelect: (serverId: string) => void;
   onReorder: (serverIds: string[]) => void;
   onAdd?: (() => void) | undefined;
-  addCreatesServer?: boolean | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
   hiddenLocal?: HiddenLocalServer | undefined;
@@ -293,7 +288,6 @@ export function ServerRail(props: ServerRailProps) {
               canHide={props.canHide}
               onSetMuted={props.onSetMuted}
               onOpenNotificationSettings={props.onOpenNotificationSettings}
-              deleteAt={props.planDeletesAt?.(server().id) ?? null}
             />
           )}
         </For>
@@ -348,7 +342,6 @@ export function ServerRail(props: ServerRailProps) {
                     canHide={props.canHide}
                     onSetMuted={props.onSetMuted}
                     onOpenNotificationSettings={props.onOpenNotificationSettings}
-                    deleteAt={props.planDeletesAt?.(server().id) ?? null}
                     onMove={(direction) => moveServer(server().id, direction)}
                   />
                 </li>
@@ -370,7 +363,7 @@ export function ServerRail(props: ServerRailProps) {
                 <Tooltip.Trigger
                   type="button"
                   class={`${buttonVariants({ variant: "outline", size: "sm" })} server-rail-button server-rail-action`}
-                  aria-label={t(addServerLabel(props))}
+                  aria-label={t(addServerLabel())}
                   data-cuelume-open=""
                   data-cuelume-emphasis="subtle"
                   onClick={() => props.onAdd?.()}
@@ -378,13 +371,13 @@ export function ServerRail(props: ServerRailProps) {
                   <span class="server-rail-monogram">+</span>
                 </Tooltip.Trigger>
                 <Tooltip.Portal>
-                  <Tooltip.Content class="server-rail-tooltip">{t(addServerLabel(props))}</Tooltip.Content>
+                  <Tooltip.Content class="server-rail-tooltip">{t(addServerLabel())}</Tooltip.Content>
                 </Tooltip.Portal>
               </Tooltip.Root>
             }
           >
             <ServerRailAddMenu
-              addLabel={addServerLabel(props)}
+              addLabel={addServerLabel()}
               onAdd={() => props.onAdd?.()}
               onCreateLocal={props.onCreateLocal}
               onInstallServer={props.onInstallServer}
@@ -482,7 +475,6 @@ function ServerRailAddMenu(props: {
 function ServerRailButton(
   props: ServerActionCallbacks & {
     server: ServerSummary;
-    deleteAt: number | null;
     onSelect: (serverId: string) => void;
     onMove?: (direction: -1 | 1) => void;
   },
@@ -491,12 +483,7 @@ function ServerRailButton(
   const [overlay, setOverlay] = createStore({ tooltipOpen: false, menuOpen: false });
   let trigger: HTMLElement | null = null;
   const buttonLabel = () =>
-    [
-      t("server.rail.buttonLabel", { name: props.server.name }),
-      ...serverStatusLabels(props.server, t),
-      ...planLabels(),
-    ].join(", ");
-  const planLabels = () => serverPlanStatusLabels(props.server, props.deleteAt, t, format);
+    [t("server.rail.buttonLabel", { name: props.server.name }), ...serverStatusLabels(props.server, t)].join(", ");
   const muteDescription = () => serverMuteDescription(props.server, t, format);
   const sleepLabel = () => {
     const sleep = serverHostedSleep(props.server);
@@ -572,9 +559,6 @@ function ServerRailButton(
             <Show when={props.server.notificationsMuted}>
               <BellOff class="server-rail-muted size-3" aria-hidden="true" />
             </Show>
-            <Show when={props.deleteAt}>
-              {(deleteAt) => <ServerPlanCount count={serverPlanDaysLeft(deleteAt())} class="server-plan-rail-count" />}
-            </Show>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
             <ContextMenu.Content class="agent-context-menu" aria-label={t("server.rail.actions")}>
@@ -605,7 +589,6 @@ function ServerRailButton(
           {props.server.thisComputer ? ` · ${t("server.rail.thisComputer")}` : ""}
           {sleepLabel() ? ` · ${sleepLabel()}` : ""}
           {props.server.notificationsMuted ? ` · ${muteDescription()}` : ""}
-          {planLabels().length > 0 ? ` · ${planLabels().join(", ")}` : ""}
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>

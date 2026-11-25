@@ -10,16 +10,8 @@ export function WorkspaceServerRail() {
   const platform = usePlatform();
   const layout = useLayout();
   const { reorderServers } = useServers();
-  const {
-    orderedServers,
-    select,
-    add,
-    addMenuCreateLocal,
-    addMenuInstallServer,
-    addCreatesServer,
-    hiddenLocal,
-    callbacks,
-  } = useServerActions();
+  const { orderedServers, select, add, addMenuCreateLocal, addMenuInstallServer, hiddenLocal, callbacks } =
+    useServerActions();
 
   onSettled(() => {
     const handleServerShortcut = (event: KeyboardEvent) => {
@@ -58,7 +50,6 @@ export function WorkspaceServerRail() {
         onAdd={add}
         onCreateLocal={addMenuCreateLocal()}
         onInstallServer={addMenuInstallServer()}
-        addCreatesServer={addCreatesServer()}
         hiddenLocal={hiddenLocal()}
         {...callbacks}
       />

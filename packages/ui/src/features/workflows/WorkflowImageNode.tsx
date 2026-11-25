@@ -7,8 +7,8 @@ import { useText } from "../../text";
 import { ImageLightbox, type ImageLightboxOpening } from "../conversation/ImageLightbox";
 import { MediaGenerationCanvas } from "../conversation/media-generation-frame";
 import { VideoPlayer } from "../conversation/VideoPlayer";
-import { CreditIcon } from "../credits/CreditIcon";
 import { usePictureShape } from "./picture-shape";
+import { ServiceCreditIcon } from "./ServiceCreditIcon";
 import { MediaModelPicker } from "./WorkflowMediaModelPicker";
 import { makingTake, resultValue, useBoard, type WfnResult } from "./workflow-board";
 import {
@@ -93,7 +93,7 @@ function FailedTake(props: { id: string; result: WfnResult; step: MediaStep }) {
             <Show when={props.step.price()}>
               {(credits) => (
                 <span class="wfn-media-retry-price">
-                  <CreditIcon class="wfn-run-credits-icon" />
+                  <ServiceCreditIcon class="wfn-run-credits-icon" />
                   {format.number(credits())}
                 </span>
               )}

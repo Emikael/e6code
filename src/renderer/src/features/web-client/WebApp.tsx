@@ -22,7 +22,6 @@ import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen"
 import { currentText } from "@openbot/ui/text";
 import { Dynamic } from "@solidjs/web";
 import { createEffect, createSignal, createStore, onSettled, Show } from "solid-js";
-import type { DesktopAnalyticsProperties } from "../../analytics";
 import { configureWebReports, reportNotification } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
@@ -36,10 +35,8 @@ import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
 import { deleteSavedAgentPictures } from "./web-agent-pictures";
 import { createWebAppearancePreference } from "./web-appearance-preference";
-import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
 import { syncWebChatBackground } from "./web-chat-background";
 import type { WebRuntimeFactory } from "./web-client-context";
-import { takeHostingReturn } from "./web-hosted-servers";
 import { createWebLanguagePreference } from "./web-language-preference";
 
 export { loadSavedLanguage } from "./web-language-preference";
@@ -127,25 +124,6 @@ function takeMarketplaceLink(): MarketplaceListingLink | null {
   return link;
 }
 
-type BillingReturn = DesktopAnalyticsProperties<"billing_return_viewed">;
-
-function takeBillingReturn(): BillingReturn | null {
-  const url = new URL(window.location.href);
-  const kind = url.searchParams.get(WEB_APP_BILLING_PARAM);
-  if (kind === null) return null;
-  const outcome = url.searchParams.get("cancelled") === "1" ? "cancelled" : "completed";
-  for (const name of [WEB_APP_BILLING_PARAM, "cancelled"]) url.searchParams.delete(name);
-  window.history.replaceState(window.history.state, "", url);
-  return kind === "license" || kind === "portal" ? { outcome, kind } : { outcome };
-}
-
-function takeStartLink(): WebAppStart | null {
-  const url = new URL(window.location.href);
-  const start = takeWebAppStart(url);
-  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
-  return start;
-}
-
 export function WebApp(props: { createRuntime?: WebRuntimeFactory } = {}) {
   return (
     <WindowBackdropBubbles>
@@ -177,9 +155,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       import("./web-analytics")
         .then((module) => {
           module.configureWebAnalytics(account);
-          if (!account || !billingReturnEvent) return;
-          module.trackBillingReturn(billingReturnEvent);
-          billingReturnEvent = null;
         })
         .catch(() => undefined);
     },
@@ -188,23 +163,12 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
   const [marketplaceListing, setMarketplaceListing] = createSignal(takeMarketplaceLink());
-  const [startLink, setStartLink] = createSignal(takeStartLink());
-  const initialBillingReturn = takeBillingReturn();
-  const initialHostingReturn = takeHostingReturn();
-  const [billingReturn, setBillingReturn] = createSignal(initialBillingReturn !== null);
-  const [hostingReturn, setHostingReturn] = createSignal(initialHostingReturn);
-  let billingReturnEvent: BillingReturn | null =
-    initialBillingReturn ??
-    (initialHostingReturn ? { outcome: initialHostingReturn.paid ? "completed" : "cancelled", kind: "plan" } : null);
   let companySignInReturnError = takeCompanySignInError();
   const addressHadLink =
     agentTemplateId() !== null ||
     inviteUrl() !== null ||
     pluginSlug() !== null ||
     marketplaceListing() !== null ||
-    startLink() !== null ||
-    initialBillingReturn !== null ||
-    initialHostingReturn !== null ||
     companySignInReturnError !== null;
   const [workspace, setWorkspace] = createSignal<typeof WebWorkspace>();
   async function showAccount(account: CentralAuthUser) {
@@ -604,12 +568,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                   onPluginSlugConsumed={() => setPluginSlug(null)}
                   marketplaceListing={marketplaceListing()}
                   onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
-                  start={startLink()}
-                  onStartConsumed={() => setStartLink(null)}
-                  billingReturn={billingReturn()}
-                  onBillingReturnConsumed={() => setBillingReturn(false)}
-                  hostingReturn={hostingReturn()}
-                  onHostingReturnConsumed={() => setHostingReturn(null)}
                   language={languagePreference.language()}
                   onChangeLanguage={languagePreference.setLanguage}
                   appearance={appearancePreference.appearance()}

@@ -3,14 +3,8 @@ import type { AppAppearancePreference, SetAppAppearancePreferenceInput } from ".
 import type { AppInterfaceSizePreference, SetAppInterfaceSizePreferenceInput } from "./app-interface-size";
 import type { AppLanguagePreference, SetAppLanguagePreferenceInput } from "./app-language";
 import type { AppLogoColorPreference, SetAppLogoColorPreferenceInput } from "./app-logo-color";
-import type { BillingPortalRequest, BillingState, BillingStorageRequest } from "./billing";
-import type { BillingDetails, BillingDetailsRequest } from "./billing-details";
-import type { CreditActivity, CreditCheckoutRequest, CreditsState, CreditTransferRequest } from "./credits";
-import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
 import type {
-  CreateHostedServerInput,
   DeleteHostedServerInput,
-  HostedServerCatalog,
   HostedServerLifecycleInput,
   HostedServerList,
   HostedServerSummary,
@@ -674,17 +668,9 @@ import type {
   WorkflowVersionInput,
   WorkflowWebhookSecret,
 } from "./ipc-workflows";
-import type {
-  LicenseCheckoutRequest,
-  LicensePlanRequest,
-  LicenseRenewalRequest,
-  LicenseState,
-  LicenseUsersRequest,
-} from "./license";
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
-import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 
 declare const payloadType: unique symbol;
@@ -1378,37 +1364,8 @@ export const IPC_ENDPOINTS = {
     create: request<undefined, RoutineFeed>()("routine-feed:create"),
     remove: request<undefined, RoutineFeed>()("routine-feed:remove"),
   },
-  billing: {
-    getState: request<undefined, BillingState>()("billing:get-state"),
-    openPortal: request<BillingPortalRequest, void>()("billing:open-portal"),
-    buyStorage: request<BillingStorageRequest, BillingState>()("billing:buy-storage"),
-    getDetails: request<undefined, BillingDetails>()("billing:get-details"),
-    setDetails: request<BillingDetailsRequest, BillingDetails>()("billing:set-details"),
-  },
-  referral: {
-    getState: request<ReferralPageRequest, ReferralState>()("referral:get-state"),
-  },
-  credits: {
-    getState: request<undefined, CreditsState>()("credits:get-state"),
-    getActivity: request<undefined, CreditActivity>()("credits:get-activity"),
-    openCheckout: request<CreditCheckoutRequest, void>()("credits:open-checkout"),
-    transfer: request<CreditTransferRequest, CreditsState>()("credits:transfer"),
-  },
-  license: {
-    getState: request<undefined, LicenseState>()("license:get-state"),
-    openCheckout: request<LicenseCheckoutRequest, void>()("license:open-checkout"),
-    setUsers: request<LicenseUsersRequest, LicenseState>()("license:set-users"),
-    changePlan: request<LicensePlanRequest, LicenseState>()("license:change-plan"),
-    setRenewal: request<LicenseRenewalRequest, LicenseState>()("license:set-renewal"),
-  },
   hostedServers: {
     list: request<undefined, HostedServerList>()("hosted-servers:list"),
-    plans: request<undefined, HostedServerCatalog>()("hosted-servers:plans"),
-    create: request<CreateHostedServerInput, HostedServerSummary>()("hosted-servers:create"),
-    openCheckout: request<string, HostedServerSummary>()("hosted-servers:open-checkout"),
-    openCustomCheckout: request<CustomServerCheckoutRequest, CustomServerCheckoutResult>()(
-      "hosted-servers:open-custom-checkout",
-    ),
     delete: request<DeleteHostedServerInput, void>()("hosted-servers:delete"),
     lifecycle: request<HostedServerLifecycleInput, void>()("hosted-servers:lifecycle"),
     wake: request<string, HostedServerSummary>()("hosted-servers:wake"),
@@ -2070,10 +2027,6 @@ export const IPC_GROUP_PATHS = {
   workflows: "workflows",
   crm: "crm",
   routineResults: "routineResults",
-  billing: "billing",
-  referral: "referral",
-  credits: "credits",
-  license: "license",
   hostedServers: "hostedServers",
   localServers: "localServers",
   marketplaceAgents: "marketplaceAgents",

@@ -3,14 +3,10 @@
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BillingDesktopService } from "./billing-service";
-import { CreditsDesktopService } from "./credits-service";
 import { feedbackSender } from "./feedback";
 import { HostedServerDesktopService } from "./hosted-server-service";
 import { HostedSiteDesktopService } from "./hosted-site-service";
-import { LicenseDesktopService } from "./license-service";
 import { LocalAccountManager } from "./local-account-manager";
-import { ReferralDesktopService } from "./referral-service";
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 
 vi.mock("electron", () => ({
@@ -47,10 +43,6 @@ describe("central-only services reject on their own", () => {
   const account = () => new LocalAccountManager();
 
   const calls: ReadonlyArray<readonly [string, () => Effect.Effect<unknown, object | string>]> = [
-    ["billing", () => new BillingDesktopService(account(), open).getState()],
-    ["credits", () => new CreditsDesktopService(account(), open).getState()],
-    ["license", () => new LicenseDesktopService(account(), open).getState()],
-    ["referral", () => new ReferralDesktopService(account(), open).getState({ filter: "all", page: 0 })],
     ["hosted servers", () => new HostedServerDesktopService(account(), open).list()],
     ["hosted sites", () => new HostedSiteDesktopService(account()).list()],
     ["skill marketplace", () => new SkillMarketplaceService(account(), () => []).list()],

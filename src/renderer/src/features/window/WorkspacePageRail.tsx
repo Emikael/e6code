@@ -70,9 +70,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   function crmRailAction(): ((button: HTMLElement) => void) | undefined {
     return crmShown() ? windowPage.openCrm : undefined;
   }
-  function creditsRailAction(): (() => void) | undefined {
-    return windowPage.creditsAvailable() ? () => windowPage.openCredits(null) : undefined;
-  }
   function crmConnectorsAction(): ((button: HTMLElement) => void) | undefined {
     if (!crmShown()) return undefined;
     return (button) => windowPage.openCrm(button, true);
@@ -85,7 +82,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         serverSettingsShownSection() === "providers" && serverSettingsTarget()?.id === activeServer()?.id;
       return providers ? "providers" : null;
     }
-    return page === "pricing" ? null : page;
+    return page;
   };
   return (
     <PageRail
@@ -97,7 +94,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       customAgentUsage={localAgentUsage()}
       mediaCredits={mediaCredits()}
       onMediaCredits={(provider) => {
-        windowPage.leavePricing();
         setPendingPluginConnect(false);
         setPendingPluginSlug(provider);
         setSkillsMarketplaceOpen(true);
@@ -112,12 +108,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
-      onCredits={centralOff() ? undefined : creditsRailAction()}
-      creditBalance={windowPage.creditsMenu().state?.balance}
-      onMarketplace={() => {
-        windowPage.leavePricing();
-        setSkillsMarketplaceOpen(true);
-      }}
+      onMarketplace={() => setSkillsMarketplaceOpen(true)}
       onSettings={(button) => (updateNotice() ? openAppSettings(button, "updates") : windowPage.openSettings(button))}
       settingsNotice={updateNotice()}
       logo={logo()}
@@ -136,9 +127,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
                 onAdd={serverActions.add}
                 onCreateLocal={serverActions.addMenuCreateLocal()}
                 onInstallServer={serverActions.addMenuInstallServer()}
-                addCreatesServer={serverActions.addCreatesServer()}
                 hiddenLocal={serverActions.hiddenLocal()}
-                credits={windowPage.creditsMenu()}
                 {...serverActions.callbacks}
               />
             </Show>

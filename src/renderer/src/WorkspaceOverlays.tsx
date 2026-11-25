@@ -1,11 +1,5 @@
 import { INSTALL_SERVER_SCRIPT_URL } from "@openbot/contracts/hosted-servers";
-import {
-  type CentralAuthUser,
-  LOCAL_SERVER_ID,
-  LOCAL_SERVER_LIMIT,
-  type RoutineFields,
-  type ServerSummary,
-} from "@openbot/contracts/ipc";
+import { type CentralAuthUser, LOCAL_SERVER_ID, LOCAL_SERVER_LIMIT, type ServerSummary } from "@openbot/contracts/ipc";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "@openbot/contracts/team-protocol/provider-detection-v1";
@@ -45,17 +39,9 @@ import { createProviderDetectionStore } from "./features/custom-providers/stores
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
-import { desktopScheduleSource } from "./features/schedule/schedule-port";
-import { AddServerOverlay } from "./features/servers/AddServerOverlay";
-import {
-  createdRoutines,
-  HostedServerUpsell,
-  hostedUpsellRoutineCreated,
-} from "./features/servers/hosted-server-upsell-controller";
 import { InstallServerOverlay } from "./features/servers/InstallServerOverlay";
 import { mcpToolRuntimeNote } from "./features/servers/mcp-servers";
 import { OwnerTransferPrompt } from "./features/servers/OwnerTransferPrompt";
-import { ServerPlanReminder } from "./features/servers/ServerPlanReminder";
 import type { ServerCopyOptions } from "./features/servers/ServerTransferPanel";
 import { useServerActions } from "./features/servers/server-actions";
 import {
@@ -84,7 +70,6 @@ import { CreateLocalServerDialog, RemoteDesktopWorkspace, SettingsModal } from "
 import { useNavigation } from "./navigation";
 import { usePlatform } from "./platform";
 import { useProviders } from "./providers";
-import { useTurns } from "./turns";
 import {
   ChannelCreateOverlay,
   GlobalSearchOverlay,
@@ -111,13 +96,10 @@ export function WorkspaceOverlays(props: AccountProps) {
       <Show when={!centralOff()}>
         <SharedAgentInstall />
         <JoinServer account={props.account} />
-        <AddServer />
       </Show>
       <CreateLocalServer />
       <Show when={!centralOff()}>
         <InstallServer />
-        <HostedUpsell account={props.account} />
-        <PlanReminder />
         <LeaveServer />
         <RestartServer />
       </Show>
@@ -232,20 +214,6 @@ export function SkillsMarketplace() {
   );
 }
 
-function PlanReminder() {
-  const platform = usePlatform();
-  const { orderedServers, callbacks } = useServerActions();
-  return (
-    <Show when={platform.chatWindow === null}>
-      <ServerPlanReminder
-        servers={orderedServers()}
-        planDeletesAt={callbacks.planDeletesAt}
-        onRenew={callbacks.onRenewPlan}
-      />
-    </Show>
-  );
-}
-
 function SharedAgentInstall() {
   const { pendingAgentTemplateId, setPendingAgentTemplateId } = useSettings();
   const { openInstalledMarketplaceAgent } = useServerSelection();
@@ -346,108 +314,6 @@ function InstallServer() {
   );
 }
 
-function AddServer() {
-  const { servers, addServerOpen, addServerEntryPoint, setAddServerOpen, setJoinServerOpen } = useServers();
-  const { select, createLocal, installServer } = useServerActions();
-  const { openAppSettings, setAppSettingsOpen } = useSettings();
-  const windowPage = useWindowPage();
-  const onCreateLocal =
-    createLocal &&
-    (() => {
-      setAddServerOpen(false);
-      createLocal();
-    });
-  const onInstallServer =
-    installServer &&
-    (() => {
-      setAddServerOpen(false);
-      installServer();
-    });
-
-  return (
-    <AddServerOverlay
-      open={addServerOpen()}
-      entryPoint={addServerEntryPoint() ?? undefined}
-      calls={appPort().hostedServers}
-      license={appPort().license}
-      billingDetails={appPort().billing}
-      thisComputer
-      pricingPage={windowPage.pricing}
-      onOpenUrl={(url) => void appPort().openUrl(url)}
-      servers={servers()}
-      onClose={() => setAddServerOpen(false)}
-      onOpenServer={(serverId) => {
-        setAddServerOpen(false);
-        setAppSettingsOpen(false);
-        void select(serverId);
-      }}
-      onJoinWithInvite={() => {
-        setAddServerOpen(false);
-        setJoinServerOpen(true);
-      }}
-      onCreateLocal={onCreateLocal}
-      onInstallServer={onInstallServer}
-      onManageServers={() => openAppSettings(null, "hosted-servers")}
-    />
-  );
-}
-
-function HostedUpsell(props: AccountProps) {
-  const { activeServer, hostedServersAvailable, hostedServersLoaded, hostedServerIds, setAddServerOpen } = useServers();
-  const { activeTurns, routinesByConversation } = useTurns();
-  const platform = usePlatform();
-  const seen = new Map<string, readonly RoutineFields[]>();
-  createEffect(routinesByConversation, (snapshots) => {
-    for (const [key, snapshot] of Object.entries(snapshots)) {
-      if (!snapshot?.current || seen.get(key) === snapshot.routines) continue;
-      const created = createdRoutines(seen.get(key), snapshot.routines);
-      seen.set(key, snapshot.routines);
-      const agentId = key.slice(key.indexOf("\0") + 1);
-      for (const routine of created) {
-        hostedUpsellRoutineCreated({ id: routine.id, name: routine.name, agentId });
-      }
-    }
-  });
-  function canOfferHostedServer(): boolean {
-    return (
-      !platform.landingPreview &&
-      hostedServersAvailable() &&
-      hostedServersLoaded() &&
-      hostedServerIds().size === 0 &&
-      (activeServer()?.kind === "local" || activeServer()?.role === "owner") &&
-      activeServer()?.hosted !== true
-    );
-  }
-  function upsellServerId(): string {
-    return activeServer()?.id ?? "local";
-  }
-  function upsellHost() {
-    const server = activeServer();
-    return server?.kind === "remote" ? { name: server.name ?? "" } : ("this-computer" as const);
-  }
-  function localActiveRoutineIds(): Promise<readonly string[] | null> {
-    if (untrack(activeServer)?.kind !== "local") return Promise.resolve(null);
-    const from = Date.now() + 60_000;
-    return desktopScheduleSource()
-      .calendar({ from: new Date(from).toISOString(), to: new Date(from + 60_000).toISOString() }, LOCAL_SERVER_ID)
-      .then((calendar) => calendar.routines.filter((routine) => routine.active).map((routine) => routine.id));
-  }
-  return (
-    <HostedServerUpsell
-      accountId={props.account().id}
-      canOffer={canOfferHostedServer()}
-      serverId={upsellServerId()}
-      activeHostRoutineIds={localActiveRoutineIds}
-      host={upsellHost()}
-      busy={(agentId) => Boolean(activeTurns()[agentId])}
-      openPlans={() => setAddServerOpen(true, "upsell")}
-      track={(action, entryPoint) =>
-        desktopAnalytics.track("hosted_server_upsell", { action, entry_point: entryPoint })
-      }
-    />
-  );
-}
-
 function LeaveServer() {
   const { leaveConfirmServer, leaveRestoreTarget, cancelLeaveServer, leaveConfirmedServer } = useServerSettings();
   return (
@@ -482,15 +348,7 @@ function ServerSettings() {
   const windowPage = useWindowPage();
   const usageRows = usePlanLimitRows();
   const platform = usePlatform();
-  const {
-    servers,
-    activeServer,
-    hostStatus,
-    hostedServerIds,
-    hostedServersAvailable,
-    hostedServersLoaded,
-    setAddServerOpen,
-  } = useServers();
+  const { servers, activeServer, hostStatus, hostedServerIds, hostedServersLoaded } = useServers();
   const { selectAgent, selectGlobalSearchMessage } = useNavigation();
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
@@ -822,20 +680,6 @@ function ServerSettings() {
     );
   };
 
-  function canOfferServerPlans(server: ServerSummary): boolean {
-    return (
-      !platform.landingPreview &&
-      hostedServersAvailable() &&
-      hostedServersLoaded() &&
-      (server.kind === "local" || server.role === "owner") &&
-      server.hosted !== true
-    );
-  }
-  function openServerPlans(): void {
-    setServerSettingsOpen(false);
-    setAddServerOpen(true, "upsell");
-  }
-
   const storageOptions = (server: ServerSummary): Omit<ServerStorageOptions, "canManage"> => ({
     hostName:
       server.kind === "local"
@@ -882,7 +726,6 @@ function ServerSettings() {
           onSetPublished={setServerPublished}
           onRotateHostKey={serverRotatesHostKey(server()) ? rotateHostKey : undefined}
           onCreateInvite={createServerInvite}
-          license={appPort().license}
           companySignIn={appPort().auth}
           ownerTransfer={
             server().kind === "remote" &&
@@ -913,7 +756,6 @@ function ServerSettings() {
                   api: appPort().hostedSites,
                   onOpenSite: (url) => void appPort().openUrl(url),
                   trackDelete: trackHostedSiteDelete,
-                  onSeePlans: canOfferServerPlans(server()) ? openServerPlans : undefined,
                 }
               : undefined
           }
@@ -995,12 +837,11 @@ function trackHostedSiteDelete(): (result: HostedSiteDeleteResult) => void {
 }
 
 function AppSettings(props: AccountProps) {
-  const centralOff = useCentralServicesOff();
   const windowPage = useWindowPage();
   const platform = usePlatform();
   const auth = useAuth();
   const updates = useUpdates();
-  const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
+  const { servers, activeServer, setServerMuted, setServerNotificationLevel } = useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems } = useSidebar();
   const { openServerSettings } = useServerSettings();
@@ -1035,7 +876,6 @@ function AppSettings(props: AccountProps) {
     notificationFocusRequest,
     setAppSettingsOpen,
     appSettingsTab,
-    hostedServerDeleteRequest,
     mobileInstallRequest,
     clearMobileInstallRequest,
     generalSettings,
@@ -1083,17 +923,6 @@ function AppSettings(props: AccountProps) {
         onListAccountSessions={auth.listAccountSessions}
         onRevokeAccountSession={auth.revokeAccountSession}
         onSignOut={platform.landingPreview ? undefined : auth.logoutCentralAccount}
-        billingApi={centralOff() ? undefined : appPort().billing}
-        referralApi={centralOff() ? undefined : appPort().referral}
-        licenseApi={centralOff() ? undefined : appPort().license}
-        creditsApi={centralOff() ? undefined : appPort().credits}
-        onCreditsChange={windowPage.adoptCredits}
-        onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
-        hostedServersApi={centralOff() ? undefined : appPort().hostedServers}
-        onAddHostedServer={() => {
-          setAppSettingsOpen(false);
-          setAddServerOpen(true, "settings_billing");
-        }}
         codexLiveAccess={codexLiveAccess()}
         liveVoiceAccount={liveVoiceAccount()}
         onConnectCodex={() => {
@@ -1107,7 +936,6 @@ function AppSettings(props: AccountProps) {
         notificationFocusRequest={notificationFocusRequest()}
         restoreFocusTarget={appSettingsRestoreTarget()}
         openTab={appSettingsTab()}
-        hostedServerDeleteRequest={hostedServerDeleteRequest()}
         mobileInstallRequest={mobileInstallRequest()}
         onMobileInstallRequestHandled={clearMobileInstallRequest}
       />

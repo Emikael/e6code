@@ -239,11 +239,9 @@ import {
 } from "./fixtures";
 import { mockAgentAnalytics, mockHostAnalytics } from "./mock-agent-analytics";
 import { createMockAuth, type MockAuthOptions } from "./mock-auth";
-import { createMockBilling, previewBillingServers } from "./mock-billing";
 import { createMockBitwardenConnector } from "./mock-bitwarden-connector";
 import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
-import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
@@ -252,14 +250,11 @@ import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
 import { createMockHostUpdate, type MockHostUpdateOptions } from "./mock-host-update";
 import { createMockHostVoiceModel } from "./mock-host-voice-model";
-import { createMockHostedServers } from "./mock-hosted-servers";
-import { createMockLicense } from "./mock-license";
 import { createMockLinkAccount } from "./mock-link-account";
 import { createMockMessaging } from "./mock-messaging";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
 import { createMockPasswordManagers } from "./mock-password-managers";
 import { createMockProviderRuntimes, type MockProviderRuntimeOptions } from "./mock-provider-runtimes";
-import { createMockReferral } from "./mock-referral";
 import { mockRoutineCalendar } from "./mock-routine-calendar";
 import { createMockRoutineFeed } from "./mock-routine-feed";
 import { type MockRoutineResultsOptions, mockRoutineResults } from "./mock-routine-results";
@@ -1291,7 +1286,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ? Promise.resolve(clone((routineRuns.get(routineId) ?? []).slice(0, limit)))
       : mockChannels.listChannelRoutineRuns({ channelId: owner.id, routineId, limit }),
   );
-  const billingPlans = previewBillingServers();
 
   async function createMockAgent(input: CreateAgentInput, welcome: boolean): Promise<ClientAgentSummary> {
     const agent = createAgentSummary({
@@ -1755,12 +1749,21 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     bitwardenConnector: createMockBitwardenConnector(),
     passwordManagers: createMockPasswordManagers(),
     vault: createMockVault(),
-    billing: createMockBilling(billingPlans),
-    referral: createMockReferral(),
-    license: createMockLicense(),
-    credits: createMockCredits(),
     routineFeed: createMockRoutineFeed(),
-    hostedServers: createMockHostedServers(billingPlans),
+    hostedServers: {
+      list: async () => ({ available: false, lifecycleAvailable: false, servers: [], maxServers: 0 }),
+      lifecycle: async () => undefined,
+      delete: async () => undefined,
+      wake: async () => {
+        throw new Error("There are no hosted servers.");
+      },
+      restart: async () => {
+        throw new Error("There are no hosted servers.");
+      },
+      createServerClaim: async () => {
+        throw new Error("There are no hosted servers.");
+      },
+    },
     customProviders: {
       list: async () => clone(customProviders),
       save: async (input) => {

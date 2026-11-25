@@ -40,7 +40,6 @@ import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
-import { ServerUpgradeOffer } from "./server-upgrade-offer";
 import { useSidebar } from "./sidebar-context";
 
 const MOBILE_APP_DISMISSED_STORAGE_KEY = "openbot:mobile-app-card-dismissed";
@@ -239,9 +238,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
                   onAdd: serverActions.add,
                   onCreateLocal: serverActions.addMenuCreateLocal(),
                   onInstallServer: serverActions.addMenuInstallServer(),
-                  addCreatesServer: serverActions.addCreatesServer(),
                   hiddenLocal: serverActions.hiddenLocal(),
-                  credits: windowPage.creditsMenu(),
                   ...serverActions.callbacks,
                 }
               : undefined
@@ -350,15 +347,6 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             : undefined
         }
       />
-      <Show when={!centralOff()}>
-        <ServerUpgradeOffer
-          billing={appPort().billing}
-          card={alertCards.storageCard.card()}
-          server={activeServer()}
-          blocked={serverSettingsOpen()}
-          onFreeUpSpace={(serverId) => openServerSettings(serverId, null, "storage")}
-        />
-      </Show>
     </>
   );
 }

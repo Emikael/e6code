@@ -176,12 +176,6 @@ const EXACT: readonly Exact[] = [
     reason: "Classifies a host name for log redaction: a name test, not a link.",
   },
   {
-    file: "packages/i18n/src/messages/en/billing.ts",
-    tokens: ["licenses@openbot.run"],
-    perLocale: true,
-    reason: "The license section is in the Billing tab, which is hidden while central services are off (tested).",
-  },
-  {
     file: "packages/i18n/src/messages/en/error/update.ts",
     tokens: ["openbot.run/download"],
     perLocale: true,

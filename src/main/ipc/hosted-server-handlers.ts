@@ -1,11 +1,5 @@
 import {
-  type CustomServerCheckoutRequest,
-  parseCustomServerCheckoutRequest,
-} from "@openbot/contracts/custom-server-plans";
-import {
-  type CreateHostedServerInput,
   type DeleteHostedServerInput,
-  parseCreateHostedServerInput,
   parseDeleteHostedServerInput,
   parseHostedServerLifecycleInput,
 } from "@openbot/contracts/hosted-servers";
@@ -33,15 +27,6 @@ export function hostedServerIpcHandlers({
         (input) => runCauseEffect(hostedServers.lifecycle(input)),
       ),
       list: handler(() => runCauseEffect(hostedServers.list())),
-      plans: handler(() => runCauseEffect(hostedServers.plans())),
-      create: payloadHandler(parseCreate, (input) => runCauseEffect(hostedServers.create(input))),
-      openCheckout: payloadHandler(
-        (value) => requireString(value, "serverId", INPUT_LIMITS.identifier),
-        (serverId) => runCauseEffect(hostedServers.openCheckout(serverId)),
-      ),
-      openCustomCheckout: payloadHandler(parseCustomCheckout, (input) =>
-        runCauseEffect(hostedServers.openCustomCheckout(input)),
-      ),
       delete: payloadHandler(parseDelete, (input) => runCauseEffect(hostedServers.delete(input))),
       wake: payloadHandler(
         (value) => requireString(value, "serverId", INPUT_LIMITS.identifier),
@@ -54,18 +39,6 @@ export function hostedServerIpcHandlers({
       createServerClaim: handler(() => runCauseEffect(hostedServers.createServerClaim())),
     },
   };
-}
-
-function parseCustomCheckout(value: unknown): CustomServerCheckoutRequest {
-  const input = parseCustomServerCheckoutRequest(value);
-  if (!input) throw new Error("Invalid custom server checkout request.");
-  return input;
-}
-
-function parseCreate(value: unknown): CreateHostedServerInput {
-  const input = parseCreateHostedServerInput(value);
-  if (!input) throw new Error("Invalid hosted server.");
-  return input;
 }
 
 function parseDelete(value: unknown): DeleteHostedServerInput {

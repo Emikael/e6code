@@ -1,10 +1,8 @@
-import type { HostedServerEntryPoint } from "@openbot/contracts/hosted-servers";
 import type { HostStatus, ServerNotificationLevel, ServerSummary } from "@openbot/contracts/ipc";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { WAKE_RECONNECT_STATES } from "@openbot/team-client/hosted-server-wake";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
-import { serverPlanDeletionDates } from "@openbot/ui/features/servers/ServerPlanEnd";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, flush, onSettled, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -12,7 +10,6 @@ import { FALLBACK_HOST_STATUS } from "../../app-defaults";
 import { useCentralServicesOff } from "../../central-services";
 import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
-import { refreshEndedPlansOnFocus } from "./ServerPlanReminder";
 import {
   olderAppSide,
   remoteUpdateServer,
@@ -44,15 +41,9 @@ const Servers = createSimpleContext({
     const [joinServerOpen, setJoinServerOpen] = createSignal(false);
     const [createLocalServerOpen, setCreateLocalServerOpen] = createSignal(false);
     const [installServerOpen, setInstallServerOpen] = createSignal(false);
-    const [addServerEntryPoint, setAddServerEntryPoint] = createSignal<HostedServerEntryPoint | null>(null);
-    const addServerOpen = () => addServerEntryPoint() !== null;
-    const setAddServerOpen = (...args: [open: false] | [open: true, entryPoint: HostedServerEntryPoint]) =>
-      setAddServerEntryPoint(args[0] ? args[1] : null);
     const [hostedServersAvailable, setHostedServersAvailable] = createSignal(false);
     const [hostedServerIds, setHostedServerIds] = createSignal<ReadonlySet<string>>(new Set());
     const [hostedServersLoaded, setHostedServersLoaded] = createSignal(false);
-    const [planDeletesAtById, setPlanDeletesAtById] = createSignal<ReadonlyMap<string, number>>(new Map());
-    const planDeletesAt = (serverId: string) => planDeletesAtById().get(serverId) ?? null;
     const [serverLoadRequest, setServerLoadRequest] = createSignal<{
       serverId: string;
       nonce: number;
@@ -259,19 +250,13 @@ const Servers = createSimpleContext({
         else {
           setHostedServersAvailable(false);
           setHostedServerIds(new Set<string>());
-          setPlanDeletesAtById(new Map());
           setHostedServersLoaded(false);
         }
       });
-      const stopPlanRefresh = refreshEndedPlansOnFocus(
-        () => untrack(planDeletesAtById).size > 0,
-        refreshHostedServersAvailable,
-      );
       return () => {
         unsubscribeServers();
         unsubscribeHost();
         unsubscribeAuth();
-        stopPlanRefresh();
       };
     });
 
@@ -293,19 +278,9 @@ const Servers = createSimpleContext({
       if (request !== hostedListRequest) return list.available;
       setHostedServersAvailable(list.available);
       setHostedServerIds(new Set(list.servers.map((server) => server.serverId)));
-      setPlanDeletesAtById(serverPlanDeletionDates(list.servers));
       setHostedServersLoaded(true);
       return list.available;
     }
-
-    createEffect(
-      () =>
-        hostedServersLoaded() &&
-        servers().some((server) => server.hostedIssue === "plan_ended" && !planDeletesAtById().has(server.id)),
-      (dateMissing) => {
-        if (dateMissing) void refreshHostedServersAvailable();
-      },
-    );
 
     createEffect(
       () => {
@@ -423,13 +398,9 @@ const Servers = createSimpleContext({
       setCreateLocalServerOpen,
       installServerOpen,
       setInstallServerOpen,
-      addServerOpen,
-      addServerEntryPoint,
-      setAddServerOpen,
       hostedServersAvailable,
       hostedServerIds,
       hostedServersLoaded,
-      planDeletesAt,
       refreshHostedServersAvailable,
       reorderServers,
       localServerHidden,

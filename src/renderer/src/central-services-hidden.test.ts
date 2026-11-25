@@ -9,10 +9,10 @@ describe("entries that are hidden while central services are off", () => {
     expect(read("layout.tsx")).toMatch(/!centralServicesOff\(platform\.appInfo\(\)\) &&/u);
   });
 
-  it("the server menu, credits button, mobile card and upgrade card of the sidebar and rail", () => {
+  it("the server menu and the mobile card of the sidebar and rail, which have no credits button and no upgrade card", () => {
     const rail = read("features/window/WorkspacePageRail.tsx");
     expect(rail).toMatch(/<Show when=\{platform\.appInfo\(\) && !centralOff\(\)\}>\s+<ServerMenu/u);
-    expect(rail).toMatch(/onCredits=\{centralOff\(\) \? undefined : creditsRailAction\(\)\}/u);
+    expect(rail).not.toMatch(/onCredits|creditsRailAction|creditBalance/u);
     const sidebar = read("features/sidebar/WorkspaceSidebar.tsx");
     expect(sidebar).toMatch(
       /platform\.appInfo\(\) && centralOff\(\)\s+\? serverActions\.localMenu\(\)\s+: platform\.appInfo\(\)\s+\? \{\s+servers:/u,
@@ -21,7 +21,7 @@ describe("entries that are hidden while central services are off", () => {
     expect(sidebar).toMatch(
       /!centralOff\(\) &&\s+!platform\.landingPreview &&\s+!alertCards\.shown\(\) &&\s+!mobileAppDismissed\(\)/u,
     );
-    expect(sidebar).toMatch(/<Show when=\{!centralOff\(\)\}>\s+<ServerUpgradeOffer/u);
+    expect(sidebar).not.toMatch(/ServerUpgradeOffer|credits:/u);
   });
 
   it("the personal settings link, the remote desktop button and the remote sessions row", () => {

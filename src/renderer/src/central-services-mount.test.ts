@@ -22,16 +22,17 @@ describe("what the renderer asks the main process for on mount, while central se
     );
   });
 
-  it("gives Settings no billing, referral, license, credit or hosted-server API to load on open", () => {
+  it("gives Settings no billing, referral, license, credit or hosted-server API at all", () => {
     const source = read("WorkspaceOverlays.tsx");
-    for (const api of ["billing", "referral", "license", "credits", "hostedServers"]) {
-      expect(source).toContain(`centralOff() ? undefined : appPort().${api}`);
+    for (const api of ["billing", "referral", "license", "credits"]) {
+      expect(source).not.toContain(`appPort().${api}`);
     }
+    expect(source).not.toMatch(/hostedServersApi|billingApi|referralApi|licenseApi|creditsApi/u);
   });
 
-  it("does not read the credit balance: the account key it needs is empty", () => {
+  it("has no credit balance to read: the window page keeps no credits", () => {
     const source = read("features/window/window-page-context.tsx");
-    expect(source).toMatch(/\(\) => \(centralOff\(\) \? null : \(signedInAccount\(\)\?\.id \?\? null\)\)/u);
+    expect(source).not.toMatch(/credits|pricing/iu);
   });
 
   it("does not mount the owner-transfer prompt or any hosted, join, invite or remote desktop overlay", () => {
@@ -43,10 +44,7 @@ describe("what the renderer asks the main process for on mount, while central se
       .join("");
     for (const overlay of [
       "<JoinServer",
-      "<AddServer",
       "<InstallServer",
-      "<HostedUpsell",
-      "<PlanReminder",
       "<LeaveServer",
       "<RestartServer",
       "<RemoteDesktop",
@@ -54,6 +52,7 @@ describe("what the renderer asks the main process for on mount, while central se
     ]) {
       expect(guarded, overlay).toContain(overlay);
     }
+    expect(body).not.toMatch(/<AddServer|<HostedUpsell|<PlanReminder/u);
     expect(body).toContain("<CreateLocalServer />");
     expect(guarded).not.toContain("<CreateLocalServer");
   });
