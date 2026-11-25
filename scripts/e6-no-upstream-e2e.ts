@@ -510,10 +510,13 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     () => readFileSync(requestLogPath, "utf8"),
     withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
   );
+  let devStopLog: string[] = [];
   const lifecycle = new RunLifecycle(
-    () => {
+    async () => {
       dns.seal();
-      return stopOwnedApp(runnerPid, realStopDeps(runnerPid));
+      const result = await stopOwnedApp(runnerPid, realStopDeps(runnerPid));
+      devStopLog = result.log;
+      return result;
     },
     async () => [],
   );
@@ -574,6 +577,11 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
   };
 
   const confirmStop = async (stop: { ok: boolean; detail: string }) => {
+    // The step keeps the error lines; everything that dev:stop printed goes to a file of the run.
+    if (devStopLog.some((entry) => entry.trim() !== "")) {
+      const file = writeNewFile(runDirectory, "dev-stop", JSON.stringify({ runs: devStopLog }, null, 2));
+      stop = { ...stop, detail: `${stop.detail} Full dev:stop output: ${file}.` };
+    }
     report.survivors.checked = sampler.pids.length;
     report.survivors.pids = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
     const clear = report.survivors.pids.length === 0;

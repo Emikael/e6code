@@ -4,8 +4,9 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
+import { readAllDevStackRecords } from "./dev-automation/stack-registry";
 import { isDescendant, isOwnRunnerRow, type ProcessRow } from "./e6-isolation-control";
-import type { StopDeps } from "./e6-owned-stop";
+import { ownedGroups, type StopDeps } from "./e6-owned-stop";
 
 export const PROJECT_ROOT = resolve(import.meta.dirname, "..");
 
@@ -59,12 +60,30 @@ export function processRows(): ProcessRow[] {
   return rows;
 }
 
-export function processGroupMembers(pgid: number): number[] {
-  const result = spawnSync("ps", ["-axo", "pid=,pgid="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+export interface PsRun {
+  status: number | null;
+  stdout: string;
+  error?: Error | undefined;
+}
+
+const realPs = (args: string[]): PsRun => spawnSync("ps", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+
+/** The processes of a process group, or "unknown" when ps could not be read: a failed ps is not an empty group. */
+export function processGroupMembers(pgid: number, ps: (args: string[]) => PsRun = realPs): number[] | "unknown" {
+  const result = ps(["-axo", "pid=,pgid=,stat="]);
+  if (result.error !== undefined || result.status !== 0 || result.stdout.trim() === "") return "unknown";
   return result.stdout.split("\n").flatMap((line) => {
-    const match = /^\s*(\d+)\s+(\d+)\s*$/u.exec(line);
-    return match !== null && Number(match[2]) === pgid ? [Number(match[1])] : [];
+    const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s*$/u.exec(line);
+    // A zombie (state Z) is a process that has exited and is only waiting to be collected by its parent.
+    return match !== null && Number(match[2]) === pgid && !match[3]?.startsWith("Z") ? [Number(match[1])] : [];
   });
+}
+
+/** The process group of a process, or null when it is gone or ps could not be read. */
+export function processGroupOf(pid: number): number | null {
+  const result = spawnSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" });
+  const value = Number(result.stdout.trim());
+  return result.status === 0 && Number.isInteger(value) && value > 0 ? value : null;
 }
 
 export function processEnvironmentHas(pid: number, needle: string): boolean {
@@ -105,15 +124,25 @@ export function realStopDeps(runnerPid: number): StopDeps {
       const run = spawnSync("bun", ["run", "dev:stop", `--pid=${supervisor}`], { cwd: PROJECT_ROOT, encoding: "utf8" });
       process.stderr.write(run.stdout);
       process.stderr.write(run.stderr);
-      devStopTail = `${run.stderr}\n${run.stdout}`
-        .split("\n")
-        .filter((line) => /ERROR|outlived|Cannot confirm|unresolved/u.test(line))
-        .slice(-4)
-        .join(" ");
+      devStopTail = `${run.stderr}\n${run.stdout}`;
       return run.status;
     },
     devStopOutput: () => devStopTail,
     groupMembers: (pgid) => processGroupMembers(pgid),
+    captureStack: (supervisor) => {
+      const record = readAllDevStackRecords().find(
+        (entry) => entry.supervisorPid === supervisor && entry.projectRoot === PROJECT_ROOT,
+      );
+      if (record === undefined) return { identity: null, pgids: [] };
+      const found = record.processes.flatMap((entry) => processGroupOf(entry.pid) ?? []);
+      return { identity: { startedAt: record.startedAt }, pgids: ownedGroups(found, processGroupOf(process.pid) ?? 0) };
+    },
+    stackRecord: (supervisor) => {
+      const record = readAllDevStackRecords().find(
+        (entry) => entry.supervisorPid === supervisor && entry.projectRoot === PROJECT_ROOT,
+      );
+      return record === undefined ? null : { startedAt: record.startedAt };
+    },
     signal: (pid, signal) => process.kill(pid, signal),
     sleep,
     now: () => Date.now(),

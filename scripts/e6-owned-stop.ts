@@ -1,12 +1,28 @@
+/** The identity of a stack that the dev registry holds a record for: its supervisor's start time. */
+export interface StackIdentity {
+  startedAt: number;
+}
+
+export interface StackCapture {
+  /** Null when the stack has no record, so no retry can be tied to it. */
+  identity: StackIdentity | null;
+  /** The process groups of the stack's own services, read before the first stop. */
+  pgids: number[];
+}
+
 export interface StopDeps {
   isAlive(pid: number): boolean;
   isOwnRunner(pid: number): boolean;
   supervisorPid(): number | null;
   devStop(supervisor: number): number | null;
-  /** The last lines that the most recent dev:stop printed, when it kept them. */
+  /** Everything that the most recent dev:stop printed, when it kept it. */
   devStopOutput?(): string;
-  /** The processes that are alive in a process group. */
-  groupMembers?(pgid: number): number[];
+  /** The stack's identity and service process groups; called before the first dev:stop. */
+  captureStack?(supervisor: number): StackCapture;
+  /** The stack's registry record as it is now, or null when it has been removed. */
+  stackRecord?(supervisor: number): StackIdentity | null;
+  /** The processes that are alive in a process group, or "unknown" when ps could not be read. */
+  groupMembers?(pgid: number): number[] | "unknown";
   signal(pid: number, signal: NodeJS.Signals): void;
   sleep(milliseconds: number): Promise<void>;
   now(): number;
@@ -16,10 +32,18 @@ export interface StopResult {
   ok: boolean;
   detail: string;
   signalled: boolean;
+  /** The full output of every dev:stop run, for a file; the detail keeps the error lines. */
+  log: string[];
 }
 
 const POLL_MS = 250;
 const GROUP_GRACE_MS = 10_000;
+const ERROR_LINE = /ERROR|WARN|outlived|Cannot confirm|unresolved/u;
+
+/** The groups that may be judged: real groups, not this script's own, each once. */
+export function ownedGroups(pgids: readonly number[], ownPgid: number): number[] {
+  return [...new Set(pgids.filter((pgid) => Number.isInteger(pgid) && pgid > 1 && pgid !== ownPgid))];
+}
 
 async function waitUntilGone(pid: number, deps: StopDeps, timeoutMs: number): Promise<boolean> {
   const deadline = deps.now() + timeoutMs;
@@ -39,81 +63,104 @@ async function stillOwnedAfterRetries(pid: number, deps: StopDeps): Promise<"gon
   return deps.isAlive(pid) ? "foreign" : "gone";
 }
 
+/**
+ * Stops the app that this script started. The stack's identity and its service process groups are read before the
+ * first dev:stop, because the supervisor removes its own record while it shuts down. Whatever dev:stop exits with, the
+ * stop is judged by what is left: the runner must be gone and every captured group, and every group dev:stop named,
+ * must be empty on a check of its own (a group that ps cannot be read for fails). A dev:stop that exits non-zero is
+ * run once more only when the registry still holds the record of the same stack; with no record there is nothing to
+ * signal, and an exit 0 of "no matching stack" would prove nothing. The caller adds a check of the sampled processes.
+ */
 export async function stopOwnedApp(runnerPid: number, deps: StopDeps, waitMs = 15_000): Promise<StopResult> {
   const notes: string[] = [];
+  const log: string[] = [];
   let ok = true;
-  let devStopFailed = false;
   let signalled = false;
+  let devStopFailed = false;
+  const named = new Set<number>();
   const supervisor = deps.supervisorPid();
-  if (supervisor === null) {
-    notes.push("No supervisor of this run was found.");
-  } else {
+  const captured: StackCapture | null = supervisor !== null && deps.captureStack ? deps.captureStack(supervisor) : null;
+  const runDevStop = (label: string): number | null => {
+    if (supervisor === null) return null;
     const status = deps.devStop(supervisor);
-    notes.push(`dev:stop --pid=${supervisor} exited with ${status ?? "no status"}.`);
+    const output = deps.devStopOutput?.() ?? "";
+    log.push(output);
+    notes.push(`dev:stop --pid=${supervisor}${label} exited with ${status ?? "no status"}.`);
     if (status !== 0) {
-      devStopFailed = true;
-      const said = deps.devStopOutput?.().trim();
-      if (said) notes.push(`It said: ${said}`);
+      const errors = output.split("\n").filter((line) => ERROR_LINE.test(line));
+      if (errors.length > 0) notes.push(`It said: ${errors.join(" | ")}`);
     }
-  }
-  // dev:stop looks at its processes once, while they are still going away, so a non-zero exit is not final. When the
-  // runner has gone, it is run again: it reports 0 only when nothing of the stack is left.
-  const groupsNamed = () => [
-    ...new Set([...(deps.devStopOutput?.() ?? "").matchAll(/process group (\d+)/gu)].map((match) => Number(match[1]))),
-  ];
-  // The groups that dev:stop named get a short while to empty: its members were still going away when it looked.
-  const settleGroups = async (): Promise<boolean> => {
-    const named = groupsNamed();
-    if (named.length === 0 || deps.groupMembers === undefined) return true;
-    let clean = true;
-    for (const pgid of named) {
-      const deadline = deps.now() + GROUP_GRACE_MS;
-      let members = deps.groupMembers(pgid);
-      while (members.length > 0 && deps.now() < deadline) {
-        await deps.sleep(POLL_MS);
-        members = deps.groupMembers(pgid);
-      }
-      notes.push(
-        members.length === 0
-          ? `Process group ${pgid} has no member left.`
-          : `Process group ${pgid} still has member(s) ${members.join(", ")} alive after ${GROUP_GRACE_MS / 1000} s.`,
-      );
-      if (members.length > 0) clean = false;
-    }
-    return clean;
+    for (const match of output.matchAll(/process group (\d+)/gu)) named.add(Number(match[1]));
+    return status;
   };
-  const settleDevStop = async () => {
-    if (!devStopFailed || supervisor === null) return;
-    if (!(await settleGroups())) return;
-    const again = deps.devStop(supervisor);
-    notes.push(`dev:stop run again after the runner had gone exited with ${again ?? "no status"}.`);
-    devStopFailed = again !== 0;
-  };
-  const verdict = (): StopResult => ({ ok: ok && !devStopFailed, detail: notes.join(" "), signalled });
-  if (await waitUntilGone(runnerPid, deps, waitMs)) {
+  if (supervisor === null) notes.push("No supervisor of this run was found.");
+  else devStopFailed = runDevStop("") !== 0;
+
+  // The runner has to be gone before the groups can be judged.
+  let runnerGone = await waitUntilGone(runnerPid, deps, waitMs);
+  if (runnerGone) {
     notes.push("The runner exited on its own after the stop.");
-    await settleDevStop();
-    return verdict();
-  }
-  const owner = await stillOwnedAfterRetries(runnerPid, deps);
-  if (owner === "gone") {
-    notes.push("The runner exited while it was checked.");
-    await settleDevStop();
-  } else if (owner === "owned") {
-    deps.signal(runnerPid, "SIGTERM");
-    signalled = true;
-    notes.push(`SIGTERM to the runner ${runnerPid}, which this script started.`);
-    if (await waitUntilGone(runnerPid, deps, waitMs)) {
-      await settleDevStop();
-    } else {
-      notes.push("The runner is still alive after SIGTERM.");
-      ok = false;
-    }
   } else {
-    notes.push(`PID ${runnerPid} is alive but is not verified as this run's runner, so it was not signalled.`);
+    const owner = await stillOwnedAfterRetries(runnerPid, deps);
+    if (owner === "gone") {
+      notes.push("The runner exited while it was checked.");
+      runnerGone = true;
+    } else if (owner === "owned") {
+      deps.signal(runnerPid, "SIGTERM");
+      signalled = true;
+      notes.push(`SIGTERM to the runner ${runnerPid}, which this script started.`);
+      runnerGone = await waitUntilGone(runnerPid, deps, waitMs);
+      if (!runnerGone) notes.push("The runner is still alive after SIGTERM.");
+    } else {
+      notes.push(`PID ${runnerPid} is alive but is not verified as this run's runner, so it was not signalled.`);
+    }
+  }
+  if (!runnerGone) return { ok: false, detail: notes.join(" "), signalled, log };
+
+  const groups = [...new Set([...(captured?.pgids ?? []), ...named])];
+  if (groups.length === 0 && devStopFailed) {
+    notes.push("dev:stop failed and no process group was captured or named, so the final state cannot be judged.");
     ok = false;
   }
-  return verdict();
+  for (const pgid of groups) {
+    if (deps.groupMembers === undefined) {
+      notes.push(`Process group ${pgid} could not be inspected.`);
+      ok = false;
+      continue;
+    }
+    const deadline = deps.now() + GROUP_GRACE_MS;
+    let members = deps.groupMembers(pgid);
+    while (members !== "unknown" && members.length > 0 && deps.now() < deadline) {
+      await deps.sleep(POLL_MS);
+      members = deps.groupMembers(pgid);
+    }
+    if (members === "unknown") {
+      notes.push(`Process group ${pgid} could not be inspected.`);
+      ok = false;
+    } else if (members.length > 0) {
+      notes.push(
+        `Process group ${pgid} still has member(s) ${members.join(", ")} alive after ${GROUP_GRACE_MS / 1000} s.`,
+      );
+      ok = false;
+    } else {
+      notes.push(`Process group ${pgid} has no member left.`);
+    }
+  }
+  if (devStopFailed && supervisor !== null) {
+    const now = captured?.identity === null || captured === null ? null : deps.stackRecord?.(supervisor);
+    if (captured?.identity === null || captured === null) {
+      notes.push("The stack was not identified before the first stop, so dev:stop was not run again.");
+    } else if (now === null || now === undefined) {
+      notes.push(
+        "The stack's record is gone, which its supervisor removes while it shuts down, so dev:stop was not run again.",
+      );
+    } else if (now.startedAt !== captured.identity.startedAt) {
+      notes.push("The registry now holds the record of another stack, so dev:stop was not run again.");
+    } else if (runDevStop(" again") !== 0) {
+      ok = false;
+    }
+  }
+  return { ok, detail: notes.join(" "), signalled, log };
 }
 
 export async function findSurvivors(

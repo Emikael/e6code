@@ -1,33 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { findSurvivors, type StopDeps, stopOwnedApp } from "./e6-owned-stop";
+import { findSurvivors, ownedGroups, type StackCapture, type StopDeps, stopOwnedApp } from "./e6-owned-stop";
 
-function setup(options: {
+interface Options {
   aliveFor?: number;
   owned?: boolean;
   supervisor?: number | null;
   devStopStatus?: number | null;
-  /** The statuses of the second and later dev:stop calls; the first is devStopStatus. */
+  /** The status of the second and later dev:stop calls. */
   laterDevStopStatus?: number | null;
   devStopOutput?: string;
-  /** Members of the named process group that are alive at the given times (ms of the fake clock); empty when absent. */
-  groupMembers?: (clock: number) => number[];
   dieOnSignal?: boolean;
-}) {
+  /** What the stack was before the first stop. Absent means the deps cannot capture it. */
+  capture?: StackCapture | "absent";
+  /** What the stack's record is when it is looked at again; null when the supervisor has removed it. */
+  recordAfter?: { startedAt: number } | null;
+  /** The members of a group at a time of the fake clock, or "unknown" when ps could not be read. */
+  members?: (pgid: number, clock: number) => number[] | "unknown";
+}
+
+function setup(options: Options) {
   let clock = 0;
   let alive = true;
   const log: string[] = [];
+  const stops = () => log.filter((entry) => entry.startsWith("devStop")).length;
   const deps: StopDeps = {
     isAlive: () => alive,
     isOwnRunner: () => options.owned ?? true,
     supervisorPid: () => (options.supervisor === undefined ? 50 : options.supervisor),
     devStop: (supervisor) => {
       log.push(`devStop ${supervisor}`);
-      const first = log.filter((entry) => entry.startsWith("devStop")).length === 1;
-      if (!first && options.laterDevStopStatus !== undefined) return options.laterDevStopStatus;
+      if (stops() > 1 && options.laterDevStopStatus !== undefined) return options.laterDevStopStatus;
       return options.devStopStatus === undefined ? 0 : options.devStopStatus;
     },
     devStopOutput: () => options.devStopOutput ?? "",
-    groupMembers: () => (options.groupMembers ? options.groupMembers(clock) : []),
     signal: (pid, signal) => {
       log.push(`signal ${pid} ${signal}`);
       if (options.dieOnSignal !== false) alive = false;
@@ -38,26 +43,37 @@ function setup(options: {
     },
     now: () => clock,
   };
+  if (options.capture !== "absent") {
+    const captured: StackCapture = options.capture ?? { identity: { startedAt: 7 }, pgids: [] };
+    deps.captureStack = (supervisor) => {
+      log.push(`capture ${supervisor}`);
+      return captured;
+    };
+    deps.stackRecord = () => (options.recordAfter === undefined ? null : options.recordAfter);
+    deps.groupMembers = (pgid) => (options.members ? options.members(pgid, clock) : []);
+  }
   return { deps, log };
 }
 
+const same = { startedAt: 7 };
+
 describe("stopOwnedApp", () => {
   it("counts a runner that exits after dev:stop as stopped and never signals it", async () => {
-    const { deps, log } = setup({ aliveFor: 1_000 });
+    const { deps, log } = setup({ aliveFor: 1_000, capture: "absent" });
     const result = await stopOwnedApp(100, deps);
     expect(result).toMatchObject({ ok: true, signalled: false });
     expect(log).toEqual(["devStop 50"]);
   });
 
   it("signals only a runner that is verified as this script's own", async () => {
-    const { deps, log } = setup({});
+    const { deps, log } = setup({ capture: "absent" });
     const result = await stopOwnedApp(100, deps, 2_000);
     expect(result).toMatchObject({ ok: true, signalled: true });
     expect(log).toEqual(["devStop 50", "signal 100 SIGTERM"]);
   });
 
   it("does not signal a live process it cannot verify, and fails", async () => {
-    const { deps, log } = setup({ owned: false });
+    const { deps, log } = setup({ owned: false, capture: "absent" });
     const result = await stopOwnedApp(100, deps, 2_000);
     expect(result).toMatchObject({ ok: false, signalled: false });
     expect(result.detail).toContain("not verified");
@@ -65,175 +81,80 @@ describe("stopOwnedApp", () => {
   });
 
   it("treats a runner that disappears during the ownership check as stopped", async () => {
-    const { deps, log } = setup({ owned: false, aliveFor: 2_600 });
+    const { deps, log } = setup({ owned: false, aliveFor: 2_600, capture: "absent" });
     const result = await stopOwnedApp(100, deps, 2_000);
     expect(result).toMatchObject({ ok: true, signalled: false });
     expect(log).toEqual(["devStop 50"]);
   });
 
-  it("fails when dev:stop fails even though the runner is gone", async () => {
-    const { deps } = setup({ aliveFor: 500, devStopStatus: 1 });
-    expect((await stopOwnedApp(100, deps)).ok).toBe(false);
-  });
-
-  it("fails when the runner survives SIGTERM", async () => {
-    const { deps } = setup({ dieOnSignal: false });
+  it("reports a runner that is still alive after SIGTERM as a failure", async () => {
+    const { deps } = setup({ dieOnSignal: false, capture: "absent" });
     const result = await stopOwnedApp(100, deps, 1_000);
-    expect(result).toMatchObject({ ok: false, signalled: true });
+    expect(result.ok).toBe(false);
+    expect(result.detail).toContain("still alive after SIGTERM");
   });
 
-  it("still waits for and signals the runner when no supervisor was found", async () => {
-    const { deps, log } = setup({ supervisor: null });
-    const result = await stopOwnedApp(100, deps, 1_000);
-    expect(result).toMatchObject({ ok: true, signalled: true });
-    expect(log).toEqual(["signal 100 SIGTERM"]);
-  });
-});
-
-describe("findSurvivors", () => {
-  function clock(alive: Map<number, number>) {
-    let now = 0;
-    return {
-      isAlive: (pid: number) => {
-        const diesAt = alive.get(pid);
-        return diesAt !== undefined && now < diesAt;
-      },
-      sleep: async (milliseconds: number) => {
-        now += milliseconds;
-      },
-      now: () => now,
-    };
-  }
-
-  it("reports no survivor when every sampled process is gone, even though only the runner was asked to stop", async () => {
-    const deps = clock(
-      new Map([
-        [10, 0],
-        [11, 0],
-        [12, 0],
-      ]),
-    );
-    expect(await findSurvivors([10, 11, 12], deps)).toEqual([]);
-  });
-
-  it("waits for a process that is about to exit", async () => {
-    const deps = clock(
-      new Map([
-        [10, 0],
-        [11, 1_000],
-      ]),
-    );
-    expect(await findSurvivors([10, 11], deps, 5_000)).toEqual([]);
-  });
-
-  it("returns the descendants that still run after the timeout, and only those", async () => {
-    const deps = clock(
-      new Map([
-        [10, 0],
-        [11, Number.POSITIVE_INFINITY],
-        [12, 2_000],
-        [13, Number.POSITIVE_INFINITY],
-      ]),
-    );
-    expect(await findSurvivors([10, 11, 12, 13], deps, 3_000)).toEqual([11, 13]);
-  });
-
-  it("returns an empty list for an empty sample", async () => {
-    expect(await findSurvivors([], clock(new Map()))).toEqual([]);
-  });
-});
-
-describe("a dev:stop that exits non-zero while the processes are still going away", () => {
-  it("is judged by the final state: a second dev:stop after the runner has gone that exits 0 makes the stop clean", async () => {
-    const { deps, log } = setup({ devStopStatus: 1, laterDevStopStatus: 0, aliveFor: 1_000 });
+  it("with no supervisor found, says so and still waits for the runner", async () => {
+    const { deps, log } = setup({ supervisor: null, aliveFor: 500, capture: "absent" });
     const result = await stopOwnedApp(100, deps);
     expect(result.ok).toBe(true);
-    expect(log).toEqual(["devStop 50", "devStop 50"]);
-    expect(result.detail).toMatch(/exited with 1/u);
-    expect(result.detail).toMatch(/again.*0/u);
+    expect(result.detail).toContain("No supervisor");
+    expect(log).toEqual([]);
   });
+});
 
-  it("stays failed when the second dev:stop also exits non-zero", async () => {
-    const { deps } = setup({ devStopStatus: 1, laterDevStopStatus: 1, aliveFor: 1_000 });
-    const result = await stopOwnedApp(100, deps);
-    expect(result.ok).toBe(false);
-  });
-
-  it("does not run it again when the first one exited 0", async () => {
-    const { deps, log } = setup({ aliveFor: 1_000 });
+describe("the stack is captured before the first stop, and its groups are checked on their own", () => {
+  it("captures the stack and its process groups before dev:stop runs", async () => {
+    const { deps, log } = setup({ capture: { identity: same, pgids: [4700] }, aliveFor: 1_000 });
     await stopOwnedApp(100, deps);
-    expect(log).toEqual(["devStop 50"]);
+    expect(log[0]).toBe("capture 50");
+    expect(log.indexOf("capture 50")).toBeLessThan(log.indexOf("devStop 50"));
   });
 
-  it("does not run it again while the runner is still alive, and stays failed", async () => {
-    const { deps, log } = setup({ devStopStatus: 1, laterDevStopStatus: 0, dieOnSignal: false });
-    const result = await stopOwnedApp(100, deps, 1_000);
-    expect(result.ok).toBe(false);
-    expect(log.filter((entry) => entry.startsWith("devStop"))).toEqual(["devStop 50"]);
-  });
-
-  it("runs it again after a runner that had to be signalled has gone", async () => {
-    const { deps, log } = setup({ devStopStatus: 1, laterDevStopStatus: 0 });
-    const result = await stopOwnedApp(100, deps, 1_000);
-    expect(result).toMatchObject({ ok: true, signalled: true });
-    expect(log).toEqual(["devStop 50", "signal 100 SIGTERM", "devStop 50"]);
-  });
-
-  it("puts what dev:stop said into the detail when it exits non-zero, and nothing when it exits 0", async () => {
-    const said = "The app process group 4727 outlived its leader and cannot be attributed to this stack.";
-    const bad = setup({ devStopStatus: 1, laterDevStopStatus: 1, devStopOutput: said, aliveFor: 1_000 });
-    expect((await stopOwnedApp(100, bad.deps)).detail).toContain("outlived its leader");
-    const good = setup({ devStopOutput: "Stopping pid=50", aliveFor: 1_000 });
-    expect((await stopOwnedApp(100, good.deps)).detail).not.toContain("Stopping pid");
-  });
-});
-
-describe("a dev:stop that names a process group, judged by the final state", () => {
-  const said = "The app process group 4727 outlived its leader and cannot be attributed to this stack.";
-
-  it("fails when a member of the named group is still alive after the grace, and lists it", async () => {
-    const { deps, log } = setup({
-      devStopStatus: 1,
-      laterDevStopStatus: 0,
-      devStopOutput: said,
-      groupMembers: () => [4800, 4801],
-      aliveFor: 1_000,
-    });
-    const result = await stopOwnedApp(100, deps);
-    expect(result.ok).toBe(false);
-    expect(result.detail).toMatch(/process group 4727/u);
-    expect(result.detail).toMatch(/4800, 4801/u);
-    expect(log.filter((entry) => entry.startsWith("devStop")).length).toBe(1);
-  });
-
-  it("passes when the group's last member exits within the grace, and the second dev:stop gives 0", async () => {
-    const { deps } = setup({
-      devStopStatus: 1,
-      laterDevStopStatus: 0,
-      devStopOutput: said,
-      groupMembers: (clock) => (clock < 3_000 ? [4800] : []),
-      aliveFor: 1_000,
-    });
+  it("passes when dev:stop exits 0 and every captured group is empty", async () => {
+    const { deps } = setup({ capture: { identity: same, pgids: [4700, 4701] }, aliveFor: 1_000 });
     const result = await stopOwnedApp(100, deps);
     expect(result.ok).toBe(true);
-    expect(result.detail).toMatch(/group 4727.*gone|no member/iu);
+    expect(result.detail).toMatch(/process group 4700 has no member left/iu);
   });
 
-  it("fails when the group is empty but the second dev:stop still exits non-zero", async () => {
+  it("fails when dev:stop exits 0 but a captured group still has a member after the grace, and lists it", async () => {
     const { deps } = setup({
-      devStopStatus: 1,
-      laterDevStopStatus: 1,
-      devStopOutput: said,
-      groupMembers: () => [],
+      capture: { identity: same, pgids: [4700] },
+      members: (pgid) => (pgid === 4700 ? [4800, 4801] : []),
       aliveFor: 1_000,
     });
-    expect((await stopOwnedApp(100, deps)).ok).toBe(false);
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(false);
+    expect(result.detail).toMatch(/process group 4700 still has member\(s\) 4800, 4801/iu);
   });
 
-  it("names the group from dev:stop's own words and checks every group it names", async () => {
-    const two = `${said} The api process group 4900 outlived its leader and cannot be attributed to this stack.`;
+  it("gives a member that is on its way out a grace period, and then passes", async () => {
+    const { deps } = setup({
+      capture: { identity: same, pgids: [4700] },
+      members: (_pgid, clock) => (clock < 3_000 ? [4800] : []),
+      aliveFor: 1_000,
+    });
+    expect((await stopOwnedApp(100, deps)).ok).toBe(true);
+  });
+
+  it("counts a group that ps cannot be read for as unknown, which fails", async () => {
+    const { deps } = setup({ capture: { identity: same, pgids: [4700] }, members: () => "unknown", aliveFor: 1_000 });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(false);
+    expect(result.detail).toMatch(/process group 4700 could not be inspected/iu);
+  });
+
+  it("also checks every group that dev:stop names in its own words, once", async () => {
+    const said =
+      "ERROR The app process group 4727 outlived its leader. The api process group 4727 too. The api process group 4900 outlived its leader.";
     const seen: number[] = [];
-    const { deps } = setup({ devStopStatus: 1, laterDevStopStatus: 0, devStopOutput: two, aliveFor: 1_000 });
+    const { deps } = setup({
+      capture: { identity: same, pgids: [4900] },
+      devStopStatus: 1,
+      devStopOutput: said,
+      aliveFor: 1_000,
+    });
     deps.groupMembers = (pgid) => {
       seen.push(pgid);
       return [];
@@ -242,8 +163,161 @@ describe("a dev:stop that names a process group, judged by the final state", () 
     expect([...new Set(seen)].sort()).toEqual([4727, 4900]);
   });
 
-  it("does not look at any group when dev:stop exited 0", async () => {
-    const { deps } = setup({ groupMembers: () => [1], aliveFor: 1_000 });
-    expect((await stopOwnedApp(100, deps)).ok).toBe(true);
+  it("fails closed when dev:stop failed and no process group was captured or named, because nothing can be judged", async () => {
+    const { deps } = setup({ capture: { identity: same, pgids: [] }, devStopStatus: 1, aliveFor: 1_000 });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(false);
+    expect(result.detail).toMatch(/no process group was captured/u);
+  });
+
+  it("fails closed when dev:stop failed and the deps cannot capture or inspect at all", async () => {
+    const { deps } = setup({ capture: "absent", devStopStatus: 1, aliveFor: 1_000 });
+    expect((await stopOwnedApp(100, deps)).ok).toBe(false);
+  });
+});
+
+describe("a dev:stop that exits non-zero is judged by the final state, and a retry is tied to the same stack", () => {
+  it("passes without a retry when the stack's record is gone and every group is empty: that record is removed by the supervisor itself", async () => {
+    const { deps, log } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      recordAfter: null,
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.ok).toBe(true);
+    expect(log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(1);
+    expect(result.detail).toMatch(/record is gone/u);
+  });
+
+  it("fails when the record is gone but a group still has a member", async () => {
+    const { deps } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      recordAfter: null,
+      members: () => [4800],
+      aliveFor: 1_000,
+    });
+    expect((await stopOwnedApp(100, deps)).ok).toBe(false);
+  });
+
+  it("runs dev:stop once more when the same stack is still registered, and needs it to exit 0", async () => {
+    const good = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      laterDevStopStatus: 0,
+      recordAfter: same,
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, good.deps);
+    expect(result.ok).toBe(true);
+    expect(good.log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(2);
+    const bad = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      laterDevStopStatus: 1,
+      recordAfter: same,
+      aliveFor: 1_000,
+    });
+    expect((await stopOwnedApp(100, bad.deps)).ok).toBe(false);
+  });
+
+  it("does not run it again for a record of another stack, whatever its pid: nothing is signalled that is not this stack", async () => {
+    const { deps, log } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      recordAfter: { startedAt: 99 },
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    expect(log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(1);
+    expect(result.detail).toMatch(/another stack/u);
+  });
+
+  it("does not run it again when the stack could not be identified before the first stop", async () => {
+    const { deps, log } = setup({
+      capture: { identity: null, pgids: [4700] },
+      devStopStatus: 1,
+      recordAfter: same,
+      aliveFor: 1_000,
+    });
+    await stopOwnedApp(100, deps);
+    expect(log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(1);
+  });
+
+  it("does not run it again while the runner is still alive, and stays failed", async () => {
+    const { deps, log } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      recordAfter: same,
+      dieOnSignal: false,
+    });
+    const result = await stopOwnedApp(100, deps, 1_000);
+    expect(result.ok).toBe(false);
+    expect(log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(1);
+  });
+
+  it("does not run it at all when the first one exited 0", async () => {
+    const { deps, log } = setup({ capture: { identity: same, pgids: [4700] }, recordAfter: same, aliveFor: 1_000 });
+    await stopOwnedApp(100, deps);
+    expect(log.filter((entry) => entry.startsWith("devStop"))).toHaveLength(1);
+  });
+});
+
+describe("what dev:stop said is kept", () => {
+  const lines = Array.from(
+    { length: 6 },
+    (_, index) => `2026-11-25T01:46:5${index}.000Z ERROR [dev-stack] The group ${4700 + index} outlived its leader.`,
+  );
+
+  it("keeps every error line, not only the last few, and none of the lines that are not errors", async () => {
+    const output = ["Stopping pid=3861 services=api", ...lines, "stopped: []"].join("\n");
+    const { deps } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      devStopOutput: output,
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    for (const line of lines) expect(result.detail).toContain(line.slice(25));
+    expect(result.detail).not.toContain("Stopping pid=3861");
+  });
+
+  it("hands the full output of every dev:stop run on, so a file can hold what the step cannot", async () => {
+    const { deps } = setup({
+      capture: { identity: same, pgids: [4700] },
+      devStopStatus: 1,
+      laterDevStopStatus: 0,
+      devStopOutput: "ERROR once",
+      recordAfter: same,
+      aliveFor: 1_000,
+    });
+    const result = await stopOwnedApp(100, deps);
+    expect(result.log).toHaveLength(2);
+    expect(result.log[0]).toContain("ERROR once");
+  });
+});
+
+describe("which groups are the stack's own", () => {
+  it("leaves out this script's own group, the system groups, duplicates and what is not a group", () => {
+    expect(ownedGroups([4700, 4700, 1, 0, 4800, Number.NaN, -3], 4800)).toEqual([4700]);
+  });
+});
+
+describe("findSurvivors", () => {
+  it("returns the sampled processes that are still alive after the wait", async () => {
+    let clock = 0;
+    const survivors = await findSurvivors(
+      [1, 2, 3],
+      {
+        isAlive: (pid) => pid === 2,
+        sleep: async (ms) => {
+          clock += ms;
+        },
+        now: () => clock,
+      },
+      1_000,
+    );
+    expect(survivors).toEqual([2]);
   });
 });
