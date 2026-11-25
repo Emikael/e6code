@@ -509,7 +509,8 @@ preferred private LAN interface. Restart the runner after changing networks so n
 codes contain the current address. Without that flag, a non-loopback `OPENBOT_API_HOST`,
 `REMOTE_SIGNAL_HOST` or `REMOTE_HEALTH_HOST` stops the start, also for the standalone `api` and `remote` commands and the
 Auth API dev server; they all accept `127.0.0.1` and `::1`, and `0.0.0.0` with the flag. `remote/compose.dev.yaml` publishes its
-host ports on `127.0.0.1`; set `OPENBOT_DEV_BIND_HOST=0.0.0.0` to open them.
+host ports on `127.0.0.1` only; add `-f remote/compose.dev.lan.yaml` to open them to the network. A `--host` option
+of the standalone Auth API command is checked with the same rule.
 
 Production mobile analytics setup and required OpenPanel credentials are documented in
 [OpenBot Mobile](apps/mobile/README.md#openpanel-product-analytics).

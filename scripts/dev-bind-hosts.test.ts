@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   assertDevBinds,
+  assertViteHost,
   DEV_BIND_VARIABLES,
   MOBILE_LAN_FLAG,
   mobileLanEnabled,
   readDevBindHost,
+  viteHostFromArgs,
 } from "@openbot/contracts/dev-bind-hosts";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -112,33 +114,70 @@ describe("the standalone remote API, outside a container", () => {
   });
 });
 
-describe("the development compose file", () => {
-  const resolveDefault = (text: string, environment: Record<string, string> = {}) =>
-    text.replace(/\$\{([A-Z_]+):-([^}]*)\}/gu, (_all, name: string, fallback: string) => environment[name] ?? fallback);
-  const mappings = () => {
-    const compose = parse(read("remote/compose.dev.yaml"));
-    const found: string[] = [];
-    for (const service of Object.values<{ ports?: string[] }>(compose.services)) found.push(...(service.ports ?? []));
-    return found;
-  };
+describe("the development compose files", () => {
+  // `!override` is Compose's tag for replacing a list instead of appending to it; the parser keeps the value.
+  const composeServices = (file: string): Record<string, { ports?: string[]; environment?: Record<string, string> }> =>
+    parse(read(file), { logLevel: "silent" }).services;
+  const mappings = (file: string) => Object.values(composeServices(file)).flatMap((service) => service.ports ?? []);
 
-  it("publishes every host port on the loopback address by default", () => {
-    expect(mappings().length).toBeGreaterThan(0);
-    for (const mapping of mappings()) expect(resolveDefault(mapping), mapping).toMatch(/^127\.0\.0\.1:\d/u);
-  });
-
-  it("opens a host port to the network only through the explicit variable", () => {
-    for (const mapping of mappings()) {
-      expect(resolveDefault(mapping, { OPENBOT_DEV_BIND_HOST: "0.0.0.0" }), mapping).toMatch(/^0\.0\.0\.0:\d/u);
+  it("publishes every host port of the base file on the loopback address, with no variable that could change it", () => {
+    expect(mappings("remote/compose.dev.yaml").length).toBeGreaterThan(0);
+    for (const mapping of mappings("remote/compose.dev.yaml")) {
+      expect(mapping, mapping).toMatch(/^127\.0\.0\.1:\d/u);
+      expect(mapping, mapping).not.toContain("$");
     }
   });
 
+  it("opens host ports to the network only in the separate LAN file, which replaces the mappings", () => {
+    const lan = mappings("remote/compose.dev.lan.yaml");
+    expect(lan.length).toBe(mappings("remote/compose.dev.yaml").length);
+    for (const mapping of lan) expect(mapping, mapping).toMatch(/^0\.0\.0\.0:\d/u);
+    expect(read("remote/compose.dev.lan.yaml")).toContain("!override");
+  });
+
   it("keeps listening on every interface inside the containers", () => {
-    const compose = parse(read("remote/compose.dev.yaml"));
-    expect(compose.services["remote-api"].environment.REMOTE_SIGNAL_HOST).toBe("0.0.0.0");
+    expect(composeServices("remote/compose.dev.yaml")["remote-api"]?.environment?.REMOTE_SIGNAL_HOST).toBe("0.0.0.0");
   });
 
   it("leaves the production file as it is", () => {
     expect(read("remote/compose.yaml")).toContain("REMOTE_SIGNAL_HOST: 0.0.0.0");
+  });
+});
+
+describe("the host that Vite finally gets, whatever its source", () => {
+  it("accepts a loopback address, and nothing set as unset", () => {
+    expect(() => assertViteHost("127.0.0.1", {})).not.toThrow();
+    expect(() => assertViteHost("::1", {})).not.toThrow();
+    expect(() => assertViteHost(undefined, {})).not.toThrow();
+  });
+
+  it("refuses every interface, a LAN address and a bare --host without the mobile flag", () => {
+    for (const host of ["0.0.0.0", "::", "192.168.1.20", "localhost", true] as const) {
+      expect(() => assertViteHost(host, {}), String(host)).toThrow(new RegExp(MOBILE_LAN_FLAG, "u"));
+    }
+  });
+
+  it("accepts every interface, and a bare --host, with the flag", () => {
+    expect(() => assertViteHost("0.0.0.0", { [MOBILE_LAN_FLAG]: "1" })).not.toThrow();
+    expect(() => assertViteHost(true, { [MOBILE_LAN_FLAG]: "1" })).not.toThrow();
+    expect(() => assertViteHost("192.168.1.20", { [MOBILE_LAN_FLAG]: "1" })).toThrow();
+  });
+
+  it("reads the host option of the Vite command line in each of its spellings", () => {
+    expect(viteHostFromArgs(["--port", "3100"])).toBeUndefined();
+    expect(viteHostFromArgs(["--host"])).toBe(true);
+    expect(viteHostFromArgs(["--host", "--port", "3100"])).toBe(true);
+    expect(viteHostFromArgs(["--host", "0.0.0.0"])).toBe("0.0.0.0");
+    expect(viteHostFromArgs(["--host=0.0.0.0"])).toBe("0.0.0.0");
+    expect(viteHostFromArgs(["--port", "3100", "--host=::"])).toBe("::");
+  });
+
+  it("is checked by the standalone launcher before it starts Vite, and by Vite's own resolved configuration", () => {
+    const launcher = read("scripts/run-development.ts");
+    expect(launcher).toMatch(/assertViteHost\(viteHostFromArgs\(/u);
+    expect(launcher.indexOf("assertViteHost(")).toBeLessThan(launcher.indexOf("spawn(executable"));
+    const config = read("apps/auth-api/vite.config.ts");
+    expect(config).toContain("configResolved");
+    expect(config).toContain("assertViteHost(config.server.host");
   });
 });

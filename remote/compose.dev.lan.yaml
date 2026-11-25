@@ -1,0 +1,13 @@
+# Opens the development Signal and TURN ports to the local network, for a mobile test. Use it beside the base file:
+#   docker compose -f remote/compose.dev.yaml -f remote/compose.dev.lan.yaml up
+# The base file publishes them on 127.0.0.1 only. `!override` replaces its port lists instead of adding to them.
+services:
+  remote-api:
+    ports: !override
+      - "0.0.0.0:8081:8081/tcp"
+
+  coturn:
+    ports: !override
+      - "0.0.0.0:3478:3478/udp"
+      - "0.0.0.0:3478:3478/tcp"
+      - "0.0.0.0:49152-49252:49152-49252/udp"

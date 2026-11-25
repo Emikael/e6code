@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertDevBinds } from "@openbot/contracts/dev-bind-hosts";
+import { assertDevBinds, assertViteHost, viteHostFromArgs } from "@openbot/contracts/dev-bind-hosts";
 import {
   developmentChildEnvironment,
   developmentSettingsForService,
@@ -46,6 +46,8 @@ async function main(): Promise<void> {
       : environment;
   // The standalone api and remote commands answer to the same bind rule as the development runner.
   if (mode === "api" || mode === "remote") assertDevBinds(childEnvironment);
+  // Vite's own --host option overrides the configured host, so it answers to the same rule.
+  if (mode === "api") assertViteHost(viteHostFromArgs(extra), childEnvironment);
   const child = spawn(executable, args, {
     cwd,
     env: childEnvironment,

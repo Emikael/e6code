@@ -30,3 +30,30 @@ export function assertDevBinds(environment: Readonly<Record<string, string | und
   const mobileLan = mobileLanEnabled(environment);
   for (const name of DEV_BIND_VARIABLES) readDevBindHost(name, environment[name], mobileLan);
 }
+
+/**
+ * Checks the host that Vite will listen on after its command line has been applied. A string goes through the same
+ * rule as the bind variables; `true` is a bare `--host`, which means every interface; undefined is Vite's default,
+ * the loopback address.
+ */
+export function assertViteHost(
+  host: string | boolean | undefined,
+  environment: Readonly<Record<string, string | undefined>>,
+): void {
+  if (host === undefined || host === false) return;
+  readDevBindHost("the Vite host", host === true ? ALL_INTERFACES : host, mobileLanEnabled(environment));
+}
+
+/** The value of Vite's `--host` option among command line arguments: a string, true for a bare option, or undefined. */
+export function viteHostFromArgs(args: readonly string[]): string | boolean | undefined {
+  let found: string | boolean | undefined;
+  args.forEach((argument, index) => {
+    if (argument === "--host") {
+      const next = args[index + 1];
+      found = next === undefined || next.startsWith("-") ? true : next;
+    } else if (argument.startsWith("--host=")) {
+      found = argument.slice("--host=".length);
+    }
+  });
+  return found;
+}

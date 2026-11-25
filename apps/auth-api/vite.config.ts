@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { mobileLanEnabled, readDevBindHost } from "@openbot/contracts/dev-bind-hosts";
+import { assertViteHost, mobileLanEnabled, readDevBindHost } from "@openbot/contracts/dev-bind-hosts";
 import solidPlugin from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
@@ -44,6 +44,7 @@ export default defineConfig(({ command }) => {
       allowedHosts: [".openbot.localhost", ".trycloudflare.com"],
     },
     plugins: [
+      developmentBindGuard(),
       developmentLanGuard(),
       developmentApnsProxy(),
       cloudflare({
@@ -72,6 +73,17 @@ function readApiPort(value: string | undefined): number {
     throw new Error("OPENBOT_API_PORT must be an integer from 1024 to 65535.");
   }
   return port;
+}
+
+// Vite's command line (--host) overrides `server.host` above. The resolved configuration is what Vite listens on, so
+// it is checked here, with the same rule as the bind variables.
+function developmentBindGuard(): Plugin {
+  return {
+    name: "openbot-development-bind-guard",
+    configResolved(config) {
+      if (config.command === "serve") assertViteHost(config.server.host, process.env);
+    },
+  };
 }
 
 function developmentLanGuard(): Plugin {
