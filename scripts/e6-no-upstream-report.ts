@@ -40,6 +40,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
   }
   const path = typeof value.path === "string" ? allowedRoute(value.path) : undefined;
   const ip = typeof value.ip === "string" ? value.ip : undefined;
+  const port = typeof value.port === "number" ? value.port : undefined;
   const error = typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? value.error : undefined;
   const status = typeof value.status === "number" ? value.status : undefined;
   const bad =
@@ -47,6 +48,8 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
     !LOGGED_METHOD.test(value.method) ||
     !isLoggedHost(value.host) ||
     (ip !== undefined && !isLoggedAddress(ip)) ||
+    (port !== undefined && !(Number.isInteger(port) && port >= 1 && port <= 65_535)) ||
+    (port !== undefined && ip === undefined) ||
     (error !== undefined && !LOGGED_ERROR.test(error)) ||
     (status !== undefined && !(Number.isInteger(status) && status >= 100 && status <= 599));
   if (bad) return { entry: null, valid: true };
@@ -60,6 +63,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
       initiator: value.initiator,
       via: value.via,
       ...(ip === undefined ? {} : { ip }),
+      ...(port === undefined ? {} : { port }),
       ...(status === undefined ? {} : { status }),
       ...(error === undefined ? {} : { error }),
     },
@@ -214,7 +218,12 @@ export function crossCheckPeers(
     for (const port of ports) {
       addTo(portsByName, name, port);
       addTo(hostsByLiteral, `${normalizeAddress(name)}|${port}`, entry.host);
-      if (entry.ip !== undefined) addTo(hostsByAddressAndPort, `${normalizeAddress(entry.ip)}|${port}`, entry.host);
+    }
+    // A main-process request carries the port it really connected to; a Chromium entry stands for its host's ports.
+    if (entry.ip !== undefined) {
+      for (const port of entry.port === undefined ? ports : [entry.port]) {
+        addTo(hostsByAddressAndPort, `${normalizeAddress(entry.ip)}|${port}`, entry.host);
+      }
     }
   }
   const hostsByResolvedAddress = new Map<string, Set<string>>();

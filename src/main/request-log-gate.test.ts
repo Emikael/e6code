@@ -29,6 +29,7 @@ describe("request log build switch", () => {
     expect(output).not.toContain(REQUEST_LOG_MODULE_MARKER);
     expect(output).not.toContain(REQUEST_LOG_ENV);
     expect(output).not.toContain("undici:request:create");
+    expect(output).not.toContain("undici:client:sendHeaders");
     expect(output).not.toContain("onCompleted");
     expect(output).not.toContain(IPC_CALL_LOG_HEADER);
     expect(output).not.toContain("addIpcEntryListener");
@@ -39,6 +40,7 @@ describe("request log build switch", () => {
     expect(output).toContain(REQUEST_LOG_MODULE_MARKER);
     expect(output).toContain(REQUEST_LOG_ENV);
     expect(output).toContain("undici:request:create");
+    expect(output).toContain("undici:client:sendHeaders");
     expect(output).toContain(IPC_CALL_LOG_HEADER);
   });
 });

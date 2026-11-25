@@ -13,7 +13,7 @@ export function installRequestLog(filePath: string): void {
       writeSync(descriptor, formatEntry(entry));
     } catch {}
   };
-  subscribeNodeRequests({ write, sources: { subscribe } });
+  subscribeNodeRequests({ write, sources: { subscribe, onExit: (run) => process.once("exit", run) } });
   void app.whenReady().then(() => {
     const hooks = session.defaultSession.webRequest;
     subscribeChromiumRequests({
