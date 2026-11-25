@@ -76,7 +76,7 @@ export const messages = {
   "webClient.error.connectionChanging": "החיבור לשרת משתנה.",
   "webClient.error.identityChanged": "זהות השרת השתנתה. החיבור נדחה.",
   "webClient.error.connectionUnavailable": "החיבור לשרת אינו זמין.",
-  "webClient.error.incompatible": "השרת הזה אינו תואם ל-OpenBot באינטרנט. יש לעדכן את השרת ולטעון מחדש את הדף.",
+  "webClient.error.incompatible": "השרת הזה אינו תואם לאפליקציית האינטרנט. יש לעדכן את השרת ולטעון מחדש את הדף הזה.",
   "webClient.error.sendUnconfirmed": "מסירת ההודעה לא אושרה. יש לרענן לפני שליחה חוזרת.",
   "webClient.error.fileType": "יש לעדכן את השרת כדי לצרף סוג קובץ זה.",
   "webClient.error.uploadCancelled": "העלאת הקובץ המצורף בוטלה.",

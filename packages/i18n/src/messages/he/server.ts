@@ -105,7 +105,7 @@ export const messages = {
   "server.install.offline": "{name} לא מחובר.",
   "server.install.expired": "תוקף הפקודה הזו פג. צרו פקודה חדשה.",
   "server.install.agentPrompt":
-    'התקן את OpenBot בשרת ה-Linux הזה וחבר אותו לחשבון OpenBot שלי.\nהרץ את הפקודה הזו כ-root. היא לא שואלת שאלות ולוקחת כמה דקות:\n\n{command}\n\nהיא מסתיימת בשורה "OpenBot is connected to your account." ובקוד יציאה 0.\nהפקודה עובדת פעם אחת, במשך 15 דקות. אל תשמור אותה בשום מקום.',
+    "התקן את E6 Code בשרת ה-Linux הזה וחבר אותו לחשבון שלי.\nהרץ את הפקודה הזו כ-root. היא לא שואלת שאלות ולוקחת כמה דקות:\n\n{command}\n\nהיא מסתיימת בשורה שאומרת שהשרת מחובר לחשבון שלך ובקוד יציאה 0.\nהפקודה פועלת פעם אחת, למשך 15 דקות. אל תשמור אותה בשום מקום.",
   "server.install.setUpWithAgent": "הגדרה עם סוכן",
   "server.install.sshAgentPrompt": "התחבר ב-SSH לשרת ה-Linux שלי והתקן עליו את E6 Code כשרת.\n\nכתובת SSH (user@host):",
   "server.hosted.detail.start.boot": "מדליק את המכונה",
@@ -192,7 +192,7 @@ export const messages = {
   "server.settings.storageTitle": "אחסון",
   "server.settings.storageDescription": "מה E6 Code שומר בדיסק של השרת הזה, ופינוי מקום.",
   "server.settings.hostedSitesTitle": "אתרים",
-  "server.settings.hostedSitesDescription": "האתרים הסטטיים שסוכנים בשרת הזה פרסמו ב-openbot.site.",
+  "server.settings.hostedSitesDescription": "האתרים הסטטיים שהסוכנים בשרת הזה פרסמו.",
   "server.settings.importTitle": "ייבוא",
   "server.settings.importDescription": "העברת הסוכנים שלך מ-Grok Bot או מ-Hermes Agent לשרת הזה.",
   "server.settings.transferTitle": "העברה",
@@ -599,7 +599,7 @@ export const messages = {
   "server.update.path.container":
     "במארח Docker, יש למשוך את תמונת E6 Code החדשה וליצור את הקונטיינר מחדש עם אותם כרכי נתונים. יש להמתין קודם לסיום עבודה פעילה. יש לשמור את הכרכים הקיימים כדי לשמור על הנתונים.",
   "server.update.path.manual":
-    "ההתקנה הזו אינה יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת מ-github.com/nightly-labs/openbot/releases. יש לשמור על נתוני OpenBot הקיימים.",
+    "ההתקנה הזו לא יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת. יש לשמור על נתוני E6 Code הקיימים.",
   "server.update.path.unavailable": "זוהי מהדורת פיתוח. יש להשתמש במהדורה מותקנת של E6 Code כדי לבדוק עדכונים.",
   "server.update.check": "בדיקת עדכונים",
   "server.update.start": "עדכון כשאין פעילות",
@@ -717,7 +717,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "התחברויות לספקים, מפתחות שמורים, פרטי כניסה בכספת, התחברויות בדפדפן ואפליקציות מחוברות בשרת נשארים שם, ואפשר להשתמש בהם.",
   "server.ownerTransfer.incomingMachine":
-    "כל מי שעדיין יכול להתחבר למחשב שמריץ את השרת יכול להשתמש בחשבון OpenBot שלך. כדאי להחליף את הסיסמאות ואת מפתחות ה-SSH שלו.",
+    "כל מי שעדיין יכול להתחבר למחשב שמריץ את השרת יכול לפעול בו בשמך. יש לשנות את הסיסמאות ואת מפתחות ה-SSH של המחשב הזה.",
   "server.ownerTransfer.later": "אחר כך",
   "server.ownerTransfer.decline": "דחייה",
   "server.ownerTransfer.accept": "אישור",

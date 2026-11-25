@@ -477,7 +477,7 @@ export const messages = {
   "mobile.chat.approval.report.bugHeadline": "מצאת באג? בוא נתקן אותו.",
   "mobile.chat.approval.report.ideaHeadline": "יש לך רעיון? בוא נגשים אותו.",
   "mobile.chat.approval.report.dontSend": "לא עכשיו",
-  "mobile.chat.approval.report.send": "שליחה לצוות OpenBot",
+  "mobile.chat.approval.report.send": "שליחה למפתחים",
   "mobile.chat.approval.report.phoneAdds": "הטלפון הזה מוסיף לדיווח:",
   "mobile.chat.approval.allow": "אישור",
   "mobile.chat.approval.deny": "דחייה",

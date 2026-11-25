@@ -6,7 +6,7 @@ export const messages = {
   "error.auth.sessionTimeout": "E6 Code לא ענה בזמן. בדקו את החיבור לאינטרנט, ואז נסו שוב.",
   "error.auth.networkBlocked":
     "חומת אש או שרת proxy ברשת הזו חסמו את הגישה של E6 Code אל {host}. יש לבקש ממנהל הרשת לאפשר את {host} ולנסות שוב.",
-  "error.auth.signInFirst": "יש להתחבר תחילה ל-OpenBot.",
+  "error.auth.signInFirst": "יש להתחבר קודם.",
   "error.auth.signInRequired": "נדרשת התחברות.",
   "error.auth.localOnly": "חשבונות ושירותים מקוונים אינם זמינים בגרסה זו של E6 Code.",
   "error.auth.chatColorUnavailable": "שירות החשבון עדיין אינו תומך בצבעי צ'אט. יש לנסות שוב מאוחר יותר.",

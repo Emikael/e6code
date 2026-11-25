@@ -37,7 +37,7 @@ export const messages = {
   "status.agent.sendIdea": "זה יהפוך ל-issue ציבורי ב-GitHub. השם שלך לא מוצג.",
   "status.agent.feedbackRecentErrors": "שגיאות אחרונות בצ'אט:",
   "status.agent.feedbackSameAs": "מתווסף ל-issue #{issue}",
-  "status.agent.feedbackSent": "נשלח לצוות OpenBot: {title}",
+  "status.agent.feedbackSent": "נשלח למפתחים: {title}",
   "status.agent.feedbackWithdrawn": "הוסר מ-GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "הסרת הדיווח #{issue} מ-GitHub",
   "status.agent.feedbackWithdrawReason":
@@ -55,7 +55,7 @@ export const messages = {
   "status.agent.browserProfileShared":
     "העבר את {agents} לפרופיל הדפדפן המשותף. הם יקבלו את ההתחברויות והעוגיות שלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
   "status.agent.browserProfileOwn": "תן לכל אחד מ-{agents} פרופיל דפדפן משלו. הכרטיסיות הפתוחות שלהם ייסגרו.",
-  "status.agent.feedbackSending": "שולח את המשוב שלך לצוות OpenBot…",
+  "status.agent.feedbackSending": "שולח את המשוב שלך למפתחים…",
   "status.agent.workflowDelete": "מחיקת תהליך העבודה {title} יחד עם ההרצות והגרסאות שלו. השלבים הפתוחים שלו ייעצרו.",
   "status.agent.deleteAgents": "מחיקת {agents} יחד עם הצ'אטים והקבצים שלהם. לא ניתן לבטל פעולה זו.",
   "status.agent.vaultCardFillFrames": "שדות הכרטיס נמצאים במסגרות מ-{origins}.",

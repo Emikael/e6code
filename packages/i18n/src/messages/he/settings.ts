@@ -189,7 +189,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "לא ניתן לעצור את התהליך.",
   "settings.keepRemoteSessions.title": "חיבור מהיר לשרתים",
   "settings.keepRemoteSessions.description":
-    "שמירת החיבור לשרתים שהצטרפו אליהם בין הפעלות. OpenBot מתחיל מהר יותר בערך בשנייה. כשיוצאים מ-OpenBot, שירות OpenBot אינו סוגר את החיבור.",
+    "אפשר לשמור על החיבור לשרתים שהצטרפת אליהם בין הפעלות. E6 Code מתחיל כשנייה מהר יותר. כשיוצאים מ-E6 Code, שירות החיבור משאיר את החיבור פתוח.",
   "settings.notifications.whatYouHear": "על מה מתקבלות התראות",
   "settings.notifications.allDevices": "כל המכשירים שלי",
   "settings.notifications.thisComputer": "המחשב הזה",
@@ -451,7 +451,7 @@ export const messages = {
   "settings.profile.share.copied": "התמונה הועתקה",
   "settings.profile.share.copyFailed": "לא ניתן להעתיק את התמונה.",
   "settings.profile.share.createFailed": "לא ניתן ליצור את התמונה.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "ששת החודשים האחרונים שלי עם E6 Code",
   "settings.profile.activity.title": "פעילות במחשב הזה",
   "settings.profile.activity.activeDays": {
@@ -489,7 +489,7 @@ export const messages = {
   "settings.profile.models.title": "שימוש במודלים",
   "settings.profile.account.title": "חשבון",
   "settings.profile.email.title": "אימייל",
-  "settings.profile.email.description": "משמש להתחברות ל-OpenBot.",
+  "settings.profile.email.description": "משמש להתחברות.",
   "settings.profile.sessions.title": "סשנים של החשבון",
   "settings.profile.sessions.description":
     "סשנים נשארים מחוברים עד להתנתקות או לניתוק שלהם. ניתוק מסיים גם את החיבורים המרוחקים הפעילים של החשבון הזה.",

@@ -15,12 +15,11 @@ export const messages = {
   "connector.github.cancel": "ביטול",
   "connector.github.connectedAs": "מחובר בתור @{login}",
   "connector.github.repositoriesTitle": "מאגרים",
-  "connector.github.repositoriesDescription":
-    "סוכנים יכולים להשתמש רק במאגרים שבהם מותקנת אפליקציית OpenBot GitHub App.",
+  "connector.github.repositoriesDescription": "סוכנים יכולים להשתמש רק במאגרים שבהם מותקן GitHub App.",
   "connector.github.chooseRepositories": "בחירת מאגרים",
   "connector.github.repositoriesLoading": "קורא את המאגרים מ-GitHub",
   "connector.github.repositoriesFailed": "E6 Code לא הצליח לקרוא את המאגרים מ-GitHub.",
-  "connector.github.noRepositories": "אפליקציית OpenBot GitHub App עדיין לא מותקנת באף מאגר.",
+  "connector.github.noRepositories": "GitHub App עדיין לא מותקן באף מאגר.",
   "connector.github.moreRepositories": { one: "ועוד מאגר אחד", two: "ועוד שני מאגרים", other: "ועוד {count} מאגרים" },
   "connector.github.private": "פרטי",
   "connector.github.disconnect": "ניתוק",
@@ -76,7 +75,7 @@ export const messages = {
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
-    "אפשר לתייג את @OpenBot ב-Slack או לשלוח לו הודעה ישירה. מתזמר Slack פונה לסוכן המתאים ועונה.",
+    "אפשר לתייג את הבוט ב-Slack או לשלוח לו הודעה ישירה. מתזמר Slack פונה לסוכן המתאים ועונה.",
   "connector.slack.statusConnected": "מחובר",
   "connector.slack.statusAttention": "דורש תשומת לב",
   "connector.slack.summaryConnected": "{workspace} · מתזמר Slack עונה",
@@ -91,10 +90,10 @@ export const messages = {
   "connector.slack.addAgent": "הוספת סוכן",
   "connector.slack.actionFailed": "Slack לא קיבל את השינוי",
   "connector.slack.workspaceTitle": "סביבות עבודה",
-  "connector.slack.workspaceDescription": "אפשר לתייג את @OpenBot או לשלוח לו הודעה ישירה.",
+  "connector.slack.workspaceDescription": "אפשר לתייג את הבוט או לשלוח לו הודעה ישירה.",
   "connector.slack.disconnectWorkspace": "ניתוק",
   "connector.slack.disconnectAllTitle": "ניתוק Slack",
-  "connector.slack.disconnectAllSummary": "כל סביבות העבודה מתנתקות. אי אפשר עוד להגיע לסוכנים שלך דרך @OpenBot.",
+  "connector.slack.disconnectAllSummary": "כל סביבות העבודה מתנתקות. אנשים לא יוכלו עוד להגיע לסוכנים שלך דרך הבוט.",
   "connector.slack.disconnectAllSummaryOrchestrator":
     "כל סביבות העבודה מתנתקות. מתזמר Slack והשיחות שלו נמחקים מ-E6 Code.",
   "connector.slack.missingScopes":
@@ -110,7 +109,7 @@ export const messages = {
   "connector.slack.orchestratorNone": "אין עדיין סוכן שעונה",
   "connector.slack.orchestratorNoneDescription": "יש להוסיף את מתזמר Slack, אחרת Slack לא יקבל תשובה.",
   "connector.slack.inviteNote":
-    "OpenBot מצטרף בעצמו לכל ערוץ ציבורי, וגם לכל ערוץ חדש. לערוץ פרטי יש להזמין אותו: /invite @OpenBot.",
+    "הבוט מצטרף מעצמו לכל הערוצים הציבוריים, גם לחדשים. לערוץ פרטי יש להזמין אותו באמצעות /invite ושם הבוט.",
   "connector.slack.stepWorkspace": "סביבת עבודה",
   "connector.slack.stepAgent": "סוכן",
   "connector.slack.connectTitle": "חיבור סביבת עבודה של Slack",
@@ -122,7 +121,7 @@ export const messages = {
   "connector.slack.connectInSlack": "חיבור ב-Slack",
   "connector.slack.connectWaiting": "ממתין ל-Slack. יש לסיים את ההתקנה בדפדפן.",
   "connector.slack.agentStepTitle": "הוספת מתזמר Slack",
-  "connector.slack.agentStepDescription": "הסוכן החדש הזה עונה על כל מה שנשלח אל @OpenBot ב-{workspace}.",
+  "connector.slack.agentStepDescription": "הסוכן החדש הזה עונה על כל מה שאנשים שולחים לבוט ב-{workspace}.",
   "connector.slack.orchestratorName": "מתזמר Slack",
   "connector.slack.orchestratorRole": "עונה ב-Slack ופונה לצוות",
   "connector.slack.orchestratorDoesReceive": "מקבל קודם כל בקשה מ-Slack",
@@ -130,12 +129,12 @@ export const messages = {
   "connector.slack.orchestratorDoesAnswer": "מפרסם את התשובה בשרשור ב-Slack",
   "connector.slack.orchestratorModel": "מודל",
   "connector.slack.doneTitle": "E6 Code נמצא ב-{workspace}",
-  "connector.slack.doneDescription": "אפשר לתייג את @OpenBot בכל ערוץ ציבורי או לשלוח לו הודעה ישירה.",
+  "connector.slack.doneDescription": "אפשר לתייג את הבוט בכל ערוץ ציבורי או לשלוח לו הודעה ישירה.",
   "connector.slack.done": "סיום",
   "connector.slack.disconnectTitle": "לנתק את {workspace}?",
   "connector.slack.disconnectDescription": "E6 Code מפסיק לענות ב-{workspace} ומסיר את אסימון Slack שלו מהמחשב הזה.",
   "connector.slack.disconnectDescriptionHost": "E6 Code מפסיק לענות ב-{workspace} ומסיר את אסימון Slack שלו מ-{host}.",
-  "connector.slack.disconnectEffect": "אנשים ב-{workspace} לא יוכלו עוד להגיע לסוכנים שלך דרך @OpenBot.",
+  "connector.slack.disconnectEffect": "אנשים ב-{workspace} לא יוכלו עוד להגיע לסוכנים שלך דרך הבוט.",
   "connector.slack.removeEffectKept": "השיחות ומתזמר Slack נשארים ב-E6 Code.",
   "connector.slack.removeEffectDeleted": "מתזמר Slack והשיחות שלו נמחקים מ-E6 Code.",
   "connector.slack.keep": "השארת החיבור",
@@ -153,8 +152,7 @@ export const messages = {
   },
 
   "connector.discord.title": "Discord",
-  "connector.discord.description":
-    "אפשר לתייג את @OpenBot בערוץ של שרת Discord. מתזמר Discord פונה לסוכן המתאים ועונה.",
+  "connector.discord.description": "אפשר לתייג את הבוט בערוץ של שרת Discord. מתזמר Discord פונה לסוכן המתאים ועונה.",
   "connector.discord.statusConnected": "מחובר",
   "connector.discord.statusAttention": "דורש תשומת לב",
   "connector.discord.summaryConnected": "{workspace} · מתזמר Discord עונה",
@@ -169,10 +167,10 @@ export const messages = {
   "connector.discord.addAgent": "הוספת סוכן",
   "connector.discord.actionFailed": "Discord לא קיבל את השינוי",
   "connector.discord.workspaceTitle": "שרתי Discord",
-  "connector.discord.workspaceDescription": "אפשר לתייג את @OpenBot בערוץ. כדי להמשיך יש להשיב ל-OpenBot.",
+  "connector.discord.workspaceDescription": "יש לתייג את הבוט בערוץ. יש להגיב לו כדי להמשיך.",
   "connector.discord.disconnectWorkspace": "ניתוק",
   "connector.discord.disconnectAllTitle": "ניתוק Discord",
-  "connector.discord.disconnectAllSummary": "כל השרתים מתנתקים. אי אפשר עוד להגיע לסוכנים שלך דרך @OpenBot.",
+  "connector.discord.disconnectAllSummary": "כל השרתים מתנתקים. אנשים לא יוכלו עוד להגיע לסוכנים שלך דרך הבוט.",
   "connector.discord.disconnectAllSummaryOrchestrator":
     "כל השרתים מתנתקים. מתזמר Discord והשיחות שלו נמחקים מ-E6 Code.",
   "connector.discord.missingScopes":
@@ -198,7 +196,7 @@ export const messages = {
   "connector.discord.connectInDiscord": "חיבור ב-Discord",
   "connector.discord.connectWaiting": "ממתין ל-Discord. יש לסיים את האישור בדפדפן.",
   "connector.discord.agentStepTitle": "הוספת מתזמר Discord",
-  "connector.discord.agentStepDescription": "הסוכן החדש הזה עונה על כל מה שנשלח אל @OpenBot ב-{workspace}.",
+  "connector.discord.agentStepDescription": "הסוכן החדש הזה עונה על כל מה שאנשים שולחים לבוט ב-{workspace}.",
   "connector.discord.orchestratorName": "מתזמר Discord",
   "connector.discord.orchestratorRole": "עונה ב-Discord ופונה לצוות",
   "connector.discord.orchestratorDoesReceive": "מקבל קודם כל בקשה מ-Discord",
@@ -206,13 +204,13 @@ export const messages = {
   "connector.discord.orchestratorDoesAnswer": "משיב עם התשובה בערוץ ב-Discord",
   "connector.discord.orchestratorModel": "מודל",
   "connector.discord.doneTitle": "E6 Code נמצא ב-{workspace}",
-  "connector.discord.doneDescription": "אפשר לתייג את @OpenBot בערוץ. כדי להמשיך יש להשיב ל-OpenBot.",
+  "connector.discord.doneDescription": "יש לתייג את הבוט בערוץ. יש להגיב לו כדי להמשיך.",
   "connector.discord.done": "סיום",
   "connector.discord.disconnectTitle": "לנתק את {workspace}?",
   "connector.discord.disconnectDescription": "E6 Code מפסיק לענות ב-{workspace} ומסיר את החיבור ל-Discord מהמחשב הזה.",
   "connector.discord.disconnectDescriptionHost":
     "E6 Code מפסיק לענות ב-{workspace} ומסיר את החיבור ל-Discord מ-{host}.",
-  "connector.discord.disconnectEffect": "אנשים ב-{workspace} לא יוכלו עוד להגיע לסוכנים שלך דרך @OpenBot.",
+  "connector.discord.disconnectEffect": "אנשים ב-{workspace} לא יוכלו עוד להגיע לסוכנים שלך דרך הבוט.",
   "connector.discord.removeEffectKept": "השיחות ומתזמר Discord נשארים ב-E6 Code.",
   "connector.discord.removeEffectDeleted": "מתזמר Discord והשיחות שלו נמחקים מ-E6 Code.",
   "connector.discord.keep": "השארת החיבור",
@@ -472,7 +470,7 @@ export const messages = {
   "connector.onePassword.description":
     "אפשר לשתף עם E6 Code כספת ייעודית של 1Password דרך חשבון שירות, כדי שסוכנים יוכלו להתחבר לאתרים בדפדפן של E6 Code.",
   "connector.onePassword.howItWorks":
-    "החיבור מגדיר כספת בשם ״Shared with E6 Code״ בחשבון 1Password שלך וחשבון שירות שיכול לקרוא רק את הכספת הזו. E6 Code ממלא פרטי כניסה שמורים בדפדפן שלו במחשב הזה, ולכן משותפים רק הפריטים שהעברת לכספת הזו. סוכנים אף פעם לא רואים סיסמה.",
+    "החיבור מגדיר כספת בשם “Shared with E6 Code” בחשבון 1Password שלך וחשבון שירות שיכול לקרוא רק את הכספת הזו. E6 Code ממלא פרטי כניסה שמורים בדפדפן שלו במחשב הזה, ולכן משותפים רק הפריטים שהעברת לכספת הזו. סוכנים אף פעם לא רואים סיסמה.",
   "connector.onePassword.connect": "חיבור 1Password",
   "connector.onePassword.setupTitle": "הגדרה",
   "connector.onePassword.stepCliTitle": "התקנת 1Password CLI",
@@ -492,7 +490,7 @@ export const messages = {
   "connector.onePassword.checkAgain": "בדיקה חוזרת",
   "connector.onePassword.stepVaultTitle": "יצירת הכספת המשותפת",
   "connector.onePassword.stepVaultDescription":
-    "E6 Code יוצר את הכספת ״Shared with E6 Code״ וחשבון שירות שיכול רק לקרוא אותה. 1Password מבקש ממך לאשר.",
+    "E6 Code יוצר את הכספת “Shared with E6 Code” וחשבון שירות שיכול רק לקרוא אותה. 1Password מבקש ממך לאשר.",
   "connector.onePassword.useTokenDescription": "במקום השלבים האלה, אפשר להדביק אסימון של חשבון שירות מ-1Password.com.",
   "connector.onePassword.useTokenAction": "שימוש באסימון",
   "connector.onePassword.tokenLabel": "אסימון חשבון שירות",
@@ -524,9 +522,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "מילוי פרטי כניסה בדפדפן מ-Bitwarden.",
   "connector.bitwarden.setup":
-    "יש להתקין את Bitwarden CLI ולהתחבר עם bw login. יש ליצור תיקייה בשם Shared with OpenBot ולהכניס אליה רק את פרטי הכניסה שסוכנים רשאים להשתמש בהם. יש להריץ bw unlock --raw ולהדביק למטה את מפתח הסשן. אין להדביק את הסיסמה הראשית.",
+    "יש להתקין את Bitwarden CLI ולהתחבר עם bw login. יש ליצור תיקייה בשם “Shared with E6 Code” ולהכניס אליה רק את פרטי הכניסה שסוכנים רשאים להשתמש בהם. יש להריץ bw unlock --raw ולהדביק את מפתח ההפעלה למטה. אין להדביק את הסיסמה הראשית.",
   "connector.bitwarden.scope":
-    "כל הסוכנים במחשב הזה יכולים להשתמש בפרטי כניסה תואמים בתיקייה Shared with OpenBot. OpenBot משתמש במקורות HTTPS מדויקים. הוא לא משתמש בפריטים שדורשים בקשת סיסמה ראשית או כלל התאמת URI מותאם אישית.",
+    "כל הסוכנים במחשב הזה יכולים להשתמש בפרטי כניסה תואמים ב-“Shared with E6 Code”. E6 Code משתמש במקורות HTTPS מדויקים. הוא אינו משתמש בפריטים שדורשים את הסיסמה הראשית או כלל התאמת URI מותאם אישית.",
   "connector.bitwarden.session":
     "מפתח הסשן נשאר בזיכרון. יש להתחבר שוב אחרי 8 שעות בלי שימוש בכספת או אחרי ש-E6 Code נסגר. הניתוק עוצר את הגישה של E6 Code; הוא לא נועל לקוחות Bitwarden אחרים.",
   "connector.bitwarden.sessionKey": "מפתח סשן של Bitwarden",
@@ -541,9 +539,9 @@ export const messages = {
   "connector.bitwarden.actionFailed": "E6 Code לא הצליח לשנות את החיבור ל-Bitwarden.",
   "connector.bitwarden.descriptionHost": "מילוי פרטי כניסה בדפדפן ב-{host} מ-Bitwarden או מ-Vaultwarden.",
   "connector.bitwarden.setupHost":
-    "{host} מתחבר עם Bitwarden CLI משלו. בכספת שלך יש ליצור תיקייה בשם Shared with OpenBot ולהכניס אליה רק את פרטי הכניסה שסוכנים רשאים להשתמש בהם. בכספת באינטרנט יש לפתוח הגדרות › אבטחה › מפתחות ולהציג את מפתח ה-API. יש להזין למטה את כתובת השרת, client_id, client_secret ואת הסיסמה הראשית.",
+    "{host} מתחבר עם Bitwarden CLI משלו. בכספת שלך יש ליצור תיקייה בשם “Shared with E6 Code” ולהכניס אליה רק את פרטי הכניסה שסוכנים רשאים להשתמש בהם. בכספת האינטרנט יש לפתוח הגדרות › אבטחה › מפתחות ולהציג את מפתח ה-API. יש להזין למטה את כתובת השרת, client_id, client_secret ואת הסיסמה הראשית.",
   "connector.bitwarden.scopeHost":
-    "כל הסוכנים ב-{host} יכולים להשתמש בפרטי כניסה תואמים בתיקייה Shared with OpenBot. OpenBot משתמש במקורות HTTPS מדויקים. הוא לא משתמש בפריטים שדורשים בקשת סיסמה ראשית או כלל התאמת URI מותאם אישית.",
+    "כל הסוכנים ב-{host} יכולים להשתמש בפרטי כניסה תואמים ב-“Shared with E6 Code”. E6 Code משתמש במקורות HTTPS מדויקים. הוא אינו משתמש בפריטים שדורשים את הסיסמה הראשית או כלל התאמת URI מותאם אישית.",
   "connector.bitwarden.sessionHost":
     "{host} שומר את מפתח ה-API ואת הסיסמה הראשית מוצפנים, כדי שיוכל לבטל את הנעילה שוב אחרי הפעלה מחדש. המחשב הזה לא שומר אותם. הניתוק מסיר אותם מ-{host}. {host} חייב להגיע לכתובת השרת דרך HTTPS.",
   "connector.bitwarden.serverUrl": "כתובת השרת",

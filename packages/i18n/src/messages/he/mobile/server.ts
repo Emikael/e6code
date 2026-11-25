@@ -912,7 +912,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
   "mobile.server.connectors.bitwarden.description": "מילוי התחברויות דפדפן ב-{host} מתוך Bitwarden או Vaultwarden.",
   "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} מתחבר באמצעות Bitwarden CLI משלו. בכספת שלך יש ליצור תיקייה בשם Shared with OpenBot ולהכניס אליה רק את ההתחברויות שסוכנים רשאים להשתמש בהן. בכספת באינטרנט יש לפתוח הגדרות › אבטחה › מפתחות ולהציג את מפתח ה-API שלך.",
+    "{host} מתחבר עם Bitwarden CLI משלו. בכספת שלך יש ליצור תיקייה בשם “Shared with E6 Code” ולהכניס אליה רק את פרטי הכניסה שסוכנים רשאים להשתמש בהם. בכספת האינטרנט יש לפתוח הגדרות › אבטחה › מפתחות ולהציג את מפתח ה-API.",
   "mobile.server.connectors.bitwarden.serverUrl": "כתובת השרת",
   "mobile.server.connectors.bitwarden.serverUrlHint":
     "Bitwarden, או הכתובת של שרת Vaultwarden שלך. {host} חייב להגיע אליו דרך HTTPS.",
@@ -946,12 +946,11 @@ export const messages = {
   "mobile.server.connectors.github.accountTitle": "חשבון",
   "mobile.server.connectors.github.connectedAs": "מחובר בתור @{login}",
   "mobile.server.connectors.github.chooseRepositories": "בחירת מאגרים",
-  "mobile.server.connectors.github.repositoriesFooter":
-    "סוכנים יכולים להשתמש רק במאגרים שבהם מותקנת אפליקציית OpenBot GitHub App.",
+  "mobile.server.connectors.github.repositoriesFooter": "סוכנים יכולים להשתמש רק במאגרים שבהם מותקן GitHub App.",
   "mobile.server.connectors.github.repositoriesTitle": "מאגרים",
   "mobile.server.connectors.github.repositoriesLoading": "קורא את המאגרים מ-GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code לא הצליח לקרוא את המאגרים מ-GitHub.",
-  "mobile.server.connectors.github.noRepositories": "אפליקציית OpenBot GitHub App עדיין לא מותקנת באף מאגר.",
+  "mobile.server.connectors.github.noRepositories": "GitHub App עדיין לא מותקן באף מאגר.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "ועוד מאגר אחד",
     two: "ועוד שני מאגרים",
@@ -1036,7 +1035,7 @@ export const messages = {
     "{host} מוחק את מפתח הגישה שלו. הכספת וההתחברויות שלה נשארות בחשבון {name} שלך.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "אנשים מזכירים את @OpenBot ב-Slack או שולחים לו הודעה ישירה. Slack Orchestrator פונה לסוכן המתאים ועונה.",
+    "אפשר לתייג את הבוט ב-Slack או לשלוח לו הודעה ישירה. מתזמר Slack פונה לסוכן המתאים ועונה.",
   "mobile.server.connectors.slack.attention": {
     one: "סביבת עבודה אחת דורשת טיפול",
     two: "שתי סביבות עבודה דורשות טיפול",
@@ -1052,7 +1051,7 @@ export const messages = {
     other: "אפשר לחבר לכל היותר {count} סביבות עבודה.",
   },
   "mobile.server.connectors.slack.workspaceTitle": "סביבת עבודה",
-  "mobile.server.connectors.slack.workspaceDescription": "אנשים מזכירים את @OpenBot או שולחים לו הודעה ישירה.",
+  "mobile.server.connectors.slack.workspaceDescription": "אפשר לתייג את הבוט או לשלוח לו הודעה ישירה.",
   "mobile.server.connectors.slack.missingScopes":
     "ל-E6 Code אין את ההרשאות האלה ב-Slack: {scopes}. יש לנתק את סביבת העבודה ולחבר אותה שוב.",
   "mobile.server.connectors.slack.retryAt": "Slack ביקש מ-E6 Code להמתין. הוא ינסה שוב בשעה {time}.",
@@ -1070,19 +1069,18 @@ export const messages = {
   "mobile.server.connectors.slack.orchestratorNone": "יש להוסיף את Slack Orchestrator, אחרת Slack לא יקבל תשובה.",
   "mobile.server.connectors.slack.addAgent": "הוספת Slack Orchestrator",
   "mobile.server.connectors.slack.note":
-    "OpenBot מצטרף בעצמו לכל ערוץ ציבורי, ולכל ערוץ חדש. לערוץ פרטי יש להזמין אותו: /invite @OpenBot.",
+    "הבוט מצטרף מעצמו לכל הערוצים הציבוריים, גם לחדשים. לערוץ פרטי יש להזמין אותו באמצעות /invite ושם הבוט.",
   "mobile.server.connectors.slack.disconnectTitle": "לנתק את {workspace}?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code מפסיק לענות ב-{workspace} ומסיר את אסימון Slack שלו מ-{host}.",
   "mobile.server.connectors.slack.disconnectKept": "השיחות ו-Slack Orchestrator נשארים ב-E6 Code.",
   "mobile.server.connectors.slack.disconnectDeleted": "Slack Orchestrator והשיחות שלו נמחקים מ-E6 Code.",
   "mobile.server.connectors.slack.agentPromptTitle": "להוסיף את Slack Orchestrator?",
-  "mobile.server.connectors.slack.agentPromptBody":
-    "הסוכן החדש הזה עונה על כל מה שאנשים שולחים אל @OpenBot ב-{workspace}.",
+  "mobile.server.connectors.slack.agentPromptBody": "הסוכן החדש הזה עונה על כל מה שאנשים שולחים לבוט ב-{workspace}.",
   "mobile.server.connectors.slack.installFailed": "Slack לא סיים את ההתקנה. אפשר לנסות שוב.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "אנשים מזכירים את @OpenBot בערוץ של שרת Discord. Discord Orchestrator פונה לסוכן המתאים ועונה.",
+    "אפשר לתייג את הבוט בערוץ של שרת Discord. מתזמר Discord פונה לסוכן המתאים ועונה.",
   "mobile.server.connectors.discord.attention": {
     one: "שרת Discord אחד דורש טיפול",
     two: "שני שרתי Discord דורשים טיפול",
@@ -1098,7 +1096,7 @@ export const messages = {
     other: "אפשר לחבר לכל היותר {count} שרתי Discord.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "שרת Discord",
-  "mobile.server.connectors.discord.workspaceDescription": "יש להזכיר את @OpenBot בערוץ. כדי להמשיך, משיבים ל-OpenBot.",
+  "mobile.server.connectors.discord.workspaceDescription": "יש לתייג את הבוט בערוץ. יש להגיב לו כדי להמשיך.",
   "mobile.server.connectors.discord.missingScopes":
     "ל-E6 Code אין את ההרשאות האלה ב-Discord: {scopes}. יש לנתק את שרת Discord ולחבר אותו שוב.",
   "mobile.server.connectors.discord.retryAt": "Discord ביקש מ-E6 Code להמתין. הוא ינסה שוב בשעה {time}.",
@@ -1122,8 +1120,7 @@ export const messages = {
   "mobile.server.connectors.discord.disconnectKept": "השיחות ו-Discord Orchestrator נשארים ב-E6 Code.",
   "mobile.server.connectors.discord.disconnectDeleted": "Discord Orchestrator והשיחות שלו נמחקים מ-E6 Code.",
   "mobile.server.connectors.discord.agentPromptTitle": "להוסיף את Discord Orchestrator?",
-  "mobile.server.connectors.discord.agentPromptBody":
-    "הסוכן החדש הזה עונה על כל מה שאנשים שולחים אל @OpenBot ב-{workspace}.",
+  "mobile.server.connectors.discord.agentPromptBody": "הסוכן החדש הזה עונה על כל מה שאנשים שולחים לבוט ב-{workspace}.",
   "mobile.server.connectors.discord.installFailed": "Discord לא סיים את ההרשאה. אפשר לנסות שוב.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1783,7 +1780,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "במארח Docker, יש למשוך את תמונת E6 Code החדשה וליצור את הקונטיינר מחדש עם אותם כוני נתונים. קודם יש להמתין לסיום עבודה פעילה. כדי לשמור את הנתונים, יש להשאיר את הכוננים הקיימים.",
   "mobile.server.update.path.manual":
-    "ההתקנה הזו לא יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת מ-github.com/nightly-labs/openbot/releases. יש להשאיר את נתוני OpenBot הקיימים.",
+    "ההתקנה הזו לא יכולה להחליף את עצמה. יש לבקש ממנהל המארח להתקין את הגרסה התואמת. יש לשמור על נתוני E6 Code הקיימים.",
   "mobile.server.update.path.unavailable": "זו בנייה לפיתוח. כדי לבדוק עדכונים, יש להשתמש בגרסת E6 Code מותקנת.",
   "mobile.server.update.check": "בדיקת עדכונים",
   "mobile.server.update.start": "עדכון כשאין פעילות",
@@ -2118,7 +2115,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "ההעברה לא בוטלה.",
   "mobile.server.ownerTransfer.incomingTitle": "להפוך לבעלים של {server}?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} רוצה להפוך אותך לבעלים של {server}. תהיה לך שליטה מלאה בשרת, והסוכנים, הצ'אטים, השגרות וההתחברויות השמורות נשארים בו. הגישה של {name} תוסר. כל מי שעדיין יכול להתחבר למחשב שמריץ את השרת יכול להשתמש בחשבון OpenBot שלך. כדאי להחליף את הסיסמאות ואת מפתחות ה-SSH שלו.",
+    "{name} רוצה להפוך אותך לבעלים של {server}. תקבל שליטה מלאה בשרת, והסוכנים, הצ'אטים, השגרות ופרטי הכניסה השמורים שלו יישארו בו. {name} יאבד גישה. כל מי שעדיין יכול להתחבר למחשב שמריץ את השרת יכול לפעול בו בשמך. יש לשנות את הסיסמאות ואת מפתחות ה-SSH של המחשב הזה.",
   "mobile.server.ownerTransfer.accept": "אישור",
   "mobile.server.ownerTransfer.decline": "דחייה",
   "mobile.server.ownerTransfer.accepted": "עכשיו הבעלות על {server} שלך.",

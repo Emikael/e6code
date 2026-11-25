@@ -45,15 +45,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "קובץ החיבור ל-1Password אינו קריא.",
   "error.connector.onePasswordFileTooLarge": "קובץ החיבור ל-1Password גדול מדי.",
   "error.connector.bitwardenFailed":
-    "לא ניתן לקרוא את Bitwarden. יש להתקין את ה-CLI bw, להתחבר, לבטל את הנעילה וליצור תיקייה אחת בשם Shared with OpenBot. יש להתחבר עם מפתח סשן חדש.",
+    "לא ניתן היה לקרוא את Bitwarden. יש להתקין את bw CLI, להתחבר, לבטל את הנעילה וליצור תיקייה אחת בלבד בשם “Shared with E6 Code”. יש להתחבר עם מפתח הפעלה חדש.",
   "error.connector.bitwardenCliMissing":
     "E6 Code לא מוצא את ה-CLI של Bitwarden. התקינו את bw, ודאו שהוא פועל בטרמינל חדש ואז התחברו שוב.",
   "error.connector.bitwardenFolderMissing":
-    "ב-Bitwarden צריכה להיות בדיוק תיקייה אחת בשם Shared with OpenBot. צרו אותה או מחקו את התיקייה העודפת, ואז התחברו שוב.",
+    "ב-Bitwarden חייבת להיות בדיוק תיקייה אחת בשם “Shared with E6 Code”. יש ליצור אותה או להסיר את העודפת, ואז להתחבר שוב.",
   "error.connector.bitwardenHostInput":
     "יש להזין כתובת שרת HTTPS, את client_id ו-client_secret של מפתח ה-API ואת הסיסמה הראשית.",
   "error.connector.bitwardenHostFailed":
-    "לא ניתן לפתוח את Bitwarden בשרת הזה. יש לבדוק את כתובת השרת, את מפתח ה-API ואת הסיסמה הראשית, ולוודא שתיקייה אחת נקראת Shared with OpenBot. לאחר מכן יש להתחבר שוב.",
+    "לא ניתן היה לפתוח את Bitwarden בשרת הזה. יש לבדוק את כתובת השרת, את מפתח ה-API ואת הסיסמה הראשית, ולוודא שרק תיקייה אחת נקראת “Shared with E6 Code”. לאחר מכן יש להתחבר שוב.",
   "error.connector.bitwardenHostSignInFailed":
     "לא ניתן להיכנס ל-Bitwarden בשרת הזה. יש לבדוק את כתובת השרת ואת מפתח ה-API ולהתחבר שוב.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -78,5 +78,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "קובץ החיבור ל-Proton Pass אינו קריא.",
   "error.connector.protonPassSignInTimeout": "ההתחברות ל-Proton נמשכה זמן רב מדי. יש להתחבר שוב.",
   "error.connector.protonPassSetupFailed":
-    "לא ניתן ליצור ב-Proton Pass את הכספת Shared with OpenBot או את מפתח הגישה שלה. יש להתחבר שוב.",
+    "לא ניתן היה ליצור את הכספת “Shared with E6 Code” או את מפתח הגישה שלה ב-Proton Pass. יש להתחבר שוב.",
 } as const satisfies PartialTranslation<typeof source>;

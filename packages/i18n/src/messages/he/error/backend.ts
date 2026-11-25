@@ -118,7 +118,7 @@ export const messages = {
   "error.backend.memoryGone": "הזיכרון הזה כבר אינו קיים.",
   "error.backend.routineGone": "השגרה הזו כבר אינה קיימת.",
   "error.backend.webhookUnavailable":
-    "שגרת webhook אינה זמינה בגרסה הזו: היא דורשת את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם. אפשר עדיין להשהות אותה או למחוק אותה.",
+    "שגרת webhook אינה זמינה בגרסה הזו: היא דורשת שירותים מקוונים, שהגרסה הזו אינה משתמשת בהם. עדיין אפשר להשהות אותה או למחוק אותה.",
   "error.backend.routineRunGone": "הרצת השגרה הזו כבר אינה קיימת.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",

@@ -89,7 +89,7 @@ export const messages = {
   "error.agent.duplicatedAgentGone": "הסוכן המשוכפל כבר לא קיים.",
   "error.agent.stateCorrupt": "מצב הסוכנים פגום או מגרסה חדשה יותר של E6 Code; E6 Code מסרב לדרוס אותו.",
   "error.agent.oldRoleField": "פרופילי הסוכנים השמורים משתמשים בשדה role הישן; יש לעדכן את הנתונים לפני הפעלת E6 Code.",
-  "error.agent.duplicateIds": "מצב הסוכנים מכיל מזהי סוכן כפולים; OpenBot מסרב לדרוס אותו.",
+  "error.agent.duplicateIds": "מצב הסוכנים מכיל מזהי סוכן כפולים; הוא לא יידרס.",
   "error.agent.copyNameFailed": "E6 Code לא הצליח ליצור שם ייחודי להעתק הסוכן.",
   "error.agent.endpointRemoved": "נקודת הקצה שהסוכן הזה השתמש בה הוסרה. יש לבחור עבורו מודל אחר.",
   "error.agent.turnStalled":

@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code נטען",
   "app.link.unavailable.title": "הקישור הזה אינו זמין בגרסה הזו",
   "app.link.unavailable.body":
-    "הגרסה הזו פועלת במחשב הזה בלבד. הזמנות, סוכנים משותפים ופריטי השוק דורשים את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם.",
+    "הגרסה הזו פועלת רק במחשב הזה. הזמנות, סוכנים משותפים ופריטים בשוק דורשים שירותים מקוונים, שהגרסה הזו אינה משתמשת בהם.",
   "app.leftPanel.resize": "שינוי גודל סרגל הצד השמאלי",
   "app.host.thisMac": "ה-Mac הזה",
   "app.host.thisComputer": "המחשב הזה",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "לאפשר תמיד ל-{name}?",
   "app.standingApproval.titleUnnamed": "לאפשר תמיד לסוכן הזה?",
   "app.rail.label": "דפים",
-  "app.rail.website": "אתר OpenBot",
+  "app.rail.website": "אתר",
   "app.rail.agents": "סוכנים",
   "app.rail.schedule": "לוח זמנים",
   "app.rail.tasks": "משימות",

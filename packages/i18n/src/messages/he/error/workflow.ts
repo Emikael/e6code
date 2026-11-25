@@ -14,7 +14,7 @@ export const messages = {
   "error.workflow.newerSteps": "בתהליך העבודה הזה יש שלבים מ-E6 Code חדש יותר. יש לעדכן את E6 Code כדי לשנות אותו.",
   "error.workflow.nodeUnsupported": "הגרסה הזו של E6 Code עדיין לא יכולה להריץ שלבי תמונה, קובץ והודעה.",
   "error.workflow.webhookUnavailable":
-    "טריגר webhook אינו זמין בגרסה הזו: הוא דורש את שירותי האינטרנט של OpenBot, והגרסה הזו אינה משתמשת בהם. השתמשו בלוח זמנים או בטריגר ידני.",
+    "טריגר webhook אינו זמין בגרסה הזו: הוא דורש שירותים מקוונים, שהגרסה הזו אינה משתמשת בהם. יש להשתמש בלוח זמנים או בטריגר ידני.",
   "error.workflow.creditStepUnavailable":
     "השלב הזה משתמש במודל קרדיטים. ל-E6 Code אין קרדיטים, ולכן אי אפשר ליצור או להריץ אותו. בחר מודל משירות שהתחברת אליו, או הסר את השלב.",
   "error.workflow.interrupted": "E6 Code נעצר בזמן שהשלב הזה רץ. יש להריץ אותו שוב.",
@@ -84,8 +84,8 @@ export const messages = {
   "error.workflow.githubChoiceMissing": "יש לבחור את התוויות או את האדם לפלט הזה.",
   "error.workflow.githubChoseNothing": "המודל לא בחר תווית או אדם מהמאגר הזה.",
   "error.workflow.githubNotConnected": "יש לחבר את GitHub במחשב שמפעיל את תהליך העבודה הזה.",
-  "error.workflow.githubNoAccess": "ל-OpenBot GitHub App אין גישה למאגר או לפריט הזה. יש לפתוח את GitHub ולתת לו גישה.",
-  "error.workflow.githubNoWrite": "OpenBot GitHub App לא יכול לשנות את המאגר הזה. יש לפתוח את GitHub ולתת לו גישה.",
+  "error.workflow.githubNoAccess": "ל-GitHub App אין גישה למאגר או לפריט הזה. יש לפתוח את GitHub ולתת לו גישה.",
+  "error.workflow.githubNoWrite": "ל-GitHub App אין אפשרות לשנות את המאגר הזה. יש לפתוח את GitHub ולתת לו גישה.",
   "error.workflow.githubLocked": "השיחה הזו נעולה ב-GitHub.",
   "error.workflow.githubRefused": "GitHub דחה את השינוי: {detail}",
   "error.workflow.githubUnreachable": "E6 Code לא הצליח להגיע ל-GitHub. יש להריץ את השלב שוב.",

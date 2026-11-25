@@ -208,9 +208,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "פתיחת הגדרות Android",
   "mobile.settings.notifications.preview": "הצגת תצוגה מקדימה של תשובה",
   "mobile.settings.notifications.previewFooter":
-    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Apple ושירות החשבונות של OpenBot אינם יכולים לקרוא אותה.",
+    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Apple ושירות החשבונות אינם יכולים לקרוא אותה.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Google ושירות החשבונות של OpenBot אינם יכולים לקרוא אותה.",
+    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Google ושירות החשבונות אינם יכולים לקרוא אותה.",
   "mobile.settings.notifications.threadReplies": "תשובות בשרשורים",
   "mobile.settings.notifications.threadRepliesFooter":
     "תשובות בשרשורים מודיעות כשסוכן מסיים או נעצר בשגיאה בשרשור. בלעדיהן, שרשור עדיין מודיע כשהוא צריך קלט או אישור.",
@@ -349,7 +349,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "שיתוף הפעילות שלך",
   "mobile.settings.profile.share.caption": "ששת החודשים האחרונים שלי עם E6 Code",
   "mobile.settings.profile.share.createFailed": "לא ניתן ליצור את התמונה.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "קול",
   "mobile.settings.voice.sample": "שלום. כך אקרא לך את התשובות שלי.",
   "mobile.settings.voice.voice": "קול",

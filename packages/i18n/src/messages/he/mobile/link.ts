@@ -10,10 +10,10 @@ export const messages = {
   "mobile.link.pairing.alreadySignedIn": "כבר התחברת. יש להתנתק בהגדרות לפני חיבור חשבון אחר.",
   "mobile.link.pairing.description": "יש להמשיך רק אם ביקשת את קישור Mobile Connect הזה מהמחשב.",
   "mobile.link.pairing.accountService":
-    "הקישור הזה מתחבר לשירות החשבונות בכתובת {origin}, ולא לשירות החשבונות של OpenBot.",
+    "הקישור הזה מתחבר לשירות החשבונות בכתובת {origin}, ולא לשירות שהאפליקציה הזו משתמשת בו בדרך כלל.",
   "mobile.link.pairing.connect": "חיבור",
   "mobile.link.plugin.title": "פתיחת דף התוסף",
-  "mobile.link.plugin.description": "הצגת התוסף הזה באתר של OpenBot.",
+  "mobile.link.plugin.description": "אפשר להציג את התוסף הזה באתר.",
   "mobile.link.plugin.openFailed": "לא ניתן לפתוח את דף התוסף.",
   "mobile.link.plugin.view": "הצגת התוסף",
   "mobile.link.unavailable.title": "הקישור אינו זמין",
