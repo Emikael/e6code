@@ -161,7 +161,7 @@ async function applyLanguageOverride(page: Page): Promise<void> {
     `window.openbot.setAppLanguagePreference(${JSON.stringify({ language: LANGUAGE_OVERRIDE })}).then((value) => value.language)`,
   );
   if (!set.ok) throw new Error(`The language could not be set: ${set.text}`);
-  const deadline = Date.now() + UI_TIMEOUT_MS;
+  const deadline = Date.now() + START_TIMEOUT_MS / 4;
   for (;;) {
     const lang = await bridge(page, "document.documentElement.lang");
     if (lang.ok && String(lang.value).startsWith(LANGUAGE_OVERRIDE)) return;
@@ -327,6 +327,8 @@ async function walkFreshOnboarding(
 ): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
+    const initial = await uiTranslator(page);
+    await waitForSplashToLeave(page, initial.t);
     await applyLanguageOverride(page);
     const first = await uiTranslator(page);
     // The language step is photographed as it is, before it is left: after the startup splash has gone and its own
