@@ -229,6 +229,8 @@ export const messages = {
   "workflow.trigger.type.message": "메시지",
   "workflow.trigger.copyWebhook": "웹훅 주소 복사",
   "workflow.trigger.webhook.create": "웹훅 주소 만들기",
+  "workflow.trigger.webhook.unavailable":
+    "이 빌드에서는 사용할 수 없습니다. 이 트리거에는 E6 Code 2가 사용하지 않는 온라인 서비스가 필요합니다.",
   "workflow.trigger.webhook.creating": "주소를 만드는 중",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

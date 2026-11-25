@@ -271,6 +271,8 @@ export const messages = {
   "workflow.trigger.type.message": "رسالة",
   "workflow.trigger.copyWebhook": "نسخ عنوان Webhook",
   "workflow.trigger.webhook.create": "إنشاء عنوان Webhook",
+  "workflow.trigger.webhook.unavailable":
+    "غير متاح في هذا الإصدار. يحتاج هذا المشغّل إلى خدمات عبر الإنترنت لا يستخدمها E6 Code 2.",
   "workflow.trigger.webhook.creating": "جارٍ إنشاء العنوان",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

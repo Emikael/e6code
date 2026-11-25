@@ -229,6 +229,8 @@ export const messages = {
   "workflow.trigger.type.message": "メッセージ",
   "workflow.trigger.copyWebhook": "Webhook のアドレスをコピー",
   "workflow.trigger.webhook.create": "Webhook のアドレスを作成",
+  "workflow.trigger.webhook.unavailable":
+    "このビルドでは利用できません。このトリガーには、E6 Code 2 が使用しないオンラインサービスが必要です。",
   "workflow.trigger.webhook.creating": "アドレスを作成中",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

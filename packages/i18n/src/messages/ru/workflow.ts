@@ -259,6 +259,8 @@ export const messages = {
   "workflow.trigger.type.message": "Сообщение",
   "workflow.trigger.copyWebhook": "Копировать эндпоинт вебхука",
   "workflow.trigger.webhook.create": "Создать эндпоинт вебхука",
+  "workflow.trigger.webhook.unavailable":
+    "Недоступно в этой сборке. Этому триггеру нужны онлайн-сервисы, которые E6 Code 2 не использует.",
   "workflow.trigger.webhook.creating": "Создание эндпоинта",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

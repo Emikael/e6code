@@ -232,6 +232,8 @@ export const messages = {
   "workflow.trigger.type.message": "Nachricht",
   "workflow.trigger.copyWebhook": "Webhook-Adresse kopieren",
   "workflow.trigger.webhook.create": "Webhook-Adresse erstellen",
+  "workflow.trigger.webhook.unavailable":
+    "In dieser Version nicht verfügbar. Dieser Auslöser benötigt Onlinedienste, die E6 Code 2 nicht verwendet.",
   "workflow.trigger.webhook.creating": "Adresse wird erstellt",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

@@ -232,6 +232,8 @@ export const messages = {
   "workflow.trigger.type.message": "Mesaj",
   "workflow.trigger.copyWebhook": "Webhook adresini kopyala",
   "workflow.trigger.webhook.create": "Webhook adresi oluştur",
+  "workflow.trigger.webhook.unavailable":
+    "Bu sürümde kullanılamaz. Bu tetikleyici, E6 Code 2’nin kullanmadığı çevrimiçi hizmetler gerektirir.",
   "workflow.trigger.webhook.creating": "Adres oluşturuluyor",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",

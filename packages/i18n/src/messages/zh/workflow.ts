@@ -232,6 +232,7 @@ export const messages = {
   "workflow.trigger.type.message": "消息",
   "workflow.trigger.copyWebhook": "复制 Webhook 地址",
   "workflow.trigger.webhook.create": "创建 Webhook 地址",
+  "workflow.trigger.webhook.unavailable": "此版本中不可用。此触发器需要 E6 Code 2 不使用的在线服务。",
   "workflow.trigger.webhook.creating": "正在创建地址",
   "workflow.trigger.type.github": "GitHub",
   "workflow.trigger.type.discord": "Discord",
