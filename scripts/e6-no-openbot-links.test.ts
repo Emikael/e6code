@@ -235,7 +235,23 @@ const LOCALE_CODES = readdirSync(join(ROOT, "packages/i18n/src/messages"), { wit
  * The locales whose catalogs no longer name an OpenBot address (T10, BRAND-1). Each stage adds the locales it renames;
  * when all 15 are listed, the catalog exemptions above are removed.
  */
-const CLEAN_LOCALES: readonly string[] = ["en", "es", "fr", "it", "pt", "ru", "ja", "zh", "pl"];
+const CLEAN_LOCALES: readonly string[] = [
+  "en",
+  "es",
+  "fr",
+  "it",
+  "pt",
+  "ru",
+  "ja",
+  "zh",
+  "pl",
+  "ar",
+  "de",
+  "he",
+  "ko",
+  "nl",
+  "tr",
+];
 
 /** A message of any language stands for the same message of the English catalog. */
 function catalogFile(file: string): string {
