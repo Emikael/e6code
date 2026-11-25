@@ -121,11 +121,11 @@ describe("vaultCopyVerdict: the Vault's intro and empty state while cards are hi
     expect(vaultCopyVerdict(read({ allCount: null }), t).ok).toBe(false);
   });
 
-  it("reads only the intro and the empty-state rows, never an item row", () => {
-    expect(VAULT_COPY_SELECTORS.intro).toContain("ui-settings-section-description");
-    expect(VAULT_COPY_SELECTORS.empty).toContain("server-settings-empty-row");
-    for (const itemRow of ["settings-modal-row", "integrations-hub-row", "vault-icon"])
-      expect(Object.values(VAULT_COPY_SELECTORS).join(" ")).not.toContain(itemRow);
+  it("selects the two markers only, never a shared row class", () => {
+    expect(VAULT_COPY_SELECTORS.intro).toContain('data-vault-copy="intro"');
+    expect(VAULT_COPY_SELECTORS.empty).toContain('data-vault-copy="empty"');
+    for (const shared of ["settings-modal-row", "integrations-hub-row", "vault-icon", "server-settings-empty-row"])
+      expect(Object.values(VAULT_COPY_SELECTORS).join(" ")).not.toContain(shared);
   });
 });
 

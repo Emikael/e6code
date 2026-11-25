@@ -533,7 +533,7 @@ export function VaultPanel(props: VaultPanelProps) {
         <SlidingTabs.Root value={filter()} onChange={(value) => isFilter(value) && setFilter(value)}>
           <SettingsSection
             title={t("vault.items.title")}
-            description={t(introKey())}
+            description={<span data-vault-copy="intro">{t(introKey())}</span>}
             actions={
               <NewItemMenu
                 kinds={filters().flatMap((item) => (item.value === "all" ? [] : [item.value]))}
@@ -612,7 +612,8 @@ export function VaultPanel(props: VaultPanelProps) {
                         fallback={
                           <Item class="server-settings-empty-row">
                             <ItemContent>
-                              <ItemDescription>
+                              {/* Only the static copy carries the marker: the no-match row shows the user's own query. */}
+                              <ItemDescription data-vault-copy={empty() || !query() ? "empty" : undefined}>
                                 {empty()
                                   ? t(emptyKey("vault.empty"))
                                   : query()

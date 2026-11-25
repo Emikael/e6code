@@ -1,7 +1,7 @@
 import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import type { VaultItemSummary, VaultState } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
-import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VAULT_COPY_SELECTORS, vaultCopyVerdict } from "../../../../../scripts/e6-hidden-surfaces";
 import { ServerSettingsStory, serverSettingsArgs } from "../../../stories/server-settings-story";
@@ -271,17 +271,19 @@ describe("the copy read of the hidden-vault-tabs step on a Vault that holds the 
       hasTwoStep: false,
     },
   ];
-  const state: VaultState = { status: "ready", items: userItems };
-  const store = createVaultStore({
-    list: async () => state,
-    save: async () => state,
-    remove: async () => state,
-    reveal: async () => "",
-    copy: async () => undefined,
-    reset: async () => state,
-    codes: async () => ({ codes: [] }),
-    onChanged: () => () => undefined,
-  });
+  const storeOf = (items: VaultItemSummary[]) => {
+    const state: VaultState = { status: "ready", items };
+    return createVaultStore({
+      list: async () => state,
+      save: async () => state,
+      remove: async () => state,
+      reveal: async () => "",
+      copy: async () => undefined,
+      reset: async () => state,
+      codes: async () => ({ codes: [] }),
+      onChanged: () => () => undefined,
+    });
+  };
   const link = {
     state: { status: { state: "disconnected", email: null, error: null } },
     refresh: async () => undefined,
@@ -292,12 +294,13 @@ describe("the copy read of the hidden-vault-tabs step on a Vault that holds the 
   } as const;
 
   /** What the step reads, with the same selectors, from the real modal. */
-  async function read(table: HiddenFeatures) {
+  async function read(table: HiddenFeatures, options: { items?: VaultItemSummary[]; query?: string } = {}) {
+    const items = options.items ?? userItems;
     render(() => (
       <ServerSettingsStory
         settings={{
           ...serverSettingsArgs(),
-          vault: { store, apiKeys: false, twoStep: false, link },
+          vault: { store: storeOf(items), apiKeys: false, twoStep: false, link },
           hiddenFeatures: table,
           centralServicesUnavailable: true,
           initialSection: "vault",
@@ -306,12 +309,16 @@ describe("the copy read of the hidden-vault-tabs step on a Vault that holds the 
     ));
     await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 100));
+    if (options.query !== undefined) {
+      fireEvent.input(screen.getByPlaceholderText("Search Vault"), { target: { value: options.query } });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     const texts = (selector: string) =>
       Array.from(document.querySelectorAll(selector)).map((element) => element.textContent?.trim() ?? "");
     return {
       intro: texts(VAULT_COPY_SELECTORS.intro),
       empty: texts(VAULT_COPY_SELECTORS.empty),
-      allCount: userItems.length,
+      allCount: items.length,
       headerNew: screen.queryAllByText(t("server.settings.vaultDescriptionNoCards")).length,
       headerOld: screen.queryAllByText(t("server.settings.vaultDescription")).length,
     };
@@ -332,5 +339,25 @@ describe("the copy read of the hidden-vault-tabs step on a Vault that holds the 
     expect(verdict.ok).toBe(false);
     expect(verdict.detail).toContain("intro");
     expect(verdict.detail).not.toMatch(/Library|card-ada|card pin|card-shop|ada@example|card numbers/u);
+  });
+
+  const QUERY = "library card renewal no such item";
+
+  it("never reads the no-match row: a populated Vault with a non-matching query that says card still passes, with no query text anywhere", async () => {
+    const captured = await read({ ...none, "vault-cards": true }, { query: QUERY });
+    expect(document.body.textContent).toContain(`“${QUERY}”`);
+    expect(JSON.stringify(captured)).not.toMatch(/library|renewal|no such item/iu);
+    const verdict = vaultCopyVerdict(captured, t);
+    expect(verdict.ok).toBe(true);
+    expect(verdict.detail).not.toMatch(/library|renewal|no such item/iu);
+  });
+
+  it("still fails on a card wording regression in the real empty state, without printing any text", async () => {
+    const captured = await read(none, { items: [] });
+    expect(captured.empty.length).toBeGreaterThan(0);
+    const verdict = vaultCopyVerdict(captured, t);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("empty-state row");
+    expect(verdict.detail).not.toMatch(/Nothing saved|login, card/u);
   });
 });

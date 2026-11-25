@@ -148,13 +148,14 @@ export function vaultTabsVerdict(listed: readonly string[], t: Translate): StepV
 }
 
 /**
- * The only elements of the Vault that the copy check reads: the intro under "Saved items" and the empty-state rows.
- * Both hold app text from the message catalog. The item rows (labels, usernames, notes) are the user's own text and
- * are never selected, read or reported.
+ * The only elements of the Vault that the copy check reads: the intro under "Saved items" and the static empty-state
+ * copy, each with its own `data-vault-copy` marker. Both hold app text from the message catalog. Never read: the item
+ * rows (labels, usernames, notes) and the no-match row, which shows the user's own search; neither has a marker, and
+ * the shared row class is not selected.
  */
 export const VAULT_COPY_SELECTORS = {
-  intro: '[data-tab="vault"] .ui-settings-section-header .ui-settings-section-description',
-  empty: '[data-tab="vault"] .server-settings-empty-row',
+  intro: '[data-tab="vault"] [data-vault-copy="intro"]',
+  empty: '[data-tab="vault"] [data-vault-copy="empty"]',
 } as const;
 
 /** What the step read of the Vault: the text of the intro and of the empty-state rows, and two counts. */
