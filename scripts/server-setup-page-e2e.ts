@@ -27,7 +27,7 @@ const EMAIL = "owner@example.com";
 const CODE = "K7PQ-R2MX";
 const WRONG_CODE = "22222222";
 const CHALLENGE = "challenge-e2e";
-const SERVER_NAME = "OpenBot";
+const SERVER_NAME = "E6 Code 2";
 
 let account: CentralAuthState = { status: "signed_out" };
 let session = false;
@@ -246,8 +246,8 @@ try {
     await codeInput.fill(CODE.replace("-", ""));
     await tab.getByRole("heading", { name: `${SERVER_NAME} is online` }).waitFor({ timeout: 30_000 });
     await tab.getByText(`Signed in as ${EMAIL}`).waitFor();
-    const appLink = await tab.getByRole("link", { name: "Open E6 Code" }).getAttribute("href");
-    assert.equal(appLink, "https://openbot.run/app");
+    const appLink = null;
+    assert.equal(await tab.getByRole("link").count(), 0, "The page links to a website (T8: no OpenBot website link).");
     await settledScreenshot(tab, join(OUT, "3-online.png"));
     assert.equal(hostStatus.serverName, SERVER_NAME);
 
