@@ -35,6 +35,7 @@ import {
   REMOTE_PROBE_STEPS,
   walkRealFirstRun,
 } from "./e6-gate-driver";
+import { readGitState } from "./e6-git-state";
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
@@ -72,6 +73,7 @@ import {
   writeNewFile,
 } from "./e6-run-files";
 import { finishRun } from "./e6-run-finish";
+import { SCREEN_SETTLED } from "./e6-screen-settled";
 import { startTripwire, type Tripwire } from "./e6-tripwire";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
@@ -87,6 +89,19 @@ async function shot(page: Page, directory: string, name: string): Promise<string
   const path = join(directory, `${name}.png`);
   await page.screenshot({ path });
   return path;
+}
+
+// The startup splash covers the window until it has played out; wait for it to leave the page.
+async function waitForSplashToLeave(page: Page, t: ReturnType<typeof translateFor>): Promise<void> {
+  await page
+    .getByText(t("app.loading"), { exact: true })
+    .first()
+    .waitFor({ state: "detached", timeout: START_TIMEOUT_MS / 4 });
+}
+
+// A screen is ready to be photographed when no animation that has an end is still running.
+async function waitForScreenToSettle(page: Page): Promise<void> {
+  await page.waitForFunction(SCREEN_SETTLED, undefined, { timeout: UI_TIMEOUT_MS });
 }
 
 async function clickLabel(page: Page, label: string): Promise<void> {
@@ -163,15 +178,21 @@ async function walkFreshOnboarding(
   const seen: string[] = [];
   try {
     const first = await uiTranslator(page);
-    await page
+    // The language step is photographed as it is, before it is left: after the startup splash has gone and its own
+    // opening animation has ended. Both are waited for on the page, not on the clock.
+    await waitForSplashToLeave(page, first.t);
+    const continueButton = page
       .getByRole("button", { name: first.t("account.language.continue"), exact: true })
-      .first()
-      .click({ timeout: START_TIMEOUT_MS });
-    seen.push("language");
+      .first();
+    await continueButton.waitFor({ state: "visible", timeout: START_TIMEOUT_MS });
+    await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-1-language");
+    await continueButton.click({ timeout: UI_TIMEOUT_MS });
+    seen.push("language");
     const ui = await uiTranslator(page);
     const field = page.getByRole("textbox").first();
     await field.waitFor({ timeout: UI_TIMEOUT_MS });
+    await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-2-name");
     await field.fill("E6 Test");
     await page
@@ -261,11 +282,7 @@ async function checkServerMenu(
   mustBeAbsent: readonly string[],
 ): Promise<void> {
   try {
-    // The startup splash covers the window until it has played out; wait for it to leave the page, not for a time.
-    await page
-      .getByText(ui.t("app.loading"), { exact: true })
-      .first()
-      .waitFor({ state: "detached", timeout: START_TIMEOUT_MS / 4 });
+    await waitForSplashToLeave(page, ui.t);
     const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
     await trigger.click({ timeout: UI_TIMEOUT_MS });
     const menu = page.getByRole("menu").first();
@@ -411,6 +428,7 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     [REQUEST_LOG_ENV]: requestLogPath,
   };
   const report: RunReport = {
+    git: readGitState(PROJECT_ROOT),
     startedAt: new Date().toISOString(),
     finishedAt: null,
     runId,
@@ -910,6 +928,7 @@ async function releaseGate(): Promise<void> {
   const names = freshProfileNames(PROJECT_ROOT, gateRunId, appDataRoot);
   const held: { tripwire: Tripwire | null } = { tripwire: null };
   const result = await runGate<FreshProfile, Awaited<ReturnType<typeof plantSavedState>>>({
+    gitState: () => readGitState(PROJECT_ROOT),
     startTripwire: async () => {
       const tripwire = await startTripwire();
       held.tripwire = tripwire;
@@ -964,6 +983,7 @@ async function releaseGate(): Promise<void> {
         passed: result.passed,
         profile: result.profile,
         tripwire: result.tripwire,
+        git: result.git,
         phases: result.phases.map((phase) => ({
           label: phase.label,
           runDirectory: phase.runDirectory,

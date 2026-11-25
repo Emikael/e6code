@@ -2,6 +2,7 @@ import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-
 import { INVALID_HOST, isValidAddress, isValidHost } from "../src/main/request-host";
 import { allowedRoute, type RequestLogEntry, redactTarget } from "../src/main/request-log";
 import { CENTRAL_IPC_CHANNELS, IPC_CALL_LOG_FAILED, IPC_CALL_LOG_HEADER } from "../src/main/request-log-config";
+import { GIT_COMMIT, GIT_UNTRACKED_LIMIT, type GitState, UNKNOWN_GIT_STATE } from "./e6-git-state";
 import type { OpenFileHit } from "./e6-isolation-sampler";
 import { redactDiagnostic } from "./e6-isolation-verdicts";
 import { isRunId } from "./e6-run-files";
@@ -14,6 +15,22 @@ export interface ParsedRequestLog {
   skippedLines: number;
   droppedEntries: number;
   invalidHosts: number;
+}
+
+const SAVED_UNTRACKED = /^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,119}$/u;
+
+function readGitState(value: unknown): GitState {
+  const item = rawObject(value);
+  if (typeof item.commit !== "string" || !GIT_COMMIT.test(item.commit)) return { ...UNKNOWN_GIT_STATE };
+  const untracked = rawArray(item.untracked).flatMap((name) =>
+    typeof name === "string" && SAVED_UNTRACKED.test(name) ? [name] : [],
+  );
+  return {
+    commit: item.commit,
+    clean: item.clean === true,
+    trackedChanges: count(item.trackedChanges),
+    untracked: untracked.slice(0, GIT_UNTRACKED_LIMIT),
+  };
 }
 
 const LOGGED_SESSION = /^[0-9a-f-]{36}$/u;
@@ -485,6 +502,8 @@ export interface RunStep {
 }
 
 export interface RunReport {
+  /** The commit the run was on and whether its tracked files matched it, read when the run started. */
+  git: GitState;
   startedAt: string | null;
   finishedAt: string | null;
   runId: string;
@@ -671,6 +690,7 @@ export function sanitizeSavedReport(raw: unknown, home: string): RunReport {
     finishedAt: isoOrNull(input.finishedAt),
     runId: typeof input.runId === "string" && isRunId(input.runId) ? input.runId : "unknown",
     runDirectory: text(input.runDirectory),
+    git: readGitState(input.git),
     worktree: text(input.worktree),
     outcome: readOutcome(input.outcome),
     passed: input.passed === true,

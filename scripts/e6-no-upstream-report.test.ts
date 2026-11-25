@@ -480,6 +480,7 @@ describe("sanitizeSavedReport", () => {
         "collectError",
         "environment",
         "finishedAt",
+        "git",
         "interrupted",
         "limits",
         "listeners",
@@ -1183,5 +1184,36 @@ describe("devServiceListenerVerdict", () => {
     expect(devServiceListenerVerdict({ status: null, failed: true, output: "" }, loopback).ok).toBe(false);
     expect(devServiceListenerVerdict({ status: 1, failed: false, output: "" }, loopback).ok).toBe(false);
     expect(devServiceListenerVerdict({ status: 2, failed: false, output: "p7\n" }, loopback).ok).toBe(false);
+  });
+});
+
+describe("the git state in a saved report", () => {
+  const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
+  it("survives sanitising and serialising, with the commit, the clean flag, the tracked changes and the untracked names", () => {
+    const git = { commit: COMMIT, clean: true, trackedChanges: 0, untracked: [".serena/", "notes.txt"] };
+    const kept = sanitizeSavedReport({ ...savedReport(), git }, HOME);
+    expect(kept.git).toEqual(git);
+    expect(JSON.parse(serializeReport(kept, HOME)).git).toEqual(git);
+  });
+
+  it("is unknown and not clean when the saved value is missing or is not a commit, rather than invented", () => {
+    const unknown = { commit: "unknown", clean: false, trackedChanges: 0, untracked: [] };
+    expect(sanitizeSavedReport(savedReport(), HOME).git).toEqual(unknown);
+    expect(
+      sanitizeSavedReport({ ...savedReport(), git: { commit: "../../etc/passwd", clean: true } }, HOME).git,
+    ).toEqual(unknown);
+    expect(sanitizeSavedReport({ ...savedReport(), git: { commit: COMMIT, clean: "yes" } }, HOME).git.clean).toBe(
+      false,
+    );
+  });
+
+  it("keeps only plain names of untracked files, and at most ten", () => {
+    const names = Array.from({ length: 14 }, (_, index) => `f${index}.txt`);
+    const kept = sanitizeSavedReport(
+      { ...savedReport(), git: { commit: COMMIT, clean: true, untracked: [...names, "/abs/path", 7] } },
+      HOME,
+    );
+    expect(kept.git.untracked).toEqual(names.slice(0, 10));
   });
 });

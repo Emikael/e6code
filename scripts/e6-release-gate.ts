@@ -1,3 +1,5 @@
+import { type GitState, sameCommitAndClean } from "./e6-git-state";
+
 export type RunMode = { kind: "reanalyze"; target: string } | { kind: "release-gate" } | { kind: "single" };
 
 export function selectMode(argv: readonly string[]): RunMode {
@@ -43,6 +45,8 @@ export interface TeardownState {
 
 export interface GateDeps<Profile, Planted> {
   startTripwire: () => Promise<GateTripwire>;
+  /** The commit the worktree is at and whether its tracked files match it; read at the start and at the end. */
+  gitState: () => GitState;
   reserveProfile: () => Profile;
   profilePath: (profile: Profile) => string;
   runPhase: (
@@ -67,12 +71,15 @@ export interface GateResult {
   passed: boolean;
   profile: string;
   tripwire: { connections: number; hits: string[]; ipv6: boolean };
+  /** The git state at the start and at the end of the gate. */
+  git: { start: GitState; end: GitState };
   phases: PhaseResult[];
   summary: GateEntry[];
 }
 
 /** Every one of these must be in the summary and ok; a missing step fails the gate as a failed one does. */
 export const GATE_REQUIRED_STEPS = [
+  "git-state",
   "fresh-profile",
   "plant",
   "plant-verified",
@@ -91,6 +98,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
  * stops were clean. A phase that throws does not skip the final count or the teardown.
  */
 export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>): Promise<GateResult> {
+  const gitStart = deps.gitState();
   const tripwire = await deps.startTripwire();
   let profile: Profile;
   try {
@@ -143,6 +151,13 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
         ? `0 accepted connections and 0 requests reached the planted server's address ${tripwire.url} until both owned stops had finished (${tripwire.ipv6 ? "also watched on ::1" : "IPv4 only: this host has no IPv6 loopback"}).`
         : `${connections} accepted connection${connections === 1 ? "" : "s"} and ${hits.length} request${hits.length === 1 ? "" : "s"} reached the planted server's address ${tripwire.url}${hits.length > 0 ? `: ${hits.join(", ")}` : ""}.`,
   });
+  const gitEnd = deps.gitState();
+  const sameHead = sameCommitAndClean(gitStart, gitEnd);
+  summary.push({
+    name: "git-state",
+    ok: sameHead,
+    detail: `Commit ${gitStart.commit}${gitEnd.commit === gitStart.commit ? "" : ` at the start and ${gitEnd.commit} at the end`}; tracked files changed: ${gitStart.trackedChanges} at the start, ${gitEnd.trackedChanges} at the end; untracked: ${gitEnd.untracked.length === 0 ? "none" : gitEnd.untracked.join(", ")}.${sameHead ? "" : " The run is not proof of one clean commit."}`,
+  });
   const both = phases.length === 2 && !crashed;
   const cleanup = deps.removeProfile(profile, {
     ownershipEstablished: phases.length > 0 && !crashed && phases.every((phase) => phase.ownershipEstablished),
@@ -160,6 +175,7 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
     passed,
     profile: deps.profilePath(profile),
     tripwire: { connections, hits, ipv6: tripwire.ipv6 },
+    git: { start: gitStart, end: gitEnd },
     phases,
     summary,
   };

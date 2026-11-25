@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GitState } from "./e6-git-state";
 import {
   GATE_REQUIRED_STEPS,
   type GateDeps,
@@ -39,11 +40,14 @@ function fakes(
     duringPhase2?: (tripwire: Fakes["tripwire"]) => void;
     duringClose?: (tripwire: Fakes["tripwire"]) => void;
     ipv6?: boolean;
+    /** The git state at each reading: the first at the start of the gate, the later at its end. */
+    git?: GitState[];
     planted?: () => Promise<{ detail: string; verified: string; value: string }>;
     removeResult?: { removed: boolean; detail: string };
   } = {},
 ): Fakes {
   const calls: string[] = [];
+  let gitReads = 0;
   const hits: string[] = [];
   const tripwire = { connections: 0, hits, closed: false };
   const view: GateTripwire = {
@@ -95,6 +99,13 @@ function fakes(
             value: "planted",
           };
         },
+    gitState: () => {
+      calls.push("git-state");
+      const readings = options.git ?? [CLEAN_HEAD];
+      const reading = readings[Math.min(gitReads, readings.length - 1)] ?? CLEAN_HEAD;
+      gitReads += 1;
+      return reading;
+    },
     removeProfile: (_profile, state) => {
       calls.push("remove");
       removal.state = state;
@@ -104,6 +115,8 @@ function fakes(
   return { deps, calls, tripwire, removal };
 }
 
+const CLEAN_HEAD: GitState = { commit: "c".repeat(40), clean: true, trackedChanges: 0, untracked: [".serena/"] };
+
 const names = (result: Awaited<ReturnType<typeof runGate>>) => result.summary.map((entry) => entry.name);
 
 describe("the release gate's two launches", () => {
@@ -111,6 +124,7 @@ describe("the release gate's two launches", () => {
     const { deps, calls } = fakes();
     const result = await runGate(deps);
     expect(calls).toEqual([
+      "git-state",
       "tripwire-start",
       "reserve",
       "phase 1",
@@ -119,6 +133,7 @@ describe("the release gate's two launches", () => {
       "phase 2 stopped",
       "tripwire-close",
       "tripwire-count",
+      "git-state",
       "remove",
     ]);
     expect(result.passed).toBe(true);
@@ -287,5 +302,52 @@ describe("the IPv6 side of the tripwire is part of the gate report", () => {
     expect(result.tripwire.ipv6).toBe(false);
     expect(result.summary.find((entry) => entry.name === "tripwire-final")?.detail).toMatch(/IPv4 only/u);
     expect(result.passed).toBe(true);
+  });
+});
+
+describe("the gate records the commit it ran on and whether the tree was clean", () => {
+  it("reads the git state at the start and at the end, and keeps both in the result and in a required step", async () => {
+    const { deps, calls } = fakes();
+    const result = await runGate(deps);
+    expect(result.git).toEqual({ start: CLEAN_HEAD, end: CLEAN_HEAD });
+    const step = result.summary.find((entry) => entry.name === "git-state");
+    expect(step?.ok).toBe(true);
+    expect(step?.detail).toContain("c".repeat(40));
+    expect(GATE_REQUIRED_STEPS).toContain("git-state");
+    expect(calls.filter((entry) => entry === "git-state")).toHaveLength(2);
+    expect(calls.indexOf("git-state")).toBeLessThan(calls.indexOf("phase 1"));
+    expect(calls.lastIndexOf("git-state")).toBeGreaterThan(calls.indexOf("phase 2 stopped"));
+  });
+
+  it("fails the gate when the tree had a tracked change at the start or at the end: the proof is not of the commit", async () => {
+    const dirty: GitState = { ...CLEAN_HEAD, clean: false, trackedChanges: 2 };
+    for (const git of [
+      [dirty, CLEAN_HEAD],
+      [CLEAN_HEAD, dirty],
+    ]) {
+      const result = await runGate(fakes({ git }).deps);
+      expect(result.summary.find((entry) => entry.name === "git-state")).toMatchObject({ ok: false });
+      expect(result.passed).toBe(false);
+    }
+  });
+
+  it("fails the gate when the commit changed while it ran, or could not be read", async () => {
+    const moved = await runGate(fakes({ git: [CLEAN_HEAD, { ...CLEAN_HEAD, commit: "d".repeat(40) }] }).deps);
+    expect(moved.passed).toBe(false);
+    const unknown: GitState = { commit: "unknown", clean: false, trackedChanges: 0, untracked: [] };
+    const unreadable = await runGate(fakes({ git: [unknown] }).deps);
+    expect(unreadable.passed).toBe(false);
+  });
+
+  it("does not mind untracked files, which are listed but are not part of the commit", async () => {
+    const result = await runGate(fakes({ git: [{ ...CLEAN_HEAD, untracked: ["a.txt", ".serena/"] }] }).deps);
+    expect(result.passed).toBe(true);
+  });
+
+  it("still reads the end state and tears down when a phase throws", async () => {
+    const { deps, calls } = fakes({ phase1Throws: true });
+    await runGate(deps);
+    expect(calls.filter((entry) => entry === "git-state")).toHaveLength(2);
+    expect(calls.at(-1)).toBe("remove");
   });
 });
