@@ -663,10 +663,29 @@ describe("website-only catalog keys stay out of the apps", () => {
     );
   });
 
+  it("fails a prefix of an excluded key with no trailing dot (every dotted ancestor is forbidden)", () => {
+    const source = "const section = 'sitePage.billing' as const; export const key = `${section}.pageTitle` as const;";
+    const strings = { "src/main/a.ts": extractStrings(source, "a.ts") };
+    expect(
+      excludedKeyVerdict(
+        strings,
+        manifest({ excludedCatalogKeys: [{ key: "sitePage.billing.pageTitle", reason: "x" }] }),
+      ).failures.join("\n"),
+    ).toContain("src/main/a.ts");
+    for (const text of ["sitePage", "sitePage.billing", "sitePage.billing."])
+      expect(
+        excludedKeyVerdict(
+          { "src/main/a.ts": [text] },
+          manifest({ excludedCatalogKeys: [{ key: "sitePage.billing.pageTitle", reason: "x" }] }),
+        ).failures.length,
+        text,
+      ).toBe(1);
+  });
+
   it("lets the website use its own keys, and other sources use other keys", () => {
     expect(
       excludedKeyVerdict(
-        { "apps/auth-api/src/page.ts": ["sitePage.contact.title"], "src/main/a.ts": ["menu.quit", "sitePage"] },
+        { "apps/auth-api/src/page.ts": ["sitePage.contact.title"], "src/main/a.ts": ["menu.quit", "sitePageX"] },
         excluded,
       ).failures,
     ).toEqual([]);

@@ -590,17 +590,24 @@ export function excludedKeyVerdict(
   strings: Readonly<Record<string, readonly string[]>>,
   manifest: BrandManifest,
 ): Verdict {
-  const keys = (manifest.excludedCatalogKeys ?? []).map((entry) => entry.key);
+  const keys = new Set((manifest.excludedCatalogKeys ?? []).map((entry) => entry.key));
+  // Every dotted ancestor of an excluded key ("sitePage", "sitePage.billing") is forbidden too: a run-time key is built from one.
+  const forbidden = new Set(keys);
+  for (const key of keys) {
+    const parts = key.split(".");
+    for (let length = 1; length < parts.length; length += 1) forbidden.add(parts.slice(0, length).join("."));
+  }
   const failures: string[] = [];
   for (const [file, list] of Object.entries(strings)) {
     if (covers(WEBSITE_ROOT, file)) continue;
     const named = new Set<string>();
-    for (const text of list)
-      for (const key of keys)
-        if (text === key || (text.endsWith(".") && text.length > 3 && key.startsWith(text))) named.add(key);
+    for (const text of list) {
+      const bare = text.endsWith(".") ? text.slice(0, -1) : text;
+      if (forbidden.has(bare)) named.add(bare);
+    }
     if (named.size > 0)
       failures.push(
-        `Code ${file}: ${named.size} website-only catalog key(s) are used outside ${WEBSITE_ROOT} (${[...named].slice(0, 3).join(", ")}${named.size > 3 ? ", ..." : ""}).`,
+        `Code ${file}: ${named.size} website-only catalog key(s) or key prefix(es) are used outside ${WEBSITE_ROOT} (${[...named].slice(0, 3).join(", ")}${named.size > 3 ? ", ..." : ""}).`,
       );
   }
   return { failures };

@@ -239,4 +239,41 @@ describe("Bitwarden at use time", () => {
     expect(secret._tag === "Success" ? secret.success : null).toBeNull();
     expect(itemReads()).toBe(readsBefore);
   });
+
+  it("never fetches an item whose id is not in the latest member list of the shared folder", async () => {
+    const OTHER_FOLDER = "33333333-3333-3333-3333-333333333333";
+    const OTHER_ITEM = "44444444-4444-4444-4444-444444444444";
+    const calls: string[][] = [];
+    const login = { username: "user", password: "pw", uris: [{ uri: ORIGIN, match: null }] };
+    const connector = new BitwardenConnectorService({
+      findCli: () => Effect.succeed({ executable: "/fixture/bw" }),
+      runCli: async (_executable, args) => {
+        calls.push(args);
+        if (args[0] === "sync") return "Sync complete.";
+        if (args[0] === "list" && args[1] === "folders")
+          return JSON.stringify([
+            { id: FOLDER, name: THIS },
+            { id: OTHER_FOLDER, name: OTHER },
+          ]);
+        if (args[0] === "list" && args[1] === "items")
+          return JSON.stringify([{ id: ITEM, name: "Login", type: 1, folderId: FOLDER, login }]);
+        if (args[0] === "get" && args[1] === "item")
+          return JSON.stringify({
+            id: args[2],
+            name: "Item",
+            type: 1,
+            folderId: args[2] === ITEM ? FOLDER : OTHER_FOLDER,
+            login,
+          });
+        return JSON.stringify([]);
+      },
+    });
+    await Effect.runPromise(connector.connect("fixture-session-key"));
+    const refused = await Effect.runPromise(connector.secretFor(OTHER_ITEM, ORIGIN, "password"));
+    expect(refused).toBeNull();
+    expect(calls.filter((args) => args[0] === "get").map((args) => args.join(" "))).toEqual([]);
+    const allowed = await Effect.runPromise(connector.secretFor(ITEM, ORIGIN, "password"));
+    expect(allowed).toBe("pw");
+    expect(calls.filter((args) => args[0] === "get").map((args) => args[2])).toEqual([ITEM]);
+  });
 });

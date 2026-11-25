@@ -400,6 +400,13 @@ export class BitwardenConnectorService implements PasswordVault {
       session,
       Effect.gen({ self: this }, function* () {
         yield* this.#syncSharedFolder(session);
+        // An item is fetched only when the latest member list of the shared folder holds its id.
+        const members = yield* this.#call(session, ["list", "items", "--folderid", session.folderId]);
+        const memberIds = yield* Effect.try({
+          try: () => Schema.decodeUnknownSync(Schema.Array(itemSchema))(JSON.parse(members)).map((member) => member.id),
+          catch: failure,
+        });
+        if (!memberIds.includes(id)) return null;
         const output = yield* this.#call(session, ["get", "item", id]);
         const item = yield* Effect.try({
           try: () => Schema.decodeUnknownSync(itemSchema)(JSON.parse(output)),

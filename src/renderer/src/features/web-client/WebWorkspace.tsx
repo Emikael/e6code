@@ -7,7 +7,6 @@ import {
   type AgentProviderId,
   type AgentStatus,
   type AgentWaitsSnapshot,
-  type AppInfo,
   type AvatarColor,
   agentFastModeSettings,
   CHANNEL_CHATS_CAPABILITY,
@@ -335,6 +334,7 @@ import { createWebAccountCalls } from "./web-account";
 import { createWebAccountUsage } from "./web-account-usage";
 import { createWebAgentImportCalls } from "./web-agent-import";
 import { createWebAgentThreads } from "./web-agent-threads";
+import { WEB_APP_INFO } from "./web-app-info";
 import { createWebAttachmentMedia } from "./web-attachment-media";
 import { openWebLink } from "./web-attachments";
 import { webBitwardenConnectorPort } from "./web-bitwarden-connector";
@@ -376,7 +376,6 @@ const CONNECTING_STATUS: AgentStatus = {
   message: null,
   fullAccess: true,
 };
-const WEB_APP_INFO: AppInfo = { name: "E6 Code", version: "web", platform: "darwin", variant: "production" };
 const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
