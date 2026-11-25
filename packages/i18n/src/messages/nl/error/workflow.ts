@@ -18,7 +18,7 @@ export const messages = {
   "error.workflow.nodeUnsupported":
     "Deze versie van E6 Code kan nog geen stappen voor afbeeldingen, bestanden en berichten uitvoeren.",
   "error.workflow.webhookUnavailable":
-    "Een webhook-trigger is niet beschikbaar in deze versie: hij heeft de onlinediensten van OpenBot nodig, die deze versie niet gebruikt. Gebruik een schema of een handmatige trigger.",
+    "Een webhook-trigger is niet beschikbaar in deze versie: hij heeft onlinediensten nodig, die deze versie niet gebruikt. Gebruik een schema of een handmatige trigger.",
   "error.workflow.creditStepUnavailable":
     "Deze stap gebruikt een tegoedmodel. E6 Code heeft geen tegoed en kan de stap dus niet maken of uitvoeren. Kies een model van een dienst waarbij je bent aangemeld, of verwijder de stap.",
   "error.workflow.interrupted": "E6 Code is gestopt terwijl deze stap liep. Voer hem opnieuw uit.",
@@ -105,9 +105,9 @@ export const messages = {
   "error.workflow.githubChoseNothing": "Het model koos geen label of persoon van deze repository.",
   "error.workflow.githubNotConnected": "Verbind GitHub op de computer waarop deze workflow draait.",
   "error.workflow.githubNoAccess":
-    "De OpenBot GitHub App kan deze repository of dit item niet zien. Open GitHub en geef de app toegang.",
+    "De GitHub App kan deze repository of dit item niet zien. Open GitHub en geef de app toegang.",
   "error.workflow.githubNoWrite":
-    "De OpenBot GitHub App kan deze repository niet wijzigen. Open GitHub en geef de app toegang.",
+    "De GitHub App kan deze repository niet wijzigen. Open GitHub en geef de app toegang.",
   "error.workflow.githubLocked": "Dit gesprek is vergrendeld op GitHub.",
   "error.workflow.githubRefused": "GitHub heeft de wijziging geweigerd: {detail}",
   "error.workflow.githubUnreachable": "E6 Code kon GitHub niet bereiken. Voer de stap opnieuw uit.",

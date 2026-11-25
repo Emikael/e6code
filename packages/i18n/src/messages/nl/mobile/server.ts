@@ -661,12 +661,11 @@ export const messages = {
   "mobile.server.connectors.github.connectedAs": "Verbonden als @{login}",
   "mobile.server.connectors.github.chooseRepositories": "Kies repository’s",
   "mobile.server.connectors.github.repositoriesFooter":
-    "Agents kunnen alleen de repository’s gebruiken waarop de OpenBot GitHub App is geïnstalleerd.",
+    "Agents kunnen alleen de repositories gebruiken waarin de GitHub App is geïnstalleerd.",
   "mobile.server.connectors.github.repositoriesTitle": "Repository’s",
   "mobile.server.connectors.github.repositoriesLoading": "Repository’s van GitHub lezen",
   "mobile.server.connectors.github.repositoriesFailed": "E6 Code kan de repository’s van GitHub niet lezen.",
-  "mobile.server.connectors.github.noRepositories":
-    "De OpenBot GitHub App is nog niet op een repository geïnstalleerd.",
+  "mobile.server.connectors.github.noRepositories": "De GitHub App is nog niet op een repository geïnstalleerd.",
   "mobile.server.connectors.github.moreRepositories": {
     one: "En nog {count} repository",
     other: "En nog {count} repository’s",
@@ -746,7 +745,7 @@ export const messages = {
     "{host} verwijdert zijn toegangssleutel. De kluis en de logins erin blijven in je {name}-account.",
   "mobile.server.connectors.slack.title": "Slack",
   "mobile.server.connectors.slack.description":
-    "Mensen noemen @OpenBot in Slack of sturen een direct bericht. De Slack Orchestrator vraagt het de juiste agent en antwoordt.",
+    "Mensen noemen de bot in Slack of sturen hem een direct bericht. De Slack Orchestrator vraagt de juiste agent en antwoordt.",
   "mobile.server.connectors.slack.attention": {
     one: "{count} werkruimte heeft aandacht nodig",
     other: "{count} werkruimten hebben aandacht nodig",
@@ -760,7 +759,7 @@ export const messages = {
     other: "Je kunt maximaal {count} werkruimten verbinden.",
   },
   "mobile.server.connectors.slack.workspaceTitle": "Werkruimte",
-  "mobile.server.connectors.slack.workspaceDescription": "Mensen noemen @OpenBot of sturen een direct bericht.",
+  "mobile.server.connectors.slack.workspaceDescription": "Mensen noemen de bot of sturen hem een direct bericht.",
   "mobile.server.connectors.slack.missingScopes":
     "E6 Code heeft deze machtigingen niet in Slack: {scopes}. Ontkoppel de werkruimte en verbind hem opnieuw.",
   "mobile.server.connectors.slack.retryAt": "Slack vroeg E6 Code te wachten. Het probeert het opnieuw om {time}.",
@@ -779,7 +778,7 @@ export const messages = {
     "Voeg de Slack Orchestrator toe, anders krijgt Slack geen antwoord.",
   "mobile.server.connectors.slack.addAgent": "Slack Orchestrator toevoegen",
   "mobile.server.connectors.slack.note":
-    "OpenBot wordt zelf lid van elk openbaar kanaal, en van elk nieuw kanaal. Nodig hem uit voor een privékanaal: /invite @OpenBot.",
+    "De bot sluit zelf aan bij alle openbare kanalen, ook nieuwe. Nodig hem voor een privékanaal uit met /invite en de naam van de bot.",
   "mobile.server.connectors.slack.disconnectTitle": "{workspace} ontkoppelen?",
   "mobile.server.connectors.slack.disconnectBody":
     "E6 Code stopt met antwoorden in {workspace} en verwijdert zijn Slack-token van {host}.",
@@ -788,11 +787,11 @@ export const messages = {
     "De Slack Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "mobile.server.connectors.slack.agentPromptTitle": "De Slack Orchestrator toevoegen?",
   "mobile.server.connectors.slack.agentPromptBody":
-    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar @OpenBot sturen.",
+    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar de bot sturen.",
   "mobile.server.connectors.slack.installFailed": "Slack heeft de installatie niet voltooid. Probeer het opnieuw.",
   "mobile.server.connectors.discord.title": "Discord",
   "mobile.server.connectors.discord.description":
-    "Mensen noemen @OpenBot in een kanaal van een Discord-server. De Discord Orchestrator vraagt het de juiste agent en antwoordt.",
+    "Mensen noemen de bot in een kanaal van een Discord-server. De Discord Orchestrator vraagt de juiste agent en antwoordt.",
   "mobile.server.connectors.discord.attention": {
     one: "{count} Discord-server heeft aandacht nodig",
     other: "{count} Discord-servers hebben aandacht nodig",
@@ -806,8 +805,7 @@ export const messages = {
     other: "Je kunt maximaal {count} Discord-servers verbinden.",
   },
   "mobile.server.connectors.discord.workspaceTitle": "Discord-server",
-  "mobile.server.connectors.discord.workspaceDescription":
-    "Noem @OpenBot in een kanaal. Antwoord op OpenBot om verder te gaan.",
+  "mobile.server.connectors.discord.workspaceDescription": "Noem de bot in een kanaal. Reageer erop om door te gaan.",
   "mobile.server.connectors.discord.missingScopes":
     "E6 Code heeft deze machtigingen niet in Discord: {scopes}. Ontkoppel de Discord-server en verbind hem opnieuw.",
   "mobile.server.connectors.discord.retryAt": "Discord vroeg E6 Code te wachten. Het probeert het opnieuw om {time}.",
@@ -834,7 +832,7 @@ export const messages = {
     "De Discord Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "mobile.server.connectors.discord.agentPromptTitle": "De Discord Orchestrator toevoegen?",
   "mobile.server.connectors.discord.agentPromptBody":
-    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar @OpenBot sturen.",
+    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar de bot sturen.",
   "mobile.server.connectors.discord.installFailed": "Discord heeft de autorisatie niet voltooid. Probeer het opnieuw.",
   "mobile.server.connectors.telegram.title": "Telegram",
   "mobile.server.connectors.telegram.description":
@@ -1344,7 +1342,7 @@ export const messages = {
   "mobile.server.update.path.container":
     "Haal op de Docker-host de nieuwe E6 Code-image op en maak de container opnieuw met dezelfde datavolumes. Wacht eerst tot actief werk klaar is. Houd de bestaande volumes om je gegevens te bewaren.",
   "mobile.server.update.path.manual":
-    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele release van github.com/nightly-labs/openbot/releases te installeren. Houd de bestaande OpenBot-gegevens.",
+    "Deze installatie kan zichzelf niet vervangen. Vraag de hostbeheerder de compatibele versie te installeren. Bewaar de bestaande E6 Code-gegevens.",
   "mobile.server.update.path.unavailable":
     "Dit is een ontwikkelbuild. Gebruik een geïnstalleerde E6 Code-release om naar updates te zoeken.",
   "mobile.server.update.check": "Zoek naar updates",
@@ -1677,7 +1675,7 @@ export const messages = {
   "mobile.server.ownerTransfer.cancelFailed": "De overdracht is niet geannuleerd.",
   "mobile.server.ownerTransfer.incomingTitle": "Eigenaar van {server} worden?",
   "mobile.server.ownerTransfer.incomingBody":
-    "{name} wil jou eigenaar van {server} maken. Je krijgt volledige controle over de server, en de agents, chats, routines en opgeslagen aanmeldingen blijven erop. {name} verliest de toegang. Iedereen die nog kan inloggen op de computer waarop de server draait, kan je OpenBot-account gebruiken. Wijzig de wachtwoorden en SSH-sleutels ervan.",
+    "{name} wil je eigenaar maken van {server}. Je krijgt volledige controle over de server, en de agents, chats, routines en opgeslagen logins blijven erop. {name} verliest de toegang. Iedereen die nog kan inloggen op de computer waarop de server draait, kan daar als jou handelen. Wijzig de wachtwoorden en SSH-sleutels van die computer.",
   "mobile.server.ownerTransfer.accept": "Accepteren",
   "mobile.server.ownerTransfer.decline": "Weigeren",
   "mobile.server.ownerTransfer.accepted": "Je bent nu eigenaar van {server}.",

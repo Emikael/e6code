@@ -109,7 +109,7 @@ export const messages = {
   "settings.restoreWorkspace.description": "Open de werkruimte en taken van je vorige sessie.",
   "settings.quitGuard.title": "⌘Q ingedrukt houden om te stoppen",
   "settings.quitGuard.description":
-    "Houd ⌘Q ingedrukt of druk twee keer om te stoppen. Met ‘Nooit’ stopt één ⌘Q OpenBot en de agents.",
+    "Houd ⌘Q ingedrukt of druk twee keer om te stoppen. Met ‘Nooit’ stopt één ⌘Q de app en de agents.",
   "settings.quitGuard.working": "Als agents werken",
   "settings.quitGuard.always": "Altijd",
   "settings.quitGuard.never": "Nooit",
@@ -196,7 +196,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "Het proces kon niet worden gestopt.",
   "settings.keepRemoteSessions.title": "Snelle verbinding met servers",
   "settings.keepRemoteSessions.description":
-    "Houd de verbinding met de servers waaraan je deelneemt tussen starts open. OpenBot start dan ongeveer een seconde sneller. Als je OpenBot afsluit, sluit de OpenBot-service de verbinding niet.",
+    "Houd de verbinding met je toegevoegde servers open tussen starts. E6 Code start ongeveer een seconde sneller. Als je E6 Code afsluit, houdt de verbindingsdienst de verbinding open.",
   "settings.notifications.whatYouHear": "Waarover je meldingen krijgt",
   "settings.notifications.allDevices": "Al mijn apparaten",
   "settings.notifications.thisComputer": "Deze computer",
@@ -471,7 +471,7 @@ export const messages = {
   "settings.profile.share.copied": "Afbeelding gekopieerd",
   "settings.profile.share.copyFailed": "Kan de afbeelding niet kopiëren.",
   "settings.profile.share.createFailed": "Kan de afbeelding niet maken.",
-  "settings.profile.share.fileName": "openbot-activiteit.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "Mijn laatste zes maanden met E6 Code",
   "settings.profile.activity.title": "Activiteit op deze computer",
   "settings.profile.activity.activeDays": {
@@ -507,7 +507,7 @@ export const messages = {
   "settings.profile.models.title": "Modelgebruik",
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "E-mail",
-  "settings.profile.email.description": "Gebruikt om in te loggen bij OpenBot.",
+  "settings.profile.email.description": "Wordt gebruikt om in te loggen.",
   "settings.profile.sessions.title": "Accountsessies",
   "settings.profile.sessions.description":
     "Sessies blijven ingelogd tot je uitlogt of ze verbreekt. Verbreken beëindigt ook de actieve externe verbindingen van dit account.",

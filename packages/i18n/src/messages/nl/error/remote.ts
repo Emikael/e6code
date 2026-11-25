@@ -99,7 +99,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code kon de verbinding met deze server niet starten. Als dit blijft gebeuren, sluit E6 Code af en open het opnieuw.",
   "error.remote.connectionServiceUnreachable":
-    "Deze computer kan de verbindingsdienst van OpenBot niet bereiken. Controleer de internetverbinding. OpenBot verbindt automatisch opnieuw.",
+    "Deze computer kan de verbindingsdienst niet bereiken. Controleer de internetverbinding. E6 Code verbindt automatisch opnieuw.",
   "error.remote.serverAnswerTimeout": "De server heeft niet op tijd geantwoord. E6 Code verbindt automatisch opnieuw.",
   "error.remote.connectionCancelled": "De externe verbinding is geannuleerd.",
   "error.remote.hostDisconnected":
@@ -152,12 +152,12 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Permanente uitnodigingen kunnen niet per e-mail worden verstuurd.",
   "error.remote.selfHostedInviteNoEmail":
     "Een uitnodiging van een zelf gehoste accountservice kan niet per e-mail worden verstuurd. Kopieer de link.",
-  "error.remote.inviteOtherService": "Deze uitnodiging hoort bij een andere OpenBot-service.",
+  "error.remote.inviteOtherService": "Deze uitnodiging is voor een andere verbindingsdienst.",
   "error.remote.inviteFingerprintMismatch":
     "De identiteit van de host van de uitnodiging komt niet overeen met de vingerafdruk.",
   "error.remote.inviteHostKeyMissing": "De hostsleutel van de uitnodiging ontbreekt.",
   "error.remote.inviteKeyConflict": "De uitnodiging conflicteert met de vertrouwde hostsleutel.",
-  "error.remote.serviceRequestFailed": "Het verzoek aan de OpenBot-service is mislukt.",
+  "error.remote.serviceRequestFailed": "Het verzoek aan de verbindingsdienst is mislukt. Probeer het opnieuw.",
   "error.remote.downloadTimeout": "Het downloaden van de bijlage duurde te lang. Probeer het opnieuw.",
   "error.remote.attachmentConnectionClosed": "De verbinding voor bijlagen is gesloten.",
   "error.remote.tooManyDownloads": "Te veel downloads van bijlagen.",
@@ -203,21 +203,22 @@ export const messages = {
   "error.remote.iceDisconnected": "De directe verbinding met de host is verbroken.",
   "error.remote.webrtcBlocked":
     "Dit apparaat blokkeert de verbinding die E6 Code nodig heeft. Als de isolatiemodus aan staat, zet die dan uit voor E6 Code via Instellingen > Privacy en beveiliging > Isolatiemodus.",
-  "error.remote.directoryUnreachable": "OpenBot kan de OpenBot-service niet bereiken. Controleer je verbinding.",
-  "error.remote.directoryTimeout": "De OpenBot-service reageerde niet op tijd. Probeer het opnieuw.",
+  "error.remote.directoryUnreachable":
+    "E6 Code kon de verbindingsdienst niet bereiken. Controleer je internetverbinding.",
+  "error.remote.directoryTimeout": "De verbindingsdienst reageerde niet op tijd. Probeer het opnieuw.",
   "error.remote.inviteAlreadyUsed": "Deze uitnodiging is al gebruikt. Vraag om een nieuwe uitnodiging.",
   "error.remote.inviteNotFound": "Deze uitnodiging bestaat niet of is verlopen. Vraag om een nieuwe uitnodiging.",
   "error.remote.licenseUsersFull":
     "De licentie van de eigenaar van de server heeft geen vrije gebruiker. Vraag de eigenaar om een gebruiker aan de licentie toe te voegen.",
   "error.remote.memberLimitReached":
     "Deze host heeft het maximumaantal leden bereikt. Vraag de eigenaar om ruimte te maken.",
-  "error.remote.hostNotRegistered": "Deze host is niet meer geregistreerd bij de OpenBot-service.",
+  "error.remote.hostNotRegistered": "Deze host is niet meer geregistreerd bij de verbindingsdienst.",
   "error.remote.membershipEnded": "Je bent geen lid meer van deze host. Vraag de eigenaar om een nieuwe uitnodiging.",
   "error.remote.membershipChanged":
     "Iemand anders heeft dit lid tegelijk gewijzigd. Laad de leden opnieuw en probeer het nog eens.",
   "error.remote.accountSessionInactive": "Je inlog is niet meer actief. Log opnieuw in.",
   "error.remote.hostOtherAccount": "Deze host hoort bij een ander account.",
-  "error.remote.remoteNotConfigured": "Externe verbindingen zijn niet ingesteld op deze OpenBot-service.",
+  "error.remote.remoteNotConfigured": "Verbindingen op afstand zijn niet ingesteld op deze verbindingsdienst.",
   "error.remote.hostRefused": "De host heeft het verzoek geweigerd ({status}).",
   "error.remote.formUnavailable": "Dit formulier is niet meer beschikbaar.",
   "error.remote.hostedServerRemoval": "Gebruik Facturering om een gehoste server te verwijderen.",

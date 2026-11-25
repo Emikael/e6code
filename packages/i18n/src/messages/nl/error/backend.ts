@@ -131,7 +131,7 @@ export const messages = {
   "error.backend.memoryGone": "Deze herinnering bestaat niet meer.",
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
   "error.backend.webhookUnavailable":
-    "Een webhook-routine is niet beschikbaar in deze versie: hij heeft de onlinediensten van OpenBot nodig, die deze versie niet gebruikt. Je kunt hem nog wel pauzeren of verwijderen.",
+    "Een webhook-routine is niet beschikbaar in deze versie: ze heeft onlinediensten nodig, die deze versie niet gebruikt. Je kunt haar nog wel pauzeren of verwijderen.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",

@@ -85,7 +85,7 @@ export const messages = {
   "webClient.error.identityChanged": "De identiteit van de server is gewijzigd. Verbinding geweigerd.",
   "webClient.error.connectionUnavailable": "De serververbinding is niet beschikbaar.",
   "webClient.error.incompatible":
-    "Deze server is niet compatibel met OpenBot web. Werk de server bij en laad deze pagina opnieuw.",
+    "Deze server is niet compatibel met de web-app. Werk de server bij en laad deze pagina opnieuw.",
   "webClient.error.sendUnconfirmed":
     "De bezorging van het bericht is niet bevestigd. Vernieuw voordat je het opnieuw verstuurt.",
   "webClient.error.fileType": "Werk de server bij om dit bestandstype bij te voegen.",

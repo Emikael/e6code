@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code laden",
   "app.link.unavailable.title": "Deze link is niet beschikbaar in deze versie",
   "app.link.unavailable.body":
-    "Deze versie werkt alleen op deze computer. Uitnodigingen, gedeelde agents en marktplaatsvermeldingen hebben de onlinediensten van OpenBot nodig, die deze versie niet gebruikt.",
+    "Deze versie werkt alleen op deze computer. Uitnodigingen, gedeelde agents en marketplace-vermeldingen hebben onlinediensten nodig, die deze versie niet gebruikt.",
   "app.leftPanel.resize": "Grootte van linkerzijbalk wijzigen",
   "app.host.thisMac": "Deze Mac",
   "app.host.thisComputer": "Deze computer",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "{name} altijd toestaan?",
   "app.standingApproval.titleUnnamed": "Deze agent altijd toestaan?",
   "app.rail.label": "Pagina’s",
-  "app.rail.website": "OpenBot-website",
+  "app.rail.website": "Website",
   "app.rail.agents": "Agents",
   "app.rail.schedule": "Planning",
   "app.rail.tasks": "Taken",

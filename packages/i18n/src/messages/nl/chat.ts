@@ -512,7 +512,7 @@ export const messages = {
   "chat.reference.open.thread": "Thread {name} openen",
   "chat.feedbackSent.title": "Bedankt voor je feedback 🙏",
   "chat.feedbackSent.badge": "Verzonden",
-  "chat.feedbackSent.body": "Het OpenBot-team leest het en pakt het op 💜",
+  "chat.feedbackSent.body": "De ontwikkelaars lezen het en pakken het op 💜",
   "chat.feedbackSent.openNamed": "Issue #{number} openen op GitHub",
   "chat.feedbackSent.remove": "Verwijderen",
   "chat.feedbackSent.removeConfirm":
@@ -530,14 +530,14 @@ export const messages = {
   "chat.feedbackSent.removing": "Verwijderen…",
   "chat.feedbackSent.removeFailed":
     "E6 Code kon hem niet verwijderen. Controleer je verbinding en probeer het opnieuw.",
-  "chat.feedbackSent.removeSignedOut": "Log in bij OpenBot om hem te verwijderen.",
+  "chat.feedbackSent.removeSignedOut": "Log in om het te verwijderen.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code kan deze melding niet verwijderen. Hij is verstuurd voordat meldingen verwijderd konden worden, of met een ander account.",
   "chat.feedbackSent.removeUnavailable": "E6 Code kan nu geen meldingen verwijderen. Probeer het later opnieuw.",
   "chat.feedbackSent.removeLimited": "Te veel pogingen. Wacht een minuut en probeer het dan opnieuw.",
   "chat.feedbackSent.removeNotFound": "E6 Code kan deze melding niet vinden in de chat.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot kan deze melding niet verwijderen. Hij is naar een andere plek op GitHub verplaatst. Vraag het OpenBot-team om hem te verwijderen.",
+    "E6 Code kan dit rapport niet verwijderen. Het is verplaatst naar een andere plek op GitHub. Vraag de ontwikkelaars het te verwijderen.",
   "chat.feedbackWithdrawn.title": "Melding verwijderd",
   "chat.feedbackWithdrawn.badge": "Verwijderd",
   "chat.feedbackWithdrawn.body":

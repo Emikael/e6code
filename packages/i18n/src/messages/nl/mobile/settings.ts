@@ -212,9 +212,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Open Android-instellingen",
   "mobile.settings.notifications.preview": "Voorvertoning van antwoord tonen",
   "mobile.settings.notifications.previewFooter":
-    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Apple en de accountdienst van OpenBot kunnen dit niet lezen.",
+    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Apple en de accountdienst kunnen dit niet lezen.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Google en de accountdienst van OpenBot kunnen dit niet lezen.",
+    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Google en de accountdienst kunnen dit niet lezen.",
   "mobile.settings.notifications.threadReplies": "Antwoorden in threads",
   "mobile.settings.notifications.threadRepliesFooter":
     "Antwoorden in threads laten je weten wanneer een agent in een thread klaar is of stopt met een fout. Zonder deze meldingen laat een thread je nog steeds weten wanneer je invoer of een goedkeuring nodig is.",
@@ -354,7 +354,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Deel je activiteit",
   "mobile.settings.profile.share.caption": "Mijn laatste zes maanden met E6 Code",
   "mobile.settings.profile.share.createFailed": "Kan de afbeelding niet maken.",
-  "mobile.settings.profile.share.fileName": "openbot-activiteit.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.elevenLabs.keyPlaceholder": "sk_…",
   "mobile.settings.voice.tab.listening": "Luisteren",
   "mobile.settings.voice.tab.speaking": "Spreken",

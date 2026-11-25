@@ -8,7 +8,7 @@ export const messages = {
     "E6 Code reageerde niet op tijd. Controleer je internetverbinding en probeer het daarna opnieuw.",
   "error.auth.networkBlocked":
     "Een firewall of proxy op dit netwerk blokkeert de verbinding van E6 Code met {host}. Vraag je netwerkbeheerder om {host} toe te staan en probeer het opnieuw.",
-  "error.auth.signInFirst": "Log eerst in bij OpenBot.",
+  "error.auth.signInFirst": "Log eerst in.",
   "error.auth.signInRequired": "Inloggen is verplicht.",
   "error.auth.localOnly": "Accounts en onlinediensten zijn niet beschikbaar in deze versie van E6 Code.",
   "error.auth.chatColorUnavailable": "De accountservice ondersteunt nog geen chatkleuren. Probeer het later opnieuw.",

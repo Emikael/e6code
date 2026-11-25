@@ -57,11 +57,11 @@ export const messages = {
   "account.update.ready": "Update klaar",
   "account.update.notInstalled": "Installatie mislukt",
   "account.update.progress": "Downloadvoortgang van update",
-  "account.login.connectingTitle": "Verbinden met OpenBot",
+  "account.login.connectingTitle": "Verbinden",
   "account.login.unavailableTitle": "Dienst niet beschikbaar",
   "account.login.signedInTitle": "Je bent ingelogd",
   "account.login.checkInboxTitle": "Controleer je inbox",
-  "account.login.signInTitle": "Inloggen bij OpenBot",
+  "account.login.signInTitle": "Inloggen",
   "account.login.connectingDescription": "De accountdienst wordt gestart. Dit duurt meestal even.",
   "account.login.unavailableDescription": "E6 Code kan de accountdienst nu niet bereiken.",
   "account.login.signInDescription":

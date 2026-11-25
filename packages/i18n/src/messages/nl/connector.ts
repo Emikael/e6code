@@ -16,11 +16,11 @@ export const messages = {
   "connector.github.connectedAs": "Verbonden als @{login}",
   "connector.github.repositoriesTitle": "Repository’s",
   "connector.github.repositoriesDescription":
-    "Agents kunnen alleen de repository’s gebruiken waarop de OpenBot GitHub App is geïnstalleerd.",
+    "Agents kunnen alleen de repositories gebruiken waarin de GitHub App is geïnstalleerd.",
   "connector.github.chooseRepositories": "Kies repository’s",
   "connector.github.repositoriesLoading": "Repository’s van GitHub lezen",
   "connector.github.repositoriesFailed": "E6 Code kan de repository’s van GitHub niet lezen.",
-  "connector.github.noRepositories": "De OpenBot GitHub App is nog op geen enkele repository geïnstalleerd.",
+  "connector.github.noRepositories": "De GitHub App is nog niet op een repository geïnstalleerd.",
   "connector.github.moreRepositories": { one: "En nog {count} repository", other: "En nog {count} repository’s" },
   "connector.github.private": "Privé",
   "connector.github.disconnect": "Verbreken",
@@ -71,7 +71,7 @@ export const messages = {
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
-    "Mensen noemen @OpenBot in Slack of sturen het een direct bericht. De Slack Orchestrator vraagt de juiste agent en antwoordt.",
+    "Mensen noemen de bot in Slack of sturen hem een direct bericht. De Slack Orchestrator vraagt de juiste agent en antwoordt.",
   "connector.slack.statusConnected": "Verbonden",
   "connector.slack.statusAttention": "Aandacht nodig",
   "connector.slack.summaryConnected": "{workspace} · Slack Orchestrator antwoordt",
@@ -85,11 +85,11 @@ export const messages = {
   "connector.slack.addAgent": "Agent toevoegen",
   "connector.slack.actionFailed": "Slack heeft de wijziging niet geaccepteerd",
   "connector.slack.workspaceTitle": "Werkruimten",
-  "connector.slack.workspaceDescription": "Mensen noemen @OpenBot of sturen het een direct bericht.",
+  "connector.slack.workspaceDescription": "Mensen noemen de bot of sturen hem een direct bericht.",
   "connector.slack.disconnectWorkspace": "Verbreken",
   "connector.slack.disconnectAllTitle": "Slack loskoppelen",
   "connector.slack.disconnectAllSummary":
-    "Elke werkruimte wordt losgekoppeld. Mensen kunnen je agents niet meer bereiken via @OpenBot.",
+    "Alle workspaces worden losgekoppeld. Mensen kunnen je agents niet meer bereiken via de bot.",
   "connector.slack.disconnectAllSummaryOrchestrator":
     "Elke werkruimte wordt losgekoppeld. De Slack Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "connector.slack.missingScopes":
@@ -105,7 +105,7 @@ export const messages = {
   "connector.slack.orchestratorNone": "Nog geen agent antwoordt",
   "connector.slack.orchestratorNoneDescription": "Voeg de Slack Orchestrator toe, anders krijgt Slack geen antwoord.",
   "connector.slack.inviteNote":
-    "OpenBot wordt zelf lid van elk openbaar kanaal, ook van elk nieuw kanaal. Nodig het uit voor een privékanaal: /invite @OpenBot.",
+    "De bot sluit zelf aan bij alle openbare kanalen, ook nieuwe. Nodig hem voor een privékanaal uit met /invite en de naam van de bot.",
   "connector.slack.stepWorkspace": "Werkruimte",
   "connector.slack.stepAgent": "Agent",
   "connector.slack.connectTitle": "Verbind een Slack-werkruimte",
@@ -118,7 +118,7 @@ export const messages = {
   "connector.slack.connectWaiting": "Wachten op Slack. Rond de installatie af in je browser.",
   "connector.slack.agentStepTitle": "Voeg de Slack Orchestrator toe",
   "connector.slack.agentStepDescription":
-    "Deze nieuwe agent beantwoordt alles wat mensen naar @OpenBot sturen in {workspace}.",
+    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar de bot sturen.",
   "connector.slack.orchestratorName": "Slack Orchestrator",
   "connector.slack.orchestratorRole": "Antwoordt in Slack en vraagt het team",
   "connector.slack.orchestratorDoesReceive": "Ontvangt elk Slack-verzoek als eerste",
@@ -126,14 +126,14 @@ export const messages = {
   "connector.slack.orchestratorDoesAnswer": "Plaatst het antwoord in de Slack-thread",
   "connector.slack.orchestratorModel": "Model",
   "connector.slack.doneTitle": "E6 Code zit in {workspace}",
-  "connector.slack.doneDescription": "Noem @OpenBot in een openbaar kanaal, of stuur het een direct bericht.",
+  "connector.slack.doneDescription": "Noem de bot in een openbaar kanaal of stuur hem een direct bericht.",
   "connector.slack.done": "Klaar",
   "connector.slack.disconnectTitle": "{workspace} loskoppelen?",
   "connector.slack.disconnectDescription":
     "E6 Code antwoordt niet meer in {workspace} en verwijdert zijn Slack-token van deze computer.",
   "connector.slack.disconnectDescriptionHost":
     "E6 Code antwoordt niet meer in {workspace} en verwijdert zijn Slack-token van {host}.",
-  "connector.slack.disconnectEffect": "Mensen in {workspace} kunnen je agents niet meer bereiken via @OpenBot.",
+  "connector.slack.disconnectEffect": "Mensen in {workspace} kunnen je agents niet meer bereiken via de bot.",
   "connector.slack.removeEffectKept": "De gesprekken en de Slack Orchestrator blijven in E6 Code.",
   "connector.slack.removeEffectDeleted": "De Slack Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "connector.slack.keep": "Verbonden houden",
@@ -150,7 +150,7 @@ export const messages = {
 
   "connector.discord.title": "Discord",
   "connector.discord.description":
-    "Mensen noemen @OpenBot in een kanaal van een Discord-server. De Discord Orchestrator vraagt de juiste agent en antwoordt.",
+    "Mensen noemen de bot in een kanaal van een Discord-server. De Discord Orchestrator vraagt de juiste agent en antwoordt.",
   "connector.discord.statusConnected": "Verbonden",
   "connector.discord.statusAttention": "Aandacht nodig",
   "connector.discord.summaryConnected": "{workspace} · Discord Orchestrator antwoordt",
@@ -164,11 +164,11 @@ export const messages = {
   "connector.discord.addAgent": "Agent toevoegen",
   "connector.discord.actionFailed": "Discord heeft de wijziging niet geaccepteerd",
   "connector.discord.workspaceTitle": "Discord-servers",
-  "connector.discord.workspaceDescription": "Noem @OpenBot in een kanaal. Antwoord op OpenBot om verder te gaan.",
+  "connector.discord.workspaceDescription": "Noem de bot in een kanaal. Reageer erop om door te gaan.",
   "connector.discord.disconnectWorkspace": "Verbreken",
   "connector.discord.disconnectAllTitle": "Discord loskoppelen",
   "connector.discord.disconnectAllSummary":
-    "Elke Discord-server wordt losgekoppeld. Mensen kunnen je agents niet meer bereiken via @OpenBot.",
+    "Alle servers worden losgekoppeld. Mensen kunnen je agents niet meer bereiken via de bot.",
   "connector.discord.disconnectAllSummaryOrchestrator":
     "Elke Discord-server wordt losgekoppeld. De Discord Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "connector.discord.missingScopes":
@@ -196,7 +196,7 @@ export const messages = {
   "connector.discord.connectWaiting": "Wachten op Discord. Rond de autorisatie af in je browser.",
   "connector.discord.agentStepTitle": "Voeg de Discord Orchestrator toe",
   "connector.discord.agentStepDescription":
-    "Deze nieuwe agent beantwoordt alles wat mensen naar @OpenBot sturen in {workspace}.",
+    "Deze nieuwe agent beantwoordt alles wat mensen in {workspace} naar de bot sturen.",
   "connector.discord.orchestratorName": "Discord Orchestrator",
   "connector.discord.orchestratorRole": "Antwoordt in Discord en vraagt het team",
   "connector.discord.orchestratorDoesReceive": "Ontvangt elk Discord-verzoek als eerste",
@@ -204,14 +204,14 @@ export const messages = {
   "connector.discord.orchestratorDoesAnswer": "Antwoordt in het Discord-kanaal",
   "connector.discord.orchestratorModel": "Model",
   "connector.discord.doneTitle": "E6 Code zit in {workspace}",
-  "connector.discord.doneDescription": "Noem @OpenBot in een kanaal. Antwoord op OpenBot om verder te gaan.",
+  "connector.discord.doneDescription": "Noem de bot in een kanaal. Reageer erop om door te gaan.",
   "connector.discord.done": "Klaar",
   "connector.discord.disconnectTitle": "{workspace} loskoppelen?",
   "connector.discord.disconnectDescription":
     "E6 Code antwoordt niet meer in {workspace} en verwijdert de Discord-verbinding van deze computer.",
   "connector.discord.disconnectDescriptionHost":
     "E6 Code antwoordt niet meer in {workspace} en verwijdert de Discord-verbinding van {host}.",
-  "connector.discord.disconnectEffect": "Mensen in {workspace} kunnen je agents niet meer bereiken via @OpenBot.",
+  "connector.discord.disconnectEffect": "Mensen in {workspace} kunnen je agents niet meer bereiken via de bot.",
   "connector.discord.removeEffectKept": "De gesprekken en de Discord Orchestrator blijven in E6 Code.",
   "connector.discord.removeEffectDeleted": "De Discord Orchestrator en zijn gesprekken worden uit E6 Code verwijderd.",
   "connector.discord.keep": "Verbonden houden",
@@ -538,9 +538,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Vul browserlogins in vanuit Bitwarden.",
   "connector.bitwarden.setup":
-    "Installeer de Bitwarden CLI en log in met bw login. Maak een map met de naam Shared with OpenBot en zet daar alleen de logins in die agents mogen gebruiken. Voer bw unlock --raw uit en plak de sessiesleutel hieronder. Plak niet je hoofdwachtwoord.",
+    "Installeer de Bitwarden CLI en log in met bw login. Maak een map met de naam “Shared with E6 Code” en zet daar alleen de logins in die agents mogen gebruiken. Voer bw unlock --raw uit en plak de sessiesleutel hieronder. Plak niet je hoofdwachtwoord.",
   "connector.bitwarden.scope":
-    "Alle agents op deze computer kunnen passende logins in Shared with OpenBot gebruiken. OpenBot gebruikt exacte HTTPS-origins. Het gebruikt geen items die om het hoofdwachtwoord vragen of een aangepaste URI-matchregel hebben.",
+    "Alle agents op deze computer kunnen passende logins in “Shared with E6 Code” gebruiken. E6 Code gebruikt exacte HTTPS-origins. Items die om het hoofdwachtwoord vragen of een aangepaste URI-matchregel hebben, gebruikt het niet.",
   "connector.bitwarden.session":
     "De sessiesleutel blijft in het geheugen. Verbind opnieuw na 8 uur zonder kluisgebruik of nadat E6 Code is afgesloten. Loskoppelen stopt de toegang van E6 Code; andere Bitwarden-clients worden niet vergrendeld.",
   "connector.bitwarden.sessionKey": "Bitwarden-sessiesleutel",
@@ -555,9 +555,9 @@ export const messages = {
   "connector.bitwarden.actionFailed": "E6 Code kan de Bitwarden-verbinding niet wijzigen.",
   "connector.bitwarden.descriptionHost": "Vul browserlogins op {host} in vanuit Bitwarden of Vaultwarden.",
   "connector.bitwarden.setupHost":
-    "{host} logt in met een eigen Bitwarden CLI. Maak in je kluis een map met de naam Shared with OpenBot en zet daar alleen de logins in die agents mogen gebruiken. Open in de webkluis Instellingen › Beveiliging › Sleutels en bekijk je API-sleutel. Voer hieronder het serveradres, client_id, client_secret en je hoofdwachtwoord in.",
+    "{host} logt in met zijn eigen Bitwarden CLI. Maak in je kluis een map met de naam “Shared with E6 Code” en zet daar alleen de logins in die agents mogen gebruiken. Open in de webkluis Instellingen › Beveiliging › Sleutels en bekijk je API-sleutel. Vul hieronder het serveradres, client_id, client_secret en je hoofdwachtwoord in.",
   "connector.bitwarden.scopeHost":
-    "Alle agents op {host} kunnen passende logins in Shared with OpenBot gebruiken. OpenBot gebruikt exacte HTTPS-origins. Het gebruikt geen items die om het hoofdwachtwoord vragen of een aangepaste URI-matchregel hebben.",
+    "Alle agents op {host} kunnen passende logins in “Shared with E6 Code” gebruiken. E6 Code gebruikt exacte HTTPS-origins. Items die om het hoofdwachtwoord vragen of een aangepaste URI-matchregel hebben, gebruikt het niet.",
   "connector.bitwarden.sessionHost":
     "{host} bewaart de API-sleutel en het hoofdwachtwoord versleuteld, zodat hij na een herstart weer kan ontgrendelen. Deze computer bewaart ze niet. Loskoppelen verwijdert ze van {host}. {host} moet het serveradres via HTTPS kunnen bereiken.",
   "connector.bitwarden.serverUrl": "Serveradres",

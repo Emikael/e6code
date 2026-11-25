@@ -108,7 +108,7 @@ export const messages = {
     "De status van de agent is beschadigd of komt van een nieuwere versie van E6 Code; E6 Code overschrijft deze niet.",
   "error.agent.oldRoleField":
     "Opgeslagen agentprofielen gebruiken het oude rolveld; werk de gegevens bij voordat je E6 Code start.",
-  "error.agent.duplicateIds": "De status van de agents bevat dubbele agent-id’s; OpenBot overschrijft deze niet.",
+  "error.agent.duplicateIds": "De status van de agents bevat dubbele agent-id’s; overschrijven wordt geweigerd.",
   "error.agent.copyNameFailed": "E6 Code kon geen unieke naam voor de kopie van de agent maken.",
   "error.agent.endpointRemoved":
     "Het endpoint dat deze agent gebruikte, is verwijderd. Kies een ander model voor de agent.",
