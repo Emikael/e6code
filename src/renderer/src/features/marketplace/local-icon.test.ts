@@ -1,42 +1,93 @@
 import { iconPlaceholder, localIconUrl } from "@openbot/ui/features/marketplace/local-icon";
 import { describe, expect, it } from "vitest";
 
+const APP = "http://localhost:5173/app/";
+const FILE_APP = "file:///Applications/E6%20Code%202.app/Contents/Resources/app/index.html";
+
 describe("which icon addresses the Marketplace may load", () => {
   it.each([
-    "data:image/svg+xml;base64,PHN2Zy8+",
-    "blob:http://127.0.0.1:5173/3f2a",
-    "http://127.0.0.1:5173/icons/a.png",
-    "http://localhost:3000/a.png",
-    "http://[::1]:3000/a.png",
-    "/assets/icons/a.png",
-    "./a.png",
-    "openbot-server-logo://local/logo",
-    "openbot-avatar://local/a",
-  ])("loads %s, which is on this computer", (url) => {
-    expect(localIconUrl(url)).toBe(url);
+    ["/assets/icons/a.png", "http://localhost:5173/assets/icons/a.png"],
+    ["./a.png", "http://localhost:5173/app/a.png"],
+    ["a.png", "http://localhost:5173/app/a.png"],
+    ["http://localhost:5173/x.png", "http://localhost:5173/x.png"],
+    ["data:image/svg+xml;base64,PHN2Zy8+", "data:image/svg+xml;base64,PHN2Zy8+"],
+    ["blob:http://localhost:5173/3f2a", "blob:http://localhost:5173/3f2a"],
+    ["openbot-attachment://local/a", "openbot-attachment://local/a"],
+    ["openbot-avatar://local/a", "openbot-avatar://local/a"],
+    ["openbot-server-logo://local/logo", "openbot-server-logo://local/logo"],
+    ["/%5Chost/x", "http://localhost:5173/%5Chost/x"],
+    ["/%2F%2Fhost/x", "http://localhost:5173/%2F%2Fhost/x"],
+    ["https%3A%2F%2Fcdn.example.test%2Fa.png", "http://localhost:5173/app/https%3A%2F%2Fcdn.example.test%2Fa.png"],
+  ])("loads %s, resolved against the app's own address", (url, resolved) => {
+    expect(localIconUrl(url, APP)).toBe(resolved);
   });
 
   it.each([
+    "/\\host/x",
+    "\\/host/x",
+    "\\\\host/x",
+    "/\\/host/x",
+    "//host/x",
+    "/\t/host/x",
+    "/\n/host/x",
+    "/\r\\host/x",
+    " \\\\host/x",
     "https://cdn.prod.website-files.com/a.png",
     "https://is1-ssl.mzstatic.com/image/thumb/x.png",
     "https://avatars.githubusercontent.com/u/1?v=4",
     "http://example.test/a.png",
-    "https://127.0.0.1.example.test/a.png",
-    "https://localhost.example.test/a.png",
-    "https://user@127.0.0.1@example.test/a.png",
-    "//cdn.example.test/a.png",
+    "http://127.0.0.1:3100/a.png",
+    "http://[::1]:3000/a.png",
+    "http://localhost:3000/a.png",
+    "https://localhost:5173/a.png",
+    "http://localhost.example.test:5173/a.png",
+    "http://user@example.test@localhost:5173/a.png",
     "ftp://example.test/a.png",
     "javascript:alert(1)",
     "data:text/html,<script>1</script>",
+    "blob:https://evil.test/3f2a",
+    "file:///etc/passwd",
     "",
-    "not a url",
-  ])("does not load %s", (url) => {
-    expect(localIconUrl(url)).toBeNull();
+    "http://",
+  ])("does not load %j", (url) => {
+    expect(localIconUrl(url, APP)).toBeNull();
+  });
+
+  it.each([
+    "openbot-remote-attachment://server/a",
+    "openbot-remote-avatar://server/agent/a",
+    "openbot-remote-server-logo://server/logo",
+    "openbot-visual://x/y",
+    "openbot-unknown://x/y",
+  ])("does not load %s: main serves it by downloading it from a server, or it is not an icon handler", (url) => {
+    expect(localIconUrl(url, APP)).toBeNull();
+  });
+
+  it("resolves a relative address in a packaged app against its own page, and refuses one that leaves it", () => {
+    expect(localIconUrl("./a.png", FILE_APP)).toBe(
+      "file:///Applications/E6%20Code%202.app/Contents/Resources/app/a.png",
+    );
+    expect(localIconUrl("/\\host/x", FILE_APP)).toBeNull();
+    expect(localIconUrl("//host/x", FILE_APP)).toBeNull();
+    expect(localIconUrl("file:///etc/passwd", FILE_APP)).toBeNull();
+    expect(localIconUrl("https://cdn.example.test/a.png", FILE_APP)).toBeNull();
+  });
+
+  it("resolves against a page on a custom scheme too, where a different host is a different place", () => {
+    expect(localIconUrl("/a.png", "openbot-app://app/index.html")).toBe("openbot-app://app/a.png");
+    expect(localIconUrl("//elsewhere/a.png", "openbot-app://app/index.html")).toBeNull();
+    // Without a special scheme a backslash is an ordinary character: this stays on the page's own host.
+    expect(new URL(localIconUrl("/\\elsewhere/a.png", "openbot-app://app/index.html") ?? "x:").host).toBe("app");
+  });
+
+  it("loads no relative address when the page's own address is not known", () => {
+    expect(localIconUrl("/assets/a.png", null)).toBeNull();
+    expect(localIconUrl("data:image/png;base64,AAAA", null)).toBe("data:image/png;base64,AAAA");
   });
 
   it("has nothing to load for a missing address", () => {
-    expect(localIconUrl(null)).toBeNull();
-    expect(localIconUrl(undefined)).toBeNull();
+    expect(localIconUrl(null, APP)).toBeNull();
+    expect(localIconUrl(undefined, APP)).toBeNull();
   });
 });
 

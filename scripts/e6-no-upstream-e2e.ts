@@ -40,7 +40,17 @@ import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-i
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
-import { MARKETPLACE_ICON_PROBE, marketplaceIconVerdict } from "./e6-marketplace-icons";
+import {
+  BACK_TO_APPS_LIST,
+  catalogIconHosts,
+  combineIconVerdicts,
+  type IconVerdict,
+  MARKETPLACE_ICON_PROBE,
+  marketplaceIconVerdict,
+  marketplaceRequestVerdict,
+  OPEN_FIRST_PLUGIN_PAGE,
+  type SurfaceVerdict,
+} from "./e6-marketplace-icons";
 import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
   appListenerVerdict,
@@ -258,8 +268,8 @@ interface ScenarioContext {
   home: string;
   report: RunReport;
   freshProfile: boolean;
-  /** What a scenario hands to the next phase. */
-  outputs: { agentId: string | null };
+  /** What a scenario hands to the next phase, and to the checks of the run. */
+  outputs: { agentId: string | null; marketplaceWindow: { from: string; to: string } | null };
 }
 
 interface LaunchSpec {
@@ -386,6 +396,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
   }
   try {
+    const windowFrom = new Date().toISOString();
     const detail = await clickByName(page, ui.t("app.rail.marketplace"));
     await page.getByText(ui.t("marketplace.title"), { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS });
     await sleep(SETTLE_MS);
@@ -402,9 +413,27 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
       onlyApps && onApps,
       `${detail} Tabs: ${tabs.map((tab) => `${tab.text}${tab.current ? " (current)" : ""}`).join(", ") || "none read"}; expected the Apps tab alone, open on it. Screenshot: ${shot1}.`,
     );
-    const loaded = await bridge(page, MARKETPLACE_ICON_PROBE);
-    const icons = marketplaceIconVerdict(loaded.ok ? String(loaded.value) : null);
+    // Three surfaces: the Apps list, the page of an app, and the list again. Pressing Connect would reach the vendor's
+    // MCP server, so the connect dialogs are covered by unit tests, not by this run.
+    const surfaces: SurfaceVerdict[] = [];
+    const probeSurface = async (label: string) => {
+      const loaded = await bridge(page, MARKETPLACE_ICON_PROBE);
+      surfaces.push({ label, ...marketplaceIconVerdict(loaded.ok ? String(loaded.value) : null) });
+    };
+    await probeSurface("The Apps list");
+    const opened = await bridge(page, OPEN_FIRST_PLUGIN_PAGE);
+    if (opened.ok && opened.value === "opened") {
+      await sleep(SETTLE_MS);
+      await probeSurface("An app page");
+      await bridge(page, BACK_TO_APPS_LIST);
+      await sleep(SETTLE_MS / 2);
+      await probeSurface("The Apps list again");
+    } else {
+      surfaces.push({ label: "An app page", ok: false, detail: "No app with a generated mark could be opened." });
+    }
+    const icons = combineIconVerdicts(surfaces);
     step("marketplace-icons", icons.ok, icons.detail);
+    context.outputs.marketplaceWindow = { from: windowFrom, to: new Date(Date.now() + 1_000).toISOString() };
   } catch (error) {
     step("marketplace", false, errorText(error));
   }
@@ -509,7 +538,7 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
       ownershipEstablished: false,
       stopOk: false,
       survivorsClear: true,
-      outputs: { agentId: null },
+      outputs: { agentId: null, marketplaceWindow: null },
     };
   }
 
@@ -564,6 +593,13 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     const answers = await dns.stop();
     await sampler.resolveNames();
     const parsed = parseRequestLog(readFileSync(requestLogPath, "utf8"));
+    if (outputs.marketplaceWindow !== null) {
+      marketplaceRequests = marketplaceRequestVerdict({
+        entries: parsed.entries,
+        window: outputs.marketplaceWindow,
+        iconHosts: catalogIconHosts(readFileSync(MARKETPLACE_CATALOG_SOURCE, "utf8")),
+      });
+    }
     report.requestLog = {
       path: REQUEST_LOG_FILE,
       headerSeen: parsed.header !== null,
@@ -659,7 +695,8 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     process.on(signal, handler);
   }
 
-  const outputs: ScenarioContext["outputs"] = { agentId: null };
+  const outputs: ScenarioContext["outputs"] = { agentId: null, marketplaceWindow: null };
+  let marketplaceRequests: IconVerdict | null = null;
   let ownershipEstablished = false;
   let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
   let recordedApiPort: number | null = null;
@@ -791,6 +828,9 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
           ? "No request to an OpenBot service, a nightly-labs path, the local Auth API or the analytics sink."
           : `Forbidden contact: ${[...forbidden, ...(sink.requests.length > 0 ? [`${sink.requests.length} analytics sink requests`] : [])].join(", ")}.`,
       );
+      if (marketplaceRequests !== null) {
+        step("marketplace-requests", marketplaceRequests.ok, marketplaceRequests.detail);
+      }
       const required = [
         ...(freshNames === null || !ownsProfile ? [] : ["fresh-profile", "fresh-onboarding", "fresh-profile-cleanup"]),
         "start",
@@ -832,6 +872,12 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
   };
 }
 
+/** The generated catalog, read for the hosts that vendors serve icons from. */
+const MARKETPLACE_CATALOG_SOURCE = join(
+  PROJECT_ROOT,
+  "src/renderer/src/features/settings/marketplace-plugin-catalog.ts",
+);
+
 const DEFAULT_REQUIRED = [
   "onboarding",
   "create-agent",
@@ -840,6 +886,7 @@ const DEFAULT_REQUIRED = [
   "settings",
   "marketplace",
   "marketplace-icons",
+  "marketplace-requests",
 ] as const;
 
 async function main(): Promise<void> {

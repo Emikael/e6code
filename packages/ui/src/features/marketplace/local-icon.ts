@@ -8,36 +8,39 @@
  * token colours.
  */
 
-const APP_SCHEMES: ReadonlySet<string> = new Set([
-  "openbot-attachment:",
-  "openbot-remote-attachment:",
-  "openbot-avatar:",
-  "openbot-remote-avatar:",
-  "openbot-server-logo:",
-  "openbot-remote-server-logo:",
-]);
+/**
+ * The schemes that the main process serves from files on this computer. The `openbot-remote-*` schemes are not here:
+ * main answers them by downloading the image from a server, so an icon behind one is a request off this computer.
+ */
+const LOCAL_SCHEMES: ReadonlySet<string> = new Set(["openbot-attachment:", "openbot-avatar:", "openbot-server-logo:"]);
 
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
+/** The address of the page that the icon is shown in; none outside a window. */
+function pageAddress(): string | null {
+  return typeof location === "undefined" ? null : location.href;
+}
 
-/** The address when it is on this computer (data, blob, app schemes, a path of this app, loopback); otherwise null. */
-export function localIconUrl(url: string | null | undefined): string | null {
+const SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
+
+/**
+ * The address to load when it is on this computer, or null. A relative address is resolved against the page's own
+ * address first, and is accepted only if the result is on the same protocol and host: a path such as `/\host/x` is a
+ * different host to a browser, and is refused like any other web address. Data images are inline, blob addresses must
+ * belong to the page, and of the app's own schemes only the local ones are accepted.
+ */
+export function localIconUrl(url: string | null | undefined, page: string | null = pageAddress()): string | null {
   if (!url) return null;
-  if (url.startsWith("//")) return null;
-  if (url.startsWith("/") || url.startsWith("./")) return url;
-  const parsed = URL.parse(url);
-  if (parsed === null) return null;
+  const base = page === null ? null : URL.parse(page);
+  const parsed = base === null ? URL.parse(url) : URL.parse(url, base);
+  if (parsed === null || parsed.username !== "" || parsed.password !== "") return null;
   if (parsed.protocol === "data:")
     return /^data:image\/(?:png|jpe?g|gif|webp|avif|svg\+xml)[;,]/iu.test(url) ? url : null;
-  if (parsed.protocol === "blob:") return url;
-  if (APP_SCHEMES.has(parsed.protocol)) return url;
-  if (
-    parsed.protocol === "http:" &&
-    parsed.username === "" &&
-    parsed.password === "" &&
-    LOOPBACK_HOSTS.has(parsed.hostname)
-  )
-    return url;
-  return null;
+  if (LOCAL_SCHEMES.has(parsed.protocol)) return SCHEME.test(url.trimStart()) ? parsed.href : null;
+  if (base === null) return null;
+  if (parsed.protocol === "blob:") return URL.parse(parsed.pathname)?.origin === base.origin ? parsed.href : null;
+  if (parsed.protocol !== base.protocol || parsed.host !== base.host) return null;
+  // A packaged page is a file: any other file is not this app's icon.
+  if (parsed.protocol === "file:" && SCHEME.test(url.trimStart())) return null;
+  return parsed.href;
 }
 
 export const ICON_TONES = 5;
