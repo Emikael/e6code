@@ -72,15 +72,41 @@ export function openBotLinkKinds(line: string): LinkKind[] {
   return kinds;
 }
 
+/** A token is a run of the characters that an address is made of; anything else ends it, in any script. */
+const TOKEN_CHARACTER = /[A-Za-z0-9\-._~:/?#@%+]/u;
+const TOKEN_EDGE = /^[.,:;!?-]+|[.,:;!?-]+$/gu;
+const ANY_LINK = new RegExp(`${OPENBOT_SITE.source}|${UPSTREAM_REPOSITORY.source}|${OPENBOT_COMMUNITY.source}`, "giu");
+
+function tokensOf(form: string): string[] {
+  const tokens: string[] = [];
+  for (const match of form.matchAll(ANY_LINK)) {
+    let start = match.index;
+    while (start > 0 && TOKEN_CHARACTER.test(form[start - 1] ?? " ")) start -= 1;
+    let end = match.index + match[0].length;
+    while (end < form.length && TOKEN_CHARACTER.test(form[end] ?? " ")) end += 1;
+    const token = form.slice(start, end).replace(TOKEN_EDGE, "");
+    if (token !== "" && !tokens.includes(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
 /**
- * Whether a line is allowed by an exemption for the given piece or pieces of text: each is on the line, and once every
- * occurrence of them is taken away no OpenBot link is left. An exempt line cannot carry a further forbidden address.
+ * The OpenBot links on a line as whole tokens: the complete host with every sub-domain, and the complete address up
+ * to a delimiter, as written and once decoded (a link written both ways counts once).
  */
-export function lineAllowedBy(line: string, allowedText: string | readonly string[]): boolean {
-  const texts = typeof allowedText === "string" ? [allowedText] : allowedText;
-  if (texts.length === 0 || !texts.every((text) => line.includes(text))) return false;
-  const rest = texts.reduce((remaining, text) => remaining.split(text).join(""), line);
-  return openBotLinkKinds(rest).length === 0;
+export function linkTokens(line: string): string[] {
+  const tokens = tokensOf(line);
+  for (const token of tokensOf(decoded(line))) if (!tokens.includes(token)) tokens.push(token);
+  return tokens;
+}
+
+/**
+ * Whether a line is allowed by an exemption: it carries an OpenBot link, and every one of its link tokens is one of
+ * the allowed tokens, exactly. A longer host, a new sub-domain, a path or a second link is a different token and fails.
+ */
+export function lineAllowedBy(line: string, allowedTokens: readonly string[]): boolean {
+  const tokens = linkTokens(line);
+  return tokens.length > 0 && tokens.every((token) => allowedTokens.includes(token));
 }
 
 export interface LinkHit {

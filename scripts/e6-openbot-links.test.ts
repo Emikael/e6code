@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineAllowedBy, openBotLinkKinds } from "./e6-openbot-links";
+import { lineAllowedBy, linkTokens, openBotLinkKinds } from "./e6-openbot-links";
 
 /** Every address that the app used to open for OpenBot, as written and in the encoded forms that it was built in. */
 const RETIRED = [
@@ -93,23 +93,62 @@ describe("percent-decoding of a line", () => {
   });
 });
 
-describe("an exempt line", () => {
-  const allowed = 'OPENBOT_INVITE_ORIGIN = "https://openbot.run"';
+describe("the link tokens of a line", () => {
+  it("are whole addresses or host names: the full host with every sub-domain, and the full path", () => {
+    expect(linkTokens('const a = "https://openbot.run";')).toEqual(["https://openbot.run"]);
+    expect(linkTokens("see https://new.openbot.site/page?x=1, and openbot.run.")).toEqual([
+      "https://new.openbot.site/page?x", // a query stops at its first `=`: the host and path are whole
+      "openbot.run",
+    ]);
+    expect(linkTokens("`${id}@routines.openbot.run`")).toEqual(["@routines.openbot.run"]);
+    expect(linkTokens("https://github.com/nightly-labs/openbot/releases/latest/download/${file}")).toEqual([
+      "https://github.com/nightly-labs/openbot/releases/latest/download/",
+    ]);
+  });
 
-  it("is allowed when the only OpenBot link on it is the allowed text", () => {
-    expect(lineAllowedBy(`export const ${allowed};`, allowed)).toBe(true);
-    expect(lineAllowedBy(`const a = ${allowed}; const b = ${allowed};`, allowed)).toBe(true);
+  it("include an encoded link once decoded, and count a link that is written both ways once", () => {
+    expect(linkTokens("https%3A%2F%2Fopenbot%2Erun%2Fterms")).toEqual(["https://openbot.run/terms"]);
+    expect(linkTokens("https://openbot.run and https%3A%2F%2Fopenbot.run")).toEqual(["https://openbot.run"]);
+  });
+
+  it("are empty for a line with no OpenBot link", () => {
+    expect(linkTokens("const e6 = 'https://e6code.com'; // not openbot")).toEqual([]);
+  });
+});
+
+describe("an exempt line", () => {
+  const allowed = ["https://openbot.run"];
+
+  it("is allowed when every OpenBot link on it is one of the allowed tokens, however often it is written", () => {
+    expect(lineAllowedBy('export const A = "https://openbot.run";', allowed)).toBe(true);
+    expect(lineAllowedBy('const a = "https://openbot.run"; const b = "https://openbot.run";', allowed)).toBe(true);
   });
 
   it("is not allowed when another forbidden URL is added to it, in any form", () => {
-    expect(lineAllowedBy(`export const ${allowed}; // https://discord.openbot.run`, allowed)).toBe(false);
-    expect(lineAllowedBy(`export const ${allowed}; const x = "https://x.com/OpenBot_";`, allowed)).toBe(false);
-    expect(lineAllowedBy(`export const ${allowed}; // https%3A%2F%2Fgithub.com%2Fnightly-labs`, allowed)).toBe(false);
-    expect(lineAllowedBy(`export const ${allowed}; // https://hooks.openbot.run/wf`, allowed)).toBe(false);
-    expect(lineAllowedBy(`export const ${allowed}; // %zz https%3A%2F%2Fopenbot%2Erun`, allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run"; // https://discord.openbot.run', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run"; const x = "https://x.com/OpenBot_";', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run"; // https%3A%2F%2Fgithub.com%2Fnightly-labs', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run"; // %zz https%3A%2F%2Fopenbot%2Erun%2Fterms', allowed)).toBe(false);
   });
 
-  it("is not allowed when the allowed text is not on the line", () => {
+  it("is not allowed when the allowed host is made longer: a new sub-domain, a path, a suffix", () => {
+    expect(lineAllowedBy('A = "https://new.openbot.run";', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run/terms";', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.run.evil.test";', allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.runner";', allowed)).toBe(false);
+  });
+
+  it("does not let a reason text hide a new destination: the bare domain and a new sub-domain differ", () => {
+    const reason = "Delete ${site.hostname} from openbot.site.";
+    expect(lineAllowedBy(`reason: \`${reason}\`,`, ["openbot.site"])).toBe(true);
+    expect(lineAllowedBy("reason: `Delete ${site.hostname} from new.openbot.site.`,", ["openbot.site"])).toBe(false);
+    expect(
+      lineAllowedBy("reason: `Delete ${site.hostname} from https://evil.openbot.site/x.`,", ["openbot.site"]),
+    ).toBe(false);
+  });
+
+  it("is not allowed when it carries no link at all, or none of the allowed ones", () => {
     expect(lineAllowedBy("const a = 1;", allowed)).toBe(false);
+    expect(lineAllowedBy('A = "https://openbot.site";', allowed)).toBe(false);
   });
 });
