@@ -36,6 +36,7 @@ import {
 import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-isolation-control";
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
+import { listListeners } from "./e6-listeners";
 import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
   appListenerVerdict,
@@ -653,27 +654,33 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     try {
       const page = session.page;
       await spec.scenario({ page, step, runDirectory, home, report, freshProfile: freshNames !== null, outputs });
-      const allRows = processRows();
-      const forkPids = allRows.filter((row) => isDescendant(row.pid, runnerPid, allRows)).map((row) => row.pid);
-      const listening = spawnSync(
-        "lsof",
-        ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", forkPids.join(","), "-F", "pcn"],
-        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-      );
-      const listeners = parseListeners(listening.stdout);
+      const listening = listListeners({
+        pids: () => {
+          const rows = processRows();
+          return rows.filter((row) => isDescendant(row.pid, runnerPid, rows)).map((row) => row.pid);
+        },
+        lsof: (pids) => {
+          const run = spawnSync("lsof", ["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", pids.join(","), "-F", "pcn"], {
+            encoding: "utf8",
+            maxBuffer: 64 * 1024 * 1024,
+          });
+          return { status: run.status, failed: run.error !== undefined, output: run.stdout };
+        },
+      });
+      const listeners = parseListeners(listening.output);
       report.listeners = { all: listeners, allInterfaces: listeners.filter((item) => item.scope === "all interfaces") };
       step(
         "listeners",
         true,
-        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces.`,
+        `${listeners.length} listening sockets, ${report.listeners.allInterfaces.length} on all interfaces${listening.attempts > 1 ? `; lsof was asked ${listening.attempts} times, because a process exited while it was listed` : ""}.`,
       );
       const listenerVerdict = appListenerVerdict(
-        { status: listening.status, failed: listening.error !== undefined, output: listening.stdout },
+        { status: listening.status, failed: listening.failed, output: listening.output },
         listeners,
       );
       step("app-listeners", listenerVerdict.ok, listenerVerdict.detail);
       const devVerdict = devServiceListenerVerdict(
-        { status: listening.status, failed: listening.error !== undefined, output: listening.stdout },
+        { status: listening.status, failed: listening.failed, output: listening.output },
         listeners,
       );
       step("dev-listeners", devVerdict.ok, devVerdict.detail);

@@ -75,13 +75,25 @@ export function ownSupervisorPid(runnerPid: number): number | null {
   return null;
 }
 
+let devStopTail = "";
+
 export function realStopDeps(runnerPid: number): StopDeps {
   return {
     isAlive,
     isOwnRunner: (pid) => isOwnRunnerRow(processRows(), pid, process.pid),
     supervisorPid: () => ownSupervisorPid(runnerPid),
-    devStop: (supervisor) =>
-      spawnSync("bun", ["run", "dev:stop", `--pid=${supervisor}`], { cwd: PROJECT_ROOT, stdio: "inherit" }).status,
+    devStop: (supervisor) => {
+      const run = spawnSync("bun", ["run", "dev:stop", `--pid=${supervisor}`], { cwd: PROJECT_ROOT, encoding: "utf8" });
+      process.stderr.write(run.stdout);
+      process.stderr.write(run.stderr);
+      devStopTail = `${run.stderr}\n${run.stdout}`
+        .split("\n")
+        .filter((line) => /ERROR|outlived|Cannot confirm|unresolved/u.test(line))
+        .slice(-2)
+        .join(" ");
+      return run.status;
+    },
+    devStopOutput: () => devStopTail,
     signal: (pid, signal) => process.kill(pid, signal),
     sleep,
     now: () => Date.now(),
