@@ -41,6 +41,12 @@ export function assertViteHost(
   environment: Readonly<Record<string, string | undefined>>,
 ): void {
   if (host === undefined || host === false) return;
+  // Unlike a bind variable, a blank value here is not "unset": Vite passes it on, and Node listens on every interface.
+  if (typeof host === "string" && host.trim() === "") {
+    throw new Error(
+      "The Vite host is blank, which would listen on every interface. Give 127.0.0.1 or leave --host out.",
+    );
+  }
   readDevBindHost("the Vite host", host === true ? ALL_INTERFACES : host, mobileLanEnabled(environment));
 }
 

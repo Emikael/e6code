@@ -145,6 +145,13 @@ describe("the development compose files", () => {
 });
 
 describe("the host that Vite finally gets, whatever its source", () => {
+  it("refuses a blank resolved host: Vite would hand it to Node, which then listens on every interface", () => {
+    for (const host of ["", " ", "\t"]) {
+      expect(() => assertViteHost(host, {}), JSON.stringify(host)).toThrow(/blank/u);
+      expect(() => assertViteHost(host, { [MOBILE_LAN_FLAG]: "1" }), JSON.stringify(host)).toThrow(/blank/u);
+    }
+  });
+
   it("accepts a loopback address, and nothing set as unset", () => {
     expect(() => assertViteHost("127.0.0.1", {})).not.toThrow();
     expect(() => assertViteHost("::1", {})).not.toThrow();
