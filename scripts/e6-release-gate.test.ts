@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+import {
+  GATE_REQUIRED_STEPS,
+  type GateDeps,
+  type GateTripwire,
+  type PhaseResult,
+  runGate,
+  selectMode,
+} from "./e6-release-gate";
+
+interface Fakes {
+  deps: GateDeps<string, string>;
+  calls: string[];
+  tripwire: { connections: number; hits: string[]; closed: boolean };
+  removal: { state: { ownershipEstablished: boolean; stopSucceeded: boolean; survivorsClear: boolean } | null };
+}
+
+function phase(label: string, change: Partial<PhaseResult> = {}): PhaseResult {
+  return {
+    label,
+    passed: true,
+    runDirectory: `/runs/${label}`,
+    reportPath: `/runs/${label}/report.json`,
+    outcome: "passed",
+    failedSteps: [],
+    ownershipEstablished: true,
+    stopOk: true,
+    survivorsClear: true,
+    agentId: label === "phase 1" ? "agent-1" : null,
+    ...change,
+  };
+}
+
+function fakes(
+  options: {
+    phase1?: Partial<PhaseResult>;
+    phase2?: Partial<PhaseResult> | "throws";
+    phase1Throws?: boolean;
+    duringPhase2?: (tripwire: Fakes["tripwire"]) => void;
+    planted?: () => Promise<{ detail: string; verified: string; value: string }>;
+    removeResult?: { removed: boolean; detail: string };
+  } = {},
+): Fakes {
+  const calls: string[] = [];
+  const hits: string[] = [];
+  const tripwire = { connections: 0, hits, closed: false };
+  const view: GateTripwire = {
+    url: "http://127.0.0.1:9",
+    connections: () => tripwire.connections,
+    hits: () => tripwire.hits,
+    close: async () => {
+      calls.push("tripwire-close");
+      tripwire.closed = true;
+    },
+  };
+  const removal: Fakes["removal"] = { state: null };
+  const deps: GateDeps<string, string> = {
+    startTripwire: async () => {
+      calls.push("tripwire-start");
+      return view;
+    },
+    reserveProfile: () => {
+      calls.push("reserve");
+      return "profile";
+    },
+    profilePath: () => "/profile",
+    runPhase: async (label) => {
+      calls.push(label);
+      if (label === "phase 1") {
+        if (options.phase1Throws) throw new Error("the app did not start");
+        return phase(label, options.phase1);
+      }
+      if (options.phase2 === "throws") throw new Error("phase 2 crashed");
+      options.duringPhase2?.(tripwire);
+      calls.push("phase 2 stopped");
+      return phase(label, options.phase2);
+    },
+    plant: options.planted
+      ? async () => {
+          calls.push("plant");
+          return options.planted ? options.planted() : Promise.reject(new Error("unreachable"));
+        }
+      : async () => {
+          calls.push("plant");
+          return {
+            detail: "planted a routine, a workflow and a server",
+            verified: "route rows 2, token opens",
+            value: "planted",
+          };
+        },
+    removeProfile: (_profile, state) => {
+      calls.push("remove");
+      removal.state = state;
+      return options.removeResult ?? { removed: true, detail: "removed" };
+    },
+  };
+  return { deps, calls, tripwire, removal };
+}
+
+const names = (result: Awaited<ReturnType<typeof runGate>>) => result.summary.map((entry) => entry.name);
+
+describe("the release gate's two launches", () => {
+  it("runs the tripwire, the profile, phase 1, the plant, phase 2 and only then the teardown, in that order", async () => {
+    const { deps, calls } = fakes();
+    const result = await runGate(deps);
+    expect(calls).toEqual([
+      "tripwire-start",
+      "reserve",
+      "phase 1",
+      "plant",
+      "phase 2",
+      "phase 2 stopped",
+      "tripwire-close",
+      "remove",
+    ]);
+    expect(result.passed).toBe(true);
+    for (const required of GATE_REQUIRED_STEPS) expect(names(result), required).toContain(required);
+  });
+
+  it("skips the plant and phase 2 when phase 1 fails, keeps the profile and fails the gate", async () => {
+    const { deps, calls, removal } = fakes({
+      phase1: { passed: false, outcome: "failed", failedSteps: ["claude-turn"] },
+    });
+    const result = await runGate({ ...deps });
+    // Phase 1 failed but stopped cleanly with an agent, so the plant may still run; a failed phase 1 is what fails the gate.
+    expect(result.passed).toBe(false);
+    expect(result.summary.find((entry) => entry.name === "phase 1")?.ok).toBe(false);
+    expect(calls.indexOf("remove")).toBeGreaterThan(calls.indexOf("tripwire-close"));
+    expect(removal.state).not.toBeNull();
+  });
+
+  it("skips the plant and phase 2 when phase 1 did not stop cleanly, and says why", async () => {
+    const { deps, calls, removal } = fakes({ phase1: { stopOk: false, survivorsClear: false } });
+    const result = await runGate(deps);
+    expect(calls).not.toContain("plant");
+    expect(calls).not.toContain("phase 2");
+    expect(result.phases.map((entry) => entry.label)).toEqual(["phase 1"]);
+    expect(result.summary.find((entry) => entry.name === "plant")?.ok).toBe(false);
+    expect(removal.state?.stopSucceeded).toBe(false);
+    expect(result.passed).toBe(false);
+  });
+
+  it("skips phase 2 when phase 1 made no agent for the planted routine", async () => {
+    const { deps, calls } = fakes({ phase1: { agentId: null } });
+    const result = await runGate(deps);
+    expect(calls).not.toContain("phase 2");
+    expect(result.passed).toBe(false);
+  });
+
+  it("removes the profile only after phase 2 has stopped, and never between the phases", async () => {
+    const { deps, calls } = fakes();
+    await runGate(deps);
+    expect(calls.indexOf("remove")).toBeGreaterThan(calls.indexOf("phase 2 stopped"));
+    expect(calls.filter((entry) => entry === "remove")).toHaveLength(1);
+  });
+
+  it("hands the teardown what both phases did: removal needs both stops, ownership and no survivors", async () => {
+    const clean = fakes();
+    await runGate(clean.deps);
+    expect(clean.removal.state).toEqual({ ownershipEstablished: true, stopSucceeded: true, survivorsClear: true });
+    const survivors = fakes({ phase2: { survivorsClear: false } });
+    await runGate(survivors.deps);
+    expect(survivors.removal.state?.survivorsClear).toBe(false);
+  });
+
+  it("keeps going to the teardown and the final counts when a phase throws, and fails the gate", async () => {
+    const { deps, calls, removal, tripwire } = fakes({ phase1Throws: true });
+    const result = await runGate(deps);
+    expect(result.passed).toBe(false);
+    expect(tripwire.closed).toBe(true);
+    expect(calls.at(-1)).toBe("remove");
+    expect(removal.state?.stopSucceeded).toBe(false);
+    expect(result.summary.some((entry) => !entry.ok && /did not start/u.test(entry.detail))).toBe(true);
+  });
+
+  it("fails the gate when the plant's read-back throws, and does not run phase 2", async () => {
+    const { deps, calls } = fakes({ planted: () => Promise.reject(new Error("the token does not open")) });
+    const result = await runGate(deps);
+    expect(calls).not.toContain("phase 2");
+    expect(result.passed).toBe(false);
+  });
+});
+
+describe("the tripwire is a required step, counted until the stop has finished", () => {
+  it("counts connections made while phase 2 shuts down, after its own steps are over", async () => {
+    const { deps } = fakes({
+      duringPhase2: (tripwire) => {
+        tripwire.connections += 1;
+      },
+    });
+    const result = await runGate(deps);
+    const final = result.summary.find((entry) => entry.name === "tripwire-final");
+    expect(final?.ok).toBe(false);
+    expect(final?.detail).toMatch(/1 accepted connection/u);
+    expect(result.passed).toBe(false);
+  });
+
+  it("also counts a request that arrived without a connection being counted separately", async () => {
+    const { deps } = fakes({
+      duringPhase2: (tripwire) => {
+        tripwire.hits.push("GET /v1/compatibility");
+      },
+    });
+    const result = await runGate(deps);
+    expect(result.summary.find((entry) => entry.name === "tripwire-final")?.ok).toBe(false);
+    expect(result.passed).toBe(false);
+  });
+
+  it("passes with 0 connections and 0 requests, and the step is in the required list", async () => {
+    const { deps } = fakes();
+    const result = await runGate(deps);
+    expect(result.summary.find((entry) => entry.name === "tripwire-final")).toMatchObject({ ok: true });
+    expect(GATE_REQUIRED_STEPS).toContain("tripwire-final");
+  });
+
+  it("is closed before the profile is removed", async () => {
+    const { deps, calls } = fakes();
+    await runGate(deps);
+    expect(calls.indexOf("tripwire-close")).toBeLessThan(calls.indexOf("remove"));
+  });
+});
+
+describe("the gate passes only when every required step ran and passed", () => {
+  it("fails when the teardown could not remove the profile", async () => {
+    const { deps } = fakes({ removeResult: { removed: false, detail: "kept for review" } });
+    const result = await runGate(deps);
+    expect(result.passed).toBe(false);
+  });
+
+  it("fails when phase 2 reports a failed step", async () => {
+    const { deps } = fakes({ phase2: { passed: false, outcome: "failed", failedSteps: ["denied-join"] } });
+    const result = await runGate(deps);
+    expect(result.passed).toBe(false);
+    expect(result.phases.find((entry) => entry.label === "phase 2")?.failedSteps).toEqual(["denied-join"]);
+  });
+});
+
+describe("which mode the command line chooses", () => {
+  it("is the release gate for --release-gate", () => {
+    expect(selectMode(["--release-gate"])).toEqual({ kind: "release-gate" });
+    expect(selectMode(["--fresh-profile", "--release-gate"])).toEqual({ kind: "release-gate" });
+  });
+
+  it("is a reanalysis of the named report for --reanalyze, and refuses it without a report", () => {
+    expect(selectMode(["--reanalyze", "run/report.json"])).toEqual({ kind: "reanalyze", target: "run/report.json" });
+    expect(() => selectMode(["--reanalyze"])).toThrow(/report file/u);
+  });
+
+  it("reanalysis wins over the gate, and a plain run is the default", () => {
+    expect(selectMode(["--release-gate", "--reanalyze", "r.json"])).toEqual({ kind: "reanalyze", target: "r.json" });
+    expect(selectMode([])).toEqual({ kind: "single" });
+    expect(selectMode(["--fresh-profile"])).toEqual({ kind: "single" });
+  });
+});

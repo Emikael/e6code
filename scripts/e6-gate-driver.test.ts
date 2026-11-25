@@ -4,6 +4,7 @@ import { parseInviteUrl } from "../packages/contracts/src/invite-links";
 import {
   classifyDenial,
   expectedLocalOnlyMessage,
+  expectedRemoteServerNotFound,
   FIRST_RUN_KEYS,
   inviteUrlFor,
   probeExpression,
@@ -62,8 +63,11 @@ describe("classifyDenial", () => {
     expect(classifyDenial({ ok: true, value: "anything" }).denied).toBe(false);
   });
 
-  it("counts a failed evaluation that names the local-only text as a denial", () => {
-    expect(classifyDenial({ ok: false, text: local })).toMatchObject({ denied: true, localMessage: true });
+  it("never counts a failed page evaluation as a refusal, whatever it says", () => {
+    expect(classifyDenial({ ok: false, text: "page.evaluate: Execution context was destroyed" })).toMatchObject({
+      denied: false,
+    });
+    expect(classifyDenial({ ok: false, text: local }).denied).toBe(false);
   });
 
   it("wraps a call so that a refusal and an answer both come back as data", () => {
@@ -78,24 +82,30 @@ describe("the remote operations that phase 2 probes", () => {
 
   it("probes the local owner's invite channel and requires the local-only message there", () => {
     const host = calls.find((entry) => entry.call.includes("window.openbot.host.createInvite"));
-    expect(host?.requireLocalMessage).toBe(true);
+    expect(host?.expectedMessages).toEqual([expectedLocalOnlyMessage()]);
     expect(host?.step).toBe("denied-invite-host");
   });
 
   it("also probes the remote-server invite channel, which must refuse without changing the active server", () => {
     const remote = calls.find((entry) => entry.call.includes("window.openbot.servers.createInvite"));
     expect(remote?.step).toBe("denied-invite-remote");
-    expect(remote?.requireLocalMessage).toBe(false);
+    expect(remote?.expectedMessages).toContain(expectedRemoteServerNotFound());
   });
 
   it("probes the join with a valid invitation and requires the local-only message", () => {
     const join = calls.find((entry) => entry.step === "denied-join");
-    expect(join?.requireLocalMessage).toBe(true);
+    expect(join?.expectedMessages).toEqual([expectedLocalOnlyMessage()]);
     expect(join?.call).toContain("e6code2://join");
   });
 
   it("names every step the e2e requires, including the check that no invite was stored", () => {
     expect(calls.map((entry) => entry.step)).toEqual(REMOTE_PROBE_STEPS.filter((name) => name !== "invite-store"));
     expect(REMOTE_PROBE_STEPS).toContain("invite-store");
+  });
+
+  it("expects the IPC rejection for a selected remote server, not just a list that stayed local", () => {
+    const select = calls.find((entry) => entry.step === "denied-remote-select");
+    expect(select?.expectedMessages).toEqual([expectedRemoteServerNotFound(), expectedLocalOnlyMessage()]);
+    expect(expectedRemoteServerNotFound()).toMatch(/not found/iu);
   });
 });

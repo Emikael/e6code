@@ -57,6 +57,7 @@ import {
 } from "./e6-no-upstream-report";
 import { findSurvivors, stopOwnedApp } from "./e6-owned-stop";
 import { PLANTED_SERVER_NAME, plantSavedState } from "./e6-plant-state";
+import { type PhaseResult, runGate, selectMode } from "./e6-release-gate";
 import { closeQuietly, runOrClose } from "./e6-release-on-failure";
 import {
   createRunDirectory,
@@ -851,97 +852,99 @@ const PHASE_TWO_REQUIRED = [
   "tripwire",
 ] as const;
 
-// One invocation, two launches on one profile. Phase 1 is a first run, driven through the real screens. Between the
-// phases, with the app stopped, the script plants what an older build left. Phase 2 must leave all of it asleep.
+function phaseResult(label: string, outcome: LaunchOutcome): PhaseResult {
+  return {
+    label,
+    passed: outcome.report.passed,
+    runDirectory: outcome.runDirectory,
+    reportPath: outcome.reportPath,
+    outcome: outcome.report.outcome,
+    failedSteps: outcome.report.steps.filter((entry) => !entry.ok).map((entry) => entry.name),
+    ownershipEstablished: outcome.ownershipEstablished,
+    stopOk: outcome.stopOk,
+    survivorsClear: outcome.survivorsClear,
+    agentId: outcome.outputs.agentId,
+  };
+}
+
+// One invocation, two launches on one profile (the order and the teardown rules are in e6-release-gate.ts). Phase 1 is
+// a first run, driven through the real screens. Between the phases, with the app stopped, the script plants what an
+// older build left. Phase 2 must leave all of it asleep.
 async function releaseGate(): Promise<void> {
   const home = homedir();
   const gateRunId = randomUUID();
   const gateDirectory = createRunDirectory(PROJECT_ROOT, gateRunId);
   const appDataRoot = resolveDevelopmentAppDataRoot();
   const names = freshProfileNames(PROJECT_ROOT, gateRunId, appDataRoot);
-  const tripwire = await startTripwire();
-  const fresh = await runOrClose(tripwire, () => reserveFreshProfile(PROJECT_ROOT, gateRunId, appDataRoot));
-  const summary: { name: string; ok: boolean; detail: string }[] = [
-    {
-      name: "fresh-profile",
-      ok: true,
-      detail: `Reserved ${fresh.userDataDir}; removed only at the end, after both stops.`,
+  const held: { tripwire: Tripwire | null } = { tripwire: null };
+  const result = await runGate<FreshProfile, Awaited<ReturnType<typeof plantSavedState>>>({
+    startTripwire: async () => {
+      const tripwire = await startTripwire();
+      held.tripwire = tripwire;
+      return {
+        url: tripwire.url,
+        connections: () => tripwire.connections,
+        hits: () => tripwire.hits,
+        close: () => tripwire.close(),
+      };
     },
-  ];
-  const phases: { label: string; outcome: LaunchOutcome }[] = [];
-  try {
-    const first = await runLaunch({
-      profile: { kind: "shared", names },
-      scenario: (context) => defaultScenario(context, { realFirstRun: true }),
-      required: PHASE_ONE_REQUIRED,
-      label: "phase 1",
-    });
-    phases.push({ label: "phase 1", outcome: first });
-    const clean = first.ownershipEstablished && first.stopOk && first.survivorsClear;
-    const agentId = first.outputs.agentId;
-    if (!clean || agentId === null) {
-      summary.push({
-        name: "plant",
-        ok: false,
-        detail: `Phase 2 was skipped: ${clean ? "phase 1 made no agent for the planted routine" : "phase 1 did not stop cleanly"}. The profile folder was kept.`,
-      });
-    } else {
-      const planted = await plantSavedState({ userDataDir: fresh.userDataDir, agentId, tripwireUrl: tripwire.url });
-      summary.push({
-        name: "plant",
-        ok: true,
-        detail: `Planted a webhook routine (${planted.routineId}), a webhook workflow (${planted.workflowId}) and the saved remote server ${planted.serverId} with the app's own stores, while the app was stopped.`,
-      });
+    reserveProfile: () => reserveFreshProfile(PROJECT_ROOT, gateRunId, appDataRoot),
+    profilePath: (profile) => profile.userDataDir,
+    runPhase: async (label, { profile, agentId, planted }) => {
+      if (label === "phase 1") {
+        const first = await runLaunch({
+          profile: { kind: "shared", names },
+          scenario: (context) => defaultScenario(context, { realFirstRun: true }),
+          required: PHASE_ONE_REQUIRED,
+          label,
+        });
+        return phaseResult(label, first);
+      }
+      if (planted === null || agentId === null || held.tripwire === null) {
+        throw new Error("Phase 2 needs the planted state, the agent of phase 1 and the tripwire.");
+      }
       const second = await runLaunch({
         profile: { kind: "shared", names },
-        scenario: phaseTwoScenario({ planted, agentId, userDataDir: fresh.userDataDir, tripwire }),
+        scenario: phaseTwoScenario({ planted, agentId, userDataDir: profile.userDataDir, tripwire: held.tripwire }),
         required: PHASE_TWO_REQUIRED,
-        label: "phase 2",
+        label,
       });
-      phases.push({ label: "phase 2", outcome: second });
-    }
-  } finally {
-    await tripwire.close();
-  }
-  const stopped =
-    phases.length === 2 && phases.every((phase) => phase.outcome.ownershipEstablished && phase.outcome.stopOk);
-  const cleanup = removeFreshProfile(fresh, appDataRoot, {
-    ownershipEstablished: phases.length > 0 && phases.every((phase) => phase.outcome.ownershipEstablished),
-    stopSucceeded: stopped,
-    survivorsClear: phases.length === 2 && phases.every((phase) => phase.outcome.survivorsClear),
+      return phaseResult(label, second);
+    },
+    plant: async (profile, agentId, tripwire) => {
+      const planted = await plantSavedState({ userDataDir: profile.userDataDir, agentId, tripwireUrl: tripwire.url });
+      return {
+        detail: `Planted a webhook routine (${planted.routineId}), a webhook workflow (${planted.workflowId}) and the saved remote server ${planted.serverId} with the app's own stores, while the app was stopped.`,
+        verified: `Read back through the app's own stores before phase 2: ${planted.verified.join("; ")}.`,
+        value: planted,
+      };
+    },
+    removeProfile: (profile, state) => removeFreshProfile(profile, appDataRoot, state),
   });
-  summary.push({ name: "fresh-profile-cleanup", ok: cleanup.removed, detail: cleanup.detail });
-  for (const phase of phases) {
-    summary.push({
-      name: phase.label,
-      ok: phase.outcome.report.passed,
-      detail: `${phase.outcome.report.outcome}; report ${phase.outcome.reportPath}`,
-    });
-  }
-  const passed = phases.length === 2 && summary.every((entry) => entry.ok);
+  const file = join(gateDirectory, "release-gate.json");
   writeExclusive(
-    join(gateDirectory, "release-gate.json"),
+    file,
     `${JSON.stringify(
       {
         runId: gateRunId,
         worktree: PROJECT_ROOT,
-        passed,
-        profile: fresh.userDataDir,
-        tripwireHits: tripwire.hits,
-        phases: phases.map((phase) => ({
+        passed: result.passed,
+        profile: result.profile,
+        tripwire: result.tripwire,
+        phases: result.phases.map((phase) => ({
           label: phase.label,
-          runDirectory: phase.outcome.runDirectory,
-          passed: phase.outcome.report.passed,
-          failedSteps: phase.outcome.report.steps.filter((entry) => !entry.ok).map((entry) => entry.name),
+          runDirectory: phase.runDirectory,
+          passed: phase.passed,
+          failedSteps: phase.failedSteps,
         })),
-        summary,
+        summary: result.summary,
       },
       null,
       2,
     ).replaceAll(home, "~")}\n`,
   );
-  logger.info(`${passed ? "PASSED" : "FAILED"}. Release gate: ${join(gateDirectory, "release-gate.json")}`);
-  process.exitCode = passed ? 0 : 1;
+  logger.info(`${result.passed ? "PASSED" : "FAILED"}. Release gate: ${file}`);
+  process.exitCode = result.passed ? 0 : 1;
 }
 
 async function reanalyzeReport(input: string): Promise<void> {
@@ -954,12 +957,10 @@ async function reanalyzeReport(input: string): Promise<void> {
   logger.info(`Reanalyzed ${found.reportPath} without starting the app. Report: ${written}`);
 }
 
-const reanalyzeIndex = process.argv.indexOf("--reanalyze");
-if (reanalyzeIndex >= 0) {
-  const target = process.argv[reanalyzeIndex + 1];
-  if (target === undefined) throw new Error("--reanalyze needs a report file.");
-  await reanalyzeReport(target);
-} else if (process.argv.includes("--release-gate")) {
+const mode = selectMode(process.argv);
+if (mode.kind === "reanalyze") {
+  await reanalyzeReport(mode.target);
+} else if (mode.kind === "release-gate") {
   releaseGate().catch(async (error: unknown) => {
     logger.error(toLogValue(error));
     await closeQuietly(openSink);

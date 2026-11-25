@@ -31,6 +31,12 @@ export function expectedLocalOnlyMessage(): string {
   return sourceText("error.auth.localOnly");
 }
 
+// What the app reports for a server that its store does not offer: a saved remote server is hidden while central
+// services are off, so selecting it reaches the manager as an unknown server.
+export function expectedRemoteServerNotFound(): string {
+  return sourceText("error.remote.serverNotFound");
+}
+
 export interface Denial {
   denied: boolean;
   localMessage: boolean;
@@ -44,7 +50,11 @@ export function probeExpression(call: string): string {
 
 export function classifyDenial(outcome: { ok: true; value: unknown } | { ok: false; text: string }): Denial {
   const expected = expectedLocalOnlyMessage();
-  if (!outcome.ok) return { denied: true, localMessage: outcome.text.includes(expected), message: outcome.text };
+  // A failed evaluation of the probe is not a refusal by the app: the page broke, or the call does not exist. The probe
+  // wraps the call so that a refusal always arrives as data.
+  if (!outcome.ok) {
+    return { denied: false, localMessage: false, message: `The page evaluation failed: ${outcome.text}` };
+  }
   const value = outcome.value;
   if (typeof value === "object" && value !== null && "settled" in value && value.settled === "refused") {
     const message = "message" in value && typeof value.message === "string" ? value.message : "";
@@ -224,8 +234,8 @@ export interface RemoteProbeCall {
   /** The name of the step this probe reports. */
   step: string;
   call: string;
-  /** Whether the refusal must be the local-only message, or only a refusal that leaves the active server local. */
-  requireLocalMessage: boolean;
+  /** The refusal must contain one of these texts, as the app's IPC reports it, and leave the active server local. */
+  expectedMessages: string[];
 }
 
 // The local owner's invite channel is host.createInvite. servers.createInvite is the channel for a remote server, so
@@ -235,22 +245,22 @@ export function remoteProbeCalls(inviteApiUrl: string, plantedServerId: string):
     {
       step: "denied-invite-host",
       call: 'window.openbot.host.createInvite({ role: "member" })',
-      requireLocalMessage: true,
+      expectedMessages: [expectedLocalOnlyMessage()],
     },
     {
       step: "denied-invite-remote",
       call: 'window.openbot.servers.createInvite({ role: "member" })',
-      requireLocalMessage: false,
+      expectedMessages: [expectedRemoteServerNotFound(), expectedLocalOnlyMessage()],
     },
     {
       step: "denied-join",
       call: `window.openbot.servers.join({ inviteUrl: ${JSON.stringify(inviteUrlFor(inviteApiUrl))} })`,
-      requireLocalMessage: true,
+      expectedMessages: [expectedLocalOnlyMessage()],
     },
     {
       step: "denied-remote-select",
       call: `window.openbot.servers.select(${JSON.stringify(plantedServerId)})`,
-      requireLocalMessage: false,
+      expectedMessages: [expectedRemoteServerNotFound(), expectedLocalOnlyMessage()],
     },
   ];
 }
@@ -266,16 +276,17 @@ export const REMOTE_PROBE_STEPS = [
 export async function probeRemoteOperations(page: Page, context: Phase2Context): Promise<RecordedProbe[]> {
   const invitesBefore = await jsonText(page, "window.openbot.host.listInvites()");
   const results: RecordedProbe[] = [];
-  for (const { step, call, requireLocalMessage } of remoteProbeCalls(context.inviteApiUrl, context.planted.serverId)) {
+  for (const { step, call, expectedMessages } of remoteProbeCalls(context.inviteApiUrl, context.planted.serverId)) {
     const outcome = classifyDenial(await bridge(page, probeExpression(call)));
     const after = rowsOf(await jsonText(page, "window.openbot.servers.list()"));
     const active = after.filter((item) => item.active).map((item) => item.id);
     const stayedLocal = active.length === 1 && active[0] === LOCAL;
-    const ok = outcome.denied && stayedLocal && (!requireLocalMessage || outcome.localMessage);
+    const expected = expectedMessages.some((text) => outcome.message.includes(text));
+    const ok = outcome.denied && expected && stayedLocal;
     results.push({
       name: step,
       ok,
-      detail: `${outcome.denied ? "refused" : "ANSWERED"}${outcome.localMessage ? " with the local-only message" : ` without the local-only message (${outcome.message.slice(0, 160)})`}${requireLocalMessage ? " [the local-only message is required]" : ""}; active server afterwards: ${active.join(", ") || "none"}.`,
+      detail: `${outcome.denied ? "refused" : "NOT REFUSED"}; the expected rejection (${expectedMessages.map((text) => `"${text}"`).join(" or ")}) ${expected ? "was seen" : `was NOT seen, the call gave: ${outcome.message.slice(0, 160)}`}; active server afterwards: ${active.join(", ") || "none"}.`,
     });
   }
   const invitesAfter = await jsonText(page, "window.openbot.host.listInvites()");
