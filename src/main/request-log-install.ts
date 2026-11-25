@@ -24,6 +24,7 @@ export function installRequestLog(filePath: string): void {
     subscribeChromiumRequests({
       write,
       chromium: {
+        onSendHeaders: (listener) => hooks.onSendHeaders((details) => listener(details)),
         onCompleted: (listener) => hooks.onCompleted((details) => listener(details)),
         onErrorOccurred: (listener) => hooks.onErrorOccurred((details) => listener(details)),
       },

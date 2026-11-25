@@ -22,6 +22,7 @@ const electron = vi.hoisted(() => {
     session: {
       defaultSession: {
         webRequest: {
+          onSendHeaders: () => registered.push("onSendHeaders"),
           onCompleted: () => registered.push("onCompleted"),
           onErrorOccurred: () => registered.push("onErrorOccurred"),
         },
@@ -57,13 +58,13 @@ describe("installRequestLog", () => {
     expect(JSON.parse(readFileSync(file, "utf8").trim())).toMatchObject({ type: "request-log" });
   });
 
-  it("attaches the two Chromium observer hooks only after the app is ready", async () => {
+  it("attaches the three Chromium observer hooks only after the app is ready", async () => {
     const directory = mkdtempSync(join(tmpdir(), "e6-request-log-"));
     directories.push(directory);
     installRequestLog(join(directory, "requests.jsonl"));
     for (const resolve of electron.resolvers) resolve();
     await Promise.resolve();
     await Promise.resolve();
-    expect(electron.registered).toEqual(["onCompleted", "onErrorOccurred"]);
+    expect(electron.registered).toEqual(["onSendHeaders", "onCompleted", "onErrorOccurred"]);
   });
 });

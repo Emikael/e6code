@@ -815,4 +815,66 @@ describe("Chromium hooks", () => {
       ["b.test", "net::ERR_NAME_NOT_RESOLVED"],
     ]);
   });
+
+  it("stamps a Chromium entry with the time its request started, which differs from the time it completed", () => {
+    const entries: RequestLogEntry[] = [];
+    const started: ((details: ChromiumRequestDetails) => void)[] = [];
+    const completed: ((details: ChromiumRequestDetails) => void)[] = [];
+    subscribeChromiumRequests({
+      write: (entry) => entries.push(entry),
+      now: () => NOW,
+      chromium: {
+        onSendHeaders: (listener) => started.push(listener),
+        onCompleted: (listener) => completed.push(listener),
+        onErrorOccurred: () => undefined,
+      },
+    });
+    const startedAt = new Date("2026-11-24T09:59:50.000Z");
+    started[0]?.({ id: 7, timestamp: startedAt.getTime(), url: "https://a.test/slow.png", method: "GET" });
+    completed[0]?.({ id: 7, url: "https://a.test/slow.png", method: "GET", statusCode: 200 });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.at).toBe(NOW.toISOString());
+    expect(entries[0]?.startedAt).toBe(startedAt.toISOString());
+  });
+
+  it("leaves startedAt out when no start was seen for the request, and uses a start only once", () => {
+    const entries: RequestLogEntry[] = [];
+    const started: ((details: ChromiumRequestDetails) => void)[] = [];
+    const completed: ((details: ChromiumRequestDetails) => void)[] = [];
+    subscribeChromiumRequests({
+      write: (entry) => entries.push(entry),
+      now: () => NOW,
+      chromium: {
+        onSendHeaders: (listener) => started.push(listener),
+        onCompleted: (listener) => completed.push(listener),
+        onErrorOccurred: () => undefined,
+      },
+    });
+    completed[0]?.({ id: 1, url: "https://a.test/x", method: "GET", statusCode: 200 });
+    started[0]?.({ id: 2, timestamp: NOW.getTime() - 1_000, url: "https://a.test/y", method: "GET" });
+    completed[0]?.({ id: 2, url: "https://a.test/y", method: "GET", statusCode: 200 });
+    completed[0]?.({ id: 2, url: "https://a.test/y", method: "GET", statusCode: 200 });
+    expect(entries.map((entry) => entry.startedAt !== undefined)).toEqual([false, true, false]);
+  });
+
+  it("keeps the start of a request that never completes only up to a bound, so a long run does not grow without limit", () => {
+    const started: ((details: ChromiumRequestDetails) => void)[] = [];
+    const entries: RequestLogEntry[] = [];
+    const completed: ((details: ChromiumRequestDetails) => void)[] = [];
+    subscribeChromiumRequests({
+      write: (entry) => entries.push(entry),
+      now: () => NOW,
+      chromium: {
+        onSendHeaders: (listener) => started.push(listener),
+        onCompleted: (listener) => completed.push(listener),
+        onErrorOccurred: () => undefined,
+      },
+    });
+    for (let id = 1; id <= 20_000; id += 1)
+      started[0]?.({ id, timestamp: NOW.getTime(), url: "https://a.test/z", method: "GET" });
+    completed[0]?.({ id: 1, url: "https://a.test/z", method: "GET", statusCode: 200 });
+    completed[0]?.({ id: 20_000, url: "https://a.test/z", method: "GET", statusCode: 200 });
+    expect(entries[0]?.startedAt).toBeUndefined();
+    expect(entries[1]?.startedAt).toBe(NOW.toISOString());
+  });
 });

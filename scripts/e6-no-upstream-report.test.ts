@@ -1254,3 +1254,15 @@ describe("the diagnostic files of a run write home-relative paths like the repor
     expect(source).toMatch(/"listeners",\s*serializeDiagnosticFile\(/u);
   });
 });
+
+describe("the start time of a request in the log", () => {
+  const line = (extra: { startedAt?: string }) =>
+    `${JSON.stringify({ at: "2026-01-01T00:00:20.000Z", method: "GET", host: "a.test", initiator: "renderer", via: "chromium", ...extra })}\n`;
+
+  it("is kept when it is a time, and left out when it is not", () => {
+    const parsed = parseRequestLog(
+      line({ startedAt: "2026-01-01T00:00:05.000Z" }) + line({ startedAt: "yesterday" }) + line({}),
+    );
+    expect(parsed.entries.map((entry) => entry.startedAt)).toEqual(["2026-01-01T00:00:05.000Z", undefined, undefined]);
+  });
+});

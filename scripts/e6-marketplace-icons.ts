@@ -70,15 +70,71 @@ export function marketplaceIconVerdict(text: string | null): IconVerdict {
   };
 }
 
-/** Opens the page of the first app whose mark was generated here, by pressing its row. */
+/** Opens the page of the first app whose mark was generated here, by pressing its row; answers with its name as JSON. */
 export const OPEN_FIRST_PLUGIN_PAGE = `(() => {
   const mark = document.querySelector(".marketplace-icon-placeholder");
   const row = mark && mark.closest("li.marketplace-app-row");
   const hit = row && row.querySelector("button.marketplace-app-row-hit");
-  if (!hit) return "none";
+  if (!hit) return JSON.stringify({ status: "none" });
+  const name = row.querySelector(".marketplace-app-row-name");
   hit.click();
-  return "opened";
+  return JSON.stringify({ status: "opened", name: name ? name.textContent.trim() : "" });
 })()`;
+
+const openedAnswer = z.object({ status: z.string(), name: z.string().optional() });
+
+/** The name of the app that the row press opened, or null when no app was opened. */
+export function openedPlugin(text: string | null): string | null {
+  try {
+    const answer = openedAnswer.safeParse(JSON.parse(text ?? ""));
+    return answer.success && answer.data.status === "opened" && (answer.data.name ?? "") !== ""
+      ? (answer.data.name ?? null)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True once the page of the named app is on screen: the app page names it, and the list of apps is gone. A pressed
+ * button is not proof, and an unchanged list does not pass.
+ */
+export function pluginPageShown(name: string): string {
+  return `(() => {
+  const wanted = ${JSON.stringify(name)};
+  const page = document.querySelector(".marketplace-plugin-page");
+  return Boolean(page) && wanted !== "" && page.textContent.includes(wanted) && !document.querySelector(".marketplace-app-row");
+})()`;
+}
+
+/** True once the list of apps is back: rows are shown and no app page is. */
+export const APPS_LIST_SHOWN = `(() =>
+  Boolean(document.querySelector(".marketplace-app-row")) && !document.querySelector(".marketplace-plugin-page"))()`;
+
+type PageAnswer = { ok: true; value: unknown } | { ok: false; text: string };
+
+/** Asks the page until the expression is true, or fails at the deadline naming what was waited for. */
+export async function waitForPage(options: {
+  evaluate: (expression: string) => Promise<PageAnswer>;
+  sleep: (milliseconds: number) => Promise<void>;
+  now: () => number;
+  timeoutMs: number;
+  expression: string;
+  what: string;
+}): Promise<void> {
+  const deadline = options.now() + options.timeoutMs;
+  let last = "no answer";
+  for (;;) {
+    const answer = await options.evaluate(options.expression);
+    if (answer.ok && answer.value === true) return;
+    last = answer.ok ? String(answer.value) : answer.text;
+    if (options.now() + 200 > deadline) break;
+    await options.sleep(200);
+  }
+  throw new Error(
+    `The Marketplace did not show ${options.what} within ${options.timeoutMs / 1000} s; the page last said: ${last}`,
+  );
+}
 
 /** Goes back to the Apps list by pressing the first button of the Marketplace navigation. */
 export const BACK_TO_APPS_LIST = `(() => {
@@ -102,23 +158,35 @@ export function combineIconVerdicts(surfaces: readonly SurfaceVerdict[]): IconVe
 }
 
 /**
- * The hosts that vendors serve plugin icons from: the hosts of the catalog's icon addresses, without the hosts of the
- * MCP servers themselves (a request to one of those is a connection, not an icon).
+ * The hosts that vendors serve plugin icons from: the hosts of the catalog's icon addresses. A host that is also an MCP
+ * server's stays in: the run never presses Connect, so the main process has no reason to contact any of them while
+ * the Marketplace is open.
  */
 export function catalogIconHosts(catalogSource: string): Set<string> {
-  const hostsOf = (pattern: RegExp) => new Set([...catalogSource.matchAll(pattern)].map((match) => match[1] ?? ""));
-  const servers = hostsOf(/\burl: "https?:\/\/([^/"]+)/gu);
-  const icons = hostsOf(/\biconUrl: "https:\/\/([^/"]+)/gu);
-  return new Set([...icons].filter((host) => host !== "" && !servers.has(host)));
+  const hosts = [...catalogSource.matchAll(/\biconUrl: "https:\/\/([^/"]+)/gu)].map((match) =>
+    hostName(match[1] ?? ""),
+  );
+  return new Set(hosts.filter((host) => host !== ""));
 }
 
 export interface LoggedRequest {
+  /** When the request completed (Chromium) or was written (Node). */
   at: string;
+  /** When a Chromium request started, when known: a slow request is windowed by this, not by its completion. */
+  startedAt?: string;
   host: string;
   initiator: "main" | "renderer";
 }
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+
+/** A logged host without its port and in lower case: `localhost:5173` and `[::1]:3101` name `localhost` and `[::1]`. */
+function hostName(host: string): string {
+  const lower = host.toLowerCase();
+  if (lower.startsWith("[")) return lower.slice(0, lower.indexOf("]") + 1) || lower;
+  const colon = lower.lastIndexOf(":");
+  return colon > 0 && /^\d{1,5}$/u.test(lower.slice(colon + 1)) ? lower.slice(0, colon) : lower;
+}
 
 /**
  * The verdict on the request log of the whole run, scoped to the Marketplace steps by their time window: the renderer
@@ -140,19 +208,21 @@ export function marketplaceRequestVerdict(input: {
   const from = Date.parse(input.window.from);
   const to = Date.parse(input.window.to);
   const inside = input.entries.filter((entry) => {
-    const at = Date.parse(entry.at);
-    return at >= from && at <= to;
+    const started = Date.parse(entry.startedAt ?? entry.at);
+    return started >= from && started <= to;
   });
   if (inside.length === 0) {
     return { ok: false, detail: "The request log has no request in the Marketplace window, so nothing was checked." };
   }
-  const offender = (entry: LoggedRequest): boolean =>
-    entry.initiator === "renderer" ? !LOOPBACK_HOSTS.has(entry.host) : input.iconHosts.has(entry.host);
+  const offender = (entry: LoggedRequest): boolean => {
+    const host = hostName(entry.host);
+    return entry.initiator === "renderer" ? !LOOPBACK_HOSTS.has(host) : input.iconHosts.has(host);
+  };
   const bad = inside.filter(offender);
   if (bad.length > 0) {
     return {
       ok: false,
-      detail: `During the Marketplace steps ${bad.length} request${bad.length === 1 ? "" : "s"} went off this computer: ${[...new Set(bad.map((entry) => `${entry.initiator} to ${entry.host}`))].join(", ")}.`,
+      detail: `During the Marketplace steps ${bad.length} request${bad.length === 1 ? "" : "s"} went off this computer: ${[...new Set(bad.map((entry) => `${entry.initiator} to ${hostName(entry.host)}`))].join(", ")}.`,
     };
   }
   return {

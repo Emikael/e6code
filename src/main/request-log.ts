@@ -13,6 +13,8 @@ export interface RequestLogEntry {
   method: string;
   host: string;
   path?: string;
+  /** When a Chromium request started, when its start was seen: `at` is when it completed. */
+  startedAt?: string;
   initiator: RequestInitiator;
   via: RequestVia;
   /** The remote address and port of the connection that carried the request, like Chromium's `ip`. Nothing else. */
@@ -79,6 +81,9 @@ export function redactTarget(rawUrl: string): RedactedTarget | null {
 }
 
 export interface ChromiumRequestDetails {
+  id?: number;
+  /** Milliseconds since the epoch of the event (Chromium's own clock reading). */
+  timestamp?: number;
   url: string;
   method: string;
   webContentsId?: number;
@@ -102,12 +107,17 @@ function netErrorCode(error: string | undefined): string | undefined {
   return match === null ? "error" : match[0];
 }
 
-export function entryFromChromium(details: ChromiumRequestDetails, now: Date): RequestLogEntry | null {
+export function entryFromChromium(
+  details: ChromiumRequestDetails,
+  now: Date,
+  startedAt?: Date,
+): RequestLogEntry | null {
   const target = redactTarget(details.url);
   if (target === null) return null;
   const error = netErrorCode(details.error);
   return {
     at: now.toISOString(),
+    ...(startedAt === undefined ? {} : { startedAt: startedAt.toISOString() }),
     method: details.method.toUpperCase(),
     host: target.host,
     ...(target.path === undefined ? {} : { path: target.path }),
@@ -309,13 +319,36 @@ export function subscribeNodeRequests(
   options.sources.subscribe("http.client.request.start", onNodeRequest);
 }
 
+/** How many request starts are remembered at once; a request that never completes cannot make the map grow. */
+const MAX_REMEMBERED_STARTS = 10_000;
+
 export function subscribeChromiumRequests(
-  options: LogOptions & { chromium: Pick<RequestLogSources, "onCompleted" | "onErrorOccurred"> },
+  options: LogOptions & {
+    chromium: Pick<RequestLogSources, "onCompleted" | "onErrorOccurred"> & {
+      /** A non-blocking observer that fires when a request's headers are sent, which is when it starts. */
+      onSendHeaders?: (listener: (details: ChromiumRequestDetails) => void) => void;
+    };
+  },
 ): void {
   const now = options.now ?? (() => new Date());
   const emit = emitter(options);
-  options.chromium.onCompleted((details) => emit(entryFromChromium(details, now())));
-  options.chromium.onErrorOccurred((details) => emit(entryFromChromium(details, now())));
+  const started = new Map<number, Date>();
+  options.chromium.onSendHeaders?.((details) => {
+    if (details.id === undefined) return;
+    started.delete(details.id);
+    started.set(details.id, details.timestamp === undefined ? now() : new Date(details.timestamp));
+    for (const oldest of started.keys()) {
+      if (started.size <= MAX_REMEMBERED_STARTS) break;
+      started.delete(oldest);
+    }
+  });
+  const entry = (details: ChromiumRequestDetails) => {
+    const start = details.id === undefined ? undefined : started.get(details.id);
+    if (details.id !== undefined) started.delete(details.id);
+    return entryFromChromium(details, now(), start);
+  };
+  options.chromium.onCompleted((details) => emit(entry(details)));
+  options.chromium.onErrorOccurred((details) => emit(entry(details)));
 }
 
 export function formatHeader(now: Date, pid: number): string {

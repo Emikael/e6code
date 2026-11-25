@@ -41,6 +41,7 @@ import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
 import {
+  APPS_LIST_SHOWN,
   BACK_TO_APPS_LIST,
   catalogIconHosts,
   combineIconVerdicts,
@@ -49,7 +50,10 @@ import {
   marketplaceIconVerdict,
   marketplaceRequestVerdict,
   OPEN_FIRST_PLUGIN_PAGE,
+  openedPlugin,
+  pluginPageShown,
   type SurfaceVerdict,
+  waitForPage,
 } from "./e6-marketplace-icons";
 import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
@@ -422,14 +426,30 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     };
     await probeSurface("The Apps list");
     const opened = await bridge(page, OPEN_FIRST_PLUGIN_PAGE);
-    if (opened.ok && opened.value === "opened") {
-      await sleep(SETTLE_MS);
-      await probeSurface("An app page");
-      await bridge(page, BACK_TO_APPS_LIST);
-      await sleep(SETTLE_MS / 2);
-      await probeSurface("The Apps list again");
-    } else {
+    const picked = openedPlugin(opened.ok ? String(opened.value) : null);
+    if (picked === null) {
       surfaces.push({ label: "An app page", ok: false, detail: "No app with a generated mark could be opened." });
+    } else {
+      // A pressed button proves nothing: wait for the page of that app, then for the list to come back, and fail if
+      // either does not appear (an unchanged list would otherwise satisfy every probe).
+      const wait = (expression: string, what: string) =>
+        waitForPage({
+          evaluate: (code) => bridge(page, code),
+          sleep,
+          now: () => Date.now(),
+          timeoutMs: UI_TIMEOUT_MS,
+          expression,
+          what,
+        });
+      try {
+        await wait(pluginPageShown(picked), `the page of ${picked}`);
+        await probeSurface(`The page of ${picked}`);
+        await bridge(page, BACK_TO_APPS_LIST);
+        await wait(APPS_LIST_SHOWN, "the list again");
+        await probeSurface("The Apps list again");
+      } catch (error) {
+        surfaces.push({ label: `The page of ${picked}`, ok: false, detail: errorText(error) });
+      }
     }
     const icons = combineIconVerdicts(surfaces);
     step("marketplace-icons", icons.ok, icons.detail);

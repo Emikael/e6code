@@ -62,6 +62,8 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
     return { entry: null, valid: false };
   }
   const path = typeof value.path === "string" ? allowedRoute(value.path) : undefined;
+  const startedAt =
+    typeof value.startedAt === "string" && LOGGED_TIME.test(value.startedAt) ? value.startedAt : undefined;
   const ip = typeof value.ip === "string" ? value.ip : undefined;
   const port = typeof value.port === "number" ? value.port : undefined;
   const id = typeof value.id === "number" && Number.isInteger(value.id) && value.id >= 1 ? value.id : undefined;
@@ -84,6 +86,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
     valid: true,
     entry: {
       at: value.at,
+      ...(startedAt === undefined ? {} : { startedAt }),
       method: value.method,
       host: value.host,
       ...(path === undefined ? {} : { path }),

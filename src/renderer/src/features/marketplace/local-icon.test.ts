@@ -63,14 +63,20 @@ describe("which icon addresses the Marketplace may load", () => {
     expect(localIconUrl(url, APP)).toBeNull();
   });
 
-  it("resolves a relative address in a packaged app against its own page, and refuses one that leaves it", () => {
-    expect(localIconUrl("./a.png", FILE_APP)).toBe(
-      "file:///Applications/E6%20Code%202.app/Contents/Resources/app/a.png",
-    );
-    expect(localIconUrl("/\\host/x", FILE_APP)).toBeNull();
-    expect(localIconUrl("//host/x", FILE_APP)).toBeNull();
+  it("accepts no relative address on a file: page: the desktop app is not loaded from files, so there is no app directory to keep to", () => {
+    expect(localIconUrl("./a.png", FILE_APP)).toBeNull();
+    expect(localIconUrl("/a.png", FILE_APP)).toBeNull();
+    expect(localIconUrl("../../../../etc/hosts", FILE_APP)).toBeNull();
     expect(localIconUrl("file:///etc/passwd", FILE_APP)).toBeNull();
     expect(localIconUrl("https://cdn.example.test/a.png", FILE_APP)).toBeNull();
+    expect(localIconUrl("data:image/png;base64,AAAA", FILE_APP)).toBe("data:image/png;base64,AAAA");
+  });
+
+  it("serves the packaged app from its own scheme: a path of that page loads, and nothing else on it", () => {
+    const packaged = "openbot-app://app/index.html";
+    expect(localIconUrl("/assets/a.png", packaged)).toBe("openbot-app://app/assets/a.png");
+    expect(localIconUrl("openbot-app://app/assets/a.png", packaged)).toBe("openbot-app://app/assets/a.png");
+    expect(localIconUrl("openbot-app://other/a.png", packaged)).toBeNull();
   });
 
   it("resolves against a page on a custom scheme too, where a different host is a different place", () => {

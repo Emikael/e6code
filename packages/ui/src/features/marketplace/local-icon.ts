@@ -25,7 +25,9 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
  * The address to load when it is on this computer, or null. A relative address is resolved against the page's own
  * address first, and is accepted only if the result is on the same protocol and host: a path such as `/\host/x` is a
  * different host to a browser, and is refused like any other web address. Data images are inline, blob addresses must
- * belong to the page, and of the app's own schemes only the local ones are accepted.
+ * belong to the page, and of the app's own schemes only the local ones are accepted. The desktop app is served from
+ * the `openbot-app` scheme (or the dev server); a `file:` page has no app directory to keep an address to, so it gets
+ * no relative address at all.
  */
 export function localIconUrl(url: string | null | undefined, page: string | null = pageAddress()): string | null {
   if (!url) return null;
@@ -37,9 +39,10 @@ export function localIconUrl(url: string | null | undefined, page: string | null
   if (LOCAL_SCHEMES.has(parsed.protocol)) return SCHEME.test(url.trimStart()) ? parsed.href : null;
   if (base === null) return null;
   if (parsed.protocol === "blob:") return URL.parse(parsed.pathname)?.origin === base.origin ? parsed.href : null;
+  // The desktop app is served from the openbot-app scheme (or the dev server), never from files: a file: page has no
+  // app directory to keep an address to, so it gets no relative address at all.
+  if (base.protocol === "file:" || parsed.protocol === "file:") return null;
   if (parsed.protocol !== base.protocol || parsed.host !== base.host) return null;
-  // A packaged page is a file: any other file is not this app's icon.
-  if (parsed.protocol === "file:" && SCHEME.test(url.trimStart())) return null;
   return parsed.href;
 }
 

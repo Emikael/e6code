@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
+  APPS_LIST_SHOWN,
   BACK_TO_APPS_LIST,
   catalogIconHosts,
   combineIconVerdicts,
@@ -10,6 +11,9 @@ import {
   marketplaceIconVerdict,
   marketplaceRequestVerdict,
   OPEN_FIRST_PLUGIN_PAGE,
+  openedPlugin,
+  pluginPageShown,
+  waitForPage,
 } from "./e6-marketplace-icons";
 
 interface Page {
@@ -86,10 +90,11 @@ const CATALOG = `
 `;
 
 describe("the hosts that vendors serve icons from", () => {
-  it("are read from the catalog's icon addresses, without the hosts of the MCP servers themselves", () => {
+  it("are read from the catalog's icon addresses, and keep a host that an MCP server shares: Connect is never pressed", () => {
     expect([...catalogIconHosts(CATALOG)].sort()).toEqual([
       "avatars.githubusercontent.com",
       "cdn.prod.website-files.com",
+      "mcp.linear.app",
     ]);
   });
 });
@@ -165,18 +170,26 @@ describe("the surfaces that the Marketplace step checks", () => {
     expect(combineIconVerdicts([]).ok).toBe(false);
   });
 
-  it("opens the first app that has a generated mark by pressing its row, and says so", () => {
+  it("opens the first app that has a generated mark by pressing its row, and names it", () => {
     const clicks: string[] = [];
     const hit = { click: () => clicks.push("hit") };
-    const row = { querySelector: (selector: string) => (selector.includes("hit") ? hit : null) };
+    const name = { textContent: " Coda " };
+    const row = {
+      querySelector: (selector: string) =>
+        selector.includes("hit") ? hit : selector.includes("row-name") ? name : null,
+    };
     const mark = { closest: (selector: string) => (selector.includes("marketplace-app-row") ? row : null) };
     const document = { querySelector: (selector: string) => (selector.includes("placeholder") ? mark : null) };
-    expect(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document })).toBe("opened");
+    expect(JSON.parse(String(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document })))).toEqual({
+      status: "opened",
+      name: "Coda",
+    });
     expect(clicks).toEqual(["hit"]);
   });
 
   it("reports that there was no app to open when no row has a generated mark", () => {
-    expect(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document: { querySelector: () => null } })).toBe("none");
+    const answer = String(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document: { querySelector: () => null } }));
+    expect(JSON.parse(answer)).toEqual({ status: "none" });
   });
 
   it("goes back to the Apps list by pressing the first button of the Marketplace navigation", () => {
@@ -192,5 +205,165 @@ describe("the surfaces that the Marketplace step checks", () => {
     expect(source).toMatch(/combineIconVerdicts\(/u);
     expect(source).toMatch(/marketplaceRequestVerdict\(/u);
     expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"marketplace-requests"/u);
+  });
+});
+
+describe("the answer of the row press", () => {
+  it("names the app that opened", () => {
+    expect(openedPlugin(JSON.stringify({ status: "opened", name: "Figma" }))).toBe("Figma");
+  });
+
+  it("names nothing when no app opened, or the answer is unreadable", () => {
+    expect(openedPlugin(JSON.stringify({ status: "none" }))).toBeNull();
+    expect(openedPlugin(JSON.stringify({ status: "opened", name: "" }))).toBeNull();
+    expect(openedPlugin("opened")).toBeNull();
+    expect(openedPlugin(null)).toBeNull();
+  });
+});
+
+describe("the proof that an app page opened, and that the list came back", () => {
+  interface Page {
+    page: { textContent: string } | null;
+    rows: number;
+  }
+  const dom = ({ page, rows }: Page) => ({
+    querySelector: (selector: string) => {
+      if (selector.includes("marketplace-plugin-page")) return page;
+      return selector.includes("marketplace-app-row") && rows > 0 ? {} : null;
+    },
+  });
+
+  it("holds only for the page of the app that was opened: its own content names it, and the list is gone", () => {
+    const shown = (state: Page, name: string) => runInNewContext(pluginPageShown(name), { document: dom(state) });
+    expect(shown({ page: { textContent: "Coda Docs, pages and tables" }, rows: 0 }, "Coda")).toBe(true);
+    expect(shown({ page: { textContent: "Craft Notes" }, rows: 0 }, "Coda")).toBe(false);
+    expect(shown({ page: null, rows: 12 }, "Coda")).toBe(false);
+    expect(shown({ page: { textContent: "Coda" }, rows: 12 }, "Coda")).toBe(false);
+  });
+
+  it("does not take the name for code: a quote or a backslash in it cannot change the expression", () => {
+    const odd = 'Say "hi" \\ and `x`';
+    const state = { page: { textContent: odd }, rows: 0 };
+    expect(runInNewContext(pluginPageShown(odd), { document: dom(state) })).toBe(true);
+    expect(runInNewContext(pluginPageShown('"); window.x = 1; ("'), { document: dom(state) })).toBe(false);
+  });
+
+  it("holds for the list only when rows are shown and no app page is", () => {
+    const shown = (state: Page) => runInNewContext(APPS_LIST_SHOWN, { document: dom(state) });
+    expect(shown({ page: null, rows: 12 })).toBe(true);
+    expect(shown({ page: { textContent: "Coda" }, rows: 12 })).toBe(false);
+    expect(shown({ page: { textContent: "Coda" }, rows: 0 })).toBe(false);
+    expect(shown({ page: null, rows: 0 })).toBe(false);
+  });
+
+  it("is waited for until the page says so, and fails with what was waited for at the deadline", async () => {
+    let clock = 0;
+    let calls = 0;
+    const base = {
+      sleep: async (ms: number) => {
+        clock += ms;
+      },
+      now: () => clock,
+      timeoutMs: 1_000,
+      expression: "x",
+    };
+    await expect(
+      waitForPage({
+        ...base,
+        what: "the page of Coda",
+        evaluate: async () => {
+          calls += 1;
+          return { ok: true, value: calls >= 3 };
+        },
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      waitForPage({ ...base, what: "the list again", evaluate: async () => ({ ok: true, value: false }) }),
+    ).rejects.toThrow(/did not show the list again/u);
+    await expect(
+      waitForPage({
+        ...base,
+        what: "the page of Coda",
+        evaluate: async () => ({ ok: false, text: "Execution context was destroyed" }),
+      }),
+    ).rejects.toThrow(/Execution context was destroyed/u);
+  });
+
+  it("is written into the Marketplace step: both are waited for, and the return click is not trusted on its own", () => {
+    const source = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+    expect(source).toMatch(/pluginPageShown\(/u);
+    expect(source).toMatch(/APPS_LIST_SHOWN/u);
+    expect(source).toMatch(/waitForPage\(/u);
+  });
+});
+
+describe("the request verdict, windowed by when each request started", () => {
+  const window = { from: "2026-01-01T00:00:10.000Z", to: "2026-01-01T00:00:20.000Z" };
+  const iconHosts = new Set(["avatars.githubusercontent.com", "huggingface.co", "21st.dev"]);
+  const entry = (at: string, host: string, initiator: "main" | "renderer", startedAt?: string) => ({
+    at,
+    host,
+    initiator,
+    ...(startedAt === undefined ? {} : { startedAt }),
+  });
+
+  it("counts a slow image that started inside the window but completed after its end", () => {
+    const verdict = marketplaceRequestVerdict({
+      entries: [
+        entry("2026-01-01T00:00:12.000Z", "localhost:5173", "renderer"),
+        entry("2026-01-01T00:00:40.000Z", "www.example.test", "renderer", "2026-01-01T00:00:19.000Z"),
+      ],
+      window,
+      iconHosts,
+    });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("www.example.test");
+  });
+
+  it("does not count a request that started before the window and only completed inside it", () => {
+    const verdict = marketplaceRequestVerdict({
+      entries: [
+        entry("2026-01-01T00:00:12.000Z", "localhost:5173", "renderer"),
+        entry("2026-01-01T00:00:15.000Z", "www.example.test", "renderer", "2026-01-01T00:00:05.000Z"),
+      ],
+      window,
+      iconHosts,
+    });
+    expect(verdict.ok).toBe(true);
+  });
+
+  it("reads a loopback host with a port, in any case, as loopback: the dev server and the local services are not off this computer", () => {
+    const hosts = ["localhost:5173", "127.0.0.1:3100", "[::1]:3101", "LOCALHOST:5173", "[::1]", "localhost"];
+    const verdict = marketplaceRequestVerdict({
+      entries: hosts.map((host) => entry("2026-01-01T00:00:12.000Z", host, "renderer")),
+      window,
+      iconHosts,
+    });
+    expect(verdict.ok).toBe(true);
+  });
+
+  it("does not read a host that only starts with a loopback name as loopback", () => {
+    for (const host of ["localhost.example.test:5173", "127.0.0.1.example.test", "localhost:5173.example.test"]) {
+      const verdict = marketplaceRequestVerdict({
+        entries: [entry("2026-01-01T00:00:12.000Z", host, "renderer")],
+        window,
+        iconHosts,
+      });
+      expect(verdict.ok, host).toBe(false);
+    }
+  });
+
+  it("fails on a request of main to a host that serves icons and also runs an MCP server, with or without a port", () => {
+    for (const host of ["huggingface.co", "21st.dev:443", "HuggingFace.co"]) {
+      const verdict = marketplaceRequestVerdict({
+        entries: [
+          entry("2026-01-01T00:00:15.000Z", host, "main"),
+          entry("2026-01-01T00:00:12.000Z", "127.0.0.1:1", "renderer"),
+        ],
+        window,
+        iconHosts,
+      });
+      expect(verdict.ok, host).toBe(false);
+    }
   });
 });
