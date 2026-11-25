@@ -14,7 +14,7 @@ export interface GateTripwire {
   url: string;
   /** TCP connections accepted so far, whether or not they sent a request. */
   connections: () => number;
-  /** HTTP requests received so far. */
+  /** The requests received so far, as method and fixed route label. */
   hits: () => readonly string[];
   close: () => Promise<void>;
 }
@@ -128,10 +128,11 @@ export async function runGate<Profile, Planted>(deps: GateDeps<Profile, Planted>
     crashed = true;
     summary.push({ name: "gate-error", ok: false, detail: errorText(error) });
   }
-  // Both stops are over: whatever reached the planted server's address until now is counted.
+  // Both stops are over. The tripwire is closed first, which ends its open connections, and counted after that, so a
+  // connection that arrives while it closes is still in the count.
+  await tripwire.close();
   const connections = tripwire.connections();
   const hits = [...tripwire.hits()];
-  await tripwire.close();
   summary.push({
     name: "tripwire-final",
     ok: connections === 0 && hits.length === 0,

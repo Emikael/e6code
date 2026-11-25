@@ -37,6 +37,7 @@ function fakes(
     phase2?: Partial<PhaseResult> | "throws";
     phase1Throws?: boolean;
     duringPhase2?: (tripwire: Fakes["tripwire"]) => void;
+    duringClose?: (tripwire: Fakes["tripwire"]) => void;
     planted?: () => Promise<{ detail: string; verified: string; value: string }>;
     removeResult?: { removed: boolean; detail: string };
   } = {},
@@ -46,11 +47,15 @@ function fakes(
   const tripwire = { connections: 0, hits, closed: false };
   const view: GateTripwire = {
     url: "http://127.0.0.1:9",
-    connections: () => tripwire.connections,
+    connections: () => {
+      calls.push("tripwire-count");
+      return tripwire.connections;
+    },
     hits: () => tripwire.hits,
     close: async () => {
       calls.push("tripwire-close");
       tripwire.closed = true;
+      options.duringClose?.(tripwire);
     },
   };
   const removal: Fakes["removal"] = { state: null };
@@ -111,6 +116,7 @@ describe("the release gate's two launches", () => {
       "phase 2",
       "phase 2 stopped",
       "tripwire-close",
+      "tripwire-count",
       "remove",
     ]);
     expect(result.passed).toBe(true);
@@ -211,6 +217,18 @@ describe("the tripwire is a required step, counted until the stop has finished",
     const result = await runGate(deps);
     expect(result.summary.find((entry) => entry.name === "tripwire-final")).toMatchObject({ ok: true });
     expect(GATE_REQUIRED_STEPS).toContain("tripwire-final");
+  });
+
+  it("counts after the tripwire has closed, so a connection that arrives while it closes cannot pass", async () => {
+    const { deps, calls } = fakes({
+      duringClose: (tripwire) => {
+        tripwire.connections += 1;
+      },
+    });
+    const result = await runGate(deps);
+    expect(calls.indexOf("tripwire-count")).toBeGreaterThan(calls.indexOf("tripwire-close"));
+    expect(result.summary.find((entry) => entry.name === "tripwire-final")?.ok).toBe(false);
+    expect(result.passed).toBe(false);
   });
 
   it("is closed before the profile is removed", async () => {
