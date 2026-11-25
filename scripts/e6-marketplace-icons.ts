@@ -70,26 +70,46 @@ export function marketplaceIconVerdict(text: string | null): IconVerdict {
   };
 }
 
-/** Opens the page of the first app whose mark was generated here, by pressing its row; answers with its name as JSON. */
-export const OPEN_FIRST_PLUGIN_PAGE = `(() => {
+/**
+ * Where to press to open the page of the first app whose mark was generated here: the middle of its row's button, and
+ * its name. The press is a real mouse press from the run, which goes through hit testing; a DOM `click()` would not.
+ */
+export const FIRST_PLUGIN_ROW_TARGET = `(() => {
   const mark = document.querySelector(".marketplace-icon-placeholder");
   const row = mark && mark.closest("li.marketplace-app-row");
   const hit = row && row.querySelector("button.marketplace-app-row-hit");
   if (!hit) return JSON.stringify({ status: "none" });
+  hit.scrollIntoView({ block: "center" });
+  const box = hit.getBoundingClientRect();
   const name = row.querySelector(".marketplace-app-row-name");
-  hit.click();
-  return JSON.stringify({ status: "opened", name: name ? name.textContent.trim() : "" });
+  return JSON.stringify({
+    status: "found",
+    name: name ? name.textContent.trim() : "",
+    x: Math.round(box.left + box.width / 2),
+    y: Math.round(box.top + box.height / 2),
+  });
 })()`;
 
-const openedAnswer = z.object({ status: z.string(), name: z.string().optional() });
+const rowAnswer = z.object({
+  status: z.string(),
+  name: z.string().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+});
 
-/** The name of the app that the row press opened, or null when no app was opened. */
-export function openedPlugin(text: string | null): string | null {
+export interface PressTarget {
+  name: string;
+  x: number;
+  y: number;
+}
+
+/** The app's name and the point to press, or null when no app row could be found. */
+export function readRowTarget(text: string | null): PressTarget | null {
   try {
-    const answer = openedAnswer.safeParse(JSON.parse(text ?? ""));
-    return answer.success && answer.data.status === "opened" && (answer.data.name ?? "") !== ""
-      ? (answer.data.name ?? null)
-      : null;
+    const answer = rowAnswer.safeParse(JSON.parse(text ?? ""));
+    if (!answer.success || answer.data.status !== "found") return null;
+    const { name, x, y } = answer.data;
+    return name !== undefined && name !== "" && x !== undefined && y !== undefined ? { name, x, y } : null;
   } catch {
     return null;
   }
@@ -136,12 +156,13 @@ export async function waitForPage(options: {
   );
 }
 
-/** Goes back to the Apps list by pressing the first button of the Marketplace navigation. */
-export const BACK_TO_APPS_LIST = `(() => {
+/** Where to press to go back to the Apps list: the middle of the first button of the Marketplace navigation. */
+export const BACK_TO_APPS_TARGET = `(() => {
   const button = document.querySelector(".marketplace-nav nav button");
-  if (!button) return "none";
-  button.click();
-  return "back";
+  if (!button) return JSON.stringify(null);
+  button.scrollIntoView({ block: "nearest" });
+  const box = button.getBoundingClientRect();
+  return JSON.stringify({ x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) });
 })()`;
 
 export interface SurfaceVerdict extends IconVerdict {

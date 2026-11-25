@@ -42,16 +42,16 @@ import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
 import {
   APPS_LIST_SHOWN,
-  BACK_TO_APPS_LIST,
+  BACK_TO_APPS_TARGET,
   catalogIconHosts,
   combineIconVerdicts,
+  FIRST_PLUGIN_ROW_TARGET,
   type IconVerdict,
   MARKETPLACE_ICON_PROBE,
   marketplaceIconVerdict,
   marketplaceRequestVerdict,
-  OPEN_FIRST_PLUGIN_PAGE,
-  openedPlugin,
   pluginPageShown,
+  readRowTarget,
   type SurfaceVerdict,
   waitForPage,
 } from "./e6-marketplace-icons";
@@ -76,6 +76,17 @@ import {
   summarizeHosts,
 } from "./e6-no-upstream-report";
 import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
+import {
+  ARM_POINTER_PROBE,
+  PAGE_REGIONS,
+  type PointerResult,
+  pointerVerdict,
+  READ_POINTER_PROBE,
+  readPointer,
+  readRegionPoint,
+  regionPoint,
+  regionShown,
+} from "./e6-page-pointer";
 import { PLANTED_SERVER_NAME, plantSavedState } from "./e6-plant-state";
 import { type PhaseResult, runGate, selectMode } from "./e6-release-gate";
 import { closeQuietly, runOrClose } from "./e6-release-on-failure";
@@ -187,6 +198,17 @@ async function clickByName(page: Page, name: string): Promise<string> {
     throw new Error(`${errorText(error)} On screen: ${screen.ok ? String(screen.value) : screen.text}`);
   }
   return `Clicked the "${name}" button.`;
+}
+
+/** Opens a page from the rail: its own button when it is pinned, and otherwise its row in the More menu. */
+async function openRailPage(page: Page, moreLabel: string, label: string): Promise<void> {
+  const button = page.getByRole("button", { name: label, exact: true }).first();
+  if ((await button.count()) > 0) {
+    await button.click({ timeout: UI_TIMEOUT_MS });
+    return;
+  }
+  await clickByName(page, moreLabel);
+  await page.getByRole("menuitem", { name: label, exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
 }
 
 let openSink: { close: () => Promise<void> } | null = null;
@@ -425,9 +447,10 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
       surfaces.push({ label, ...marketplaceIconVerdict(loaded.ok ? String(loaded.value) : null) });
     };
     await probeSurface("The Apps list");
-    const opened = await bridge(page, OPEN_FIRST_PLUGIN_PAGE);
-    const picked = openedPlugin(opened.ok ? String(opened.value) : null);
-    if (picked === null) {
+    const located = await bridge(page, FIRST_PLUGIN_ROW_TARGET);
+    const target = readRowTarget(located.ok ? String(located.value) : null);
+    const picked = target?.name ?? null;
+    if (target === null || picked === null) {
       surfaces.push({ label: "An app page", ok: false, detail: "No app with a generated mark could be opened." });
     } else {
       // A pressed button proves nothing: wait for the page of that app, then for the list to come back, and fail if
@@ -442,9 +465,14 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
           what,
         });
       try {
+        // A real mouse press, which goes through hit testing: a DOM click() would open the page even if no mouse could.
+        await page.mouse.click(target.x, target.y);
         await wait(pluginPageShown(picked), `the page of ${picked}`);
         await probeSurface(`The page of ${picked}`);
-        await bridge(page, BACK_TO_APPS_LIST);
+        const backAnswer = await bridge(page, BACK_TO_APPS_TARGET);
+        const back = readRegionPoint(backAnswer.ok ? String(backAnswer.value) : null);
+        if (back === null) throw new Error("The Marketplace navigation has no button to go back with.");
+        await page.mouse.click(back.x, back.y);
         await wait(APPS_LIST_SHOWN, "the list again");
         await probeSurface("The Apps list again");
       } catch (error) {
@@ -456,6 +484,46 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     context.outputs.marketplaceWindow = { from: windowFrom, to: new Date(Date.now() + 1_000).toISOString() };
   } catch (error) {
     step("marketplace", false, errorText(error));
+  }
+  // The titled pages take no mouse input of their own at desktop widths: a rule gives it back to their controls. A real
+  // mouse press on each of them (Marketplace, Schedule, Usage) is the proof; a DOM click() skips hit testing.
+  try {
+    const results: PointerResult[] = [];
+    const rails: Readonly<Record<string, string>> = {
+      Marketplace: ui.t("app.rail.marketplace"),
+      Schedule: ui.t("app.rail.schedule"),
+      Usage: ui.t("app.rail.usage"),
+    };
+    for (const [pageName, regions] of Object.entries(PAGE_REGIONS)) {
+      await openRailPage(page, ui.t("app.rail.more"), rails[pageName] ?? pageName);
+      for (const region of regions) {
+        const shown = await waitForPage({
+          evaluate: (code) => bridge(page, code),
+          sleep,
+          now: () => Date.now(),
+          timeoutMs: UI_TIMEOUT_MS,
+          expression: regionShown(region),
+          what: `${pageName} ${region}`,
+        }).then(
+          () => true,
+          () => false,
+        );
+        const pointAnswer = shown ? await bridge(page, regionPoint(region)) : null;
+        const at = pointAnswer?.ok ? readRegionPoint(String(pointAnswer.value)) : null;
+        if (at === null) {
+          results.push({ page: pageName, region, reached: false, landedOn: null });
+          continue;
+        }
+        await bridge(page, ARM_POINTER_PROBE);
+        await page.mouse.click(at.x, at.y);
+        const read = await bridge(page, READ_POINTER_PROBE(region));
+        results.push({ page: pageName, region, ...readPointer(read.ok ? String(read.value) : null) });
+      }
+    }
+    const pointer = pointerVerdict(results);
+    step("page-pointer", pointer.ok, pointer.detail);
+  } catch (error) {
+    step("page-pointer", false, errorText(error));
   }
 }
 
@@ -907,6 +975,7 @@ const DEFAULT_REQUIRED = [
   "marketplace",
   "marketplace-icons",
   "marketplace-requests",
+  "page-pointer",
 ] as const;
 
 async function main(): Promise<void> {

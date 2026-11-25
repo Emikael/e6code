@@ -4,15 +4,15 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   APPS_LIST_SHOWN,
-  BACK_TO_APPS_LIST,
+  BACK_TO_APPS_TARGET,
   catalogIconHosts,
   combineIconVerdicts,
+  FIRST_PLUGIN_ROW_TARGET,
   MARKETPLACE_ICON_PROBE,
   marketplaceIconVerdict,
   marketplaceRequestVerdict,
-  OPEN_FIRST_PLUGIN_PAGE,
-  openedPlugin,
   pluginPageShown,
+  readRowTarget,
   waitForPage,
 } from "./e6-marketplace-icons";
 
@@ -170,9 +170,15 @@ describe("the surfaces that the Marketplace step checks", () => {
     expect(combineIconVerdicts([]).ok).toBe(false);
   });
 
-  it("opens the first app that has a generated mark by pressing its row, and names it", () => {
-    const clicks: string[] = [];
-    const hit = { click: () => clicks.push("hit") };
+  const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height });
+
+  it("points at the middle of the row button of the first app that has a generated mark, and names it, without pressing", () => {
+    const presses: string[] = [];
+    const hit = {
+      click: () => presses.push("dom click"),
+      scrollIntoView: () => undefined,
+      getBoundingClientRect: () => box(100, 200, 400, 60),
+    };
     const name = { textContent: " Coda " };
     const row = {
       querySelector: (selector: string) =>
@@ -180,24 +186,30 @@ describe("the surfaces that the Marketplace step checks", () => {
     };
     const mark = { closest: (selector: string) => (selector.includes("marketplace-app-row") ? row : null) };
     const document = { querySelector: (selector: string) => (selector.includes("placeholder") ? mark : null) };
-    expect(JSON.parse(String(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document })))).toEqual({
-      status: "opened",
-      name: "Coda",
-    });
-    expect(clicks).toEqual(["hit"]);
+    const answer = String(runInNewContext(FIRST_PLUGIN_ROW_TARGET, { document }));
+    expect(readRowTarget(answer)).toEqual({ name: "Coda", x: 300, y: 230 });
+    expect(presses).toEqual([]);
   });
 
-  it("reports that there was no app to open when no row has a generated mark", () => {
-    const answer = String(runInNewContext(OPEN_FIRST_PLUGIN_PAGE, { document: { querySelector: () => null } }));
+  it("reports that there was no app to press when no row has a generated mark", () => {
+    const answer = String(runInNewContext(FIRST_PLUGIN_ROW_TARGET, { document: { querySelector: () => null } }));
     expect(JSON.parse(answer)).toEqual({ status: "none" });
+    expect(readRowTarget(answer)).toBeNull();
   });
 
-  it("goes back to the Apps list by pressing the first button of the Marketplace navigation", () => {
-    const clicks: string[] = [];
-    const document = { querySelector: () => ({ click: () => clicks.push("nav") }) };
-    expect(runInNewContext(BACK_TO_APPS_LIST, { document })).toBe("back");
-    expect(clicks).toEqual(["nav"]);
-    expect(runInNewContext(BACK_TO_APPS_LIST, { document: { querySelector: () => null } })).toBe("none");
+  it("points at the middle of the first button of the Marketplace navigation to go back, without pressing", () => {
+    const presses: string[] = [];
+    const button = {
+      click: () => presses.push("dom click"),
+      scrollIntoView: () => undefined,
+      getBoundingClientRect: () => box(10, 20, 80, 40),
+    };
+    const document = { querySelector: () => button };
+    expect(JSON.parse(String(runInNewContext(BACK_TO_APPS_TARGET, { document })))).toEqual({ x: 50, y: 40 });
+    expect(presses).toEqual([]);
+    expect(
+      JSON.parse(String(runInNewContext(BACK_TO_APPS_TARGET, { document: { querySelector: () => null } }))),
+    ).toBeNull();
   });
 
   it("is written into the Marketplace step: three surfaces, the scoped request window and its own required step", () => {
@@ -208,16 +220,21 @@ describe("the surfaces that the Marketplace step checks", () => {
   });
 });
 
-describe("the answer of the row press", () => {
-  it("names the app that opened", () => {
-    expect(openedPlugin(JSON.stringify({ status: "opened", name: "Figma" }))).toBe("Figma");
+describe("the answer of the row lookup", () => {
+  it("names the app and the point to press", () => {
+    expect(readRowTarget(JSON.stringify({ status: "found", name: "Figma", x: 5, y: 6 }))).toEqual({
+      name: "Figma",
+      x: 5,
+      y: 6,
+    });
   });
 
-  it("names nothing when no app opened, or the answer is unreadable", () => {
-    expect(openedPlugin(JSON.stringify({ status: "none" }))).toBeNull();
-    expect(openedPlugin(JSON.stringify({ status: "opened", name: "" }))).toBeNull();
-    expect(openedPlugin("opened")).toBeNull();
-    expect(openedPlugin(null)).toBeNull();
+  it("names nothing when no app was found, or the answer is unreadable or incomplete", () => {
+    expect(readRowTarget(JSON.stringify({ status: "none" }))).toBeNull();
+    expect(readRowTarget(JSON.stringify({ status: "found", name: "", x: 1, y: 1 }))).toBeNull();
+    expect(readRowTarget(JSON.stringify({ status: "found", name: "A" }))).toBeNull();
+    expect(readRowTarget("opened")).toBeNull();
+    expect(readRowTarget(null)).toBeNull();
   });
 });
 
