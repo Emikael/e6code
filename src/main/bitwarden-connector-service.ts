@@ -27,6 +27,8 @@ const cliStatusSchema = Schema.Struct({
   status: Schema.String,
   serverUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
+const SHARED_FOLDER = "Shared with E6 Code";
+
 const itemSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -367,7 +369,7 @@ export class BitwardenConnectorService implements PasswordVault {
     const items = yield* this.#reported(
       session,
       Effect.gen({ self: this }, function* () {
-        yield* this.#call(session, ["sync"]);
+        yield* this.#syncSharedFolder(session);
         const output = yield* this.#call(session, ["list", "items", "--folderid", session.folderId]);
         return yield* Effect.try({
           try: () => Schema.decodeUnknownSync(Schema.Array(itemSchema))(JSON.parse(output)),
@@ -397,7 +399,7 @@ export class BitwardenConnectorService implements PasswordVault {
     const value = yield* this.#reported(
       session,
       Effect.gen({ self: this }, function* () {
-        yield* this.#call(session, ["sync"]);
+        yield* this.#syncSharedFolder(session);
         const output = yield* this.#call(session, ["get", "item", id]);
         const item = yield* Effect.try({
           try: () => Schema.decodeUnknownSync(itemSchema)(JSON.parse(output)),
@@ -509,13 +511,36 @@ export class BitwardenConnectorService implements PasswordVault {
       try: () => Schema.decodeUnknownSync(foldersSchema)(JSON.parse(output)),
       catch: failure,
     });
-    const shared = folders.filter((folder) => folder.name === "Shared with E6 Code");
+    const shared = folders.filter((folder) => folder.name === SHARED_FOLDER);
     if (shared.length !== 1 || !shared[0]?.id)
       return yield* new PasswordVaultError({ cause: new Error(sourceText("error.connector.bitwardenFolderMissing")) });
     session.folderId = shared[0].id;
     this.#error = null;
     this.#touch();
     this.#emit();
+  }).bind(this);
+
+  /**
+   * Syncs, then checks that the cached folder id still belongs to the one folder named exactly "Shared with E6 Code".
+   * A folder that was renamed after it was cached is never read: the cache is dropped and the folder is resolved again,
+   * which fails when no such folder exists any more.
+   */
+  readonly #syncSharedFolder = Effect.fn("BitwardenConnector.syncSharedFolder")(function* (
+    this: BitwardenConnectorService,
+    session: Session,
+  ) {
+    yield* this.#call(session, ["sync"]);
+    const output = yield* this.#call(session, ["list", "folders"]);
+    const folders = yield* Effect.try({
+      try: () => Schema.decodeUnknownSync(foldersSchema)(JSON.parse(output)),
+      catch: failure,
+    });
+    const shared = folders.filter((folder) => folder.name === SHARED_FOLDER);
+    if (shared.length === 1 && shared[0]?.id === session.folderId) return;
+    session.folderId = "";
+    if (shared.length !== 1 || !shared[0]?.id)
+      return yield* new PasswordVaultError({ cause: new Error(sourceText("error.connector.bitwardenFolderMissing")) });
+    session.folderId = shared[0].id;
   }).bind(this);
 
   #reported<A>(session: Session, read: Effect.Effect<A, PasswordVaultError>): Effect.Effect<A, PasswordVaultError> {

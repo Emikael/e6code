@@ -440,6 +440,7 @@ export class OnePasswordConnectorService implements PasswordVault {
       const index = yield* this.#readIndex();
       const client = yield* this.#clientForToken();
       const matches = index.logins.filter((login) => login.websites.some((site) => websiteMatchesOrigin(site, origin)));
+      if (!(yield* this.#stillShared(client, [...new Set(matches.map((login) => login.vaultId))]))) return [];
       const items = yield* Effect.forEach(
         matches.slice(0, MAX_LISTED_LOGINS),
         (login) =>
@@ -474,6 +475,7 @@ export class OnePasswordConnectorService implements PasswordVault {
       const login = (yield* this.#readIndex()).logins.find((candidate) => candidate.id === loginId);
       if (!login) return null;
       const client = yield* this.#clientForToken();
+      if (!(yield* this.#stillShared(client, [login.vaultId]))) return null;
       const item = yield* onePasswordCall(() => client.items.get(login.vaultId, login.id));
       this.#readWorked(generation);
       if (generation !== this.#generation || !savedFor(item.websites, origin)) return null;
@@ -693,6 +695,24 @@ export class OnePasswordConnectorService implements PasswordVault {
     );
   });
 
+  /**
+   * Whether every vault of the index still has exactly the shared name. The name is checked again at use time: a vault
+   * that was renamed after it was indexed is never read, and the index is dropped so the next read starts again.
+   */
+  readonly #stillShared = Effect.fn("OnePasswordConnector.stillShared")(function* (
+    this: OnePasswordConnectorService,
+    client: OnePasswordClient,
+    vaultIds: readonly string[],
+  ): Effect.fn.Return<boolean, OnePasswordOperationError> {
+    const current = yield* onePasswordCall(() => client.vaults.list());
+    const shared = new Set(
+      current.filter((vault) => vault.title === ONEPASSWORD_SHARED_VAULT).map((vault) => vault.id),
+    );
+    if (vaultIds.every((id) => shared.has(id))) return true;
+    this.#index = null;
+    return false;
+  });
+
   readonly #readIndex = Effect.fn("OnePasswordConnector.readIndex")(function* (
     this: OnePasswordConnectorService,
     maxAgeMs: number = INDEX_MAX_AGE_MS,
@@ -759,7 +779,9 @@ export class OnePasswordConnectorService implements PasswordVault {
     this: OnePasswordConnectorService,
     client: OnePasswordClient,
   ): Effect.fn.Return<LoginIndex, OnePasswordOperationError> {
-    const vaults = yield* onePasswordCall(() => client.vaults.list());
+    const vaults = (yield* onePasswordCall(() => client.vaults.list())).filter(
+      (vault) => vault.title === ONEPASSWORD_SHARED_VAULT,
+    );
     const logins: IndexedLogin[] = [];
     for (const vault of vaults) {
       for (const item of yield* onePasswordCall(() => client.items.list(vault.id))) {

@@ -167,10 +167,14 @@ export function sharedVaultFirst(names: readonly string[]): string[] {
   return [...names].sort((a, b) => Number(b === PROTON_PASS_SHARED_VAULT) - Number(a === PROTON_PASS_SHARED_VAULT));
 }
 
-function vaultShareIds(output: string): string[] {
-  return vaultsIn(JSON.parse(output)).flatMap((vault) =>
-    typeof vault.share_id === "string" && PROTON_ID.test(vault.share_id) ? [vault.share_id] : [],
-  );
+/** The share ids of the vaults whose name is exactly the shared name; every other vault is ignored. */
+export function sharedShareIds(output: string): string[] {
+  return vaultsIn(JSON.parse(output)).flatMap((vault) => {
+    const name = vault.name ?? vault.title;
+    return name === PROTON_PASS_SHARED_VAULT && typeof vault.share_id === "string" && PROTON_ID.test(vault.share_id)
+      ? [vault.share_id]
+      : [];
+  });
 }
 
 function namesIn(value: unknown): string[] {
@@ -359,7 +363,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
       return {
         ...base,
         state: "connected",
-        vaultNames: sharedVaultFirst(record.vaultNames),
+        vaultNames: sharedVaultFirst(record.vaultNames).filter((name) => name === PROTON_PASS_SHARED_VAULT),
         loginCount: this.#index?.logins.size ?? null,
         expiresAt: record.expiresAt,
       };
@@ -669,7 +673,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
         try: () => vaultNames(vaults.stdout),
         catch: () => fail(sourceText("error.connector.protonPassFailed")),
       });
-      const stored = { ...record, vaultNames: names.slice(0, 500) };
+      const stored = { ...record, vaultNames: names.filter((name) => name === PROTON_PASS_SHARED_VAULT).slice(0, 500) };
       const kept = yield* this.#options.store.write(stored, () => this.#attempt === attempt && !signal.aborted);
       if (!kept) return yield* fail(sourceText("error.connector.protonPassFailed"));
       this.#signedIn = true;
@@ -769,12 +773,15 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
     return this.#indexing.withPermit(
       Effect.gen({ self: this }, function* () {
         const current = this.#index;
-        if (current && this.#now() - current.readAt < maxAge) return current.logins;
         const vaultOutput = yield* this.#agentCall(["vault", "list", "--output", "json"]);
         const shareIds = yield* Effect.try({
-          try: () => vaultShareIds(vaultOutput),
+          try: () => sharedShareIds(vaultOutput),
           catch: () => fail(sourceText("error.connector.protonPassFailed")),
         });
+        // The name is checked at use time: an index with a login of a share that is not the shared one any more is dropped.
+        const stillShared = current && [...current.logins.values()].every((login) => shareIds.includes(login.shareId));
+        if (current && stillShared && this.#now() - current.readAt < maxAge) return current.logins;
+        if (current && !stillShared) this.#index = null;
         const pages: (typeof itemListSchema.Type)[] = [];
         for (const shareId of shareIds) {
           const output = yield* this.#agentCall([
