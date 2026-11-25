@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   type AgentEvent,
   type AttachmentSummary,
@@ -116,6 +117,7 @@ import { checkPicture, keptPicture, libraryPictures, type WorkflowHost } from ".
 import { openWebLink } from "./web-attachments";
 
 export interface WebWorkflowHostOptions {
+  hiddenFeatures?: HiddenFeatures | undefined;
   request: () => TeamApiRequest;
   capabilities: () => readonly string[];
   admin: () => boolean;
@@ -144,7 +146,9 @@ function mediaSummary(id: string, kind: WorkflowMediaKind): AttachmentSummary {
 
 export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
   const has = (capability: string) => options.capabilities().includes(capability);
-  const placesSupported = () => options.admin() && has(ROUTINE_RESULTS_CAPABILITY);
+  // HIDE-1: with the chat bridges hidden no place, Telegram chat or Slack workspace is asked for.
+  const bridgesHidden = isHidden("chat-bridges", options.hiddenFeatures ?? HIDDEN_FEATURES);
+  const placesSupported = () => !bridgesHidden && options.admin() && has(ROUTINE_RESULTS_CAPABILITY);
   const chatsSupported = () => placesSupported() && has(WORKFLOWS_CHATS_CAPABILITY);
   const channelsSupported = () => options.admin() && has(WORKFLOWS_CHANNELS_CAPABILITY);
   const githubSupported = () => has(WORKFLOWS_GITHUB_CAPABILITY);

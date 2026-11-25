@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { CONNECTOR_IDS, type ConnectorId } from "@openbot/ui/features/connectors/connectors";
 import { createEffect, createMemo, untrack } from "solid-js";
@@ -65,12 +66,13 @@ export interface ConnectorRegistry {
 export function createConnectorRegistry(
   server: () => ServerSummary | undefined,
   sets: { computer: ConnectorSet; server: ConnectorSet },
+  hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES,
 ): ConnectorRegistry {
   const entries = createMemo((): readonly ConnectorEntry[] => {
     const current = server();
     const set = current?.kind === "local" ? sets.computer : sets.server;
     return CONNECTOR_IDS.map((id): ConnectorEntry => {
-      const access = connectorAccess(id, current);
+      const access = connectorAccess(id, current, hiddenFeatures);
       if (access !== "available") return { id, access };
       const controller = set[id];
       if (controller?.available()) return { id, access, controller };
@@ -82,7 +84,7 @@ export function createConnectorRegistry(
     const set = current?.kind === "local" ? sets.computer : sets.server;
     return CONNECTOR_IDS.flatMap((id) => {
       const controller = set[id];
-      return controller && connectorAccess(id, current) === "available" ? [controller] : [];
+      return controller && connectorAccess(id, current, hiddenFeatures) === "available" ? [controller] : [];
     });
   };
   const reload = () =>

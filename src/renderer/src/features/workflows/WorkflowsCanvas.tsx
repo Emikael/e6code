@@ -22,7 +22,7 @@ import { currentText, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { useCentralServicesOff } from "../../central-services";
-import { triggersWithoutWebhook } from "./workflow-features";
+import { triggersWithoutWebhook, withoutHiddenWorkflowChoices } from "./workflow-features";
 import { mediaServiceAccountName, noteMediaStepEnded } from "./workflow-media-credits";
 import { createWorkflowsController, type WorkflowRequest } from "./workflows-controller";
 import type { WorkflowHost } from "./workflows-port";
@@ -239,12 +239,17 @@ export function WorkflowsCanvas(props: {
       ...(slack ? (["slack"] as const) : []),
     ];
     const media = props.host.mediaSupported();
+    // HIDE-1: the chat apps are not offered as a trigger or an output while they are hidden.
+    const offered = withoutHiddenWorkflowChoices({
+      triggers: [...triggersWithoutWebhook(WORKFLOW_FEATURES_V1.triggers, centralOff()), ...added],
+      outputs: [...outputs, ...added],
+    });
     return {
       ...WORKFLOW_FEATURES_V1,
       kinds: media ? [...WORKFLOW_FEATURES_V1.kinds, "image", "asset"] : WORKFLOW_FEATURES_V1.kinds,
       uploads: media,
-      triggers: [...triggersWithoutWebhook(WORKFLOW_FEATURES_V1.triggers, centralOff()), ...added],
-      outputs: [...outputs, ...added],
+      triggers: offered.triggers,
+      outputs: offered.outputs,
       format: workflows.detail()?.hostFormat ?? WORKFLOW_FEATURES_V1.format,
     };
   });

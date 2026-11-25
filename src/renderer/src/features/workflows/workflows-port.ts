@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentAccessLevels,
@@ -113,11 +114,18 @@ export function desktopMediaCredits(serverId: string) {
   return window.openbot.workflows.mediaCredits(serverId);
 }
 
-export function desktopWorkflowHost(serverId: string, server: () => ServerSummary | undefined): WorkflowHost {
+export function desktopWorkflowHost(
+  serverId: string,
+  server: () => ServerSummary | undefined,
+  hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES,
+): WorkflowHost {
+  // HIDE-1: with the chat bridges hidden no place, Discord server, Telegram chat or Slack workspace is asked for.
+  const bridgesHidden = isHidden("chat-bridges", hiddenFeatures);
   const api = () => window.openbot.workflows;
   const local = () => server()?.kind !== "remote";
-  const placesSupported = () => local() || serverCanAdminister(server(), "routine-results-v1");
-  const chatsSupported = () => local() || (placesSupported() && serverCanAdminister(server(), "workflows-chats-v1"));
+  const placesSupported = () => !bridgesHidden && (local() || serverCanAdminister(server(), "routine-results-v1"));
+  const chatsSupported = () =>
+    !bridgesHidden && (local() || (placesSupported() && serverCanAdminister(server(), "workflows-chats-v1")));
   const channelsSupported = () => local() || serverCanAdminister(server(), "workflows-channels-v1");
   let optionsCall: ReturnType<OpenBotDesktopApi["routineResults"]["options"]> | undefined;
   const options = () => {
@@ -221,7 +229,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       return channels.filter((channel) => !channel.archived).map((channel) => ({ id: channel.id, name: channel.name }));
     },
     async discordServers() {
-      if (!local()) return [];
+      if (bridgesHidden || !local()) return [];
       const [connections, overview] = await Promise.all([options(), window.openbot.messaging.getDiscordOverview()]);
       const discord = connections.filter((option) => option.platform === "discord");
       return Promise.all(

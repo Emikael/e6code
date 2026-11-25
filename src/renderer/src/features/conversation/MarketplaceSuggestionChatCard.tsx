@@ -1,3 +1,4 @@
+import { HIDDEN_FEATURES, type HiddenFeatures, hiddenValues } from "@openbot/contracts/hidden-features";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
@@ -24,7 +25,9 @@ export interface MarketplaceSuggestionChatCardProps {
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
 }
 
-export function marketplaceSuggestionKnown(appId: string): boolean {
+/** HIDE-1: an old suggestion for an app that a hidden feature takes away (the chat apps) is left out of the chat. */
+export function marketplaceSuggestionKnown(appId: string, hiddenFeatures: HiddenFeatures = HIDDEN_FEATURES): boolean {
+  if (hiddenValues("marketplaceAppIds", hiddenFeatures).includes(appId)) return false;
   return isConnectorId(appId) || MARKETPLACE_PLUGINS.some((plugin) => plugin.slug === appId);
 }
 
