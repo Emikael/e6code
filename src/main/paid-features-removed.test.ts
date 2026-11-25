@@ -38,7 +38,8 @@ describe("the IPC surface of the desktop app", () => {
   });
 });
 
-const PAID_CONTRACTS = "billing|billing-details|credits|credit-media|license|referral|custom-server-plans";
+const PAID_CONTRACTS =
+  "billing|billing-details|credits|credit-media|license|referral|custom-server-plans|promotion-code";
 /** The four UI helpers that only apps/auth-api still renders: no client may import them. */
 const KEPT_HELPERS: string[] = [
   "packages/ui/src/features/billing/OrderForm",

@@ -159,8 +159,10 @@ describe("the pages that are checked", () => {
 
   it("is required in the default scenario and so in phase 1 of the gate (phase 2 does not run the Marketplace)", () => {
     const source = e2e();
-    expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"page-pointer"/u);
-    expect(source).toMatch(/const PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.DEFAULT_REQUIRED\]/u);
+    expect(source).toMatch(/const BASE_REQUIRED = \[[^\]]*"page-pointer"/u);
+    expect(source).toMatch(
+      /const PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.BASE_REQUIRED, \.\.\.FRESH_PROFILE_REQUIRED\]/u,
+    );
     expect(source).not.toMatch(/const PHASE_TWO_REQUIRED = \[[^\]]*"page-pointer"/u);
   });
 

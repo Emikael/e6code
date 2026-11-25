@@ -72,9 +72,11 @@ describe("the probe of what the Marketplace page loads", () => {
 describe("the gate's verdict", () => {
   it("requires the Marketplace icon step in the first run, and the step is written by the Marketplace step", () => {
     const source = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
-    expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"marketplace-icons"/u);
+    expect(source).toMatch(/const BASE_REQUIRED = \[[^\]]*"marketplace-icons"/u);
     expect(source).toMatch(/step\("marketplace-icons", icons\.ok, icons\.detail\)/u);
-    expect(source).toMatch(/PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.DEFAULT_REQUIRED\]/u);
+    expect(source).toMatch(
+      /PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.BASE_REQUIRED, \.\.\.FRESH_PROFILE_REQUIRED\]/u,
+    );
   });
 });
 
@@ -200,7 +202,7 @@ describe("the surfaces that the Marketplace step checks", () => {
     const source = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
     expect(source).toMatch(/combineIconVerdicts\(/u);
     expect(source).toMatch(/marketplaceRequestVerdict\(/u);
-    expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"marketplace-requests"/u);
+    expect(source).toMatch(/const BASE_REQUIRED = \[[^\]]*"marketplace-requests"/u);
   });
 });
 

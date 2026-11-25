@@ -2,7 +2,7 @@ import type { HostedServerList } from "@openbot/contracts/hosted-servers";
 import type { AppInfo, CentralAuthState } from "@openbot/contracts/ipc";
 import { render, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OLD_PREFERENCES } from "../../../../../scripts/e6-paid-surfaces";
+import { oldPreferences } from "../../../../../scripts/e6-paid-surfaces";
 import { PlatformProvider, usePlatform } from "../../platform";
 import { ServersProvider } from "./servers-context";
 
@@ -115,6 +115,7 @@ describe("the window preferences that older builds left for the removed paid scr
   });
 
   it("are neither read, changed nor removed by the servers provider, with or without central services", async () => {
+    const OLD_PREFERENCES = oldPreferences(Date.now());
     for (const [key, value] of OLD_PREFERENCES) window.localStorage.setItem(key, value);
     const read = vi.spyOn(Storage.prototype, "getItem");
     const written = vi.spyOn(Storage.prototype, "setItem");

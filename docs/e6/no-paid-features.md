@@ -21,7 +21,7 @@ The scan is the one the task names, over `src`, `packages/ui` and `packages/cont
 git grep -n -i -E 'stripe|billing|credits?|pricing|referral|hosted.?server|paywall|upgrade' -- src packages/ui packages/contracts
 ```
 
-`scripts/e6-paid-term-inventory.ts` holds the groups, with the files of each. `scripts/e6-paid-term-inventory.test.ts` fails when the scan finds a file that no group names, when a group names a path that has no hit left, when this table's number of files differs from the scan, or when a client uses the plan, checkout, catalog or order parsers of `hosted-servers.ts`. `bun scripts/e6-paid-term-inventory.ts` prints the numbers for this table.
+`scripts/e6-paid-term-manifest.json` lists every file that the scan finds, by exact path, with its group; `scripts/e6-paid-term-inventory.ts` holds the reason of each group. `scripts/e6-paid-term-inventory.test.ts` compares the scan with the manifest path by path and fails on any file that was added, removed or renamed (a new paid file cannot take the place of a listed one), on a path listed twice or a group that does not exist, when this table's number of files differs from the manifest, or when a client uses the plan, checkout, catalog or order parsers of `hosted-servers.ts`. To add a file on purpose, run `bun scripts/e6-paid-term-inventory.ts --write-manifest --group=<id>` and justify it in the review; `bun scripts/e6-paid-term-inventory.ts` prints the numbers for this table.
 
 | Group | Files | Hit lines | Why it stays |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ git grep -n -i -E 'stripe|billing|credits?|pricing|referral|hosted.?server|paywa
 
 ### The kept server-side contracts
 
-`apps/auth-api`, the mobile app and the hosting scripts still use `billing`, `billing-details`, `credits`, `credit-media`, `license`, `referral`, `custom-server-plans` and `hosted-servers` (and `OrderForm`, `money`, `CreditIcon`, `MakerLogo` with their CSS in `packages/ui`). Those are server-side, not in the desktop bundle. `src/main/paid-features-removed.test.ts` parses every import, require, re-export and dynamic import of the desktop, the web client, `packages/ui` and `packages/team-client`, and fails on any of those contracts or helpers except five exceptions. Each exception names its file, module, exact imported names and whether each is type-only:
+`apps/auth-api`, the mobile app and the hosting scripts still use `billing`, `billing-details`, `credits`, `credit-media`, `license`, `referral`, `custom-server-plans`, `promotion-code` and `hosted-servers` (and `OrderForm`, `money`, `CreditIcon`, `MakerLogo` with their CSS in `packages/ui`). Those are server-side, not in the desktop bundle. `src/main/paid-features-removed.test.ts` parses every import, require, re-export and dynamic import of the desktop, the web client, `packages/ui` and `packages/team-client`, and fails on any of those contracts or helpers except five exceptions. Each exception names its file, module, exact imported names and whether each is type-only:
 
 | File | Module | Names | Why |
 | --- | --- | --- | --- |
@@ -53,18 +53,22 @@ A widened import, `export *`, a re-export, a namespace or default import, a dyna
 
 - **Workflows.** A stored credit step still opens; it shows that it is unavailable and is never run (tests of 9a and its fixes).
 - **Saved servers.** A saved server that carries a plan of an older build still loads: the plan is decoded and forwarded, never shown (the five exceptions above).
-- **Window preferences.** Older builds wrote `openbot:server-plan-reminders`, `openbot:hosted-server-upsell:v1:<account>`, `openbot:server-upgrade-offered:<server>` and `openbot.referral-code.v1` to the window's localStorage. Nothing reads them any more: `src/renderer/src/features/servers/servers-context.test.tsx` mounts the servers provider with those keys present, with and without central services, and checks that no key is read, written or removed and that every value is unchanged (it fails if a read of one key is added). The e2e run (below) does the same in the real app.
+- **Window preferences.** Older builds wrote `openbot:server-plan-reminders`, `openbot:hosted-server-upsell:v1:<account>`, `openbot:server-upgrade-offered:<server>` and `openbot.referral-code.v1` to the window's localStorage; the old web client also wrote `openbot.promotion-code.v1` (the e2e run seeds it too; the web client itself is another build and has no checkout any more, and `promotion-code` is a server-side contract of `apps/auth-api`). Nothing reads them any more: `src/renderer/src/features/servers/servers-context.test.tsx` mounts the servers provider with those keys present, with and without central services, and checks that no key is read, written or removed and that every value is unchanged (it fails if a read of one key is added). The e2e run (below) does the same in the real app.
 - **Release notes.** The release notes of past versions are history in 15 languages. They stay.
 
 ## Proof in the e2e run
 
-`scripts/e6-no-upstream-e2e.ts` (the default scenario, also phase 1 of `--release-gate`) has four steps for T9, each with screenshots in the run's `screens` folder:
+`scripts/e6-no-upstream-e2e.ts` (the default scenario, also phase 1 of `--release-gate`) has these steps for T9, each with screenshots in the run's `screens` folder. **The required run is in English**: the paid-surface words are English, and the step `paid-language` fails on any other UI language. Other languages are supplemental: they only get the amount and payment-processor checks.
 
-| Step | What it does |
-| --- | --- |
-| `old-preferences` | Writes the four old keys, reloads the window, waits for the workspace. |
-| `paid-settings` | Opens every Settings tab, reads the text of each and photographs it (`paid-settings-NN`). |
-| `paid-step-menu` | Opens the Add node menu (10 nodes in 3 groups), adds an Image step, opens its model list, reads both and photographs them (`paid-workflow-step-menu`, `paid-workflow-model-picker`). It then removes the probe node. |
-| `paid-agent-settings` | Opens the settings of the probe agent and photographs them (`paid-agent-settings`). |
+| Step | Runs on | What it does |
+| --- | --- | --- |
+| `paid-language` | every profile | Fails unless the UI language is English. |
+| `old-preferences` | a profile that the run created | Seeds six old keys with the values the old code wrote (a time record, the four upsell fields, `low` and `full`, an 8-character referral code, a promotion code), reloads the window, waits for the workspace and requires every key to have its exact value. It fails on a vanished key, a changed value or a failed read. It puts the keys back in a `finally`. |
+| `paid-settings` | every profile | The Settings window must list exactly the 11 tabs of a window without central services (ids in `SETTINGS_TABS_CENTRAL_OFF`, kept equal to `navItems` by a test). Each is pressed, must become the selected tab with its own panel, and its text must be read and not empty; the text is scanned and photographed (`paid-settings-NN`). |
+| `paid-step-menu` | every profile | Opens the Add node menu (10 nodes in 3 groups), reads and photographs it, and closes it. Nothing is written. |
+| `paid-model-list` | a profile that the run created | Adds an Image step, opens its model list, reads and photographs it, and removes the step again in a `finally` (autosave would keep it); it fails if the step is still there. |
+| `paid-agent-settings` | every profile | Opens the settings of the probe agent, reads and photographs them. |
 
-A step fails on an amount of money or a payment processor in any language, and, on an English UI, on the words billing, pricing, upgrade, subscribe, checkout, referral, paywall, top up, invite friends, hosted servers, and (except in a provider's own model list) credits. On another language only the language-independent checks run, and the detail of the step says so.
+The two steps that write to the profile run only where the run created the profile (`--fresh-profile`, or phase 1 of `--release-gate`). On any other profile they are reported as skipped with that reason and are not required.
+
+A step fails on an amount of money or a payment processor in any language, and, on an English UI, on the words billing, pricing, upgrade, subscribe, checkout, referral, paywall, top up, invite friends, hosted servers, and (except in a provider's own model list) credits. A surface that cannot be read or is empty fails.
