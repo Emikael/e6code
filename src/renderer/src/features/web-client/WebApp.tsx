@@ -23,16 +23,7 @@ import { currentText } from "@openbot/ui/text";
 import { Dynamic } from "@solidjs/web";
 import { createEffect, createSignal, createStore, onSettled, Show } from "solid-js";
 import type { DesktopAnalyticsProperties } from "../../analytics";
-import {
-  configureWebReports,
-  reportNotification,
-  setWebAccountPending,
-  setWebReportsEnabled,
-  webAccountPending,
-  webKeepsOff,
-  webReportsAgreed,
-  webReportsEnabled,
-} from "../../error-reports";
+import { configureWebReports, reportNotification } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
@@ -193,14 +184,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
         .catch(() => undefined);
     },
   );
-  const [analyticsAgreed, setAnalyticsAgreed] = createSignal(webReportsAgreed());
-  const [analyticsChoice, setAnalyticsChoice] = createSignal(webReportsEnabled());
-  let analyticsTouched = false;
-  function resetAnalyticsBox() {
-    setAnalyticsAgreed(webReportsAgreed());
-    setAnalyticsChoice(webReportsEnabled());
-    analyticsTouched = false;
-  }
   const [agentTemplateId, setAgentTemplateId] = createSignal(takeAgentTemplateLink());
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
@@ -246,7 +229,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       draft.account = null;
       draft.login = { status: "signed_out" };
     });
-    resetAnalyticsBox();
   }
   const accountFetch: typeof fetch = async (input, init) => {
     const generation = sessionGeneration;
@@ -349,11 +331,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   }
   async function followAccountAnalytics(answer: boolean | null | undefined) {
     const module = await import("./web-analytics");
-    if (webAccountPending()) return module.sendWebAnalyticsChoice(accountCalls);
-    if (answer === null || answer === undefined || answer === webReportsEnabled()) return;
-    if (answer && webKeepsOff()) return;
-    setWebReportsEnabled(answer);
-    module.followWebReportsPreference();
+    return module.followAccountAnalytics(answer, accountCalls);
   }
   async function checkSession() {
     const generation = sessionGeneration;
@@ -415,11 +393,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   let emailStart: { email: string; idempotencyKey: string; startedAt: number } | null = null;
   async function start(email: string) {
     if (Date.now() < state.resendAt) throw new Error(text.t("webClient.login.wait"));
-    if (!analyticsAgreed()) {
-      setWebReportsEnabled(analyticsChoice());
-      if (analyticsTouched) setWebAccountPending(analyticsChoice());
-      import("./web-analytics").then((module) => module.followWebReportsPreference()).catch(() => undefined);
-    }
     const attempt =
       emailStart?.email === email && Date.now() - emailStart.startedAt < EMAIL_START_KEY_LIFE_MS
         ? emailStart

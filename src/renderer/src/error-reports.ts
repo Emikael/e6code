@@ -78,6 +78,7 @@ let webSignedIn = false;
 let webChoice: boolean | null = null;
 
 export function webReportsEnabled(): boolean {
+  if (!ANALYTICS_AVAILABLE) return false;
   try {
     const stored = localStorage.getItem(WEB_PREFERENCE);
     if (stored !== null) return stored === "true";
@@ -111,6 +112,7 @@ export function configureWebReports(user: Pick<CentralAuthUser, "id" | "email"> 
 }
 
 export function webAnalyticsInstallId(): string | null {
+  if (!ANALYTICS_AVAILABLE) return null;
   if (webInstallId !== undefined) return webInstallId;
   const now = Date.now();
   const stored = (): string | null => {
@@ -140,6 +142,8 @@ export function webKeepsOff(): boolean {
 }
 
 export function setWebReportsEnabled(value: boolean): boolean {
+  // A consent choice is not remembered while analytics are cut: no write to the user's storage.
+  if (!ANALYTICS_AVAILABLE) return false;
   if (!value) configureErrorReports(false);
   webChoice = value;
   try {
@@ -159,6 +163,8 @@ export interface WebAccountPending {
 }
 
 export function webAccountPending(): WebAccountPending | null {
+  // An old, unsent choice is ignored: it is never synced to the account.
+  if (!ANALYTICS_AVAILABLE) return null;
   try {
     const stored = JSON.parse(localStorage.getItem(WEB_ACCOUNT_PENDING) ?? "null");
     return isDynamicRecord(stored) && isBoolean(stored.enabled) && isNumber(stored.at)
@@ -170,13 +176,21 @@ export function webAccountPending(): WebAccountPending | null {
 }
 
 export function setWebAccountPending(value: boolean | null): void {
+  if (!ANALYTICS_AVAILABLE) return;
   try {
     if (value === null) localStorage.removeItem(WEB_ACCOUNT_PENDING);
     else localStorage.setItem(WEB_ACCOUNT_PENDING, JSON.stringify({ enabled: value, at: Date.now() }));
   } catch {}
 }
 
+/** The reports held in memory until a queue is configured; always 0 while analytics are cut. */
+export function pendingStartupReports(): number {
+  return startup.length;
+}
+
 export function reportNotification(properties: FailureProperties): void {
+  // Analytics and error reports are cut: nothing is recorded, and nothing waits in memory for a queue that never comes.
+  if (!ANALYTICS_AVAILABLE) return;
   if (queue) Effect.runFork(queue.record("notification_shown", properties));
   else if (!configured) {
     const safe = safeProperties(properties);

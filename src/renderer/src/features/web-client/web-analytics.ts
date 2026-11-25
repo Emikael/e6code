@@ -1,4 +1,5 @@
 import type { CentralAuthUser } from "@openbot/contracts/ipc";
+import { ANALYTICS_AVAILABLE } from "@openbot/telemetry";
 import { version } from "../../../../../package.json";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
 import {
@@ -30,7 +31,8 @@ export function setWebAnalyticsEnabled(value: boolean): boolean {
 let sending = false;
 
 export async function sendWebAnalyticsChoice(calls: Pick<WebAccountCalls, "updateAnalytics">): Promise<void> {
-  if (sending) return;
+  // A saved, unsent choice is never sent while analytics are cut: no request to the account.
+  if (!ANALYTICS_AVAILABLE || sending) return;
   sending = true;
   try {
     for (let choice = webAccountPending(); choice; choice = webAccountPending()) {
@@ -44,6 +46,19 @@ export async function sendWebAnalyticsChoice(calls: Pick<WebAccountCalls, "updat
   } finally {
     sending = false;
   }
+}
+
+/** What the account says about analytics, when a session is restored or a user signs in. Nothing while analytics are cut. */
+export async function followAccountAnalytics(
+  answer: boolean | null | undefined,
+  calls: Pick<WebAccountCalls, "updateAnalytics">,
+): Promise<void> {
+  if (!ANALYTICS_AVAILABLE) return;
+  if (webAccountPending()) return sendWebAnalyticsChoice(calls);
+  if (answer === null || answer === undefined || answer === webReportsEnabled()) return;
+  if (answer && webKeepsOff()) return;
+  setWebReportsEnabled(answer);
+  followWebReportsPreference();
 }
 
 export function followWebReportsPreference(): void {

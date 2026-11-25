@@ -150,7 +150,7 @@ Before T6, a development run read `raw.githubusercontent.com/nightly-labs/openbo
 
 - The first-run "Help make OpenBot better" opt-in, the Settings analytics switch (and its "Permissions" section) and their i18n keys are removed. The Terms and Privacy notice on the first-run screen stays until stage 8b.
 - The Electron crash reporter was never an upload: `crashReporter.start({ uploadToServer: false })` (`src/main/index.ts`), so crash dumps stay on this computer.
-- The hosted web client (`src/renderer/src/features/web-client`) is unreachable from the desktop app; its analytics consent row and Settings switch are removed, and nothing from it is queued or sent.
+- The hosted web client (`src/renderer/src/features/web-client`) is unreachable from the desktop app; its analytics consent row and Settings switch are removed, and nothing from it is queued or sent. A returning user's old, unsent consent choice is ignored: no `PUT …/me/analytics` on session restore or sign-in, no write of the stored choice, and `reportNotification` returns at once, so no error report waits in memory (`web-analytics.dom.test.ts`).
 - Left in place, inert: the saved analytics preference (`src/main/analytics-preference-*.ts`, a local file) and its IPC. Nothing in the window reads or writes them any more. Delete them together with the mobile analytics in the mobile phase.
 - Per-agent and per-host usage analytics (`getAnalytics`, `getHostAnalytics`) are local features of the app, not telemetry, and stay.
 - No other telemetry SDK is a dependency of the desktop app or its packages (no Sentry, PostHog or Datadog client). Those names in the catalog data are vendor links.
