@@ -24,8 +24,11 @@ export interface BrandScreen {
  * locales and has no placeholder, so the exact text can be looked up on the page in any language.
  */
 export const BRAND_SCREENS: Readonly<Record<BrandScreenId, BrandScreen>> = {
-  onboarding: { id: "onboarding", expectedKeys: ["onboarding.setup.title", "onboarding.computer.title"] },
-  sidebar: { id: "sidebar", expectedKeys: ["settings.externalLinks.openbot"] },
+  // The logo's and the window's name ("E6 Code 2"), found on the language, name and workspace screens of a fresh profile.
+  onboarding: { id: "onboarding", expectedKeys: ["menu.trayTooltip"] },
+  // The main window: the name in the search field's label, and the window's name.
+  sidebar: { id: "sidebar", expectedKeys: ["conversation.globalSearch.title", "menu.trayTooltip"] },
+  // Settings, General tab: the tab's description and the interface size description.
   settings: {
     id: "settings",
     expectedKeys: ["settings.tab.general.description", "settings.interfaceSize.description"],
