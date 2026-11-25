@@ -1,4 +1,3 @@
-import { lookup } from "node:dns/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -10,7 +9,6 @@ import {
 } from "@openbot/contracts/dev-bind-hosts";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { viteServerHost } from "../apps/auth-api/dev-host";
 import { readRemoteApiConfig } from "../remote/api/src/config";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -142,29 +140,5 @@ describe("the development compose file", () => {
 
   it("leaves the production file as it is", () => {
     expect(read("remote/compose.yaml")).toContain("REMOTE_SIGNAL_HOST: 0.0.0.0");
-  });
-});
-
-describe("the host that the dev Auth API gives to Vite", () => {
-  // With the literal 127.0.0.1 as `server.host`, the Cloudflare plugin's worker never answered /health/live (stage 4c,
-  // two runs and a standalone start). The dev stack then never became ready. `localhost` answers, on the same socket.
-  it("is localhost where the bind address is 127.0.0.1, and the address itself otherwise", () => {
-    expect(viteServerHost("127.0.0.1")).toBe("localhost");
-    expect(viteServerHost("::1")).toBe("::1");
-    expect(viteServerHost("0.0.0.0")).toBe("0.0.0.0");
-  });
-
-  it("keeps the service loopback-only: localhost resolves to loopback addresses only", async () => {
-    const found = await lookup("localhost", { all: true });
-    expect(found.length).toBeGreaterThan(0);
-    for (const entry of found) expect(["127.0.0.1", "::1"], entry.address).toContain(entry.address);
-  });
-
-  it("the Vite config passes the bind address through it, and does not change the DNS result order", () => {
-    const config = read("apps/auth-api/vite.config.ts");
-    expect(config).toContain("viteServerHost(readApiHost(process.env.OPENBOT_API_HOST))");
-    for (const file of ["apps/auth-api/vite.config.ts", "apps/auth-api/dev-host.ts"]) {
-      expect(read(file).replace(/\/\/.*$/gmu, ""), file).not.toMatch(/setDefaultResultOrder\(/u);
-    }
   });
 });

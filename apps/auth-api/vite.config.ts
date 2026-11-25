@@ -8,7 +8,6 @@ import { defineConfig, type Plugin } from "vite";
 import { lazyLanguageCatalogs } from "../../packages/i18n/src/vite-plugin";
 import { contentImages } from "./content-images";
 import { DEVELOPMENT_APNS_PATH, developmentApnsProxy } from "./dev-apns-proxy";
-import { viteServerHost } from "./dev-host";
 import { developmentNetworkRequestAllowed } from "./dev-network-access";
 import { rendererPreviewAlias, rendererWebAlias } from "./renderer-preview-alias";
 import { readLocalRuntimeVars } from "./src/server/runtime-env";
@@ -39,7 +38,7 @@ export default defineConfig(({ command }) => {
       ssr: { build: { rolldownOptions: { output: { strictExecutionOrder: true } } } },
     },
     server: {
-      host: viteServerHost(readApiHost(process.env.OPENBOT_API_HOST)),
+      host: readApiHost(process.env.OPENBOT_API_HOST),
       port,
       strictPort: true,
       allowedHosts: [".openbot.localhost", ".trycloudflare.com"],
