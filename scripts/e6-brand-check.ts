@@ -64,7 +64,10 @@ export const BrandManifestSchema = Schema.Struct({
   allowedCode: Schema.Array(
     Schema.Struct({
       file: Text,
-      text: Text,
+      /** The exact string; or, for a long string, its hash and its first characters (both are checked). */
+      text: Schema.optional(Text),
+      textSha256: Schema.optional(Text),
+      textStart: Schema.optional(Text),
       count: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1))),
       class: ClassName,
       reason: Text,
@@ -123,7 +126,17 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
   for (const root of m.scannedRoots) dup(`root:${root.path}`);
   for (const root of m.excludedRoots) dup(`excluded:${root.path}`);
   for (const entry of m.allowedCatalog) dup(`catalog:${entry.key}`);
-  for (const entry of m.allowedCode) dup(`code:${entry.file}\u0000${entry.text}`);
+  for (const entry of m.allowedCode) {
+    const byText = entry.text !== undefined;
+    const byHash = entry.textSha256 !== undefined && entry.textStart !== undefined;
+    if (
+      byText === byHash ||
+      (!byText && !byHash) ||
+      (byText && (entry.textSha256 !== undefined || entry.textStart !== undefined))
+    )
+      failures.push(`The manifest entry for ${entry.file} needs a text, or a text hash with its start, and not both.`);
+    dup(`code:${entry.file}\u0000${entry.text ?? entry.textSha256}`);
+  }
   return { failures };
 }
 
@@ -499,6 +512,16 @@ export async function extractStrings(source: string, file: string): Promise<stri
   return lexStrings(await transpile(source, loaderOf(file)));
 }
 
+type AllowedCode = BrandManifest["allowedCode"][number];
+
+/** Whether an allowed-code entry names exactly this string. */
+function allowsString(entry: AllowedCode, text: string): boolean {
+  if (entry.text !== undefined) return text === entry.text;
+  return (
+    createHash("sha256").update(text).digest("hex") === entry.textSha256 && text.startsWith(entry.textStart ?? "\u0000")
+  );
+}
+
 export function codeVerdict(strings: Readonly<Record<string, readonly string[]>>, manifest: BrandManifest): Verdict {
   const failures: string[] = [];
   const files = Object.keys(strings);
@@ -509,12 +532,12 @@ export function codeVerdict(strings: Readonly<Record<string, readonly string[]>>
     allowedByFile.set(entry.file, [...(allowedByFile.get(entry.file) ?? []), entry]);
   for (const file of files) {
     const entries = allowedByFile.get(file) ?? [];
-    const allowedTexts = new Set(entries.map((entry) => entry.text));
     let count = 0;
-    for (const text of strings[file] ?? []) if (!allowedTexts.has(text)) count += countForms(text);
+    for (const text of strings[file] ?? [])
+      if (!entries.some((entry) => allowsString(entry, text))) count += countForms(text);
     if (count > 0) hits.set(file, count);
     for (const entry of entries) {
-      const actual = (strings[file] ?? []).filter((text) => text === entry.text).length;
+      const actual = (strings[file] ?? []).filter((text) => allowsString(entry, text)).length;
       if (actual === 0) failures.push(`Code ${file}: an allowed string is not in the file any more (stale entry).`);
       else if (actual !== entry.count)
         failures.push(
@@ -689,12 +712,10 @@ export function computeLedgers(
     if (keys.size > 0) pendingAppName[locale] = [...keys].sort();
   }
   const pendingCode: Record<string, number> = {};
-  const allowedTexts = new Map<string, Set<string>>();
-  for (const entry of manifest.allowedCode)
-    allowedTexts.set(entry.file, (allowedTexts.get(entry.file) ?? new Set()).add(entry.text));
   for (const [file, list] of Object.entries(strings)) {
+    const entries = manifest.allowedCode.filter((entry) => entry.file === file);
     let count = 0;
-    for (const text of list) if (!allowedTexts.get(file)?.has(text)) count += countForms(text);
+    for (const text of list) if (!entries.some((entry) => allowsString(entry, text))) count += countForms(text);
     if (count > 0) pendingCode[file] = count;
   }
   const pendingPlain: Record<string, number> = {};

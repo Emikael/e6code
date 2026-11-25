@@ -279,6 +279,39 @@ describe("codeVerdict", () => {
   });
 });
 
+describe("allowed code strings by hash (long identifier strings)", () => {
+  const long = `const slot = Symbol.for("openbot.pi.mcpServers"); ${"x".repeat(200)}`;
+  const entry = {
+    file: "src/main/a.ts",
+    textSha256: createHash("sha256").update(long).digest("hex"),
+    textStart: long.slice(0, 40),
+    count: 1,
+    class: "d-ident" as const,
+    reason: "A script that is injected into a page; its names are identifiers (D3).",
+  };
+  const files = { "src/main/a.ts": [long, "plain"] };
+
+  it("passes when the string is exactly the one listed", () => {
+    expect(codeVerdict(files, manifest({ allowedCode: [entry] })).failures).toEqual([]);
+  });
+
+  it("fails when the string changed by one character, and when the start differs", () => {
+    const changed = { "src/main/a.ts": [`${long}!`, "plain"] };
+    expect(codeVerdict(changed, manifest({ allowedCode: [entry] })).failures.join("\n")).toMatch(/stale|not listed/iu);
+    expect(
+      codeVerdict(files, manifest({ allowedCode: [{ ...entry, textStart: "something else" }] })).failures.join("\n"),
+    ).toMatch(/stale|not listed/iu);
+  });
+
+  it("needs a text, or a hash with its start, and not both", () => {
+    const neither = { file: "a.ts", count: 1, class: "d-ident", reason: "x" };
+    expect(manifestVerdict({ ...manifest(), allowedCode: [neither] }, LOCALES).failures.join("\n")).toMatch(/text/iu);
+    const both = { ...neither, text: "x", textSha256: "abc", textStart: "x" };
+    expect(manifestVerdict({ ...manifest(), allowedCode: [both] }, LOCALES).failures.join("\n")).toMatch(/text/iu);
+    expect(manifestVerdict({ ...manifest(), allowedCode: [entry] }, LOCALES).failures).toEqual([]);
+  });
+});
+
 describe("plainVerdict", () => {
   it("counts the forms outside HTML comments and uses the same ledger", () => {
     expect(
