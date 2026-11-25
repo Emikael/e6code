@@ -40,6 +40,7 @@ import { chainBelow, isDescendant, RunLifecycle, requireOwnership } from "./e6-i
 import { ForkSampler } from "./e6-isolation-sampler";
 import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
+import { MARKETPLACE_ICON_PROBE, marketplaceIconVerdict } from "./e6-marketplace-icons";
 import { DuringRunDns, withTimeout } from "./e6-no-upstream-dns";
 import {
   appListenerVerdict,
@@ -401,6 +402,9 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
       onlyApps && onApps,
       `${detail} Tabs: ${tabs.map((tab) => `${tab.text}${tab.current ? " (current)" : ""}`).join(", ") || "none read"}; expected the Apps tab alone, open on it. Screenshot: ${shot1}.`,
     );
+    const loaded = await bridge(page, MARKETPLACE_ICON_PROBE);
+    const icons = marketplaceIconVerdict(loaded.ok ? String(loaded.value) : null);
+    step("marketplace-icons", icons.ok, icons.detail);
   } catch (error) {
     step("marketplace", false, errorText(error));
   }
@@ -835,6 +839,7 @@ const DEFAULT_REQUIRED = [
   "server-menu",
   "settings",
   "marketplace",
+  "marketplace-icons",
 ] as const;
 
 async function main(): Promise<void> {

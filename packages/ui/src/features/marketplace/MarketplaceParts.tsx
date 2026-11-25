@@ -20,6 +20,8 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CONNECTOR_LISTINGS } from "../connectors/connector-catalog";
 import { LogoTile } from "../settings/IntegrationLayout";
+import { IconPlaceholder } from "./IconPlaceholder";
+import { localIconUrl } from "./local-icon";
 import type { MarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceApp, MarketplaceModel } from "./marketplace-model";
 
@@ -95,7 +97,10 @@ export function MenuCheck(props: { on: boolean }) {
 
 export function SkillMark(props: { skill: Pick<MarketplaceSkillSummary, "iconUrl">; size: "sm" | "row" | "md" }) {
   const [failed, setFailed] = createSignal<string | null>(null);
-  const url = () => (props.skill.iconUrl && props.skill.iconUrl !== failed() ? props.skill.iconUrl : null);
+  const url = () => {
+    const icon = localIconUrl(props.skill.iconUrl);
+    return icon && icon !== failed() ? icon : null;
+  };
   return (
     <span class="marketplace-skill-mark" data-size={props.size} data-kind={url() ? "icon" : "none"} aria-hidden="true">
       <SkillIcon url={url()} onError={setFailed} />
@@ -105,7 +110,10 @@ export function SkillMark(props: { skill: Pick<MarketplaceSkillSummary, "iconUrl
 
 export function SkillIcon(props: { url: string | null | undefined; onError?: (url: string) => void }) {
   const [failed, setFailed] = createSignal<string | null>(null);
-  const url = () => (props.url && props.url !== failed() ? props.url : null);
+  const url = () => {
+    const icon = localIconUrl(props.url);
+    return icon && icon !== failed() ? icon : null;
+  };
   return (
     <Show when={url()} fallback={<Sparkles />} keyed>
       {(src) => (
@@ -126,7 +134,7 @@ export function AppMark(props: { app: MarketplaceApp }) {
   const [failed, setFailed] = createSignal<string | null>(null);
   const url = () => {
     const app = props.app;
-    const icon = app.kind === "plugin" ? app.plugin.iconUrl : null;
+    const icon = app.kind === "plugin" ? localIconUrl(app.plugin.iconUrl) : null;
     return icon && icon !== failed() ? icon : null;
   };
   return (
@@ -136,6 +144,9 @@ export function AppMark(props: { app: MarketplaceApp }) {
       </Match>
       <Match when={url()} keyed>
         {(src) => <img src={src} alt="" onError={() => setFailed(src)} />}
+      </Match>
+      <Match when={props.app.kind === "plugin"}>
+        <IconPlaceholder name={props.app.name} />
       </Match>
       <Match when={props.app.kind === "custom"}>
         <Plug aria-hidden="true" />

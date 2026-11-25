@@ -270,7 +270,7 @@ function AccountRow(props: {
   return (
     <Item class="settings-modal-row">
       <ItemMedia>
-        <PluginIcon iconUrl={props.entry.iconUrl} />
+        <PluginIcon iconUrl={props.entry.iconUrl} name={props.entry.name} />
       </ItemMedia>
       <ItemContent>
         <Show when={renaming()} fallback={<ItemTitle>{props.account.name}</ItemTitle>}>
@@ -410,7 +410,7 @@ function ConnectionRow(props: { scope: MarketplaceScope; app: PluginApp; entry: 
   return (
     <Item class="settings-modal-row">
       <ItemMedia>
-        <PluginIcon iconUrl={props.entry.iconUrl} />
+        <PluginIcon iconUrl={props.entry.iconUrl} name={props.entry.name} />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{props.entry.name}</ItemTitle>

@@ -3,6 +3,8 @@ import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle, Button, O
 import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, onCleanup, Show } from "solid-js";
 import { useText } from "../../text";
+import { IconPlaceholder } from "../marketplace/IconPlaceholder";
+import { localIconUrl } from "../marketplace/local-icon";
 import { WizardDialog } from "./IntegrationLayout";
 
 export interface McpConnectSubject {
@@ -86,11 +88,22 @@ export interface McpConnectShellProps
   onCancelBusy?: (() => void) | undefined;
 }
 
-export function McpConnectMark(props: { iconUrl: string | null | undefined }) {
+export function McpConnectMark(props: { iconUrl: string | null | undefined; name?: string }) {
   const [failed, setFailed] = createSignal<string | null>(null);
-  const url = () => (props.iconUrl && props.iconUrl !== failed() ? props.iconUrl : null);
+  const url = () => {
+    const icon = localIconUrl(props.iconUrl);
+    return icon && icon !== failed() ? icon : null;
+  };
   return (
-    <Show when={url()} fallback={<Puzzle aria-hidden="true" />} keyed>
+    <Show
+      when={url()}
+      fallback={
+        <Show when={props.name} fallback={<Puzzle aria-hidden="true" />}>
+          {(name) => <IconPlaceholder name={name()} />}
+        </Show>
+      }
+      keyed
+    >
       {(src) => <img src={src} alt="" onError={() => setFailed(src)} />}
     </Show>
   );
@@ -114,7 +127,7 @@ export function McpConnectShell(props: McpConnectShellProps) {
       closeDisabled={stuck()}
       dismissible={!props.busy()}
       onClose={close}
-      logo={<McpConnectMark iconUrl={props.subject.iconUrl} />}
+      logo={<McpConnectMark iconUrl={props.subject.iconUrl} name={props.subject.name} />}
       link={props.state.phase === "failed" ? "broken" : "connecting"}
       title={t("mcp.connect.title", { name: props.subject.name })}
       description={props.description}

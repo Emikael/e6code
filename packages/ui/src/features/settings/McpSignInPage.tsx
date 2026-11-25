@@ -61,7 +61,7 @@ export function McpSignInPageDialog(props: McpSignInPageDialogProps) {
       wide
       closeLabel={t("mcp.panel.cancelSignIn")}
       onClose={cancel}
-      logo={<McpConnectMark iconUrl={props.iconUrl} />}
+      logo={<McpConnectMark iconUrl={props.iconUrl} name={props.name} />}
       title={t("mcp.panel.signInTo", { name: props.name })}
       description={t("mcp.signIn.pageDescription", { host: props.hostName })}
       footer={<CancelSignIn cancelling={cancelling()} onCancel={cancel} />}
@@ -200,7 +200,7 @@ export function McpSignInRelayDialog(props: McpSignInRelayDialogProps) {
       nested
       closeLabel={t("mcp.panel.cancelSignIn")}
       onClose={cancel}
-      logo={<McpConnectMark iconUrl={props.iconUrl} />}
+      logo={<McpConnectMark iconUrl={props.iconUrl} name={props.name} />}
       title={t("mcp.panel.signInTo", { name: props.name })}
       description={t(relayDescriptionKey(props.page), { page: props.page.authorizeHost, host: props.hostName })}
       footer={<CancelSignIn cancelling={cancelling()} onCancel={cancel} />}
