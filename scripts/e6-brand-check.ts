@@ -1,29 +1,63 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, relative, resolve } from "node:path";
+import ts from "@typescript/typescript6";
 import { Schema } from "effect";
-import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
+import { appTranslation } from "../packages/i18n/src/app-catalogs";
+import { TRANSLATED_LOCALES, type TranslatedLocale } from "../packages/i18n/src/locale";
+import { mobileCatalog } from "../packages/i18n/src/mobile-catalogs";
+import { sourceTranslation } from "../packages/i18n/src/source-catalogs";
 
 /**
  * T10 (BRAND-1): the product is called E6 Code. This check finds every place that still shows the name OpenBot, in the
- * catalog values of all locales, in the user-visible strings of the code, in the renderer pages and in the shipped
- * notice files, and passes only when each hit is listed in `e6-brand-manifest.json` exactly.
+ * effective catalogs of all locales (as the app loads them), in the user-visible strings of the code (read with the
+ * TypeScript parser), in the renderer pages (parsed, entities decoded) and in the shipped notice files, and passes
+ * only when each hit is listed in `e6-brand-manifest.json` exactly.
  *
- * The manifest holds no patterns. An allowed hit is a catalog key with the exact identifier tokens that may stay in it,
- * or a file with the exact string and its count. While the locales are renamed in stages, a per-locale and per-file
- * ledger lists how many hits are still to change; any difference, up or down, fails, so progress is always recorded.
- * `--final` also fails while the ledger is not empty. A diagnostic names the locale, the file and the key, never the
- * text that was read.
+ * The manifest holds no patterns. An allowed hit is a catalog key with the exact identifier tokens that may stay in
+ * it, or a file with the exact string and its count. While the locales are renamed in stages, the temporary ledgers
+ * list each remaining hit exactly (locale, key and plural form with a count; file, exact string and a count), so a hit
+ * that is replaced by another one, a changed string and a new string all fail. `--final` also fails while a ledger is
+ * not empty. A diagnostic names the locale, the key or the file, never the text that was read.
  */
+
+/** The part of jsdom this check uses (the package ships no types). */
+interface PageNode {
+  readonly nodeType: number;
+  readonly textContent: string | null;
+  readonly childNodes: ArrayLike<PageNode>;
+  readonly attributes?: ArrayLike<{ readonly value: string }>;
+}
+interface TextArea {
+  innerHTML: string;
+  readonly value: string;
+}
+interface PageDocument extends PageNode {
+  createElement(tag: "textarea"): TextArea;
+}
+type PageDom = new (html: string) => { readonly window: { readonly document: PageDocument } };
+const { JSDOM }: { JSDOM: PageDom } = createRequire(import.meta.url)("jsdom");
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const MANIFEST_PATH = join(ROOT, "scripts/e6-brand-manifest.json");
-export const CATALOG_ROOT = "packages/i18n/src/messages";
-/** The forms that show the old name: the name in any case, with or without a space, a dash or an underscore. */
-const FORM = /[Oo][Pp][Ee][Nn][\s_-]?[Bb][Oo][Tt](?![a-z])/gu;
+/**
+ * The forms that show the old name: the name in any case written together, with whatever is attached before or after
+ * it (a case ending such as Polish OpenBota, a suffix, a compound); and the name written apart with a space, a dash or
+ * an underscore, when it ends there or is written with capitals (so "open bottle" is not a hit, "Open Bota" is).
+ * Identifiers that stay are listed by exact token in the manifest, never matched here.
+ */
+const SEP = String.raw`[\s_\-\u00ad\u200b-\u200d\u2060]`;
+const FORM = new RegExp(
+  [
+    "[Oo][Pp][Ee][Nn][Bb][Oo][Tt]",
+    `[Oo][Pp][Ee][Nn]${SEP}+[Bb][Oo][Tt](?!\\p{L})`,
+    `Open${SEP}+Bot`,
+    `OPEN${SEP}+BOT`,
+  ].join("|"),
+  "gu",
+);
 export const APP_NAME_PLACES_FORMS = ["E6 Code 2"] as const;
-const AGGREGATORS = new Set(["index.ts", "mobile.ts", "source.ts", "shared.ts"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", "out", ".openbot-build", ".git", ".storybook"]);
 const TEST_FILE = /(\.test\.tsx?|\.dom\.test\.ts|\.d\.ts|\.stories\.tsx)$/u;
 const CLASSES = ["c-license", "d-ident", "f-functional", "b-url", "h-handle", "a-name", "b-service"] as const;
@@ -47,35 +81,37 @@ export function removeTokens(
   return { rest, found };
 }
 
-const CountMap = Schema.Record(Schema.String, Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1))));
+const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1)));
+const CountMap = Schema.Record(Schema.String, Count);
 const Text = Schema.String.pipe(Schema.check(Schema.isNonEmpty()));
 const ClassName = Schema.Literals(CLASSES);
 
-/** The manifest: exact fields only (a field that is not listed here is refused), a reason for every entry. */
+/** A string of code or of a page, exactly: its text, or (for a long one) its hash and its first characters. */
+const StringEntryFields = {
+  file: Text,
+  text: Schema.optional(Text),
+  textSha256: Schema.optional(Text),
+  textStart: Schema.optional(Text),
+  count: Count,
+};
+
+const PendingEntry = Schema.Struct(StringEntryFields);
+
+/** The manifest: exact fields only (a field that is not listed here is refused), a reason for every allowed entry. */
 export const BrandManifestSchema = Schema.Struct({
   version: Schema.Literal(1),
   locales: Schema.Array(Text),
   scannedRoots: Schema.Array(Schema.Struct({ path: Text, extensions: Schema.Array(Text) })),
   plainFiles: Schema.optional(Schema.Array(Text)),
   excludedRoots: Schema.Array(Schema.Struct({ path: Text, reason: Text, issue: Text })),
+  excludedCatalogKeys: Schema.optional(Schema.Array(Schema.Struct({ key: Text, reason: Text }))),
   classifiedParents: Schema.Array(Text),
   appNameKeys: Schema.Array(Text),
   allowedCatalog: Schema.Array(Schema.Struct({ key: Text, tokens: CountMap, class: ClassName, reason: Text })),
-  allowedCode: Schema.Array(
-    Schema.Struct({
-      file: Text,
-      /** The exact string; or, for a long string, its hash and its first characters (both are checked). */
-      text: Schema.optional(Text),
-      textSha256: Schema.optional(Text),
-      textStart: Schema.optional(Text),
-      count: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1))),
-      class: ClassName,
-      reason: Text,
-    }),
-  ),
+  allowedCode: Schema.Array(Schema.Struct({ ...StringEntryFields, class: ClassName, reason: Text })),
   pendingCatalog: Schema.Record(Schema.String, CountMap),
-  pendingCode: CountMap,
-  pendingPlain: Schema.optional(CountMap),
+  pendingCode: Schema.Array(PendingEntry),
+  pendingPlain: Schema.optional(Schema.Array(PendingEntry)),
   pendingAppName: Schema.Record(Schema.String, Schema.Array(Text)),
   license: Schema.Struct({
     licenseSha256: Text,
@@ -86,20 +122,24 @@ export const BrandManifestSchema = Schema.Struct({
   }),
 });
 export type BrandManifest = typeof BrandManifestSchema.Type;
+type StringEntryValue = typeof PendingEntry.Type;
 
 export interface Verdict {
   failures: string[];
 }
 
-const keyList = (keys: readonly string[]): string => {
-  const shown = [...new Set(keys)].slice(0, 6).join(", ");
-  return keys.length > 6 ? `${shown}, and ${new Set(keys).size - 6} more` : shown;
-};
-
 // ---------------------------------------------------------------------------------------------------------------
 // The manifest
 
 const decodeManifest = Schema.decodeUnknownExit(BrandManifestSchema, { onExcessProperty: "error" });
+export const readManifest = decodeManifest;
+
+const entryShapeFailure = (entry: StringEntryValue): boolean => {
+  const byText = entry.text !== undefined;
+  const byHash = entry.textSha256 !== undefined && entry.textStart !== undefined;
+  const partial = (entry.textSha256 !== undefined) !== (entry.textStart !== undefined);
+  return byText === byHash || partial || (byText && (entry.textSha256 !== undefined || entry.textStart !== undefined));
+};
 
 /** The shape of the manifest, the 15 locales and the absence of duplicates. */
 export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdict {
@@ -125,34 +165,35 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
   };
   for (const root of m.scannedRoots) dup(`root:${root.path}`);
   for (const root of m.excludedRoots) dup(`excluded:${root.path}`);
+  for (const entry of m.excludedCatalogKeys ?? []) dup(`excluded-key:${entry.key}`);
   for (const entry of m.allowedCatalog) dup(`catalog:${entry.key}`);
-  for (const entry of m.allowedCode) {
-    const byText = entry.text !== undefined;
-    const byHash = entry.textSha256 !== undefined && entry.textStart !== undefined;
-    if (
-      byText === byHash ||
-      (!byText && !byHash) ||
-      (byText && (entry.textSha256 !== undefined || entry.textStart !== undefined))
-    )
-      failures.push(`The manifest entry for ${entry.file} needs a text, or a text hash with its start, and not both.`);
-    dup(`code:${entry.file}\u0000${entry.text ?? entry.textSha256}`);
-  }
+  for (const [list, entries] of [
+    ["allowed", m.allowedCode],
+    ["pending", m.pendingCode],
+    ["pending-page", m.pendingPlain ?? []],
+  ] as const)
+    for (const entry of entries) {
+      if (entryShapeFailure(entry))
+        failures.push(
+          `The manifest entry for ${entry.file} needs a text, or a text hash with its start, and not both.`,
+        );
+      dup(`${list}:${entry.file}\u0000${entry.text ?? entry.textSha256}`);
+    }
   return { failures };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The catalogs
+// The catalogs, as the app loads them
 
 export interface CatalogLeaf {
   locale: string;
-  file: string;
   key: string;
   /** "" for a string, "one" or "other" for a plural form. */
   leaf: string;
   value: string;
 }
 
-/** What a catalog file exports: a string, or the plural forms of a string, for each key. */
+/** What a catalog exports: a string, or the plural forms of a string, for each key. */
 const MessageFile = Schema.Record(
   Schema.String,
   Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]),
@@ -160,11 +201,15 @@ const MessageFile = Schema.Record(
 type MessageFileValue = typeof MessageFile.Type;
 const decodeMessageFile = Schema.decodeUnknownExit(MessageFile);
 
-export function flattenMessages(locale: string, file: string, messages: MessageFileValue): CatalogLeaf[] {
+/** The id of a hit in a ledger: the key, and the plural form when there is one. */
+export const hitId = (leaf: Pick<CatalogLeaf, "key" | "leaf">): string =>
+  leaf.leaf === "" ? leaf.key : `${leaf.key}#${leaf.leaf}`;
+
+export function flattenMessages(locale: string, messages: MessageFileValue): CatalogLeaf[] {
   const leaves: CatalogLeaf[] = [];
   for (const [key, value] of Object.entries(messages)) {
-    if (typeof value === "string") leaves.push({ locale, file, key, leaf: "", value });
-    else for (const [form, text] of Object.entries(value)) leaves.push({ locale, file, key, leaf: form, value: text });
+    if (typeof value === "string") leaves.push({ locale, key, leaf: "", value });
+    else for (const [form, text] of Object.entries(value)) leaves.push({ locale, key, leaf: form, value: text });
   }
   return leaves;
 }
@@ -173,92 +218,149 @@ function ledgerFailures(
   label: string,
   actual: ReadonlyMap<string, number>,
   expected: Readonly<Record<string, number>>,
-  keysOf?: (file: string) => string[],
 ): string[] {
   const failures: string[] = [];
   for (const name of new Set([...actual.keys(), ...Object.keys(expected)])) {
     const have = actual.get(name) ?? 0;
     const listed = expected[name] ?? 0;
     if (have === listed) continue;
-    const where = keysOf ? ` (${keyList(keysOf(name))})` : "";
-    if (listed === 0) failures.push(`${label} ${name}: ${have} hits are not listed${where}.`);
+    if (listed === 0) failures.push(`${label} ${name}: ${have} hits are not listed.`);
     else if (have === 0) failures.push(`${label} ${name}: the ledger lists ${listed} but none is left (stale entry).`);
     else failures.push(`${label} ${name}: ${have} hits, the ledger lists ${listed} (mismatch).`);
   }
   return failures;
 }
 
+/** The effective catalogs, as the app, the phone app and the source-text matcher load them, per locale. */
+export interface CatalogFamily {
+  name: "app" | "mobile" | "source";
+  load: (locale: TranslatedLocale) => unknown;
+}
+
+export const CATALOG_FAMILIES: readonly CatalogFamily[] = [
+  { name: "app", load: appTranslation },
+  { name: "mobile", load: mobileCatalog },
+  { name: "source", load: sourceTranslation },
+];
+
+const isLocale = (value: string): value is TranslatedLocale => TRANSLATED_LOCALES.some((locale) => locale === value);
+
+/**
+ * Every message each locale really serves: whatever the loaders return, after the aggregators have merged and overridden
+ * the files. The same text under the same key in two families counts once.
+ */
+export function readEffectiveCatalogs(
+  locales: readonly string[],
+  families: readonly CatalogFamily[] = CATALOG_FAMILIES,
+): { leaves: CatalogLeaf[]; problems: string[] } {
+  const leaves: CatalogLeaf[] = [];
+  const problems: string[] = [];
+  for (const locale of locales) {
+    if (!isLocale(locale)) {
+      problems.push(`Catalog of ${locale}: the app has no such locale.`);
+      continue;
+    }
+    const seen = new Set<string>();
+    for (const family of families) {
+      const exit = decodeMessageFile(family.load(locale));
+      if (exit._tag === "Failure") {
+        problems.push(`Catalog of ${locale} (${family.name}): the loader does not return messages of strings.`);
+        continue;
+      }
+      for (const leaf of flattenMessages(locale, exit.value)) {
+        const id = `${hitId(leaf)}\u0000${leaf.value}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        leaves.push(leaf);
+      }
+    }
+  }
+  return { leaves, problems };
+}
+
+export interface CatalogHits {
+  /** Per locale: the hits (forms of the old name) of each key, after the allowed tokens are taken out. */
+  hits: Map<string, Map<string, number>>;
+  values: Map<string, number>;
+  /** Per locale and key: the keys that show E6 Code 2, and the keys that exist. */
+  appName: Map<string, Set<string>>;
+  held: Map<string, Set<string>>;
+  tokens: Map<string, Map<string, Record<string, number>>>;
+}
+
+export function measureCatalogs(leaves: readonly CatalogLeaf[], manifest: BrandManifest): CatalogHits {
+  const excluded = new Set((manifest.excludedCatalogKeys ?? []).map((entry) => entry.key));
+  const allowed = new Map(manifest.allowedCatalog.map((entry) => [entry.key, entry]));
+  const out: CatalogHits = {
+    hits: new Map(),
+    values: new Map(),
+    appName: new Map(),
+    held: new Map(),
+    tokens: new Map(),
+  };
+  for (const leaf of leaves) {
+    out.held.set(leaf.locale, (out.held.get(leaf.locale) ?? new Set()).add(leaf.key));
+    out.values.set(leaf.locale, (out.values.get(leaf.locale) ?? 0) + 1);
+    if (excluded.has(leaf.key)) continue;
+    if (APP_NAME_PLACES_FORMS.some((form) => leaf.value.includes(form)))
+      out.appName.set(leaf.locale, (out.appName.get(leaf.locale) ?? new Set()).add(leaf.key));
+    const entry = allowed.get(leaf.key);
+    const { rest, found } = removeTokens(leaf.value, entry?.tokens);
+    if (entry) {
+      const perKey = out.tokens.get(leaf.locale) ?? new Map<string, Record<string, number>>();
+      const sum = perKey.get(leaf.key) ?? {};
+      for (const [token, n] of Object.entries(found)) sum[token] = (sum[token] ?? 0) + n;
+      perKey.set(leaf.key, sum);
+      out.tokens.set(leaf.locale, perKey);
+    }
+    const n = countForms(rest);
+    if (n > 0) {
+      const perLocale = out.hits.get(leaf.locale) ?? new Map<string, number>();
+      perLocale.set(hitId(leaf), (perLocale.get(hitId(leaf)) ?? 0) + n);
+      out.hits.set(leaf.locale, perLocale);
+    }
+  }
+  return out;
+}
+
 export function catalogVerdict(
   leaves: readonly CatalogLeaf[],
   manifest: BrandManifest,
-): Verdict & {
-  report: Record<string, { values: number; hits: number }>;
-} {
+): Verdict & { report: Record<string, { values: number; hits: number }> } {
   const failures: string[] = [];
   const report: Record<string, { values: number; hits: number }> = {};
-  const byLocale = new Map<string, CatalogLeaf[]>();
-  for (const leaf of leaves) byLocale.set(leaf.locale, [...(byLocale.get(leaf.locale) ?? []), leaf]);
-  const english = new Set((byLocale.get("en") ?? []).map((leaf) => leaf.key));
-  const allowed = new Map(manifest.allowedCatalog.map((entry) => [entry.key, entry]));
-  if ((Object.keys(manifest.pendingCatalog.en ?? {}).length ?? 0) > 0)
+  const measured = measureCatalogs(leaves, manifest);
+  const english = new Set(leaves.filter((leaf) => leaf.locale === "en").map((leaf) => leaf.key));
+  const expectedApp = new Set(manifest.appNameKeys);
+  if (Object.keys(manifest.pendingCatalog.en ?? {}).length > 0)
     failures.push("The source locale (en) cannot have pending hits: it must be clean.");
 
-  const tokenCounts = new Map<string, Map<string, Record<string, number>>>();
-  const appKeys = new Map<string, Set<string>>();
-  const heldKeys = new Map<string, Set<string>>();
-  const expectedApp = new Set(manifest.appNameKeys);
-
   for (const locale of manifest.locales) {
-    const own = byLocale.get(locale) ?? [];
-    if (own.length === 0) {
+    const values = measured.values.get(locale) ?? 0;
+    if (values === 0) {
       failures.push(`Catalog of ${locale}: the scan read nothing.`);
       continue;
     }
-    const hitsByFile = new Map<string, number>();
-    const hitKeysByFile = new Map<string, string[]>();
-    const held = new Set<string>();
-    const withAppName = new Set<string>();
-    let hits = 0;
-    for (const leaf of own) {
-      held.add(leaf.key);
-      if (locale !== "en" && !english.has(leaf.key))
-        failures.push(`Catalog of ${locale} ${leaf.file}: key ${leaf.key} is in ${locale} but not in English.`);
-      if (APP_NAME_PLACES_FORMS.some((form) => leaf.value.includes(form))) withAppName.add(leaf.key);
-      const entry = allowed.get(leaf.key);
-      const { rest, found } = removeTokens(leaf.value, entry?.tokens);
-      if (entry) {
-        const perKey = tokenCounts.get(locale) ?? new Map<string, Record<string, number>>();
-        const sum = perKey.get(leaf.key) ?? {};
-        for (const [token, n] of Object.entries(found)) sum[token] = (sum[token] ?? 0) + n;
-        perKey.set(leaf.key, sum);
-        tokenCounts.set(locale, perKey);
-      }
-      const n = countForms(rest);
-      if (n > 0) {
-        hits += n;
-        hitsByFile.set(leaf.file, (hitsByFile.get(leaf.file) ?? 0) + n);
-        hitKeysByFile.set(leaf.file, [...(hitKeysByFile.get(leaf.file) ?? []), leaf.key]);
-      }
+    const hits = measured.hits.get(locale) ?? new Map<string, number>();
+    report[locale] = { values, hits: [...hits.values()].reduce((a, b) => a + b, 0) };
+    if (locale !== "en") {
+      const strangers = [...(measured.held.get(locale) ?? [])].filter((key) => !english.has(key));
+      for (const key of strangers)
+        failures.push(`Catalog of ${locale}: key ${key} is in ${locale} but not in English.`);
     }
-    report[locale] = { values: own.length, hits };
-    heldKeys.set(locale, held);
-    appKeys.set(locale, withAppName);
-    failures.push(
-      ...ledgerFailures(
-        `Catalog of ${locale}`,
-        hitsByFile,
-        manifest.pendingCatalog[locale] ?? {},
-        (file) => hitKeysByFile.get(file) ?? [],
-      ),
-    );
+    failures.push(...ledgerFailures(`Catalog of ${locale} key`, hits, manifest.pendingCatalog[locale] ?? {}));
   }
+
+  for (const entry of manifest.excludedCatalogKeys ?? [])
+    if (![...measured.held.values()].some((keys) => keys.has(entry.key)))
+      failures.push(`The excluded key ${entry.key} is in no catalog (stale entry).`);
 
   for (const entry of manifest.allowedCatalog) {
     let holders = 0;
     for (const locale of manifest.locales) {
-      if (!heldKeys.get(locale)?.has(entry.key)) continue;
+      if (!measured.held.get(locale)?.has(entry.key)) continue;
       holders += 1;
-      const sum = tokenCounts.get(locale)?.get(entry.key) ?? {};
+      const sum = measured.tokens.get(locale)?.get(entry.key) ?? {};
       for (const [token, expected] of Object.entries(entry.tokens))
         if ((sum[token] ?? 0) !== expected)
           failures.push(
@@ -269,9 +371,9 @@ export function catalogVerdict(
   }
 
   for (const locale of manifest.locales) {
-    const have = appKeys.get(locale);
-    const held = heldKeys.get(locale);
-    if (!have || !held) continue;
+    const have = measured.appName.get(locale) ?? new Set<string>();
+    const held = measured.held.get(locale);
+    if (!held) continue;
     const pending = new Set(manifest.pendingAppName[locale] ?? []);
     for (const key of have)
       if (!expectedApp.has(key) && !pending.has(key))
@@ -288,276 +390,177 @@ export function catalogVerdict(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Strings of code
+// Strings of code and of pages
 
-type Loader = "ts" | "tsx" | "js";
+const scriptKindOf = (file: string): ts.ScriptKind =>
+  file.endsWith(".tsx") ? ts.ScriptKind.TSX : /\.(mjs|js|cjs)$/u.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 
-const TRANSPILE_PROGRAM =
-  'const t=new Bun.Transpiler({loader:process.env.BRAND_LOADER,tsconfig:{compilerOptions:{jsx:"react-jsx"}}});process.stdout.write(t.transformSync(await Bun.stdin.text()));';
+let entityDecoder: ((text: string) => string) | undefined;
 
-async function transpile(source: string, loader: Loader): Promise<string> {
-  const bun = await import("bun").catch(() => null);
-  if (bun)
-    return new bun.Transpiler({ loader, tsconfig: { compilerOptions: { jsx: "react-jsx" } } }).transformSync(source);
-  const run = spawnSync("bun", ["-e", TRANSPILE_PROGRAM], {
-    input: source,
-    encoding: "utf8",
-    env: { ...process.env, BRAND_LOADER: loader },
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (run.status !== 0) throw new Error(run.stderr.split("\n")[0] ?? "bun could not transpile the file");
-  return run.stdout;
+/** The text a browser shows for a piece of HTML text or attribute value (named and numeric entities decoded). */
+export function decodeEntities(text: string): string {
+  if (!text.includes("&")) return text;
+  if (!entityDecoder) {
+    const area = new JSDOM("").window.document.createElement("textarea");
+    entityDecoder = (value) => {
+      area.innerHTML = value.replace(/</gu, "&lt;");
+      return area.value;
+    };
+  }
+  return entityDecoder(text);
 }
 
-const REGEX_BEFORE = new Set([
-  "",
-  "(",
-  ",",
-  "=",
-  ":",
-  "[",
-  "!",
-  "&",
-  "|",
-  "?",
-  "{",
-  "}",
-  ";",
-  "+",
-  "-",
-  "*",
-  "%",
-  "<",
-  ">",
-  "~",
-  "^",
-  "return",
-  "typeof",
-  "case",
-  "do",
-  "else",
-  "in",
-  "of",
-  "void",
-  "throw",
-  "new",
-  "delete",
-  "yield",
-  "await",
-]);
+const collapse = (text: string): string => text.replace(/\s+/gu, " ").trim();
 
-/** The string values, and the static parts of template strings, of plain JavaScript. */
-export function lexStrings(js: string): string[] {
+const isModuleReference = (node: ts.Node): boolean =>
+  ts.isImportDeclaration(node) ||
+  ts.isExportDeclaration(node) ||
+  ts.isImportEqualsDeclaration(node) ||
+  (ts.isCallExpression(node) &&
+    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === "require")));
+
+/**
+ * The user-visible strings of a source file, read with the TypeScript parser: string literals (escapes resolved),
+ * template text, JSX text, JSX attribute values (entities decoded) and hyphenated JSX attribute names, which the
+ * browser gets as written (data-* attributes). Not read: comments, regular expressions,
+ * type positions, and module specifiers.
+ */
+export function extractStrings(source: string, file: string): string[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKindOf(file));
   const out: string[] = [];
-  const n = js.length;
-  let i = 0;
-
-  const readEscape = (): string => {
-    const c = js[i + 1] ?? "";
-    i += 2;
-    switch (c) {
-      case "n":
-        return "\n";
-      case "r":
-        return "\r";
-      case "t":
-        return "\t";
-      case "b":
-        return "\b";
-      case "f":
-        return "\f";
-      case "v":
-        return "\v";
-      case "0":
-        return "\0";
-      case "\n":
-        return "";
-      case "x": {
-        const code = Number.parseInt(js.slice(i, i + 2), 16);
-        i += 2;
-        return String.fromCharCode(code);
-      }
-      case "u": {
-        if (js[i] === "{") {
-          const end = js.indexOf("}", i);
-          const code = Number.parseInt(js.slice(i + 1, end), 16);
-          i = end + 1;
-          return String.fromCodePoint(code);
-        }
-        const code = Number.parseInt(js.slice(i, i + 4), 16);
-        i += 4;
-        return String.fromCharCode(code);
-      }
-      default:
-        return c;
+  const visit = (node: ts.Node): void => {
+    if ((ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) || isModuleReference(node)) return;
+    if (ts.isModuleDeclaration(node)) {
+      ts.forEachChild(node, (child) => {
+        if (child !== node.name) visit(child);
+      });
+      return;
     }
+    if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text.includes("-")) out.push(node.name.text);
+    if (ts.isStringLiteral(node)) out.push(ts.isJsxAttribute(node.parent) ? decodeEntities(node.text) : node.text);
+    else if (ts.isTemplateLiteralToken(node)) out.push(node.text);
+    else if (ts.isJsxText(node)) {
+      const text = collapse(decodeEntities(node.text));
+      if (text !== "") out.push(text);
+    }
+    ts.forEachChild(node, visit);
   };
+  visit(sourceFile);
+  return out.filter((text) => text !== "");
+}
 
-  const readString = (quote: string): string => {
-    i += 1;
-    let value = "";
-    while (i < n && js[i] !== quote) {
-      if (js[i] === "\\") value += readEscape();
-      else value += js[i++];
+/** The user-visible strings of a page: every text node and every attribute value, parsed, not comments. */
+const TEXT_NODE = 3;
+
+export function extractPageStrings(html: string): string[] {
+  const document = new JSDOM(html).window.document;
+  const out: string[] = [];
+  const visit = (node: PageNode): void => {
+    if (node.nodeType === TEXT_NODE) {
+      const text = collapse(node.textContent ?? "");
+      if (text !== "") out.push(text);
     }
-    i += 1;
-    return value;
+    for (const attribute of Array.from(node.attributes ?? [])) if (attribute.value !== "") out.push(attribute.value);
+    for (const child of Array.from(node.childNodes)) visit(child);
   };
-
-  const readTemplate = (): void => {
-    i += 1;
-    let chunk = "";
-    while (i < n) {
-      const c = js[i];
-      if (c === "\\") chunk += readEscape();
-      else if (c === "`") {
-        if (chunk) out.push(chunk);
-        i += 1;
-        return;
-      } else if (c === "$" && js[i + 1] === "{") {
-        if (chunk) out.push(chunk);
-        chunk = "";
-        i += 2;
-        lexCode(true);
-      } else chunk += js[i++];
-    }
-  };
-
-  const skipRegex = (): void => {
-    i += 1;
-    let inClass = false;
-    while (i < n) {
-      const c = js[i];
-      if (c === "\\") i += 2;
-      else if (c === "[") {
-        inClass = true;
-        i += 1;
-      } else if (c === "]") {
-        inClass = false;
-        i += 1;
-      } else if (c === "/" && !inClass) {
-        i += 1;
-        break;
-      } else i += 1;
-    }
-    while (i < n && /[a-z]/u.test(js[i] ?? "")) i += 1;
-  };
-
-  function lexCode(untilBrace: boolean): void {
-    let depth = 0;
-    let prev = "";
-    let prev2 = "";
-    const push = (token: string) => {
-      prev2 = prev;
-      prev = token;
-    };
-    while (i < n) {
-      const c = js[i] ?? "";
-      if (/\s/u.test(c)) {
-        i += 1;
-      } else if (c === "/" && js[i + 1] === "/") {
-        while (i < n && js[i] !== "\n") i += 1;
-      } else if (c === "/" && js[i + 1] === "*") {
-        const end = js.indexOf("*/", i + 2);
-        i = end === -1 ? n : end + 2;
-      } else if (c === '"' || c === "'") {
-        const value = readString(c);
-        const specifier =
-          prev === "from" || prev === "import" || (prev === "(" && (prev2 === "import" || prev2 === "require"));
-        if (!specifier) out.push(value);
-        push("str");
-      } else if (c === "`") {
-        readTemplate();
-        push("tpl");
-      } else if (c === "/") {
-        if (REGEX_BEFORE.has(prev)) {
-          skipRegex();
-          push("re");
-        } else {
-          i += 1;
-          push("/");
-        }
-      } else if (c === "{") {
-        depth += 1;
-        i += 1;
-        push("{");
-      } else if (c === "}") {
-        if (untilBrace && depth === 0) {
-          i += 1;
-          return;
-        }
-        depth -= 1;
-        i += 1;
-        push("}");
-      } else if (/[\p{L}\p{N}_$]/u.test(c)) {
-        let word = "";
-        while (i < n && /[\p{L}\p{N}_$]/u.test(js[i] ?? "")) word += js[i++];
-        push(word);
-      } else {
-        i += 1;
-        push(c);
-      }
-    }
-  }
-
-  lexCode(false);
+  visit(document);
   return out;
 }
 
-const loaderOf = (file: string): Loader =>
-  file.endsWith(".tsx") ? "tsx" : /\.(mjs|js|cjs)$/u.test(file) ? "js" : "ts";
+type Entry = StringEntryValue;
 
-/** The user-visible strings of a source file: strings, template text and JSX text; no comments, types or imports. */
-export async function extractStrings(source: string, file: string): Promise<string[]> {
-  return lexStrings(await transpile(source, loaderOf(file)));
-}
-
-type AllowedCode = BrandManifest["allowedCode"][number];
-
-/** Whether an allowed-code entry names exactly this string. */
-function allowsString(entry: AllowedCode, text: string): boolean {
+/** Whether a manifest entry names exactly this string. */
+function entryMatches(entry: Entry, text: string): boolean {
   if (entry.text !== undefined) return text === entry.text;
   return (
     createHash("sha256").update(text).digest("hex") === entry.textSha256 && text.startsWith(entry.textStart ?? "\u0000")
   );
 }
 
-export function codeVerdict(strings: Readonly<Record<string, readonly string[]>>, manifest: BrandManifest): Verdict {
-  const failures: string[] = [];
-  const files = Object.keys(strings);
-  if (files.length === 0) return { failures: ["Code strings: the scan read nothing."] };
-  const hits = new Map<string, number>();
-  const allowedByFile = new Map<string, BrandManifest["allowedCode"]>();
-  for (const entry of manifest.allowedCode)
-    allowedByFile.set(entry.file, [...(allowedByFile.get(entry.file) ?? []), entry]);
-  for (const file of files) {
-    const entries = allowedByFile.get(file) ?? [];
-    let count = 0;
-    for (const text of strings[file] ?? [])
-      if (!entries.some((entry) => allowsString(entry, text))) count += countForms(text);
-    if (count > 0) hits.set(file, count);
-    for (const entry of entries) {
-      const actual = (strings[file] ?? []).filter((text) => allowsString(entry, text)).length;
-      if (actual === 0) failures.push(`Code ${file}: an allowed string is not in the file any more (stale entry).`);
-      else if (actual !== entry.count)
-        failures.push(
-          `Code ${file}: an allowed string appears ${actual} times, the manifest lists ${entry.count} (mismatch).`,
-        );
-    }
-  }
-  for (const [file] of allowedByFile)
-    if (!(file in strings)) failures.push(`Code ${file}: the allowed file is not scanned (stale entry).`);
-  failures.push(...ledgerFailures("Code", hits, manifest.pendingCode));
-  return { failures };
+const LONG_TEXT = 400;
+
+/** The manifest entry that would list a string exactly. */
+export function entryFor(file: string, text: string, count: number): Entry {
+  return text.length > LONG_TEXT
+    ? {
+        file,
+        textSha256: createHash("sha256").update(text).digest("hex"),
+        textStart: text.slice(0, 60),
+        count,
+      }
+    : { file, text, count };
 }
 
-export function plainVerdict(texts: Readonly<Record<string, string>>, manifest: BrandManifest): Verdict {
-  const hits = new Map<string, number>();
-  for (const [file, text] of Object.entries(texts)) {
-    const count = countForms(text.replace(/<!--[\s\S]*?-->/gu, ""));
-    if (count > 0) hits.set(file, count);
+interface StringJudgement {
+  failures: string[];
+  /** Strings with the old name that no allowed entry covers, grouped by exact text, per file. */
+  unlisted: Map<string, Map<string, number>>;
+}
+
+/**
+ * Strings of files against two exact lists: the allowed ones (they stay) and the pending ones (to be renamed). Every
+ * string that shows the old name must match one entry of its own file, and every entry must match exactly the number
+ * of strings it lists.
+ */
+function judgeStrings(
+  label: string,
+  strings: Readonly<Record<string, readonly string[]>>,
+  lists: readonly { name: string; entries: readonly Entry[] }[],
+): StringJudgement {
+  const failures: string[] = [];
+  const unlisted = new Map<string, Map<string, number>>();
+  const entries = lists.flatMap((list) => list.entries.map((entry) => ({ list: list.name, entry })));
+  const owned = new Map<string, number>();
+  const found = new Map<Entry, number>();
+  for (const [file, list] of Object.entries(strings)) {
+    const mine = entries.filter((item) => item.entry.file === file);
+    for (const text of list) {
+      const match = mine.find((item) => entryMatches(item.entry, text));
+      if (match) {
+        found.set(match.entry, (found.get(match.entry) ?? 0) + 1);
+        continue;
+      }
+      if (countForms(text) === 0) continue;
+      const perFile = unlisted.get(file) ?? new Map<string, number>();
+      perFile.set(text, (perFile.get(text) ?? 0) + 1);
+      unlisted.set(file, perFile);
+      owned.set(file, (owned.get(file) ?? 0) + 1);
+    }
   }
-  return { failures: ledgerFailures("Page or config", hits, manifest.pendingPlain ?? {}) };
+  if (Object.keys(strings).length === 0) failures.push(`${label}: the scan read nothing.`);
+  for (const [file, count] of owned)
+    failures.push(`${label} ${file}: ${count} strings with the old name are not listed.`);
+  for (const { list, entry } of entries) {
+    const actual = found.get(entry) ?? 0;
+    if (!(entry.file in strings))
+      failures.push(`${label} ${entry.file}: the ${list} entry's file is not scanned (stale entry).`);
+    else if (actual === 0)
+      failures.push(`${label} ${entry.file}: a ${list} string is not in the file any more (stale entry).`);
+    else if (actual !== entry.count)
+      failures.push(
+        `${label} ${entry.file}: a ${list} string appears ${actual} times, the manifest lists ${entry.count} (mismatch).`,
+      );
+    else if (countForms(entry.text ?? "") === 0 && entry.text !== undefined)
+      failures.push(`${label} ${entry.file}: a ${list} entry holds no old name (needless entry).`);
+  }
+  return { failures, unlisted };
+}
+
+export function codeVerdict(strings: Readonly<Record<string, readonly string[]>>, manifest: BrandManifest): Verdict {
+  return {
+    failures: judgeStrings("Code", strings, [
+      { name: "allowed", entries: manifest.allowedCode },
+      { name: "pending", entries: manifest.pendingCode },
+    ]).failures,
+  };
+}
+
+export function pageVerdict(strings: Readonly<Record<string, readonly string[]>>, manifest: BrandManifest): Verdict {
+  return {
+    failures: judgeStrings("Page or config", strings, [{ name: "pending", entries: manifest.pendingPlain ?? [] }])
+      .failures,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -646,24 +649,6 @@ export function listScannedFiles(manifest: BrandManifest): { code: string[]; pla
   return { code: [...new Set(code)].sort(), plain: [...new Set(plain)].sort() };
 }
 
-export async function readCatalogLeaves(
-  locales: readonly string[],
-): Promise<{ leaves: CatalogLeaf[]; problems: string[] }> {
-  const leaves: CatalogLeaf[] = [];
-  const problems: string[] = [];
-  for (const locale of locales) {
-    const base = join(ROOT, CATALOG_ROOT, locale);
-    for (const file of walk(base, (path) => path.endsWith(".ts") && !AGGREGATORS.has(path.slice(base.length + 1)))) {
-      const name = file.slice(base.length + 1);
-      const module = await import(file);
-      const exit = decodeMessageFile(module.messages);
-      if (exit._tag === "Success") leaves.push(...flattenMessages(locale, name, exit.value));
-      else problems.push(`Catalog of ${locale} ${name}: the file does not export messages of strings.`);
-    }
-  }
-  return { leaves, problems };
-}
-
 function childDirectories(parent: string): string[] {
   const dir = join(ROOT, parent);
   return existsSync(dir)
@@ -673,57 +658,51 @@ function childDirectories(parent: string): string[] {
 
 export interface Ledgers {
   pendingCatalog: Record<string, Record<string, number>>;
-  pendingCode: Record<string, number>;
-  pendingPlain: Record<string, number>;
+  pendingCode: Entry[];
+  pendingPlain: Entry[];
   pendingAppName: Record<string, string[]>;
 }
+
+const sortedEntries = (unlisted: StringJudgement["unlisted"]): Entry[] =>
+  [...unlisted.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .flatMap(([file, texts]) =>
+      [...texts.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([text, count]) => entryFor(file, text, count)),
+    );
 
 /** The ledgers that would make the current tree exact. Read-only: a person pastes them into the manifest. */
 export function computeLedgers(
   leaves: readonly CatalogLeaf[],
   strings: Readonly<Record<string, readonly string[]>>,
-  plain: Readonly<Record<string, string>>,
+  pages: Readonly<Record<string, readonly string[]>>,
   manifest: BrandManifest,
 ): Ledgers {
-  const allowed = new Map(manifest.allowedCatalog.map((entry) => [entry.key, entry]));
+  const measured = measureCatalogs(leaves, manifest);
+  const expectedApp = new Set(manifest.appNameKeys);
   const pendingCatalog: Ledgers["pendingCatalog"] = {};
   const pendingAppName: Ledgers["pendingAppName"] = {};
-  const expectedApp = new Set(manifest.appNameKeys);
-  const heldApp = new Map<string, Set<string>>();
-  const held = new Map<string, Set<string>>();
-  for (const leaf of leaves) {
-    const { rest } = removeTokens(leaf.value, allowed.get(leaf.key)?.tokens);
-    const n = countForms(rest);
-    if (leaf.locale !== "en" && n > 0) {
-      const files = pendingCatalog[leaf.locale] ?? {};
-      files[leaf.file] = (files[leaf.file] ?? 0) + n;
-      pendingCatalog[leaf.locale] = files;
-    }
-    held.set(leaf.locale, (held.get(leaf.locale) ?? new Set()).add(leaf.key));
-    if (APP_NAME_PLACES_FORMS.some((form) => leaf.value.includes(form)))
-      heldApp.set(leaf.locale, (heldApp.get(leaf.locale) ?? new Set()).add(leaf.key));
-  }
   for (const locale of manifest.locales) {
     if (locale === "en") continue;
-    const have = heldApp.get(locale) ?? new Set<string>();
+    const hits = measured.hits.get(locale);
+    if (hits && hits.size > 0)
+      pendingCatalog[locale] = Object.fromEntries([...hits.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    const have = measured.appName.get(locale) ?? new Set<string>();
+    const held = measured.held.get(locale) ?? new Set<string>();
     const keys = new Set<string>();
     for (const key of have) if (!expectedApp.has(key)) keys.add(key);
-    for (const key of expectedApp) if (held.get(locale)?.has(key) && !have.has(key)) keys.add(key);
+    for (const key of expectedApp) if (held.has(key) && !have.has(key)) keys.add(key);
     if (keys.size > 0) pendingAppName[locale] = [...keys].sort();
   }
-  const pendingCode: Record<string, number> = {};
-  for (const [file, list] of Object.entries(strings)) {
-    const entries = manifest.allowedCode.filter((entry) => entry.file === file);
-    let count = 0;
-    for (const text of list) if (!entries.some((entry) => allowsString(entry, text))) count += countForms(text);
-    if (count > 0) pendingCode[file] = count;
-  }
-  const pendingPlain: Record<string, number> = {};
-  for (const [file, text] of Object.entries(plain)) {
-    const count = countForms(text.replace(/<!--[\s\S]*?-->/gu, ""));
-    if (count > 0) pendingPlain[file] = count;
-  }
-  return { pendingCatalog, pendingCode, pendingPlain, pendingAppName };
+  return {
+    pendingCatalog,
+    pendingCode: sortedEntries(
+      judgeStrings("Code", strings, [{ name: "allowed", entries: manifest.allowedCode }]).unlisted,
+    ),
+    pendingPlain: sortedEntries(judgeStrings("Page", pages, []).unlisted),
+    pendingAppName,
+  };
 }
 
 export interface BrandRun {
@@ -733,32 +712,26 @@ export interface BrandRun {
   pendingCount: number;
 }
 
-export async function runBrandCheck(manifest: BrandManifest): Promise<BrandRun> {
-  const failures: string[] = [];
-  const shape = manifestVerdict(manifest, TRANSLATED_LOCALES);
-  failures.push(...shape.failures);
+export function readPageStrings(file: string, text: string): string[] {
+  return file.endsWith(".html") ? extractPageStrings(text) : [text];
+}
 
-  const read = await readCatalogLeaves(manifest.locales);
+export function runBrandCheck(manifest: BrandManifest): BrandRun {
+  const failures: string[] = [];
+  failures.push(...manifestVerdict(manifest, TRANSLATED_LOCALES).failures);
+
+  const read = readEffectiveCatalogs(manifest.locales);
   failures.push(...read.problems);
-  const leaves = read.leaves;
-  const catalogs = catalogVerdict(leaves, manifest);
+  const catalogs = catalogVerdict(read.leaves, manifest);
   failures.push(...catalogs.failures);
 
   const { code, plain } = listScannedFiles(manifest);
   const strings: Record<string, string[]> = {};
-  for (const file of code) {
-    try {
-      strings[file] = await extractStrings(readFileSync(join(ROOT, file), "utf8"), file);
-    } catch (error) {
-      failures.push(
-        `Code ${file}: the file could not be read as source (${error instanceof Error ? error.message : "error"}).`,
-      );
-    }
-  }
+  for (const file of code) strings[file] = extractStrings(readFileSync(join(ROOT, file), "utf8"), file);
   failures.push(...codeVerdict(strings, manifest).failures);
-  const plainTexts: Record<string, string> = {};
-  for (const file of plain) plainTexts[file] = readFileSync(join(ROOT, file), "utf8");
-  failures.push(...plainVerdict(plainTexts, manifest).failures);
+  const pages: Record<string, string[]> = {};
+  for (const file of plain) pages[file] = readPageStrings(file, readFileSync(join(ROOT, file), "utf8"));
+  failures.push(...pageVerdict(pages, manifest).failures);
 
   const children: Record<string, string[]> = {};
   for (const parent of manifest.classifiedParents) children[parent] = childDirectories(parent);
@@ -777,31 +750,29 @@ export async function runBrandCheck(manifest: BrandManifest): Promise<BrandRun> 
     ).failures,
   );
 
-  const ledgers = computeLedgers(leaves, strings, plainTexts, manifest);
+  const ledgers = computeLedgers(read.leaves, strings, pages, manifest);
+  const sum = (counts: Iterable<number>): number => [...counts].reduce((a, b) => a + b, 0);
   const pendingCount =
-    Object.values(manifest.pendingCatalog).reduce(
-      (sum, files) => sum + Object.values(files).reduce((a, b) => a + b, 0),
-      0,
-    ) +
-    Object.values(manifest.pendingCode).reduce((a, b) => a + b, 0) +
-    Object.values(manifest.pendingPlain ?? {}).reduce((a, b) => a + b, 0) +
-    Object.values(manifest.pendingAppName).reduce((sum, keys) => sum + keys.length, 0);
+    sum(Object.values(manifest.pendingCatalog).flatMap((ids) => Object.values(ids))) +
+    sum(manifest.pendingCode.map((entry) => entry.count)) +
+    sum((manifest.pendingPlain ?? []).map((entry) => entry.count)) +
+    sum(Object.values(manifest.pendingAppName).map((keys) => keys.length));
   const summary = [
-    `Catalogs: ${manifest.locales.length} locales, ${leaves.length} values read, ${Object.values(catalogs.report).reduce((a, r) => a + r.hits, 0)} hits.`,
+    `Catalogs: ${manifest.locales.length} locales, ${read.leaves.length} values read, ${sum(Object.values(catalogs.report).map((r) => r.hits))} hits.`,
     `Code: ${code.length} files and ${plain.length} pages or configs read.`,
     `Pending (still to rename): ${pendingCount}.`,
   ];
   return { failures, summary, ledgers, pendingCount };
 }
 
-async function main(argv: readonly string[]) {
-  const text = readFileSync(MANIFEST_PATH, "utf8");
-  const exit = decodeManifest(JSON.parse(text));
+function main(argv: readonly string[]): 0 | 1 {
+  const raw = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+  const exit = decodeManifest(raw);
   if (exit._tag === "Failure") {
-    process.stdout.write(`FAILED:\n- ${manifestVerdict(JSON.parse(text), TRANSLATED_LOCALES).failures.join("\n- ")}\n`);
+    process.stdout.write(`FAILED:\n- ${manifestVerdict(raw, TRANSLATED_LOCALES).failures.join("\n- ")}\n`);
     return 1;
   }
-  const run = await runBrandCheck(exit.value);
+  const run = runBrandCheck(exit.value);
   if (argv.includes("--print-ledger")) {
     process.stdout.write(`${JSON.stringify(run.ledgers, null, 1)}\n`);
     return 0;
@@ -822,4 +793,4 @@ async function main(argv: readonly string[]) {
   return 0;
 }
 
-if (import.meta.main) process.exitCode = await main(process.argv.slice(2));
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));

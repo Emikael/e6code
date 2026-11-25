@@ -6,16 +6,21 @@ import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import {
   APP_NAME_PLACES_FORMS,
   type BrandManifest,
+  type CatalogFamily,
   catalogVerdict,
   codeVerdict,
   countForms,
+  decodeEntities,
+  entryFor,
+  extractPageStrings,
   extractStrings,
   flattenMessages,
+  hitId,
   licenseVerdict,
   manifestVerdict,
-  plainVerdict,
+  pageVerdict,
   ROOT,
-  readCatalogLeaves,
+  readEffectiveCatalogs,
   removeTokens,
   rootsVerdict,
 } from "./e6-brand-check";
@@ -47,7 +52,7 @@ function manifest(over: Partial<BrandManifest> = {}): BrandManifest {
     allowedCatalog: [],
     allowedCode: [],
     pendingCatalog: {},
-    pendingCode: {},
+    pendingCode: [],
     pendingAppName: {},
     license: {
       licenseSha256: createHash("sha256").update(license).digest("hex"),
@@ -60,20 +65,20 @@ function manifest(over: Partial<BrandManifest> = {}): BrandManifest {
   };
 }
 
-const leaf = (locale: string, file: string, key: string, value: string, leafName = "") => ({
-  locale,
-  file,
-  key,
-  leaf: leafName,
-  value,
-});
+const leaf = (locale: string, key: string, value: string, leafName = "") => ({ locale, key, leaf: leafName, value });
 
 describe("the forms of the name", () => {
   it("counts every shown form and nothing else", () => {
     expect(countForms("OpenBot, Open Bot, OPENBOT_X, openbot.run, @openbot, open-bot, open_bot")).toBe(7);
-    expect(countForms("E6 Code. An open bottle. Reopen botany.")).toBe(0);
+    expect(countForms("E6 Code. An open bottle. Reopen botany. A robot.")).toBe(0);
     expect(countForms("OpenBotAppLock")).toBe(1);
     expect(countForms("")).toBe(0);
+  });
+
+  it("finds the name inside a word: a case ending, a suffix, a compound, an attached lowercase letter", () => {
+    for (const word of ["OpenBota", "OpenBotem", "OpenBotu", "openbotgit", "OpenBots", "MyOpenBot", "Open Bota"])
+      expect(countForms(word), word).toBe(1);
+    expect(countForms("OpenBotOpenBot")).toBe(2);
   });
 
   it("removes an allowed token literally, once per occurrence, and reports how many it found", () => {
@@ -85,19 +90,61 @@ describe("the forms of the name", () => {
   });
 });
 
-describe("flattening a catalog file", () => {
-  it("reads strings and plural objects with their leaf names", () => {
-    const leaves = flattenMessages("en", "a.ts", { "a.b": "One", "a.c": { one: "x", other: "y" } });
-    expect(leaves.map((l) => [l.key, l.leaf, l.value])).toEqual([
-      ["a.b", "", "One"],
-      ["a.c", "one", "x"],
-      ["a.c", "other", "y"],
+describe("flattening an effective catalog", () => {
+  it("reads strings and plural objects with their leaf names and ids", () => {
+    const leaves = flattenMessages("en", { "a.b": "One", "a.c": { one: "x", other: "y" } });
+    expect(leaves.map((l) => [l.key, l.leaf, l.value, hitId(l)])).toEqual([
+      ["a.b", "", "One", "a.b"],
+      ["a.c", "one", "x", "a.c#one"],
+      ["a.c", "other", "y", "a.c#other"],
     ]);
   });
 });
 
+describe("readEffectiveCatalogs", () => {
+  const family = (
+    name: CatalogFamily["name"],
+    data: Readonly<Record<string, Readonly<Record<string, string | number>>>>,
+  ): CatalogFamily => ({
+    name,
+    load: (locale) => data[locale],
+  });
+
+  it("reads what the loaders return, so an override made in an aggregator is what is checked", () => {
+    const original = { "a.title": "E6 Code" };
+    const overridden = { ...original, "a.title": "OpenBot override" };
+    const { leaves } = readEffectiveCatalogs(["en"], [family("app", { en: overridden })]);
+    expect(leaves.map((l) => l.value)).toEqual(["OpenBot override"]);
+    const failures = catalogVerdict(leaves, manifest({ locales: ["en"] })).failures.join("\n");
+    expect(failures).toContain("a.title");
+  });
+
+  it("reads the phone-app and source families too, and counts the same text under the same key once", () => {
+    const { leaves } = readEffectiveCatalogs(
+      ["en"],
+      [
+        family("app", { en: { "a.x": "E6 Code", "a.y": "E6 Code" } }),
+        family("mobile", { en: { "mobile.z": "OpenBot phone" } }),
+        family("source", { en: { "a.x": "E6 Code", "a.y": "OpenBot source" } }),
+      ],
+    );
+    expect(leaves.map((l) => `${l.key}=${l.value}`).sort()).toEqual([
+      "a.x=E6 Code",
+      "a.y=E6 Code",
+      "a.y=OpenBot source",
+      "mobile.z=OpenBot phone",
+    ]);
+  });
+
+  it("reports a loader that does not return messages of strings and an unknown locale", () => {
+    const bad = readEffectiveCatalogs(["en", "xx"], [family("app", { en: { "a.b": 3 } })]);
+    expect(bad.problems.join("\n")).toContain("en");
+    expect(bad.problems.join("\n")).toContain("xx");
+  });
+});
+
 describe("catalogVerdict", () => {
-  const clean = LOCALES.map((l) => leaf(l, "app.ts", "app.title", l === "en" ? "E6 Code" : "x"));
+  const clean = LOCALES.map((l) => leaf(l, "app.title", l === "en" ? "E6 Code" : "x"));
 
   it("passes a clean catalog", () => {
     expect(catalogVerdict(clean, manifest()).failures).toEqual([]);
@@ -108,37 +155,60 @@ describe("catalogVerdict", () => {
     expect(catalogVerdict(clean.slice(1), manifest()).failures.join("\n")).toContain("en");
   });
 
-  it("fails an unlisted hit and names the locale, file and key but never the text", () => {
+  it("fails an unlisted hit and names the locale and key but never the text", () => {
     const failures = catalogVerdict(
-      [...clean, leaf("en", "app.ts", "app.x", "Quit OpenBot SECRET-WORDS")],
+      [...clean, leaf("en", "app.x", "Quit OpenBot SECRET-WORDS")],
       manifest(),
     ).failures.join("\n");
     expect(failures).toContain("en");
-    expect(failures).toContain("app.ts");
+    expect(failures).toContain("app.x");
     expect(failures).not.toContain("SECRET-WORDS");
   });
 
-  it("accepts the ledger exactly and fails a stale or different ledger entry", () => {
+  it("finds the name with a case ending attached (Polish forms)", () => {
+    const leaves = [...clean, leaf("en", "app.x", "E6 Code"), leaf("pl", "app.x", "w OpenBocie, OpenBota i OpenBotem")];
+    expect(catalogVerdict(leaves, manifest()).failures.join("\n")).toContain("app.x");
+    const polish = [...clean, leaf("en", "app.x", "E6 Code"), leaf("pl", "app.x", "OpenBota")];
+    expect(catalogVerdict(polish, manifest()).failures.join("\n")).toContain("app.x");
+  });
+
+  it("accepts the ledger exactly, per locale, key and plural form, and fails any other entry", () => {
     const leaves = [
       ...clean,
-      leaf("en", "app.ts", "app.x", "E6 Code"),
-      leaf("de", "app.ts", "app.x", "OpenBot und OpenBot"),
+      leaf("en", "app.x", "E6 Code"),
+      leaf("de", "app.x", "OpenBot und OpenBot"),
+      leaf("en", "app.n", "x", "one"),
+      leaf("en", "app.n", "x", "other"),
+      leaf("de", "app.n", "OpenBot", "one"),
+      leaf("de", "app.n", "ok", "other"),
     ];
-    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { de: { "app.ts": 2 } } })).failures).toEqual([]);
-    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { de: { "app.ts": 3 } } })).failures.join("\n")).toMatch(
-      /mismatch/iu,
-    );
-    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { de: { "app.ts": 1 } } })).failures.join("\n")).toMatch(
-      /mismatch/iu,
-    );
-    expect(catalogVerdict(clean, manifest({ pendingCatalog: { de: { "app.ts": 2 } } })).failures.join("\n")).toMatch(
-      /stale/iu,
-    );
+    const exact = { de: { "app.x": 2, "app.n#one": 1 } };
+    expect(catalogVerdict(leaves, manifest({ pendingCatalog: exact })).failures).toEqual([]);
+    const wrongCount = catalogVerdict(leaves, manifest({ pendingCatalog: { de: { ...exact.de, "app.x": 3 } } }));
+    expect(wrongCount.failures.join("\n")).toMatch(/mismatch/iu);
+    const wrongForm = catalogVerdict(leaves, manifest({ pendingCatalog: { de: { "app.x": 2, "app.n#other": 1 } } }));
+    expect(wrongForm.failures.join("\n")).toContain("app.n#one");
+    expect(wrongForm.failures.join("\n")).toContain("app.n#other");
+    const stale = catalogVerdict(clean, manifest({ pendingCatalog: { de: { "app.x": 2 } } }));
+    expect(stale.failures.join("\n")).toMatch(/stale/iu);
+  });
+
+  it("fails when a hit moves from one listed key to another with the same count (swapped hit)", () => {
+    const leaves = [
+      ...clean,
+      leaf("en", "app.a", "E6 Code"),
+      leaf("en", "app.b", "E6 Code"),
+      leaf("pl", "app.a", "E6 Code"),
+      leaf("pl", "app.b", "OpenBot"),
+    ];
+    const failures = catalogVerdict(leaves, manifest({ pendingCatalog: { pl: { "app.a": 1 } } })).failures.join("\n");
+    expect(failures).toContain("app.a");
+    expect(failures).toContain("app.b");
   });
 
   it("never lets the source locale be pending", () => {
-    const leaves = [...clean, leaf("en", "app.ts", "app.x", "OpenBot")];
-    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { en: { "app.ts": 1 } } })).failures.join("\n")).toMatch(
+    const leaves = [...clean, leaf("en", "app.x", "OpenBot")];
+    expect(catalogVerdict(leaves, manifest({ pendingCatalog: { en: { "app.x": 1 } } })).failures.join("\n")).toMatch(
       /source locale/iu,
     );
   });
@@ -150,18 +220,13 @@ describe("catalogVerdict", () => {
       class: "d-ident" as const,
       reason: "A tool name.",
     };
-    const ok = [...clean, ...LOCALES.map((l) => leaf(l, "e.ts", "err.tool", "Call openbot.tool_search first."))];
+    const ok = [...clean, ...LOCALES.map((l) => leaf(l, "err.tool", "Call openbot.tool_search first."))];
     expect(catalogVerdict(ok, manifest({ allowedCatalog: [entry] })).failures).toEqual([]);
-    const withName = [
-      ...clean,
-      ...LOCALES.map((l) => leaf(l, "e.ts", "err.tool", "OpenBot: call openbot.tool_search first.")),
-    ];
+    const withName = [...clean, ...LOCALES.map((l) => leaf(l, "err.tool", "OpenBot: call openbot.tool_search first."))];
     expect(catalogVerdict(withName, manifest({ allowedCatalog: [entry] })).failures.join("\n")).toContain("err.tool");
     const dropped = [
       ...clean,
-      ...LOCALES.map((l) =>
-        leaf(l, "e.ts", "err.tool", l === "de" ? "Call it first." : "Call openbot.tool_search first."),
-      ),
+      ...LOCALES.map((l) => leaf(l, "err.tool", l === "de" ? "Call it first." : "Call openbot.tool_search first.")),
     ];
     expect(catalogVerdict(dropped, manifest({ allowedCatalog: [entry] })).failures.join("\n")).toMatch(/de/u);
   });
@@ -172,29 +237,35 @@ describe("catalogVerdict", () => {
   });
 
   it("fails a key that a locale holds and English does not", () => {
-    expect(catalogVerdict([...clean, leaf("de", "app.ts", "only.de", "x")], manifest()).failures.join("\n")).toMatch(
+    expect(catalogVerdict([...clean, leaf("de", "only.de", "x")], manifest()).failures.join("\n")).toMatch(
       /not in English/iu,
     );
+  });
+
+  it("skips an excluded key (website only) in every locale, and fails an excluded key that no catalog holds", () => {
+    const excluded = [{ key: "sitePage.title", reason: "Website only (Q4)." }];
+    const withSite = [...clean, ...LOCALES.map((l) => leaf(l, "sitePage.title", "OpenBot"))];
+    expect(catalogVerdict(withSite, manifest()).failures.join("\n")).toContain("sitePage.title");
+    expect(catalogVerdict(withSite, manifest({ excludedCatalogKeys: excluded })).failures).toEqual([]);
+    expect(catalogVerdict(clean, manifest({ excludedCatalogKeys: excluded })).failures.join("\n")).toMatch(/stale/iu);
   });
 });
 
 describe("the E6 Code 2 places", () => {
-  const base = LOCALES.map((l) => leaf(l, "menu.ts", "menu.quit", "Quit E6 Code 2"));
+  const base = LOCALES.map((l) => leaf(l, "menu.quit", "Quit E6 Code 2"));
   it("accepts exactly the listed keys", () => {
     expect(catalogVerdict(base, manifest()).failures).toEqual([]);
   });
   it("fails a key outside the list and a listed key that lacks the app name", () => {
     expect(
-      catalogVerdict([...base, leaf("en", "menu.ts", "menu.other", "Open E6 Code 2")], manifest()).failures.join("\n"),
+      catalogVerdict([...base, leaf("en", "menu.other", "Open E6 Code 2")], manifest()).failures.join("\n"),
     ).toContain("menu.other");
     expect(
-      catalogVerdict([leaf("en", "menu.ts", "menu.quit", "Quit E6 Code"), ...base.slice(1)], manifest()).failures.join(
-        "\n",
-      ),
+      catalogVerdict([leaf("en", "menu.quit", "Quit E6 Code"), ...base.slice(1)], manifest()).failures.join("\n"),
     ).toContain("menu.quit");
   });
   it("lets a locale list its temporary exceptions exactly", () => {
-    const leaves = [...base.filter((l) => l.locale !== "de"), leaf("de", "menu.ts", "menu.quit", "E6 Code beenden")];
+    const leaves = [...base.filter((l) => l.locale !== "de"), leaf("de", "menu.quit", "E6 Code beenden")];
     expect(catalogVerdict(leaves, manifest()).failures.join("\n")).toContain("menu.quit");
     expect(catalogVerdict(leaves, manifest({ pendingAppName: { de: ["menu.quit"] } })).failures).toEqual([]);
   });
@@ -203,75 +274,141 @@ describe("the E6 Code 2 places", () => {
   });
 });
 
-describe("extractStrings", () => {
-  it("reads strings, template text and JSX text, and skips comments, types, imports and regexes", async () => {
+describe("extractStrings (read with the TypeScript parser)", () => {
+  const withForms = (source: string, file = "a.ts") => extractStrings(source, file).filter((s) => countForms(s) > 0);
+
+  it("reads strings, template text and JSX text, and skips comments, types, imports and regexes", () => {
     const source = `
 import { x } from "@openbot/ui";
+export { y } from "@openbot/ui/y";
+const lazy = import("@openbot/ui/lazy");
+const need = require("@openbot/ui/need");
+declare module "@openbot/ambient" {}
 // comment OpenBot
 /* block OpenBot */
 type T = "OpenBot-type";
+interface I { kind: "OpenBot-kind" }
 const a = "Quit OpenBot";
 const b = \`Hello \${name} OpenBot \${nested(\`in OpenBot \${z}\`)}\`;
 const re = /OpenBot\\//i;
 export const C = () => <div aria-label="OpenBot logo" title={"T"}>Update OpenBot <b>x</b> {t("k")}</div>;
 `;
-    const strings = await extractStrings(source, "a.tsx");
-    const withForms = strings.filter((s) => countForms(s) > 0);
-    expect([...withForms].sort()).toEqual(
-      [" OpenBot ", "OpenBot logo", "Quit OpenBot", "Update OpenBot ", "in OpenBot "].sort(),
+    expect([...withForms(source, "a.tsx")].sort()).toEqual(
+      [" OpenBot ", "OpenBot logo", "Quit OpenBot", "Update OpenBot", "in OpenBot "].sort(),
     );
-    expect(strings).not.toContain("@openbot/ui");
+  });
+
+  it("reads a string after a division that follows an object literal (a hand-written tokenizer lost it)", () => {
+    const source =
+      'const half = ({ total: 4 }) / 2;\nconst a = "Quit OpenBot";\nconst b = 8 / 2;\nconst c = "OpenBot two";\n';
+    expect(withForms(source)).toEqual(["Quit OpenBot", "OpenBot two"]);
+    expect(withForms('const n = {}\n/ 2; const s = "OpenBot"; const q = 1 / 3;')).toEqual(["OpenBot"]);
+  });
+
+  it("resolves escapes, as the user sees the text", () => {
+    expect(withForms('const a = "Open\\u0042ot"; const b = "Open\\x42ot"; const c = "Open\\u{42}ot";')).toEqual([
+      "OpenBot",
+      "OpenBot",
+      "OpenBot",
+    ]);
+  });
+
+  it("decodes entities in JSX text and attribute values, but not in a JavaScript string", () => {
+    const source = '<div title="Open&#66;ot" aria-label="Open&amp;Bot">Open&#x42;ot {"Open&#66;ot"}</div>';
+    expect(withForms(source, "a.tsx")).toEqual(["OpenBot", "OpenBot"]);
+  });
+
+  it("reads the string of a class that extends a call with type arguments, and a hyphenated attribute name", () => {
+    const source =
+      'class A extends Service<A, B>()("openbot/main/Thing") {}\nconst d = <i data-openbot-picker="true" />;';
+    expect(withForms(source, "a.tsx")).toEqual(["openbot/main/Thing", "data-openbot-picker"]);
+  });
+});
+
+describe("pages (parsed, not searched as text)", () => {
+  it("reads every text node and every attribute value, decoded, and not comments", () => {
+    const html =
+      '<!doctype html><title>Open&#66;ot</title><!-- OpenBot --><meta name="description" content="Open&#x42;ot"><img alt="OpenBot logo"><p>x &amp; <b>Open&shy;Bot</b></p>';
+    const strings = extractPageStrings(html).filter((s) => countForms(s) > 0);
+    expect(strings.sort()).toEqual(["OpenBot", "OpenBot", "OpenBot logo", "Open\u00adBot"].sort());
+  });
+
+  it("decodes entities as a browser does", () => {
+    expect(decodeEntities("Open&#66;ot &lt;b&gt; &amp;amp;")).toBe("OpenBot <b> &amp;");
+    expect(decodeEntities("plain")).toBe("plain");
+  });
+
+  it("fails a page whose name is written with entities, and accepts only the exact listed string", () => {
+    const pages = { "src/renderer/index.html": extractPageStrings("<title>Open&#66;ot</title><p>E6 Code</p>") };
+    expect(pageVerdict(pages, manifest()).failures.join("\n")).toContain("index.html");
+    const listed = manifest({ pendingPlain: [entryFor("src/renderer/index.html", "OpenBot", 1)] });
+    expect(pageVerdict(pages, listed).failures).toEqual([]);
+    const other = { "src/renderer/index.html": extractPageStrings("<title>OpenBot Pro</title>") };
+    expect(pageVerdict(other, listed).failures.join("\n")).toMatch(/not listed|stale/iu);
   });
 });
 
 describe("codeVerdict", () => {
   const files = { "src/main/a.ts": ["Quit OpenBot", "plain"], "src/main/b.ts": ["X-OpenBot-Timestamp"] };
-  it("passes with an exact ledger and exact allowed strings", () => {
-    const m = manifest({
-      pendingCode: { "src/main/a.ts": 1 },
-      allowedCode: [
-        { file: "src/main/b.ts", text: "X-OpenBot-Timestamp", count: 1, class: "d-ident", reason: "A header." },
-      ],
-    });
-    expect(codeVerdict(files, m).failures).toEqual([]);
+  const header = {
+    file: "src/main/b.ts",
+    text: "X-OpenBot-Timestamp",
+    count: 1,
+    class: "d-ident" as const,
+    reason: "A header.",
+  };
+  const pendingA = entryFor("src/main/a.ts", "Quit OpenBot", 1);
+
+  it("passes with exact pending and allowed strings", () => {
+    expect(codeVerdict(files, manifest({ pendingCode: [pendingA], allowedCode: [header] })).failures).toEqual([]);
   });
-  it("fails an unlisted file, a stale ledger entry, a count mismatch and a stale allowed string", () => {
-    const header = {
-      file: "src/main/b.ts",
-      text: "X-OpenBot-Timestamp",
-      count: 1,
-      class: "d-ident" as const,
-      reason: "A header.",
-    };
-    const m = manifest({ allowedCode: [header] });
-    expect(codeVerdict(files, m).failures.join("\n")).toContain("src/main/a.ts");
+
+  it("fails an unlisted string, a stale entry, a count mismatch and a stale allowed string", () => {
+    expect(codeVerdict(files, manifest({ allowedCode: [header] })).failures.join("\n")).toContain("src/main/a.ts");
     expect(
       codeVerdict(
         { ...files, "src/main/a.ts": ["plain"] },
-        manifest({ pendingCode: { "src/main/a.ts": 1 }, allowedCode: m.allowedCode }),
+        manifest({ pendingCode: [pendingA], allowedCode: [header] }),
       ).failures.join("\n"),
     ).toMatch(/stale/iu);
     expect(
-      codeVerdict(files, manifest({ pendingCode: { "src/main/a.ts": 2 }, allowedCode: m.allowedCode })).failures.join(
+      codeVerdict(files, manifest({ pendingCode: [{ ...pendingA, count: 2 }], allowedCode: [header] })).failures.join(
+        "\n",
+      ),
+    ).toMatch(/mismatch/iu);
+    expect(
+      codeVerdict(files, manifest({ pendingCode: [pendingA], allowedCode: [{ ...header, count: 2 }] })).failures.join(
         "\n",
       ),
     ).toMatch(/mismatch/iu);
     expect(
       codeVerdict(
         files,
-        manifest({ pendingCode: { "src/main/a.ts": 1 }, allowedCode: [{ ...header, count: 2 }] }),
+        manifest({ pendingCode: [pendingA], allowedCode: [{ ...header, text: "gone" }] }),
       ).failures.join("\n"),
-    ).toMatch(/mismatch/iu);
+    ).toMatch(/stale|not listed/iu);
+  });
+
+  it("fails when another string with the name takes the place of a listed one (swapped hit)", () => {
+    const swapped = { "src/main/a.ts": ["Another OpenBot text", "plain"], "src/main/b.ts": ["X-OpenBot-Timestamp"] };
+    const failures = codeVerdict(swapped, manifest({ pendingCode: [pendingA], allowedCode: [header] })).failures.join(
+      "\n",
+    );
+    expect(failures).toContain("src/main/a.ts");
+    expect(failures).toMatch(/not listed/iu);
+    expect(failures).toMatch(/stale/iu);
+  });
+
+  it("fails an entry for a file that is not scanned, and an empty scan", () => {
     expect(
       codeVerdict(
         files,
-        manifest({ pendingCode: { "src/main/a.ts": 1 }, allowedCode: [{ ...header, text: "gone" }] }),
+        manifest({ pendingCode: [pendingA, entryFor("src/main/gone.ts", "OpenBot", 1)], allowedCode: [header] }),
       ).failures.join("\n"),
-    ).toMatch(/stale/iu);
-  });
-  it("fails an empty scan", () => {
+    ).toContain("src/main/gone.ts");
     expect(codeVerdict({}, manifest()).failures.join("\n")).toMatch(/read nothing/iu);
   });
+
   it("never prints the text of a hit", () => {
     expect(
       codeVerdict({ "src/main/a.ts": ["Quit OpenBot SECRET-WORDS"] }, manifest()).failures.join("\n"),
@@ -279,8 +416,8 @@ describe("codeVerdict", () => {
   });
 });
 
-describe("allowed code strings by hash (long identifier strings)", () => {
-  const long = `const slot = Symbol.for("openbot.pi.mcpServers"); ${"x".repeat(200)}`;
+describe("code strings by hash (long strings)", () => {
+  const long = `const slot = Symbol.for("openbot.pi.mcpServers"); ${"x".repeat(450)}`;
   const entry = {
     file: "src/main/a.ts",
     textSha256: createHash("sha256").update(long).digest("hex"),
@@ -303,26 +440,18 @@ describe("allowed code strings by hash (long identifier strings)", () => {
     ).toMatch(/stale|not listed/iu);
   });
 
+  it("lists a long pending string by hash through the same helper", () => {
+    const pending = entryFor("src/main/a.ts", long, 1);
+    expect(pending.textSha256).toBeDefined();
+    expect(codeVerdict(files, manifest({ pendingCode: [pending] })).failures).toEqual([]);
+  });
+
   it("needs a text, or a hash with its start, and not both", () => {
     const neither = { file: "a.ts", count: 1, class: "d-ident", reason: "x" };
     expect(manifestVerdict({ ...manifest(), allowedCode: [neither] }, LOCALES).failures.join("\n")).toMatch(/text/iu);
     const both = { ...neither, text: "x", textSha256: "abc", textStart: "x" };
     expect(manifestVerdict({ ...manifest(), allowedCode: [both] }, LOCALES).failures.join("\n")).toMatch(/text/iu);
     expect(manifestVerdict({ ...manifest(), allowedCode: [entry] }, LOCALES).failures).toEqual([]);
-  });
-});
-
-describe("plainVerdict", () => {
-  it("counts the forms outside HTML comments and uses the same ledger", () => {
-    expect(
-      plainVerdict(
-        { "src/renderer/index.html": "<title>OpenBot</title><!-- OpenBot -->" },
-        manifest({ pendingPlain: { "src/renderer/index.html": 1 } }),
-      ).failures,
-    ).toEqual([]);
-    expect(
-      plainVerdict({ "src/renderer/index.html": "<title>OpenBot</title>" }, manifest()).failures.join("\n"),
-    ).toContain("index.html");
   });
 });
 
@@ -428,8 +557,8 @@ describe("the real tree", () => {
     expect(licenseVerdict(files, real).failures).toEqual([]);
   });
 
-  it("has an English catalog without the old name, except the exact identifier tokens of the manifest", async () => {
-    const { leaves, problems } = await readCatalogLeaves(["en"]);
+  it("has an English catalog without the old name, except the exact identifier tokens of the manifest", () => {
+    const { leaves, problems } = readEffectiveCatalogs(["en"]);
     expect(problems).toEqual([]);
     const english: BrandManifest = { ...real, locales: ["en"], pendingCatalog: {}, pendingAppName: {} };
     expect(catalogVerdict(leaves, english).failures).toEqual([]);
