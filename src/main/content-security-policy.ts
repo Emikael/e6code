@@ -1,3 +1,4 @@
+import { OPENBOT_INVITE_ORIGIN } from "@openbot/contracts/invite-links";
 import { isMobileConnectDevelopmentHost } from "@openbot/contracts/mobile-connect";
 import { CENTRAL_SERVICES_AVAILABLE } from "./central-services-policy";
 
@@ -8,8 +9,9 @@ export function buildContentSecurityPolicy(
   centralServices: boolean = CENTRAL_SERVICES_AVAILABLE,
 ): string {
   // OpenBot's own hosts are allowed to connect and to be framed only when central services are on (never in this build).
-  const centralConnect = centralServices ? " wss://*.openbot.run" : "";
-  const centralFrame = centralServices ? " https://*.openbot.run" : "";
+  const centralHost = new URL(OPENBOT_INVITE_ORIGIN).hostname;
+  const centralConnect = centralServices ? ` wss://*.${centralHost}` : "";
+  const centralFrame = centralServices ? ` https://*.${centralHost}` : "";
   const selfHostedSignalSource = selfHostedSignalOrigin ? ` ${selfHostedSignalOrigin}` : "";
   const developmentSources = packaged
     ? ""

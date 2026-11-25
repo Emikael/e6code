@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openBotLinkKinds } from "./e6-openbot-links";
+import { lineAllowedBy, openBotLinkKinds } from "./e6-openbot-links";
 
 /** Every address that the app used to open for OpenBot, as written and in the encoded forms that it was built in. */
 const RETIRED = [
@@ -77,5 +77,39 @@ describe("the finder of OpenBot links", () => {
     "const openbotRun = 1;",
   ])("does not flag %s", (text) => {
     expect(openBotLinkKinds(text)).toEqual([]);
+  });
+});
+
+describe("percent-decoding of a line", () => {
+  it("decodes each valid escape on its own, so a bad one elsewhere on the line does not hide an encoded host", () => {
+    expect(openBotLinkKinds("https%3A%2F%2Fopenbot%2Erun/%zz")).toEqual(["site"]);
+    expect(openBotLinkKinds("100%zz https%3A%2F%2Fopenbot%2Erun")).toEqual(["site"]);
+    expect(openBotLinkKinds("%E0%A4%A https%3A%2F%2Fdiscord%2Eopenbot%2Erun")).toContain("community");
+    expect(openBotLinkKinds("%zz%zz %2564iscord.openbot.run")).toContain("community");
+  });
+
+  it("still finds nothing in a bad escape that carries no OpenBot link", () => {
+    expect(openBotLinkKinds("progress 50%zz done https%3A%2F%2Fe6code%2Ecom")).toEqual([]);
+  });
+});
+
+describe("an exempt line", () => {
+  const allowed = 'OPENBOT_INVITE_ORIGIN = "https://openbot.run"';
+
+  it("is allowed when the only OpenBot link on it is the allowed text", () => {
+    expect(lineAllowedBy(`export const ${allowed};`, allowed)).toBe(true);
+    expect(lineAllowedBy(`const a = ${allowed}; const b = ${allowed};`, allowed)).toBe(true);
+  });
+
+  it("is not allowed when another forbidden URL is added to it, in any form", () => {
+    expect(lineAllowedBy(`export const ${allowed}; // https://discord.openbot.run`, allowed)).toBe(false);
+    expect(lineAllowedBy(`export const ${allowed}; const x = "https://x.com/OpenBot_";`, allowed)).toBe(false);
+    expect(lineAllowedBy(`export const ${allowed}; // https%3A%2F%2Fgithub.com%2Fnightly-labs`, allowed)).toBe(false);
+    expect(lineAllowedBy(`export const ${allowed}; // https://hooks.openbot.run/wf`, allowed)).toBe(false);
+    expect(lineAllowedBy(`export const ${allowed}; // %zz https%3A%2F%2Fopenbot%2Erun`, allowed)).toBe(false);
+  });
+
+  it("is not allowed when the allowed text is not on the line", () => {
+    expect(lineAllowedBy("const a = 1;", allowed)).toBe(false);
   });
 });

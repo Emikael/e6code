@@ -1,34 +1,42 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type LinkHit, scanForOpenBotLinks, sourceFilesUnder } from "./e6-openbot-links";
+import { type LinkHit, lineAllowedBy, scanForOpenBotLinks, sourceFilesUnder } from "./e6-openbot-links";
 
 /**
  * No user-reachable OpenBot website, community, social or upstream-repository link in the app (SVC-1, T8). The scan
- * reads the source of `src/`, `packages/ui`, `packages/contracts`, `packages/team-client`, `packages/logging` and the
- * English messages, and fails on a hit that is not allowed below.
+ * reads the source of `src/` and of every workspace package that the desktop app bundles (ui, contracts, team-client,
+ * logging, telemetry, brand, user-errors, whatsapp and every language of the messages), and fails on a hit that is
+ * not allowed below.
  *
  * Each exemption names its file and the exact text that is allowed there, with the number of lines it may match, and
- * says why it cannot reach the user or start a request in this build. Any other OpenBot link in the same file fails,
- * and so does an exemption that no longer matches anything.
+ * says why it cannot reach the user or start a request in this build. A line is allowed only when nothing but that
+ * text carries an OpenBot link: a second link added to an exempt line fails, like any other link in the same file, and
+ * so does an exemption that no longer matches anything.
  */
 
 const ROOT = join(import.meta.dirname, "..");
 const SCANNED = [
   "src",
-  "packages/ui/src",
+  "packages/brand",
   "packages/contracts/src",
-  "packages/team-client/src",
+  "packages/i18n/src",
   "packages/logging/src",
-  "packages/i18n/src/messages/en",
+  "packages/team-client/src",
+  "packages/telemetry/src",
+  "packages/ui/src",
+  "packages/user-errors",
+  "packages/whatsapp/src",
 ];
 
 interface Exact {
   readonly file: string;
-  /** Part of the line that is allowed to carry the link. */
-  readonly text: string;
+  /** The part or parts of the line that are allowed to carry a link; nothing else on the line may. */
+  readonly text: string | readonly string[];
   /** How many lines of the file match; a further one fails. */
   readonly count?: number;
+  /** A message of the English catalog: its translations carry the same link, so each of the languages must match too. */
+  readonly perLocale?: boolean;
   readonly reason: string;
 }
 
@@ -45,16 +53,6 @@ const EXACT: readonly Exact[] = [
     file: "src/main/account-service-access.ts",
     text: '"https://api.openbot.run"',
     reason: `The account service address, read only behind CENTRAL_SERVICES_AVAILABLE (false in this build).`,
-  },
-  {
-    file: "src/main/content-security-policy.ts",
-    text: 'centralServices ? " wss://*.openbot.run"',
-    reason: "Added to the policy only when central services are on; the policy test proves the default has none.",
-  },
-  {
-    file: "src/main/content-security-policy.ts",
-    text: 'centralServices ? " https://*.openbot.run"',
-    reason: "Added to the policy only when central services are on; the policy test proves the default has none.",
   },
   {
     file: "src/main/routine-feed-ics.ts",
@@ -85,13 +83,16 @@ const EXACT: readonly Exact[] = [
   },
   {
     file: "src/backend/agent/openbot-tool-router.ts",
-    text: "nightly-labs",
+    text: "https://github.com/nightly-labs/openbot/",
     count: 4,
     reason: `The text of the send_feedback and withdraw_feedback tools, which are ${CENTRAL}`,
   },
   {
     file: "src/backend/agent/tool-guidance.ts",
-    text: "problem in OpenBot itself",
+    text: [
+      "https://github.com/nightly-labs/openbot/security/advisories/new",
+      "https://github.com/nightly-labs/openbot/discussions",
+    ],
     reason: `Guidance for the send_feedback tool, which is ${CENTRAL}`,
   },
   {
@@ -159,48 +160,55 @@ const EXACT: readonly Exact[] = [
   },
   {
     file: "packages/team-client/src/ice-diagnostics.ts",
-    text: '"openbot.run"',
+    text: 'name === "openbot.run" || name.endsWith(".openbot.run")',
     reason: "Classifies a host name in a connection diagnostic: a name test, not a link.",
   },
   {
     file: "packages/logging/src/identifiers.ts",
-    text: '"openbot.run"',
+    text: 'name === "openbot.run" || name.endsWith(".openbot.run")',
     reason: "Classifies a host name for log redaction: a name test, not a link.",
   },
   {
     file: "packages/i18n/src/messages/en/billing.ts",
     text: "licenses@openbot.run",
+    perLocale: true,
     reason: "The license section is in the Billing tab, which is hidden while central services are off (tested).",
   },
   {
     file: "packages/i18n/src/messages/en/error/update.ts",
     text: "openbot.run/download",
+    perLocale: true,
     reason: "An update verification error: updates are off (UPDATES_AVAILABLE is false), so no update is verified.",
   },
   {
     file: "packages/i18n/src/messages/en/server.ts",
-    text: "published to openbot.site",
+    text: "openbot.site",
+    perLocale: true,
     reason: "The Sites section of server settings is in CENTRAL_ONLY_SECTIONS: hidden while central services are off.",
   },
   {
     file: "packages/i18n/src/messages/en/server.ts",
     text: "github.com/nightly-labs/openbot/releases",
+    perLocale: true,
     reason: "A host self-update message: host updates are off (UPDATES_AVAILABLE is false).",
   },
   {
     file: "packages/i18n/src/messages/en/mobile/server.ts",
     text: "github.com/nightly-labs/openbot/releases",
+    perLocale: true,
     reason: "A host self-update message of the mobile app, which E6 release 1 does not ship.",
   },
   {
     file: "packages/i18n/src/messages/en/onboarding.ts",
     text: "https://openbot.run/join",
+    perLocale: true,
     reason:
       "The placeholder of the invitation step, which is shown only when an invite link is pending (central only).",
   },
   {
     file: "packages/i18n/src/messages/en/sitePage.ts",
-    text: "an openbot.site address",
+    text: "openbot.site",
+    perLocale: true,
     reason: "A line of the abuse report page of the account service's own site, which E6 does not run.",
   },
 ];
@@ -218,9 +226,22 @@ const FOLDERS: readonly Folder[] = [
   { prefix: "src/renderer/stories/", reason: "Storybook fixtures: never part of the application." },
 ];
 
+const LOCALES = readdirSync(join(ROOT, "packages/i18n/src/messages"), { withFileTypes: true }).filter((entry) =>
+  entry.isDirectory(),
+).length;
+
+/** A message of any language stands for the same message of the English catalog. */
+function catalogFile(file: string): string {
+  return file.replace(/^packages\/i18n\/src\/messages\/[a-z]{2}\//u, "packages/i18n/src/messages/en/");
+}
+
+function matches(entry: Exact, hit: LinkHit): boolean {
+  return catalogFile(hit.file) === entry.file && lineAllowedBy(hit.text, entry.text);
+}
+
 function allowed(hit: LinkHit): boolean {
   if (FOLDERS.some((folder) => hit.file.startsWith(folder.prefix))) return true;
-  return EXACT.some((entry) => entry.file === hit.file && hit.text.includes(entry.text));
+  return EXACT.some((entry) => matches(entry, hit));
 }
 
 describe("no user-reachable OpenBot link in the application", () => {
@@ -233,8 +254,10 @@ describe("no user-reachable OpenBot link in the application", () => {
 
   it("matches every exemption on exactly the number of lines it names, and none on fewer or more", () => {
     for (const entry of EXACT) {
-      const matched = hits.filter((hit) => hit.file === entry.file && hit.text.includes(entry.text));
-      expect(matched.length, `${entry.file}: ${entry.text}`).toBe(entry.count ?? 1);
+      const matched = hits.filter((hit) => matches(entry, hit));
+      expect(matched.length, `${entry.file}: ${String(entry.text)}`).toBe(
+        (entry.count ?? 1) * (entry.perLocale ? LOCALES : 1),
+      );
     }
     for (const folder of FOLDERS) {
       expect(

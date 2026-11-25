@@ -34,16 +34,28 @@ const OPENBOT_COMMUNITY = new RegExp(
   "iu",
 );
 
+/**
+ * Each run of valid percent escapes is decoded on its own, so an invalid sequence elsewhere on the line does not stop a
+ * valid encoded host from being read. A run that is not valid UTF-8 as a whole decodes its ASCII escapes one by one and
+ * keeps the rest as written.
+ */
+function decodeRun(run: string): string {
+  try {
+    return decodeURIComponent(run);
+  } catch {
+    return run.replace(/%([0-9a-f]{2})/giu, (sequence, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return code < 0x80 ? String.fromCharCode(code) : sequence;
+    });
+  }
+}
+
 function decoded(line: string): string {
   let text = line;
   for (let round = 0; round < 3; round += 1) {
-    try {
-      const next = decodeURIComponent(text);
-      if (next === text) break;
-      text = next;
-    } catch {
-      break;
-    }
+    const next = text.replace(/(?:%[0-9a-f]{2})+/giu, decodeRun);
+    if (next === text) break;
+    text = next;
   }
   return text;
 }
@@ -58,6 +70,17 @@ export function openBotLinkKinds(line: string): LinkKind[] {
   if (forms.some((form) => UPSTREAM_REPOSITORY.test(form))) kinds.push("repository");
   if (forms.some((form) => OPENBOT_COMMUNITY.test(form))) kinds.push("community");
   return kinds;
+}
+
+/**
+ * Whether a line is allowed by an exemption for the given piece or pieces of text: each is on the line, and once every
+ * occurrence of them is taken away no OpenBot link is left. An exempt line cannot carry a further forbidden address.
+ */
+export function lineAllowedBy(line: string, allowedText: string | readonly string[]): boolean {
+  const texts = typeof allowedText === "string" ? [allowedText] : allowedText;
+  if (texts.length === 0 || !texts.every((text) => line.includes(text))) return false;
+  const rest = texts.reduce((remaining, text) => remaining.split(text).join(""), line);
+  return openBotLinkKinds(rest).length === 0;
 }
 
 export interface LinkHit {
