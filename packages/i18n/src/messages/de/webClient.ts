@@ -86,7 +86,7 @@ export const messages = {
   "webClient.error.identityChanged": "Die Identität des Servers hat sich geändert. Verbindung abgelehnt.",
   "webClient.error.connectionUnavailable": "Die Serververbindung ist nicht verfügbar.",
   "webClient.error.incompatible":
-    "Dieser Server ist nicht mit OpenBot Web kompatibel. Aktualisiere den Server und lade diese Seite neu.",
+    "Dieser Server ist nicht mit der Web-App kompatibel. Aktualisiere den Server und lade diese Seite neu.",
   "webClient.error.sendUnconfirmed":
     "Die Zustellung der Nachricht ist nicht bestätigt. Aktualisiere, bevor du sie erneut sendest.",
   "webClient.error.fileType": "Aktualisiere den Server, um diesen Dateityp anzuhängen.",

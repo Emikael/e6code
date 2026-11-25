@@ -5,7 +5,7 @@ export const messages = {
   "app.loading": "E6 Code wird geladen",
   "app.link.unavailable.title": "Dieser Link ist in diesem Build nicht verfügbar",
   "app.link.unavailable.body":
-    "Dieser Build läuft nur auf diesem Computer. Einladungen, geteilte Agenten und Marktplatz-Einträge brauchen die Onlinedienste von OpenBot, die er nicht nutzt.",
+    "Dieser Build funktioniert nur auf diesem Computer. Einladungen, geteilte Agenten und Marketplace-Einträge brauchen Online-Dienste, die dieser Build nicht nutzt.",
   "app.leftPanel.resize": "Größe der linken Seitenleiste ändern",
   "app.host.thisMac": "Dieser Mac",
   "app.host.thisComputer": "Dieser Computer",
@@ -51,7 +51,7 @@ export const messages = {
   "app.standingApproval.title": "{name} immer erlauben?",
   "app.standingApproval.titleUnnamed": "Diesem Agenten immer erlauben?",
   "app.rail.label": "Seiten",
-  "app.rail.website": "OpenBot-Website",
+  "app.rail.website": "Website",
   "app.rail.agents": "Agenten",
   "app.rail.schedule": "Zeitplan",
   "app.rail.tasks": "Aufgaben",

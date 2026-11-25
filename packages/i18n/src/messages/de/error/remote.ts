@@ -97,7 +97,7 @@ export const messages = {
   "error.remote.connectionNotStarted":
     "E6 Code konnte die Verbindung zu diesem Server nicht starten. Wenn das weiter passiert, beende E6 Code und öffne es erneut.",
   "error.remote.connectionServiceUnreachable":
-    "Dieser Computer erreicht den Verbindungsdienst von OpenBot nicht. Prüfe seine Internetverbindung. OpenBot verbindet sich automatisch wieder.",
+    "Dieser Computer erreicht den Verbindungsdienst nicht. Prüfe seine Internetverbindung. E6 Code verbindet sich automatisch wieder.",
   "error.remote.serverAnswerTimeout":
     "Der Server hat nicht rechtzeitig geantwortet. E6 Code verbindet sich automatisch wieder.",
   "error.remote.connectionCancelled": "Die entfernte Verbindung wurde abgebrochen.",
@@ -152,12 +152,12 @@ export const messages = {
   "error.remote.permanentInviteNoEmail": "Dauerhafte Einladungen können nicht per E-Mail gesendet werden.",
   "error.remote.selfHostedInviteNoEmail":
     "Eine Einladung von einem selbst gehosteten Kontodienst kann nicht per E-Mail gesendet werden. Kopiere den Link.",
-  "error.remote.inviteOtherService": "Diese Einladung gehört zu einem anderen OpenBot-Dienst.",
+  "error.remote.inviteOtherService": "Diese Einladung gilt für einen anderen Verbindungsdienst.",
   "error.remote.inviteFingerprintMismatch":
     "Die Identität des Einladungshosts stimmt nicht mit seinem Fingerabdruck überein.",
   "error.remote.inviteHostKeyMissing": "Der Schlüssel des Einladungshosts fehlt.",
   "error.remote.inviteKeyConflict": "Die Einladung steht im Konflikt mit dem vertrauenswürdigen Host-Schlüssel.",
-  "error.remote.serviceRequestFailed": "Die Anfrage an den OpenBot-Dienst ist fehlgeschlagen.",
+  "error.remote.serviceRequestFailed": "Die Anfrage an den Verbindungsdienst ist fehlgeschlagen. Versuche es erneut.",
   "error.remote.downloadTimeout": "Die Zeit für den Anhangsdownload ist abgelaufen. Versuche es erneut.",
   "error.remote.attachmentConnectionClosed": "Die Anhangsverbindung wurde geschlossen.",
   "error.remote.tooManyDownloads": "Zu viele Anhangsdownloads.",
@@ -204,22 +204,23 @@ export const messages = {
   "error.remote.iceDisconnected": "Die direkte Verbindung zum Host wurde unterbrochen.",
   "error.remote.webrtcBlocked":
     "Dieses Gerät blockiert die Verbindung, die E6 Code braucht. Wenn der Blockierungsmodus aktiv ist, schalte ihn für E6 Code aus unter Einstellungen > Datenschutz & Sicherheit > Blockierungsmodus.",
-  "error.remote.directoryUnreachable": "OpenBot konnte den OpenBot-Dienst nicht erreichen. Prüfe deine Verbindung.",
-  "error.remote.directoryTimeout": "Der OpenBot-Dienst hat nicht rechtzeitig geantwortet. Versuche es erneut.",
+  "error.remote.directoryUnreachable":
+    "E6 Code konnte den Verbindungsdienst nicht erreichen. Prüfe deine Internetverbindung.",
+  "error.remote.directoryTimeout": "Der Verbindungsdienst hat nicht rechtzeitig geantwortet. Versuche es erneut.",
   "error.remote.inviteAlreadyUsed": "Diese Einladung wurde bereits verwendet. Bitte um eine neue Einladung.",
   "error.remote.inviteNotFound": "Diese Einladung existiert nicht oder ist abgelaufen. Bitte um eine neue Einladung.",
   "error.remote.licenseUsersFull":
     "Die Lizenz des Serverbesitzers hat keinen freien Benutzer. Bitte den Besitzer, der Lizenz einen Benutzer hinzuzufügen.",
   "error.remote.memberLimitReached":
     "Dieser Host hat sein Mitgliederlimit erreicht. Bitte den Eigentümer, Platz zu schaffen.",
-  "error.remote.hostNotRegistered": "Dieser Host ist nicht mehr beim OpenBot-Dienst registriert.",
+  "error.remote.hostNotRegistered": "Dieser Host ist nicht mehr beim Verbindungsdienst registriert.",
   "error.remote.membershipEnded":
     "Du bist kein Mitglied dieses Hosts mehr. Bitte den Eigentümer um eine neue Einladung.",
   "error.remote.membershipChanged":
     "Jemand hat dieses Mitglied gleichzeitig geändert. Lade die Mitglieder neu und versuche es erneut.",
   "error.remote.accountSessionInactive": "Deine Anmeldung ist nicht mehr aktiv. Melde dich erneut an.",
   "error.remote.hostOtherAccount": "Dieser Host gehört zu einem anderen Konto.",
-  "error.remote.remoteNotConfigured": "Remote-Verbindungen sind für diesen OpenBot-Dienst nicht eingerichtet.",
+  "error.remote.remoteNotConfigured": "Fernverbindungen sind bei diesem Verbindungsdienst nicht eingerichtet.",
   "error.remote.hostRefused": "Der Host hat die Anfrage abgelehnt ({status}).",
   "error.remote.formUnavailable": "Dieses Formular ist nicht mehr verfügbar.",
   "error.remote.hostedServerRemoval": "Lösche einen gehosteten Server unter „Abrechnung“.",

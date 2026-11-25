@@ -2,8 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/team";
 
 export const messages = {
-  "error.team.ownerNotLinked": "Dieser Host ist nicht mit einem OpenBot-Eigentümerkonto verknüpft.",
-  "error.team.ownerEmailRequired": "Melde dich mit der OpenBot-E-Mail-Adresse an, mit der dieser Host erstellt wurde.",
+  "error.team.ownerNotLinked": "Dieser Host ist mit keinem Eigentümerkonto verknüpft.",
+  "error.team.ownerEmailRequired": "Melde dich mit der E-Mail-Adresse an, die diesen Host erstellt hat.",
   "error.team.hostNotConfigured": "Der Teamhost ist nicht eingerichtet.",
   "error.team.alreadyConfigured": "Der Teamserver ist bereits eingerichtet.",
   "error.team.identityCreateFailed": "Die Teamidentität konnte nicht erstellt werden.",
@@ -24,9 +24,9 @@ export const messages = {
   "error.team.inviteEmailMismatch": "Diese Einladung gehört zu einer anderen E-Mail-Adresse.",
   "error.team.memberDisabled": "Dieses Teammitglied ist deaktiviert.",
   "error.team.memberLimit": "Ein Host kann bis zu {limit} Mitglieder haben.",
-  "error.team.accountNotMember": "Dieses OpenBot-Konto ist kein Teammitglied.",
+  "error.team.accountNotMember": "Dieses Konto ist kein Mitglied des Teams.",
   "error.team.usernameTaken": "Dieser Benutzername wird bereits verwendet.",
-  "error.team.inviteRequiresAccount": "Diese Einladung erfordert ein bestätigtes OpenBot-Konto.",
+  "error.team.inviteRequiresAccount": "Diese Einladung erfordert ein bestätigtes Konto.",
   "error.team.loginIncorrect": "Der Benutzername oder das Passwort ist falsch.",
   "error.team.currentPasswordIncorrect": "Das aktuelle Passwort ist falsch.",
   "error.team.memberNotFound": "Teammitglied nicht gefunden.",
@@ -48,7 +48,7 @@ export const messages = {
     "Der Benutzername muss 3 bis 32 Buchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche enthalten.",
   "error.team.passwordLength": "Das Passwort muss 12 bis 256 Zeichen enthalten.",
   "error.team.bindFailed": "Die Team-API konnte nicht gebunden werden.",
-  "error.team.signInRequired": "Eine OpenBot-Anmeldung ist erforderlich.",
+  "error.team.signInRequired": "Melde dich an, um fortzufahren.",
   "error.team.authenticationRequired": "Authentifizierung erforderlich.",
   "error.team.agentNotFound": "Agent nicht gefunden.",
   "error.team.routeNotFound": "Route nicht gefunden.",
@@ -173,7 +173,8 @@ export const messages = {
   "error.team.machineAlertMemberInvalid":
     "Nur Eigentümer oder Administratoren dieses Servers können Maschinenwarnungen erhalten.",
   "error.team.hostedSitesUnsupported": "Diese Verbindung unterstützt keine Websites.",
-  "error.team.hostedSitesUnregistered": "Dieser Server ist nicht bei OpenBot registriert und hat daher keine Websites.",
+  "error.team.hostedSitesUnregistered":
+    "Dieser Server hat keine gehosteten Websites, weil er nicht bei den Online-Diensten registriert ist.",
   "error.team.hostedSiteNotFound": "Website nicht gefunden.",
   "error.team.markUnreadUnsupported": "Dieser Client unterstützt das Markieren von Unterhaltungen als ungelesen nicht.",
   "error.team.inviteServiceUnavailable": "Der Einladungsdienst ist nicht verfügbar.",

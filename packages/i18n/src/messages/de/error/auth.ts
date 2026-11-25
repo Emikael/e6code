@@ -8,7 +8,7 @@ export const messages = {
     "E6 Code hat nicht rechtzeitig geantwortet. Prüfe deine Internetverbindung und versuche es dann erneut.",
   "error.auth.networkBlocked":
     "Eine Firewall oder ein Proxy in diesem Netzwerk hat den Zugriff von E6 Code auf {host} blockiert. Bitte deinen Netzwerkadministrator, {host} zu erlauben, und versuche es erneut.",
-  "error.auth.signInFirst": "Melde dich zuerst bei OpenBot an.",
+  "error.auth.signInFirst": "Melde dich zuerst an.",
   "error.auth.signInRequired": "Eine Anmeldung ist erforderlich.",
   "error.auth.localOnly": "Konten und Online-Dienste sind in diesem Build von E6 Code nicht verfügbar.",
   "error.auth.chatColorUnavailable": "Der Kontodienst unterstützt noch keine Chatfarben. Versuche es später erneut.",

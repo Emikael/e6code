@@ -38,15 +38,15 @@ export const messages = {
   "error.connector.onePasswordFileUnreadable": "Die 1Password-Verbindungsdatei ist nicht lesbar.",
   "error.connector.onePasswordFileTooLarge": "Die 1Password-Verbindungsdatei ist zu groß.",
   "error.connector.bitwardenFailed":
-    "Bitwarden konnte nicht gelesen werden. Installiere die bw CLI, melde dich an, entsperre sie und erstelle einen Ordner mit dem Namen „Shared with OpenBot“. Verbinde dich mit einem neuen Sitzungsschlüssel.",
+    "Bitwarden konnte nicht gelesen werden. Installiere die bw CLI, melde dich an, entsperre sie und erstelle genau einen Ordner namens „Shared with E6 Code“. Verbinde dich mit einem neuen Sitzungsschlüssel.",
   "error.connector.bitwardenCliMissing":
     "E6 Code findet die Bitwarden CLI nicht. Installiere bw, prüfe, dass es in einem neuen Terminal funktioniert, und verbinde dich dann erneut.",
   "error.connector.bitwardenFolderMissing":
-    "Bitwarden muss genau einen Ordner mit dem Namen „Shared with OpenBot“ haben. Erstelle ihn oder entferne den zusätzlichen Ordner und verbinde dich dann erneut.",
+    "In Bitwarden muss es genau einen Ordner namens „Shared with E6 Code“ geben. Erstelle ihn oder entferne den überzähligen und verbinde dich dann erneut.",
   "error.connector.bitwardenHostInput":
     "Gib eine HTTPS-Serveradresse, client_id und client_secret des API-Schlüssels und das Master-Passwort ein.",
   "error.connector.bitwardenHostFailed":
-    "Bitwarden konnte auf diesem Server nicht geöffnet werden. Prüfe die Serveradresse, den API-Schlüssel und das Master-Passwort und stelle sicher, dass ein Ordner Shared with OpenBot heißt. Verbinde dann erneut.",
+    "Bitwarden konnte auf diesem Server nicht geöffnet werden. Prüfe die Serveradresse, den API-Schlüssel und das Master-Passwort und stelle sicher, dass nur ein Ordner „Shared with E6 Code“ heißt. Verbinde dich dann erneut.",
   "error.connector.bitwardenHostSignInFailed":
     "Die Anmeldung bei Bitwarden auf diesem Server ist fehlgeschlagen. Prüfe die Serveradresse und den API-Schlüssel und verbinde dann erneut.",
   "error.connector.bitwardenHostUnlockFailed":
@@ -71,5 +71,5 @@ export const messages = {
   "error.connector.protonPassFileUnreadable": "Die Proton Pass-Verbindungsdatei ist nicht lesbar.",
   "error.connector.protonPassSignInTimeout": "Die Proton-Anmeldung hat zu lange gedauert. Verbinde erneut.",
   "error.connector.protonPassSetupFailed":
-    "Der Tresor Shared with OpenBot oder sein Zugriffsschlüssel konnte in Proton Pass nicht erstellt werden. Verbinde erneut.",
+    "Der Tresor „Shared with E6 Code“ oder sein Zugriffsschlüssel konnte in Proton Pass nicht erstellt werden. Verbinde dich erneut.",
 } as const satisfies PartialTranslation<typeof source>;

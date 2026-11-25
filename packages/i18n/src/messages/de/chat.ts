@@ -522,7 +522,7 @@ export const messages = {
   "chat.reference.open.thread": "Thread {name} öffnen",
   "chat.feedbackSent.title": "Danke für dein Feedback 🙏",
   "chat.feedbackSent.badge": "Gesendet",
-  "chat.feedbackSent.body": "Das OpenBot-Team liest es und kümmert sich darum 💜",
+  "chat.feedbackSent.body": "Die Entwickler lesen es und kümmern sich darum 💜",
   "chat.feedbackSent.openNamed": "Issue #{number} auf GitHub öffnen",
   "chat.feedbackSent.remove": "Entfernen",
   "chat.feedbackSent.removeConfirm":
@@ -541,14 +541,14 @@ export const messages = {
   "chat.feedbackSent.removing": "Wird entfernt…",
   "chat.feedbackSent.removeFailed":
     "E6 Code konnte ihn nicht entfernen. Prüfe deine Verbindung und versuche es erneut.",
-  "chat.feedbackSent.removeSignedOut": "Melde dich bei OpenBot an, um ihn zu entfernen.",
+  "chat.feedbackSent.removeSignedOut": "Melde dich an, um ihn zu entfernen.",
   "chat.feedbackSent.removeNotYours":
     "E6 Code kann diesen Bericht nicht entfernen. Er wurde gesendet, bevor Berichte entfernt werden konnten, oder mit einem anderen Konto.",
   "chat.feedbackSent.removeUnavailable": "E6 Code kann gerade keine Berichte entfernen. Versuche es später erneut.",
   "chat.feedbackSent.removeLimited": "Zu viele Versuche. Warte eine Minute und versuche es dann erneut.",
   "chat.feedbackSent.removeNotFound": "E6 Code findet diesen Bericht nicht im Chat.",
   "chat.feedbackSent.removeMoved":
-    "OpenBot kann diesen Bericht nicht entfernen. Er wurde an eine andere Stelle auf GitHub verschoben. Bitte das OpenBot-Team, ihn zu entfernen.",
+    "E6 Code kann diesen Bericht nicht entfernen. Er wurde an eine andere Stelle auf GitHub verschoben. Bitte die Entwickler, ihn zu entfernen.",
   "chat.feedbackWithdrawn.title": "Bericht entfernt",
   "chat.feedbackWithdrawn.badge": "Entfernt",
   "chat.feedbackWithdrawn.body":

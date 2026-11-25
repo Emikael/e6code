@@ -111,7 +111,7 @@ export const messages = {
   "settings.restoreWorkspace.description": "Den Arbeitsbereich und die Aufgaben der letzten Sitzung öffnen.",
   "settings.quitGuard.title": "⌘Q zum Beenden halten",
   "settings.quitGuard.description":
-    "Halte ⌘Q gedrückt oder drücke zweimal, um zu beenden. Mit „Nie“ beendet ein einziges ⌘Q OpenBot und stoppt die Agenten.",
+    "Halte ⌘Q gedrückt oder drücke zweimal, um zu beenden. Mit „Nie“ beendet ein einziges ⌘Q die App und stoppt die Agenten.",
   "settings.quitGuard.working": "Wenn Agenten arbeiten",
   "settings.quitGuard.always": "Immer",
   "settings.quitGuard.never": "Nie",
@@ -198,7 +198,7 @@ export const messages = {
   "settings.backgroundProcesses.stopFailed": "Der Prozess konnte nicht gestoppt werden.",
   "settings.keepRemoteSessions.title": "Schnelle Verbindung zu Servern",
   "settings.keepRemoteSessions.description":
-    "Die Verbindung zu deinen beigetretenen Servern zwischen Starts beibehalten. OpenBot startet etwa eine Sekunde schneller. Wenn du OpenBot beendest, schließt der OpenBot-Dienst die Verbindung nicht.",
+    "Behalte die Verbindung zu deinen beigetretenen Servern zwischen den Starts. E6 Code startet etwa eine Sekunde schneller. Wenn du E6 Code beendest, hält der Verbindungsdienst die Verbindung offen.",
   "settings.notifications.whatYouHear": "Worüber du informiert wirst",
   "settings.notifications.allDevices": "Alle meine Geräte",
   "settings.notifications.thisComputer": "Dieser Computer",
@@ -472,7 +472,7 @@ export const messages = {
   "settings.profile.share.copied": "Bild kopiert",
   "settings.profile.share.copyFailed": "Das Bild konnte nicht kopiert werden.",
   "settings.profile.share.createFailed": "Das Bild konnte nicht erstellt werden.",
-  "settings.profile.share.fileName": "openbot-activity.png",
+  "settings.profile.share.fileName": "e6-code-activity.png",
   "settings.profile.share.caption": "Meine letzten sechs Monate mit E6 Code",
   "settings.profile.activity.title": "Aktivität auf diesem Computer",
   "settings.profile.activity.activeDays": {
@@ -511,7 +511,7 @@ export const messages = {
   "settings.profile.models.title": "Modellnutzung",
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-Mail",
-  "settings.profile.email.description": "Wird zur Anmeldung bei OpenBot verwendet.",
+  "settings.profile.email.description": "Wird zum Anmelden verwendet.",
   "settings.profile.sessions.title": "Kontositzungen",
   "settings.profile.sessions.description":
     "Sitzungen bleiben angemeldet, bis du dich abmeldest oder sie trennst. Das Trennen beendet auch die aktiven Remote-Verbindungen dieses Kontos.",

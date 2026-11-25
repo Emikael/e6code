@@ -218,9 +218,9 @@ export const messages = {
   "mobile.settings.notifications.openSettingsAndroid": "Android-Einstellungen öffnen",
   "mobile.settings.notifications.preview": "Vorschau der Antwort zeigen",
   "mobile.settings.notifications.previewFooter":
-    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Apple und der OpenBot-Kontodienst können sie nicht lesen.",
+    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Apple und der Kontodienst können sie nicht lesen.",
   "mobile.settings.notifications.previewFooterAndroid":
-    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Google und der OpenBot-Kontodienst können sie nicht lesen.",
+    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Google und der Kontodienst können sie nicht lesen.",
   "mobile.settings.notifications.threadReplies": "Antworten in Threads",
   "mobile.settings.notifications.threadRepliesFooter":
     "Antworten in Threads melden, wenn ein Agent in einem Thread fertig ist oder mit einem Fehler anhält. Ohne sie meldet sich ein Thread weiter, wenn er deine Eingabe oder eine Genehmigung braucht.",
@@ -361,7 +361,7 @@ export const messages = {
   "mobile.settings.profile.shareTitle": "Deine Aktivität teilen",
   "mobile.settings.profile.share.caption": "Meine letzten sechs Monate mit E6 Code",
   "mobile.settings.profile.share.createFailed": "Das Bild konnte nicht erstellt werden.",
-  "mobile.settings.profile.share.fileName": "openbot-activity.png",
+  "mobile.settings.profile.share.fileName": "e6-code-activity.png",
   "mobile.settings.voice.title": "Stimme",
   "mobile.settings.voice.sample": "Hallo. So lese ich dir meine Antworten vor.",
   "mobile.settings.voice.voice": "Stimme",

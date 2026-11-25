@@ -17,11 +17,11 @@ export const messages = {
   "connector.github.connectedAs": "Verbunden als @{login}",
   "connector.github.repositoriesTitle": "Repositories",
   "connector.github.repositoriesDescription":
-    "Agenten können nur Repositories verwenden, in denen die OpenBot GitHub App installiert ist.",
+    "Agenten können nur die Repositories verwenden, in denen die GitHub App installiert ist.",
   "connector.github.chooseRepositories": "Repositories auswählen",
   "connector.github.repositoriesLoading": "Repositories werden von GitHub gelesen",
   "connector.github.repositoriesFailed": "E6 Code konnte die Repositories von GitHub nicht lesen.",
-  "connector.github.noRepositories": "Die OpenBot GitHub App ist noch in keinem Repository installiert.",
+  "connector.github.noRepositories": "Die GitHub App ist noch in keinem Repository installiert.",
   "connector.github.moreRepositories": {
     one: "Und {count} weiteres Repository",
     other: "Und {count} weitere Repositories",
@@ -81,7 +81,7 @@ export const messages = {
   "connector.readFailed": "E6 Code konnte den Status dieser Verbindung nicht lesen.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
-    "Personen erwähnen @OpenBot in Slack oder senden ihm eine Direktnachricht. Der Slack Orchestrator fragt den passenden Agenten und antwortet.",
+    "Personen erwähnen den Bot in Slack oder senden ihm eine Direktnachricht. Der Slack Orchestrator fragt den passenden Agenten und antwortet.",
   "connector.slack.statusConnected": "Verbunden",
   "connector.slack.statusAttention": "Handlungsbedarf",
   "connector.slack.summaryConnected": "{workspace} · Slack Orchestrator antwortet",
@@ -95,11 +95,11 @@ export const messages = {
   "connector.slack.addAgent": "Agenten hinzufügen",
   "connector.slack.actionFailed": "Slack hat die Änderung nicht angenommen",
   "connector.slack.workspaceTitle": "Arbeitsbereiche",
-  "connector.slack.workspaceDescription": "Personen erwähnen @OpenBot oder senden ihm eine Direktnachricht.",
+  "connector.slack.workspaceDescription": "Personen erwähnen den Bot oder senden ihm eine Direktnachricht.",
   "connector.slack.disconnectWorkspace": "Trennen",
   "connector.slack.disconnectAllTitle": "Slack trennen",
   "connector.slack.disconnectAllSummary":
-    "Alle Workspaces werden getrennt. Niemand erreicht deine Agenten dann noch über @OpenBot.",
+    "Alle Workspaces werden getrennt. Personen können deine Agenten nicht mehr über den Bot erreichen.",
   "connector.slack.disconnectAllSummaryOrchestrator":
     "Alle Workspaces werden getrennt. Der Slack Orchestrator und seine Unterhaltungen werden aus E6 Code gelöscht.",
   "connector.slack.missingScopes":
@@ -115,7 +115,7 @@ export const messages = {
   "connector.slack.orchestratorNone": "Noch kein Agent antwortet",
   "connector.slack.orchestratorNoneDescription": "Füge den Slack Orchestrator hinzu, sonst erhält Slack keine Antwort.",
   "connector.slack.inviteNote":
-    "OpenBot tritt allen öffentlichen Kanälen und jedem neuen Kanal automatisch bei. Lade ihn in einen privaten Kanal ein: /invite @OpenBot.",
+    "Der Bot tritt allen öffentlichen Kanälen von selbst bei, auch neuen. Lade ihn in einen privaten Kanal mit /invite und dem Namen des Bots ein.",
   "connector.slack.stepWorkspace": "Arbeitsbereich",
   "connector.slack.stepAgent": "Agent",
   "connector.slack.connectTitle": "Slack-Arbeitsbereich verbinden",
@@ -128,7 +128,7 @@ export const messages = {
   "connector.slack.connectWaiting": "Warten auf Slack. Schließe die Installation in deinem Browser ab.",
   "connector.slack.agentStepTitle": "Slack Orchestrator hinzufügen",
   "connector.slack.agentStepDescription":
-    "Dieser neue Agent beantwortet alles, was Personen in {workspace} an @OpenBot senden.",
+    "Dieser neue Agent beantwortet alles, was Personen in {workspace} an den Bot senden.",
   "connector.slack.orchestratorName": "Slack Orchestrator",
   "connector.slack.orchestratorRole": "Antwortet in Slack und fragt das Team",
   "connector.slack.orchestratorDoesReceive": "Erhält jede Slack-Anfrage zuerst",
@@ -137,15 +137,14 @@ export const messages = {
   "connector.slack.orchestratorModel": "Modell",
   "connector.slack.doneTitle": "E6 Code ist in {workspace}",
   "connector.slack.doneDescription":
-    "Erwähne @OpenBot in einem öffentlichen Kanal oder sende ihm eine Direktnachricht.",
+    "Erwähne den Bot in einem beliebigen öffentlichen Kanal oder sende ihm eine Direktnachricht.",
   "connector.slack.done": "Fertig",
   "connector.slack.disconnectTitle": "{workspace} trennen?",
   "connector.slack.disconnectDescription":
     "E6 Code antwortet nicht mehr in {workspace} und entfernt sein Slack-Token von diesem Computer.",
   "connector.slack.disconnectDescriptionHost":
     "E6 Code antwortet nicht mehr in {workspace} und entfernt sein Slack-Token von {host}.",
-  "connector.slack.disconnectEffect":
-    "Personen in {workspace} können deine Agenten nicht mehr über @OpenBot erreichen.",
+  "connector.slack.disconnectEffect": "Personen in {workspace} können deine Agenten nicht mehr über den Bot erreichen.",
   "connector.slack.removeEffectKept": "Die Unterhaltungen und der Slack Orchestrator bleiben in E6 Code erhalten.",
   "connector.slack.removeEffectDeleted": "Der Slack Orchestrator und seine Unterhaltungen werden aus E6 Code gelöscht.",
   "connector.slack.keep": "Verbunden lassen",
@@ -161,7 +160,7 @@ export const messages = {
   },
   "connector.discord.title": "Discord",
   "connector.discord.description":
-    "Personen erwähnen @OpenBot in einem Kanal eines Discord-Servers. Der Discord Orchestrator fragt den passenden Agenten und antwortet.",
+    "Personen erwähnen den Bot in einem Kanal eines Discord-Servers. Der Discord Orchestrator fragt den passenden Agenten und antwortet.",
   "connector.discord.statusConnected": "Verbunden",
   "connector.discord.statusAttention": "Handlungsbedarf",
   "connector.discord.summaryConnected": "{workspace} · Discord Orchestrator antwortet",
@@ -175,11 +174,11 @@ export const messages = {
   "connector.discord.addAgent": "Agenten hinzufügen",
   "connector.discord.actionFailed": "Discord hat die Änderung nicht angenommen",
   "connector.discord.workspaceTitle": "Discord-Server",
-  "connector.discord.workspaceDescription": "Erwähne @OpenBot in einem Kanal. Antworte OpenBot, um fortzufahren.",
+  "connector.discord.workspaceDescription": "Erwähne den Bot in einem Kanal. Antworte ihm, um fortzufahren.",
   "connector.discord.disconnectWorkspace": "Trennen",
   "connector.discord.disconnectAllTitle": "Discord trennen",
   "connector.discord.disconnectAllSummary":
-    "Alle Server werden getrennt. Niemand erreicht deine Agenten dann noch über @OpenBot.",
+    "Alle Server werden getrennt. Personen können deine Agenten nicht mehr über den Bot erreichen.",
   "connector.discord.disconnectAllSummaryOrchestrator":
     "Alle Server werden getrennt. Der Discord Orchestrator und seine Unterhaltungen werden aus E6 Code gelöscht.",
   "connector.discord.missingScopes":
@@ -207,7 +206,7 @@ export const messages = {
   "connector.discord.connectWaiting": "Warten auf Discord. Schließe die Autorisierung in deinem Browser ab.",
   "connector.discord.agentStepTitle": "Discord Orchestrator hinzufügen",
   "connector.discord.agentStepDescription":
-    "Dieser neue Agent beantwortet alles, was Personen in {workspace} an @OpenBot senden.",
+    "Dieser neue Agent beantwortet alles, was Personen in {workspace} an den Bot senden.",
   "connector.discord.orchestratorName": "Discord Orchestrator",
   "connector.discord.orchestratorRole": "Antwortet in Discord und fragt das Team",
   "connector.discord.orchestratorDoesReceive": "Erhält jede Discord-Anfrage zuerst",
@@ -215,7 +214,7 @@ export const messages = {
   "connector.discord.orchestratorDoesAnswer": "Sendet die Antwort im Discord-Kanal",
   "connector.discord.orchestratorModel": "Modell",
   "connector.discord.doneTitle": "E6 Code ist in {workspace}",
-  "connector.discord.doneDescription": "Erwähne @OpenBot in einem Kanal. Antworte OpenBot, um fortzufahren.",
+  "connector.discord.doneDescription": "Erwähne den Bot in einem Kanal. Antworte ihm, um fortzufahren.",
   "connector.discord.done": "Fertig",
   "connector.discord.disconnectTitle": "{workspace} trennen?",
   "connector.discord.disconnectDescription":
@@ -223,7 +222,7 @@ export const messages = {
   "connector.discord.disconnectDescriptionHost":
     "E6 Code antwortet nicht mehr in {workspace} und entfernt die Discord-Verbindung von {host}.",
   "connector.discord.disconnectEffect":
-    "Personen in {workspace} können deine Agenten nicht mehr über @OpenBot erreichen.",
+    "Personen in {workspace} können deine Agenten nicht mehr über den Bot erreichen.",
   "connector.discord.removeEffectKept": "Die Unterhaltungen und der Discord Orchestrator bleiben in E6 Code erhalten.",
   "connector.discord.removeEffectDeleted":
     "Der Discord Orchestrator und seine Unterhaltungen werden aus E6 Code gelöscht.",
@@ -556,9 +555,9 @@ export const messages = {
   "connector.bitwarden.title": "Bitwarden",
   "connector.bitwarden.description": "Anmeldedaten aus Bitwarden im Browser ausfüllen.",
   "connector.bitwarden.setup":
-    "Installiere die Bitwarden CLI und melde dich mit bw login an. Erstelle einen Ordner namens Shared with OpenBot und lege dort nur Anmeldedaten ab, die Agenten verwenden dürfen. Führe bw unlock --raw aus und füge den Sitzungsschlüssel unten ein. Füge nicht dein Master-Passwort ein.",
+    "Installiere die Bitwarden CLI und melde dich mit bw login an. Erstelle einen Ordner namens „Shared with E6 Code“ und lege dort nur Anmeldedaten ab, die Agenten verwenden dürfen. Führe bw unlock --raw aus und füge den Sitzungsschlüssel unten ein. Füge nicht dein Master-Passwort ein.",
   "connector.bitwarden.scope":
-    "Alle Agenten auf diesem Computer können passende Anmeldedaten in Shared with OpenBot verwenden. OpenBot verwendet exakte HTTPS-Ursprünge. Einträge, die eine Master-Passwort-Abfrage oder eine eigene URI-Abgleichsregel erfordern, werden nicht verwendet.",
+    "Alle Agenten auf diesem Computer können passende Anmeldedaten in „Shared with E6 Code“ verwenden. E6 Code nutzt exakte HTTPS-Ursprünge. Elemente, die eine Master-Passwort-Abfrage oder eine eigene URI-Übereinstimmungsregel verlangen, nutzt es nicht.",
   "connector.bitwarden.session":
     "Der Sitzungsschlüssel bleibt im Arbeitsspeicher. Verbinde dich erneut, wenn der Tresor 8 Stunden nicht verwendet wurde oder E6 Code beendet wurde. Trennen beendet den Zugriff von E6 Code. Andere Bitwarden-Clients werden dadurch nicht gesperrt.",
   "connector.bitwarden.sessionKey": "Bitwarden-Sitzungsschlüssel",
@@ -573,9 +572,9 @@ export const messages = {
   "connector.bitwarden.actionFailed": "E6 Code konnte die Bitwarden-Verbindung nicht ändern.",
   "connector.bitwarden.descriptionHost": "Browser-Anmeldungen auf {host} aus Bitwarden oder Vaultwarden ausfüllen.",
   "connector.bitwarden.setupHost":
-    "{host} meldet sich mit seiner eigenen Bitwarden CLI an. Erstelle in deinem Tresor einen Ordner mit dem Namen Shared with OpenBot und lege nur die Anmeldungen hinein, die Agenten verwenden dürfen. Öffne im Web-Tresor Einstellungen › Sicherheit › Schlüssel und zeige deinen API-Schlüssel an. Gib unten die Serveradresse, client_id, client_secret und dein Master-Passwort ein.",
+    "{host} meldet sich mit seiner eigenen Bitwarden CLI an. Erstelle in deinem Tresor einen Ordner namens „Shared with E6 Code“ und lege dort nur Anmeldedaten ab, die Agenten verwenden dürfen. Öffne im Web-Tresor Einstellungen › Sicherheit › Schlüssel und rufe deinen API-Schlüssel auf. Gib unten die Serveradresse, client_id, client_secret und dein Master-Passwort ein.",
   "connector.bitwarden.scopeHost":
-    "Alle Agenten auf {host} können passende Anmeldungen in Shared with OpenBot verwenden. OpenBot verwendet exakte HTTPS-Ursprünge. Einträge mit Master-Passwort-Abfrage oder eigener URI-Erkennungsregel werden nicht verwendet.",
+    "Alle Agenten auf {host} können passende Anmeldedaten in „Shared with E6 Code“ verwenden. E6 Code nutzt exakte HTTPS-Ursprünge. Elemente, die eine Master-Passwort-Abfrage oder eine eigene URI-Übereinstimmungsregel verlangen, nutzt es nicht.",
   "connector.bitwarden.sessionHost":
     "{host} speichert den API-Schlüssel und das Master-Passwort verschlüsselt, damit es nach einem Neustart wieder entsperren kann. Dieser Computer speichert sie nicht. Trennen entfernt sie von {host}. {host} muss die Serveradresse über HTTPS erreichen.",
   "connector.bitwarden.serverUrl": "Serveradresse",

@@ -112,7 +112,7 @@ export const messages = {
   "server.install.offline": "{name} ist offline.",
   "server.install.expired": "Dieser Befehl ist abgelaufen. Erstelle einen neuen.",
   "server.install.agentPrompt":
-    'Installiere OpenBot auf diesem Linux-Server und melde ihn bei meinem OpenBot-Konto an.\nFühre diesen Befehl als root aus. Er stellt keine Fragen und dauert einige Minuten:\n\n{command}\n\nEr endet mit der Zeile "OpenBot is connected to your account." und dem Exit-Code 0.\nDer Befehl funktioniert einmal, 15 Minuten lang. Speichere ihn nirgends.',
+    "Installiere E6 Code auf diesem Linux-Server und melde ihn bei meinem Konto an.\nFühre diesen Befehl als root aus. Er stellt keine Fragen und dauert einige Minuten:\n\n{command}\n\nEr endet mit einer Zeile, die besagt, dass der Server mit deinem Konto verbunden ist, und mit dem Exit-Code 0.\nDer Befehl funktioniert einmal, 15 Minuten lang. Speichere ihn nirgends.",
   "server.install.setUpWithAgent": "Mit einem Agenten einrichten",
   "server.install.sshAgentPrompt":
     "Verbinde dich per SSH mit meinem Linux-Server und installiere dort E6 Code als Server.\n\nSSH-Adresse (user@host):",
@@ -204,7 +204,7 @@ export const messages = {
     "Sieh nach, was E6 Code auf der Festplatte dieses Servers speichert, und gib Speicherplatz frei.",
   "server.settings.hostedSitesTitle": "Websites",
   "server.settings.hostedSitesDescription":
-    "Die statischen Websites, die Agenten dieses Servers auf openbot.site veröffentlicht haben.",
+    "Die statischen Websites, die Agenten auf diesem Server veröffentlicht haben.",
   "server.settings.importTitle": "Importieren",
   "server.settings.importDescription": "Verschiebe deine Agenten von Grok Bot oder Hermes Agent auf diesen Server.",
   "server.settings.transferTitle": "Übertragung",
@@ -530,7 +530,7 @@ export const messages = {
   "server.update.path.container":
     "Lade auf dem Docker-Host das neue E6-Code-Image herunter und erstelle den Container mit denselben Datenvolumes neu. Warte zuerst, bis aktive Aufgaben beendet sind. Behalte die vorhandenen Volumes, um deine Daten zu erhalten.",
   "server.update.path.manual":
-    "Diese Installation kann sich nicht selbst ersetzen. Bitte den Host-Administrator, die kompatible Version von github.com/nightly-labs/openbot/releases zu installieren. Behalte die vorhandenen OpenBot-Daten.",
+    "Diese Installation kann sich nicht selbst ersetzen. Bitte den Host-Administrator, die kompatible Version zu installieren. Behalte die vorhandenen E6-Code-Daten.",
   "server.update.path.unavailable":
     "Dies ist eine Entwicklungsversion. Verwende eine installierte E6-Code-Version, um nach Updates zu suchen.",
   "server.update.check": "Nach Updates suchen",
@@ -654,7 +654,7 @@ export const messages = {
   "server.ownerTransfer.incomingStays":
     "Anmeldungen bei Anbietern, gespeicherte Schlüssel, Vault-Logins, Browser-Anmeldungen und verbundene Apps auf dem Server bleiben dort, und du kannst sie nutzen.",
   "server.ownerTransfer.incomingMachine":
-    "Wer sich noch an dem Computer anmelden kann, auf dem der Server läuft, kann dein OpenBot-Konto nutzen. Ändere dort die Passwörter und SSH-Schlüssel.",
+    "Jeder, der sich noch am Computer anmelden kann, auf dem der Server läuft, kann dort als du handeln. Ändere die Passwörter und SSH-Schlüssel dieses Computers.",
   "server.ownerTransfer.later": "Später",
   "server.ownerTransfer.decline": "Ablehnen",
   "server.ownerTransfer.accept": "Annehmen",
