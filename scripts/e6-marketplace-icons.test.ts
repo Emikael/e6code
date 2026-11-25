@@ -4,7 +4,6 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   APPS_LIST_SHOWN,
-  BACK_TO_APPS_TARGET,
   catalogIconHosts,
   combineIconVerdicts,
   FIRST_PLUGIN_ROW_TARGET,
@@ -195,21 +194,6 @@ describe("the surfaces that the Marketplace step checks", () => {
     const answer = String(runInNewContext(FIRST_PLUGIN_ROW_TARGET, { document: { querySelector: () => null } }));
     expect(JSON.parse(answer)).toEqual({ status: "none" });
     expect(readRowTarget(answer)).toBeNull();
-  });
-
-  it("points at the middle of the first button of the Marketplace navigation to go back, without pressing", () => {
-    const presses: string[] = [];
-    const button = {
-      click: () => presses.push("dom click"),
-      scrollIntoView: () => undefined,
-      getBoundingClientRect: () => box(10, 20, 80, 40),
-    };
-    const document = { querySelector: () => button };
-    expect(JSON.parse(String(runInNewContext(BACK_TO_APPS_TARGET, { document })))).toEqual({ x: 50, y: 40 });
-    expect(presses).toEqual([]);
-    expect(
-      JSON.parse(String(runInNewContext(BACK_TO_APPS_TARGET, { document: { querySelector: () => null } }))),
-    ).toBeNull();
   });
 
   it("is written into the Marketplace step: three surfaces, the scoped request window and its own required step", () => {

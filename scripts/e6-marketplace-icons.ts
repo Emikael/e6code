@@ -156,15 +156,6 @@ export async function waitForPage(options: {
   );
 }
 
-/** Where to press to go back to the Apps list: the middle of the first button of the Marketplace navigation. */
-export const BACK_TO_APPS_TARGET = `(() => {
-  const button = document.querySelector(".marketplace-nav nav button");
-  if (!button) return JSON.stringify(null);
-  button.scrollIntoView({ block: "nearest" });
-  const box = button.getBoundingClientRect();
-  return JSON.stringify({ x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) });
-})()`;
-
 export interface SurfaceVerdict extends IconVerdict {
   label: string;
 }

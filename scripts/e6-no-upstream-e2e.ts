@@ -42,7 +42,6 @@ import { redactDiagnostic, summarizeCommand } from "./e6-isolation-verdicts";
 import { type LsofRun, listListeners, mergeListeners } from "./e6-listeners";
 import {
   APPS_LIST_SHOWN,
-  BACK_TO_APPS_TARGET,
   catalogIconHosts,
   combineIconVerdicts,
   FIRST_PLUGIN_ROW_TARGET,
@@ -78,6 +77,8 @@ import {
 import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
 import {
   ARM_POINTER_PROBE,
+  LAYOUT_PROBE,
+  layoutVerdict,
   PAGE_REGIONS,
   type PointerResult,
   pointerVerdict,
@@ -141,6 +142,7 @@ async function clickLabel(page: Page, label: string): Promise<void> {
 }
 
 const FRESH_PROFILE = process.argv.includes("--fresh-profile");
+const NARROW_WINDOW = process.argv.includes("--narrow-window");
 const START_TIMEOUT_MS = 480_000;
 const CONNECT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
@@ -198,6 +200,19 @@ async function clickByName(page: Page, name: string): Promise<string> {
     throw new Error(`${errorText(error)} On screen: ${screen.ok ? String(screen.value) : screen.text}`);
   }
   return `Clicked the "${name}" button.`;
+}
+
+/** The button of the row of the first app whose mark was generated here (the one FIRST_PLUGIN_ROW_TARGET names). */
+function appRowButton(page: Page) {
+  return page
+    .locator("li.marketplace-app-row", { has: page.locator(".marketplace-icon-placeholder") })
+    .first()
+    .locator("button.marketplace-app-row-hit");
+}
+
+async function measureLayout(page: Page): Promise<string | null> {
+  const answer = await bridge(page, LAYOUT_PROBE);
+  return answer.ok ? String(answer.value) : null;
 }
 
 /** Opens a page from the rail: its own button when it is pinned, and otherwise its row in the More menu. */
@@ -465,14 +480,12 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
           what,
         });
       try {
-        // A real mouse press, which goes through hit testing: a DOM click() would open the page even if no mouse could.
-        await page.mouse.click(target.x, target.y);
+        // A Playwright press: it waits until the button is stable and checks that it is what the mouse would hit, so it
+        // fails where no mouse could press; a DOM click() would open the page anyway.
+        await appRowButton(page).click({ timeout: UI_TIMEOUT_MS });
         await wait(pluginPageShown(picked), `the page of ${picked}`);
         await probeSurface(`The page of ${picked}`);
-        const backAnswer = await bridge(page, BACK_TO_APPS_TARGET);
-        const back = readRegionPoint(backAnswer.ok ? String(backAnswer.value) : null);
-        if (back === null) throw new Error("The Marketplace navigation has no button to go back with.");
-        await page.mouse.click(back.x, back.y);
+        await page.locator(".marketplace-nav nav button").first().click({ timeout: UI_TIMEOUT_MS });
         await wait(APPS_LIST_SHOWN, "the list again");
         await probeSurface("The Apps list again");
       } catch (error) {
@@ -488,6 +501,13 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   // The titled pages take no mouse input of their own at desktop widths: a rule gives it back to their controls. A real
   // mouse press on each of them (Marketplace, Schedule, Usage) is the proof; a DOM click() skips hit testing.
   try {
+    // A narrow window (a test of this step: pass --narrow-window) must fail the step, so the layout is measured first.
+    if (NARROW_WINDOW) await page.setViewportSize({ width: 600, height: 800 });
+    const layout = layoutVerdict(await measureLayout(page));
+    if (!layout.ok) {
+      step("page-pointer", false, layout.detail);
+      return;
+    }
     const results: PointerResult[] = [];
     const rails: Readonly<Record<string, string>> = {
       Marketplace: ui.t("app.rail.marketplace"),
@@ -521,7 +541,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
       }
     }
     const pointer = pointerVerdict(results);
-    step("page-pointer", pointer.ok, pointer.detail);
+    step("page-pointer", pointer.ok, `${layout.detail} ${pointer.detail}`);
   } catch (error) {
     step("page-pointer", false, errorText(error));
   }

@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Pages that sit on top of the workspace as a titled page (T9). The window page itself takes no mouse input at desktop
  * widths (`pointer-events: none`); a rule gives it back to the controls of each page. These regions are the ones that
- * rule names. A DOM `element.click()` skips hit testing and proves nothing about it, so the end-to-end run presses each
+ * rule names. A script press skips hit testing and proves nothing about it, so the end-to-end run presses each
  * region with a real mouse and asks where the press went.
  */
 export const PAGE_REGIONS: Readonly<Record<string, readonly string[]>> = {
@@ -11,6 +11,37 @@ export const PAGE_REGIONS: Readonly<Record<string, readonly string[]>> = {
   Schedule: [".routine-planner-toolbar", ".routine-planner-body"],
   Usage: [".agent-usage-body"],
 };
+
+/**
+ * The window page takes no mouse input at desktop widths, and the rule that gives it back to its controls sits in this
+ * media query (window.css; a test checks that it is the same one). Below it the override does not matter, so a press
+ * proves nothing: the step measures the window first, in CSS pixels, so zoom counts.
+ */
+export const DESKTOP_LAYOUT_QUERY = "(min-width: 721px)";
+
+export const LAYOUT_PROBE = `(() => JSON.stringify({
+  width: window.innerWidth,
+  desktop: window.matchMedia(${JSON.stringify(DESKTOP_LAYOUT_QUERY)}).matches,
+}))()`;
+
+const layoutReading = z.object({ width: z.number(), desktop: z.boolean() });
+
+export function layoutVerdict(text: string | null): { ok: boolean; detail: string } {
+  try {
+    const parsed = layoutReading.safeParse(JSON.parse(text ?? ""));
+    if (!parsed.success)
+      return { ok: false, detail: "The width of the window could not be read, so the layout is unknown." };
+    if (!parsed.data.desktop) {
+      return {
+        ok: false,
+        detail: `The window is ${parsed.data.width} CSS px wide, below the 721 px of the desktop layout (zoom counts), so a press proves nothing about it.`,
+      };
+    }
+    return { ok: true, detail: `The window is ${parsed.data.width} CSS px wide, in the desktop layout.` };
+  } catch {
+    return { ok: false, detail: "The width of the window could not be read, so the layout is unknown." };
+  }
+}
 
 const FIND = (selector: string) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((element) => {
     const box = element.getBoundingClientRect();

@@ -4,6 +4,9 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import {
   ARM_POINTER_PROBE,
+  DESKTOP_LAYOUT_QUERY,
+  LAYOUT_PROBE,
+  layoutVerdict,
   PAGE_REGIONS,
   type PointerResult,
   pointerVerdict,
@@ -125,11 +128,97 @@ describe("the pages that are checked", () => {
     for (const regions of Object.values(PAGE_REGIONS)) expect(regions.length).toBeGreaterThan(0);
   });
 
-  it("is a step of the end-to-end run that presses with a real mouse, and is required in both phases", () => {
-    const source = readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
-    expect(source).toMatch(/page\.mouse\.click\(/u);
-    expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"page-pointer"/u);
+  const e2e = () => readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+  /** The code of the page-pointer step itself, from its comment to the step that reports it. */
+  const pointerStep = () => {
+    const source = e2e();
+    const start = source.indexOf("// The titled pages take no mouse input");
+    const end = source.indexOf('step("page-pointer", pointer.ok', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return source.slice(start, end);
+  };
+
+  it("is a step that arms the probe, presses with a real mouse at the region, and reads where the press landed", () => {
+    expect(pointerStep()).toMatch(
+      /ARM_POINTER_PROBE[\s\S]*page\.mouse\.click\(at\.x, at\.y\)[\s\S]*READ_POINTER_PROBE/u,
+    );
+  });
+
+  it("never presses with the DOM: no click() with no arguments and no dispatched event in the step or in its probes", () => {
+    const probes = readFileSync(join(import.meta.dirname, "e6-page-pointer.ts"), "utf8");
+    for (const code of [pointerStep(), probes]) {
+      expect(code).not.toMatch(/\.click\(\)/u);
+      expect(code).not.toMatch(/dispatchEvent|\.requestSubmit\(|\.press\(\)/u);
+    }
     const marketplace = readFileSync(join(import.meta.dirname, "e6-marketplace-icons.ts"), "utf8");
     expect(marketplace).not.toMatch(/\.click\(\)/u);
+    expect(e2e()).toMatch(/appRowButton\(page\)\.click\(\{ timeout/u);
+    expect(e2e()).toMatch(/\.marketplace-nav nav button"\)\.first\(\)\.click\(\{ timeout/u);
+  });
+
+  it("is required in the default scenario and so in phase 1 of the gate (phase 2 does not run the Marketplace)", () => {
+    const source = e2e();
+    expect(source).toMatch(/const DEFAULT_REQUIRED = \[[^\]]*"page-pointer"/u);
+    expect(source).toMatch(/const PHASE_ONE_REQUIRED = \["fresh-onboarding", \.\.\.DEFAULT_REQUIRED\]/u);
+    expect(source).not.toMatch(/const PHASE_TWO_REQUIRED = \[[^\]]*"page-pointer"/u);
+  });
+
+  it("checks the desktop layout before it presses, and fails with the measured width when the window is narrower", () => {
+    expect(pointerStep()).toMatch(/layoutVerdict\(/u);
+  });
+});
+
+/** The @media rules that enclose a position of a stylesheet, outermost first, by following its braces. */
+function enclosingMedia(css: string, position: number): string[] {
+  const stack: string[] = [];
+  let header = 0;
+  for (let index = 0; index < position; index += 1) {
+    const char = css[index];
+    if (char === "{") {
+      stack.push(css.slice(header, index).trim());
+      header = index + 1;
+    } else if (char === "}") {
+      stack.pop();
+      header = index + 1;
+    } else if (char === ";") header = index + 1;
+  }
+  return stack.filter((entry) => entry.startsWith("@media"));
+}
+
+describe("the desktop layout", () => {
+  it("is the media query that wraps the rule that stops the window page taking the mouse", () => {
+    const css = readFileSync(join(import.meta.dirname, "..", "src/renderer/src/features/window/window.css"), "utf8");
+    const rule = css.indexOf('.app-frame-edge[data-window-page-kind="titled"] > .window-page {');
+    expect(rule).toBeGreaterThan(-1);
+    expect(enclosingMedia(css, rule)).toEqual([`@media ${DESKTOP_LAYOUT_QUERY}`]);
+  });
+
+  const reading = (width: number, desktop: boolean) => JSON.stringify({ width, desktop });
+
+  it("passes when the window matches the desktop query", () => {
+    expect(layoutVerdict(reading(1200, true)).ok).toBe(true);
+  });
+
+  it("fails with the measured width when it does not, as at 200% zoom on a 1200 px window", () => {
+    const verdict = layoutVerdict(reading(600, false));
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("600");
+    expect(verdict.detail).toContain("721");
+  });
+
+  it("fails when the width could not be read", () => {
+    expect(layoutVerdict(null).ok).toBe(false);
+    expect(layoutVerdict("nonsense").ok).toBe(false);
+  });
+
+  it("is measured by the page itself, with the same query", () => {
+    const answer = runInNewContext(LAYOUT_PROBE, {
+      window: {
+        innerWidth: 640,
+        matchMedia: (query: string) => ({ matches: query === "(min-width: 721px)" ? false : true }),
+      },
+    });
+    expect(JSON.parse(String(answer))).toEqual({ width: 640, desktop: false });
   });
 });
