@@ -3,28 +3,28 @@ import type { messages as source } from "../../en/error/provider";
 
 export const messages = {
   "error.provider.mcpConfig":
-    "O OpenBot não conseguiu registrar os servidores MCP na configuração do Codex. Verifique se seu config.toml do Codex é válido e gravável, depois reinicie o OpenBot.",
+    "O E6 Code não conseguiu registrar os servidores MCP na configuração do Codex. Verifique se seu config.toml do Codex é válido e gravável, depois reinicie o E6 Code.",
   "error.provider.computerUseConfig":
-    "O OpenBot não conseguiu registrar o Uso do computador na configuração do Codex. Verifique se seu config.toml do Codex é válido e gravável, depois reinicie o OpenBot. Você pode desativar o Uso do computador nas configurações do agente para continuar sem ele.",
-  "error.provider.codexUnresponsive": "O Codex parou de responder, então o OpenBot encerrou o processo dele.",
-  "error.provider.acpUnresponsive": "O {provider} não respondeu a tempo, então o OpenBot encerrou o processo dele.",
+    "O E6 Code não conseguiu registrar o Uso do computador na configuração do Codex. Verifique se seu config.toml do Codex é válido e gravável, depois reinicie o E6 Code. Você pode desativar o Uso do computador nas configurações do agente para continuar sem ele.",
+  "error.provider.codexUnresponsive": "O Codex parou de responder, então o E6 Code encerrou o processo dele.",
+  "error.provider.acpUnresponsive": "O {provider} não respondeu a tempo, então o E6 Code encerrou o processo dele.",
   "error.provider.acpSignInLost":
-    "O {provider} perdeu o login, então o OpenBot encerrou o processo dele. Envie sua mensagem de novo.",
+    "O {provider} perdeu o login, então o E6 Code encerrou o processo dele. Envie sua mensagem de novo.",
   "error.provider.acpRefusedUntilRestart":
-    "O {provider} recusou uma mensagem, então o OpenBot encerrou o processo dele. Envie sua mensagem de novo.",
+    "O {provider} recusou uma mensagem, então o E6 Code encerrou o processo dele. Envie sua mensagem de novo.",
   "error.provider.acpServerLost": "O {provider} perdeu a conexão. Envie sua mensagem de novo.",
-  "error.provider.acpServerLostEnded": "O {provider} perdeu a conexão, então o OpenBot encerrou o processo dele.",
+  "error.provider.acpServerLostEnded": "O {provider} perdeu a conexão, então o E6 Code encerrou o processo dele.",
   "error.provider.acpSettingsTimedOut": "O {provider} não respondeu a tempo. Tente novamente em instantes.",
   "error.provider.acpPlanUsedUp":
     "O {provider} informa que seu plano se esgotou. Escolha outro modelo ou faça upgrade do seu plano do {provider}.",
   "error.provider.acpMcpNotLoaded":
-    "O {provider} não carregou as ferramentas do OpenBot, então este agente não pode usá-las nem falar com os colegas. Uma política de equipe do {provider} pode bloquear servidores MCP locais. Peça ao administrador da sua equipe para permiti-los e tente de novo.",
+    "O {provider} não carregou as ferramentas do E6 Code, então este agente não pode usá-las nem falar com os colegas. Uma política de equipe do {provider} pode bloquear servidores MCP locais. Peça ao administrador da sua equipe para permiti-los e tente de novo.",
   "error.provider.acpToolsNotLoaded":
-    "O {provider} executou esta mensagem sem as ferramentas do OpenBot, então o agente não pôde falar com os colegas, usar o navegador nem anexar arquivos. Tente de novo.",
+    "O {provider} executou esta mensagem sem as ferramentas do E6 Code, então o agente não pôde falar com os colegas, usar o navegador nem anexar arquivos. Tente de novo.",
   "error.provider.acpOwnMcpServerFailed":
-    "O {provider} não conseguiu iniciar o servidor MCP {name}, então a resposta parou. Este servidor está nas suas próprias configurações do {provider}, não no OpenBot. Remova ou repare o servidor lá e depois inicie um novo chat.",
+    "O {provider} não conseguiu iniciar o servidor MCP {name}, então a resposta parou. Este servidor está nas suas próprias configurações do {provider}, não no E6 Code. Remova ou repare o servidor lá e depois inicie um novo chat.",
   "error.provider.endpointsReadOnly":
-    "Os endpoints salvos foram gravados por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
+    "Os endpoints salvos foram gravados por uma versão mais recente do E6 Code, ou o arquivo não pode ser lido. Atualize o E6 Code para alterá-los.",
   "error.provider.endpointNoSecureStorage":
     "Este computador não tem armazenamento seguro, por isso não é possível salvar uma chave de API ou um cabeçalho. Remova esses dados ou use um endpoint que não exija credenciais.",
   "error.provider.endpointDuplicate":
@@ -35,14 +35,14 @@ export const messages = {
   "error.provider.endpointSecretUnreadable":
     "Este computador não consegue ler a chave de API e os cabeçalhos salvos. Digite a chave de API e os cabeçalhos novamente para que nenhum deles seja perdido.",
   "error.provider.discoveryTimeout": "{host} não respondeu a tempo.",
-  "error.provider.discoveryUnreachable": "O OpenBot não conseguiu se conectar a {host}.",
+  "error.provider.discoveryUnreachable": "O E6 Code não conseguiu se conectar a {host}.",
   "error.provider.discoveryRedirect": "{host} enviou um redirecionamento. Digite o endereço final do servidor.",
   "error.provider.discoveryRefused": "{host} recusou a solicitação. Verifique a chave de API e os cabeçalhos.",
   "error.provider.discoveryHttp": "{host} respondeu com HTTP {status}.",
   "error.provider.discoveryTooLarge": "A lista de modelos de {host} é muito grande.",
   "error.provider.discoveryInvalid": "{host} não enviou uma lista de modelos compatível com OpenAI.",
   "error.provider.detectionSettingsReadOnly":
-    "As configurações de detecção foram gravadas por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-las.",
+    "As configurações de detecção foram gravadas por uma versão mais recente do E6 Code, ou o arquivo não pode ser lido. Atualize o E6 Code para alterá-las.",
   "error.provider.detectionEntryInvalid":
     "Um endereço deve ser uma URL http:// ou https:// sem senha, e uma pasta deve ser um caminho absoluto.",
   "error.provider.detectionEntriesTooMany": "Há endereços ou pastas demais.",
@@ -50,7 +50,7 @@ export const messages = {
   "error.provider.credentialFileTooLarge": "O arquivo de credenciais do provedor é muito grande.",
   "error.provider.environmentNameInvalid":
     "{name} não é um nome de variável válido. Use letras, dígitos e _, sem começar com um dígito.",
-  "error.provider.environmentNameReserved": "O OpenBot define {name} para este provedor. Remova esta variável.",
+  "error.provider.environmentNameReserved": "O E6 Code define {name} para este provedor. Remova esta variável.",
   "error.provider.environmentNameDuplicate": "{name} aparece mais de uma vez na lista.",
   "error.provider.environmentValueTooLong": "O valor de {name} é longo demais.",
   "error.provider.environmentTooMany": "Um provedor pode ter no máximo {limit} variáveis.",
@@ -80,15 +80,15 @@ export const messages = {
   "error.provider.bunLicenseChecksum": "A soma de verificação da licença do Bun não corresponde.",
   "error.provider.bunxDamaged": "O executor do gerenciador de pacotes do Bun está ausente ou danificado.",
   "error.provider.releaseSourcesUnreachable":
-    "O OpenBot não conseguiu acessar as fontes de versões dos provedores. Verifique a conexão e tente novamente.",
+    "O E6 Code não conseguiu acessar as fontes de versões dos provedores. Verifique a conexão e tente novamente.",
   "error.provider.runtimesUnsupported":
     "Os ambientes de execução dos provedores não estão disponíveis nesta plataforma.",
-  "error.provider.closing": "O OpenBot está fechando.",
+  "error.provider.closing": "O E6 Code está fechando.",
   "error.provider.removeWhileOn": "Desative o provedor antes de remover o download dele.",
   "error.provider.removeWhileDownloading": "Aguarde o fim do download e depois remova.",
   "error.provider.removeIncomplete": "Um programa usa arquivos desta CLI. Feche-o e tente de novo.",
   "error.provider.removeDownloadsFailed": "Não foi possível remover os downloads da CLI de {providers}.",
-  "error.provider.cliOverride": "Remova a substituição explícita do caminho da CLI antes de atualizar pelo OpenBot.",
+  "error.provider.cliOverride": "Remova a substituição explícita do caminho da CLI antes de atualizar pelo E6 Code.",
   "error.provider.runtimeUpdateIncomplete": "A atualização do ambiente de execução não foi concluída.",
   "error.provider.downloadHttp": "O download do ambiente de execução falhou com HTTP {status}.",
   "error.provider.downloadNoData": "O download do ambiente de execução não retornou dados.",
@@ -106,7 +106,7 @@ export const messages = {
   "error.provider.unexpectedVersion": "O ambiente de execução do provedor retornou uma versão inesperada.",
   "error.provider.metadataNoData": "O download dos metadados do ambiente de execução não retornou dados.",
   "error.provider.metadataTooLarge": "Os metadados do ambiente de execução são muito grandes.",
-  "error.provider.requestFailed": "O OpenBot não conseguiu baixar {url}. {reason}",
+  "error.provider.requestFailed": "O E6 Code não conseguiu baixar {url}. {reason}",
   "error.provider.installRecordMismatch": "O registro de instalação do ambiente de execução não corresponde.",
   "error.provider.runtimeChecksum": "A soma de verificação do ambiente de execução do provedor não corresponde.",
   "error.provider.codexReleaseShape": "A versão do Codex tem um formato inesperado.",
@@ -150,29 +150,29 @@ export const messages = {
   "error.provider.noModelNamed": "{provider} não tem nenhum modelo disponível.",
   "error.provider.acpModelsNotLoaded": "O {provider} não conseguiu carregar os modelos. Envie sua mensagem de novo.",
   "error.provider.acpNoModels":
-    "A CLI ACP não anunciou nenhum modelo ACP. O OpenBot não vai escolher um modelo alternativo por suposição.",
+    "A CLI ACP não anunciou nenhum modelo ACP. O E6 Code não vai escolher um modelo alternativo por suposição.",
   "error.provider.endpointRemoveBusy": "Aguarde o turno ativo e a fila terminarem antes de remover este endpoint.",
-  "error.provider.codexOutdated": "A CLI do Codex {version} é muito antiga. O OpenBot exige 0.156.0 ou posterior.",
+  "error.provider.codexOutdated": "A CLI do Codex {version} é muito antiga. O E6 Code exige 0.156.0 ou posterior.",
   "error.provider.codexNotStarted": "A CLI do Codex foi encontrada, mas não foi possível iniciá-la.",
   "error.provider.codexNotStartedHint":
     "A CLI do Codex foi encontrada, mas não foi possível iniciá-la. Execute `codex --version` em um novo terminal.",
   "error.provider.codexManagedNotStarted":
-    "O ChatGPT foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no OpenBot.",
-  "error.provider.codexMissing": "O ChatGPT não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.claudeOutdated": "O Claude Code {version} é muito antigo. O OpenBot exige 2.1.232 ou posterior.",
+    "O ChatGPT foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no E6 Code.",
+  "error.provider.codexMissing": "O ChatGPT não foi baixado. Baixe-o no E6 Code para continuar.",
+  "error.provider.claudeOutdated": "O Claude Code {version} é muito antigo. O E6 Code exige 2.1.232 ou posterior.",
   "error.provider.claudeNotStarted": "A CLI do Claude foi encontrada, mas não foi possível iniciá-la.",
   "error.provider.claudeNotStartedHint":
     "A CLI do Claude foi encontrada, mas não foi possível iniciá-la. Execute `claude --version` em um novo terminal.",
   "error.provider.claudeManagedNotStarted":
-    "O Claude foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no OpenBot.",
-  "error.provider.claudeMissing": "O Claude não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.grokOutdated": "A CLI do Grok {version} é muito antiga. O OpenBot exige 1.0.5 ou posterior.",
+    "O Claude foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no E6 Code.",
+  "error.provider.claudeMissing": "O Claude não foi baixado. Baixe-o no E6 Code para continuar.",
+  "error.provider.grokOutdated": "A CLI do Grok {version} é muito antiga. O E6 Code exige 1.0.5 ou posterior.",
   "error.provider.grokNotStarted": "A CLI do Grok foi encontrada, mas não foi possível iniciá-la.",
   "error.provider.grokNotStartedHint":
     "A CLI do Grok foi encontrada, mas não foi possível iniciá-la. Execute `grok --version` em um novo terminal.",
-  "error.provider.grokMissing": "O Grok não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.grokMissing": "O Grok não foi baixado. Baixe-o no E6 Code para continuar.",
   "error.provider.opencodeNotStarted": "O OpenCode não conseguiu iniciar. Execute `opencode --version` em um terminal.",
-  "error.provider.opencodeMissing": "O OpenCode não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.opencodeMissing": "O OpenCode não foi baixado. Baixe-o no E6 Code para continuar.",
   "error.provider.codexVersionUnreadable": "Não foi possível ler a versão da CLI do Codex.",
   "error.provider.claudeVersionUnreadable": "Não foi possível ler a versão da CLI do Claude.",
   "error.provider.grokVersionUnreadable": "Não foi possível ler a versão da CLI do Grok.",
@@ -181,16 +181,16 @@ export const messages = {
   "error.provider.connectBeforeProfile": "Conecte o provedor selecionado antes de gerar um perfil.",
   "error.provider.cliNotReady": "A CLI de {provider} não está pronta ou não está autenticada.",
   "error.provider.cliTimedOut":
-    "{provider} não respondeu a tempo. O computador pode estar ocupado. O OpenBot tentará de novo.",
+    "{provider} não respondeu a tempo. O computador pode estar ocupado. O E6 Code tentará de novo.",
   "error.provider.cliTimedOutRefresh":
     "{provider} não respondeu a tempo. O computador pode estar ocupado. Atualize os provedores para tentar de novo.",
   "error.provider.stoppedBeforeStart": "{provider} parou antes de esta mensagem começar. Envie a mensagem de novo.",
   "error.provider.sessionStartTimedOut":
-    "{provider} não abriu um novo chat a tempo, então esta mensagem não começou. No computador que executa o OpenBot, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
+    "{provider} não abriu um novo chat a tempo, então esta mensagem não começou. No computador que executa o E6 Code, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
   "error.provider.sessionResumeTimedOut":
-    "{provider} não abriu este chat a tempo, então esta mensagem não começou. No computador que executa o OpenBot, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
+    "{provider} não abriu este chat a tempo, então esta mensagem não começou. No computador que executa o E6 Code, abra Provedores, selecione {provider} e clique em Reiniciar. Depois tente de novo.",
   "error.provider.serviceUnreachable":
-    "{provider} não consegue se conectar ao serviço dele. Verifique sua conexão com a internet. O OpenBot tentará de novo.",
+    "{provider} não consegue se conectar ao serviço dele. Verifique sua conexão com a internet. O E6 Code tentará de novo.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} não consegue se conectar ao serviço dele. Verifique sua conexão com a internet e depois atualize os provedores.",
   "error.provider.acpStartTimedOut":
@@ -198,9 +198,9 @@ export const messages = {
   "error.provider.acpModelsTimedOut":
     "{provider} não listou seus modelos em {seconds} s. O computador pode estar ocupado.",
   "error.provider.startStopped":
-    "{provider} não iniciou várias vezes seguidas, então o OpenBot parou de tentar. Atualize os provedores para tentar de novo.",
+    "{provider} não iniciou várias vezes seguidas, então o E6 Code parou de tentar. Atualize os provedores para tentar de novo.",
   "error.provider.startPaused":
-    "{provider} não iniciou várias vezes seguidas. O OpenBot tentará novamente na próxima mensagem ou rotina. Para tentar agora, atualize os provedores.",
+    "{provider} não iniciou várias vezes seguidas. O E6 Code tentará novamente na próxima mensagem ou rotina. Para tentar agora, atualize os provedores.",
   "error.provider.tempDiskSpace":
     "{provider} precisa de pelo menos 1 GB de espaço livre em disco para iniciar. Libere espaço e depois atualize os provedores.",
   "error.provider.noCodeSignIn": "Não é possível entrar em {provider} com um código.",
@@ -212,16 +212,16 @@ export const messages = {
   "error.provider.codeLoginUnsupported":
     "Este servidor não permite entrar com um código colado. Entre pelo navegador no computador do servidor.",
   "error.provider.claudeLoginNotSaved":
-    "O Claude não conseguiu salvar o login no Mac. Reinicie o Mac que executa o OpenBot e conecte o Claude novamente.",
+    "O Claude não conseguiu salvar o login no Mac. Reinicie o Mac que executa o E6 Code e conecte o Claude novamente.",
   "error.provider.cliBusyRetry": "A CLI de {provider} está executando um turno. Aguarde o término e tente novamente.",
   "error.provider.cliSigningIn": "A CLI de {provider} está entrando na conta. Conclua ou cancele o login e atualize.",
   "error.provider.cliBusyUpdate": "A CLI de {provider} está executando um turno. Aguarde o término e atualize.",
-  "error.provider.cliSelectFailed": "O OpenBot não conseguiu selecionar a CLI instalada e gerenciada.",
+  "error.provider.cliSelectFailed": "O E6 Code não conseguiu selecionar a CLI instalada e gerenciada.",
   "error.provider.noAuthenticatedAccount": "{provider} não retornou uma conta autenticada.",
   "error.provider.codexModelProvider":
     "O Codex neste computador usa outro provedor de modelos, e esse provedor não usa login do ChatGPT nem chave de API da OpenAI. Os agentes do ChatGPT já podem usar esse provedor. Para usar sua conta do ChatGPT, volte o provedor de modelos do Codex para OpenAI.",
   "error.provider.signInExpired": "Seu login em {provider} expirou. Entre novamente para continuar.",
-  "error.provider.cliActivateFailed": "O OpenBot não conseguiu ativar a CLI gerenciada.",
+  "error.provider.cliActivateFailed": "O E6 Code não conseguiu ativar a CLI gerenciada.",
   "error.provider.noMainlandChinaSignIn": "{provider} não tem login para a China continental.",
   "error.provider.cliNewVersionNotStarted": "A nova versão não foi iniciada.",
   "error.provider.cliBusyReconnect": "A CLI de {provider} está executando um turno. Aguarde o término e reconecte.",
@@ -253,7 +253,7 @@ export const messages = {
     "O OpenCode Go recusou a solicitação. Uma nova chave de API não resolve isso. Seu plano do OpenCode Go pode não estar ativo, ou o OpenCode Go pode bloquear sua rede: alguns serviços bloqueiam VPNs, proxies ou alguns países. Verifique se o seu plano está ativo no OpenCode Console ou desative a VPN e tente novamente. Você também pode escolher outro modelo.",
   "error.provider.opencodeServiceFailure":
     "O OpenCode não conseguiu concluir este turno porque seu serviço local falhou. Tente novamente. Se o erro continuar, reconecte o OpenCode em Configurações.",
-  "error.provider.opencodeStillStarting": "O OpenCode não terminou de carregar a tempo. O OpenBot vai tentar de novo.",
+  "error.provider.opencodeStillStarting": "O OpenCode não terminou de carregar a tempo. O E6 Code vai tentar de novo.",
   "error.provider.opencodeRateLimited":
     "O provedor do modelo recusou a solicitação por causa do limite de requisições. Aguarde alguns minutos ou escolha outro modelo e tente novamente.\n{detail}",
   "error.provider.opencodeBilling":
@@ -261,11 +261,11 @@ export const messages = {
   "error.provider.opencodeInvalidUpload":
     "O provedor de modelos do OpenCode reportou uma requisição de upload inválida. Escolha outro modelo e continue. Verifique as rotinas salvas antes de recriá-las.\n{detail}",
   "error.provider.opencodeUnreadableContent":
-    "Este modelo não consegue ler um arquivo ou uma imagem neste chat. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem de novo sem o arquivo ou escolha um modelo que leia arquivos. Se você adicionou este modelo a um provedor personalizado, desmarque “Imagens” em “Aceita” nas configurações dele.",
+    "Este modelo não consegue ler um arquivo ou uma imagem neste chat. O E6 Code iniciou uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem de novo sem o arquivo ou escolha um modelo que leia arquivos. Se você adicionou este modelo a um provedor personalizado, desmarque “Imagens” em “Aceita” nas configurações dele.",
   "error.provider.opencodeOutOfMemory":
-    "O servidor do modelo ficou sem memória para esta conversa. Comece uma nova conversa, ou carregue o modelo com um contexto menor e informe a mesma janela nas configurações do provedor no OpenBot.",
+    "O servidor do modelo ficou sem memória para esta conversa. Comece uma nova conversa, ou carregue o modelo com um contexto menor e informe a mesma janela nas configurações do provedor no E6 Code.",
   "error.provider.opencodeContextTooSmall":
-    "Esta conversa não cabe na janela de contexto do modelo. No Ollama ou no LM Studio, carregue o modelo com um contexto maior e informe a mesma janela nas configurações do provedor no OpenBot. Ou escolha um modelo maior.",
+    "Esta conversa não cabe na janela de contexto do modelo. No Ollama ou no LM Studio, carregue o modelo com um contexto maior e informe a mesma janela nas configurações do provedor no E6 Code. Ou escolha um modelo maior.",
   "error.provider.opencodeFreeLimit":
     "Os modelos gratuitos do OpenCode atingiram o limite de uso. Todos os modelos gratuitos compartilham esse limite. Para continuar, cole uma chave do OpenCode Go nas configurações do OpenCode ou escolha um modelo de outro provedor.",
   "error.provider.opencodeProviderFailed":
@@ -285,13 +285,13 @@ export const messages = {
   "error.provider.opencodeSafetyBlocked":
     "O provedor do modelo bloqueou esta mensagem por causa das regras de segurança dele. Envie sua solicitação de novo com outras palavras. Se ele também bloquear suas próximas mensagens, inicie um novo chat ou escolha outro modelo.",
   "error.provider.opencodeNetwork":
-    "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente novamente.\n{detail}",
+    "O OpenCode não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o E6 Code e tente novamente.\n{detail}",
   "error.provider.codexStateBusy":
     "O ChatGPT ainda está preparando o histórico local após uma inicialização anterior. Aguarde alguns minutos e tente novamente.",
   "error.provider.codexThreadInUse":
     "Outro app do Codex está com este chat aberto, como o app do Codex para desktop, o Codex CLI ou uma extensão de IDE. Só um app por vez pode escrever em um chat do Codex. Feche o chat nesse app e envie sua mensagem novamente.",
   "error.provider.realtimeLimitZero":
-    "O Linux parou o provedor porque o OpenBot tem um limite de CPU em tempo real igual a 0. O limite vem do seu sistema. Instale e inicie o rtkit (`rtkit-daemon`), execute `systemctl --user restart xdg-desktop-portal` e depois reinicie o OpenBot. Reiniciar apenas o xdg-desktop-portal não resolve enquanto o rtkit estiver ausente.",
+    "O Linux parou o provedor porque o E6 Code tem um limite de CPU em tempo real igual a 0. O limite vem do seu sistema. Instale e inicie o rtkit (`rtkit-daemon`), execute `systemctl --user restart xdg-desktop-portal` e depois reinicie o E6 Code. Reiniciar apenas o xdg-desktop-portal não resolve enquanto o rtkit estiver ausente.",
   "error.provider.cpuUnsupported":
     "O processador deste computador não consegue executar este provedor. Use outro provedor.",
   "error.provider.windowsBlocked":
@@ -312,17 +312,17 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} encerrou o turno sem resposta. No canal, clique em Continuar para executar a tarefa novamente, ou em Reatribuir para passá-la a outro membro.",
   "error.provider.acpProcessStopped": "{provider} parou antes de responder. Envie a mensagem novamente.",
-  "error.provider.chatgptPageFailed": "O OpenBot não conseguiu abrir a página de conexão do ChatGPT.",
+  "error.provider.chatgptPageFailed": "O E6 Code não conseguiu abrir a página de conexão do ChatGPT.",
   "error.provider.noneReady": "Nenhum provedor de agentes está pronto.",
   "error.provider.claudeTurnActive": "Aguarde o turno ativo do Claude terminar antes de atualizar seu contexto.",
   "error.provider.codexLoginRequired": "O Codex exige login com uma assinatura do ChatGPT. Execute `codex login`.",
-  "error.provider.cliUpdateFailed": "O OpenBot não conseguiu atualizar a CLI de {provider}. {reason}",
+  "error.provider.cliUpdateFailed": "O E6 Code não conseguiu atualizar a CLI de {provider}. {reason}",
   "error.provider.tryAgain": "Tente novamente.",
   "error.provider.noAgentProcess": "{provider} não tem nenhum processo em execução para este agente.",
   "error.provider.stoppedBeforeAgentProcess": "{provider} parou antes de o processo do agente iniciar.",
   "error.provider.archiveUnreadable":
     "O arquivo compactado do ambiente de execução não pode ser lido ou usa um formato incompatível.",
-  "error.provider.antigravityMissing": "O Gemini não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.antigravityMissing": "O Gemini não foi baixado. Baixe-o no E6 Code para continuar.",
   "error.provider.antigravityNotStarted": "O servidor do Gemini foi encontrado, mas não é possível ler sua versão.",
   "error.provider.antigravityOverrideInvalid":
     "O servidor do Gemini em OPENBOT_ANTIGRAVITY_PATH não existe ou não é executável. Corrija o caminho ou remova a variável e reinicie o OpenBot.",
@@ -344,11 +344,11 @@ export const messages = {
     "O Gemini recusou esta solicitação. Escolha outro modelo e envie sua mensagem novamente. Se falhar de novo, inicie um novo chat.\n{detail}",
   "error.provider.antigravityNetwork": "O Gemini perdeu a conexão com o Google. Envie sua mensagem de novo. ({cause})",
   "error.provider.antigravitySessionRejected":
-    "O Gemini recusou esta solicitação e não informou a causa. Um item do histórico do chat pode causar isso, como uma imagem que o agente abriu. O OpenBot iniciou uma nova sessão do Gemini com o histórico do chat. Tente novamente. Se o erro continuar, escolha outro modelo.",
+    "O Gemini recusou esta solicitação e não informou a causa. Um item do histórico do chat pode causar isso, como uma imagem que o agente abriu. O E6 Code iniciou uma nova sessão do Gemini com o histórico do chat. Tente novamente. Se o erro continuar, escolha outro modelo.",
   "error.provider.antigravityHistoryUnreadable":
-    "O Gemini não conseguiu ler o histórico salvo deste chat. O OpenBot iniciou uma nova sessão do Gemini com o histórico do chat. Envie sua mensagem novamente.",
+    "O Gemini não conseguiu ler o histórico salvo deste chat. O E6 Code iniciou uma nova sessão do Gemini com o histórico do chat. Envie sua mensagem novamente.",
   "error.provider.acpTurnStuck":
-    "{provider} não terminou o turno anterior, então não aceitou esta mensagem. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Envie sua mensagem novamente.",
+    "{provider} não terminou o turno anterior, então não aceitou esta mensagem. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Envie sua mensagem novamente.",
   "error.provider.antigravityLocationUnsupported":
     "O Google não permite que o Gemini funcione a partir da localização de rede do computador que executa este agente. Use o Gemini em outro computador ou escolha outro provedor para este agente.\n{detail}",
   "error.provider.antigravityTurnStopped":
@@ -364,7 +364,7 @@ export const messages = {
   "error.provider.cursorArchivePath": "O arquivo compactado do Cursor contém um arquivo inesperado.",
   "error.provider.cursorChecksum": "A soma de verificação do ambiente de execução do Cursor não corresponde.",
   "error.provider.cursorReleaseShape": "A versão do Cursor tem um formato inesperado.",
-  "error.provider.cursorMissing": "O Cursor não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.cursorMissing": "O Cursor não foi baixado. Baixe-o no E6 Code para continuar.",
   "error.provider.cursorNotStarted": "O agente do Cursor foi encontrado, mas não é possível ler sua versão.",
   "error.provider.cursorVersionUnreadable": "Não foi possível ler a versão do agente do Cursor.",
   "error.provider.cursorSignIn": "Entre com o Cursor ou defina CURSOR_API_KEY para usar o Cursor.",
@@ -374,16 +374,16 @@ export const messages = {
   "error.provider.clinePackageMismatch": "O pacote do Cline não corresponde ao catálogo de ambientes de execução.",
   "error.provider.clineChecksum": "A soma de verificação do ambiente de execução do Cline não corresponde.",
   "error.provider.clineLicenseChecksum": "A soma de verificação da licença do Cline não corresponde.",
-  "error.provider.clineMissing": "O Cline não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.clineOutdated": "A CLI do Cline {version} é muito antiga. O OpenBot exige 3.0.68 ou posterior.",
+  "error.provider.clineMissing": "O Cline não foi baixado. Baixe-o no E6 Code para continuar.",
+  "error.provider.clineOutdated": "A CLI do Cline {version} é muito antiga. O E6 Code exige 3.0.68 ou posterior.",
   "error.provider.clineNotStarted": "Não foi possível iniciar o Cline. Execute `cline --version` em um terminal.",
   "error.provider.clineVersionUnreadable": "Não foi possível ler a versão da CLI do Cline.",
   "error.provider.clineSignIn": "Entre com o Cline ou defina CLINE_API_KEY para usar o Cline.",
   "error.provider.kimiArchivePath": "O arquivo compactado do Kimi tem um caminho inesperado.",
   "error.provider.kimiChecksum": "A soma de verificação do ambiente de execução do Kimi não corresponde.",
   "error.provider.kimiLicenseChecksum": "A soma de verificação da licença do Kimi não corresponde.",
-  "error.provider.kimiMissing": "O Kimi não foi baixado. Baixe-o no OpenBot para continuar.",
-  "error.provider.kimiOutdated": "A CLI do Kimi {version} é muito antiga. O OpenBot exige 1.52.0 ou posterior.",
+  "error.provider.kimiMissing": "O Kimi não foi baixado. Baixe-o no E6 Code para continuar.",
+  "error.provider.kimiOutdated": "A CLI do Kimi {version} é muito antiga. O E6 Code exige 1.52.0 ou posterior.",
   "error.provider.kimiNotStarted": "Não foi possível iniciar o Kimi. Execute `kimi --version` em um terminal.",
   "error.provider.kimiVersionUnreadable": "Não foi possível ler a versão da CLI do Kimi.",
   "error.provider.kimiSignIn": "Entre com o Kimi Code para usar o Kimi.",
@@ -398,14 +398,14 @@ export const messages = {
   "error.provider.hermesTurnFailed":
     "O Hermes não conseguiu terminar este turno. Se a resposta dele der um motivo, siga o que ela diz. Se não, um servidor MCP deste agente pode estar indisponível: verifique-o na Loja, Apps, e envie sua mensagem de novo.",
   "error.provider.hermesRefused":
-    "O Hermes recusou esta mensagem antes de começar. Envie-a de novo. Se o Hermes recusar todas as mensagens, reinicie o OpenBot no computador que executa este agente.",
+    "O Hermes recusou esta mensagem antes de começar. Envie-a de novo. Se o Hermes recusar todas as mensagens, reinicie o E6 Code no computador que executa este agente.",
   "error.provider.hermesConnectionLost":
     "O Hermes perdeu a conexão durante esta mensagem, então não sabe se o trabalho terminou. Confira o que o agente fez antes de enviar a mensagem de novo.",
   "error.provider.copilotThinkingRejected":
     "O GitHub Copilot não conseguiu usar este modelo: o modelo não aceitou a configuração de raciocínio. Selecione outro modelo para este agente e envie a mensagem de novo.",
   "error.provider.usageLimitReached": "A conta atingiu seu limite de uso.",
   "error.provider.claudeContextFull":
-    "Este chat ficou longo demais para o Claude. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
+    "Este chat ficou longo demais para o Claude. O E6 Code iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
   "error.provider.claudeApiKeyNoCredit":
     "A chave de API da Anthropic não tem crédito de API. Um plano do Claude não paga as solicitações feitas com uma chave de API. Adicione crédito no Anthropic Console, ou entre no Claude em Configurações e selecione a conta do Claude no menu de modelos do agente.",
   "error.provider.claudeAccountNoCredit":
@@ -413,39 +413,39 @@ export const messages = {
   "error.provider.claudeServiceBlocked":
     "O serviço do Claude bloqueou esta solicitação. Normalmente é um problema rápido do lado do Claude, não da sua conta. Envie a mensagem de novo em alguns minutos.",
   "error.provider.foreignReasoning":
-    "{provider} não aceitou o raciocínio anterior neste chat porque ele foi recebido por outra conta ou chave de API. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
+    "{provider} não aceitou o raciocínio anterior neste chat porque ele foi recebido por outra conta ou chave de API. O E6 Code iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
   "error.provider.blankHistoryText":
-    "O modelo não aceitou este chat porque o histórico salvo tem uma mensagem vazia. O OpenBot iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
+    "O modelo não aceitou este chat porque o histórico salvo tem uma mensagem vazia. O E6 Code iniciou uma nova sessão de {provider} com o histórico do chat. Tente novamente.",
   "error.provider.codexHistoryItemMissing":
-    "O Codex não pôde continuar este chat porque falta um item no histórico salvo. O OpenBot iniciou uma nova sessão do Codex com o histórico do chat. Tente novamente.",
+    "O Codex não pôde continuar este chat porque falta um item no histórico salvo. O E6 Code iniciou uma nova sessão do Codex com o histórico do chat. Tente novamente.",
   "error.provider.codexRequestRefused":
-    "O {provider} recusou a solicitação deste chat e não informou a causa. Isso pode acontecer em um chat longo com muitas imagens. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
+    "O {provider} recusou a solicitação deste chat e não informou a causa. Isso pode acontecer em um chat longo com muitas imagens. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.codexSafetyBlocked":
     "O {provider} bloqueou esta mensagem por causa das regras de segurança dele: {reason} O agente não vê mais esta mensagem, então ela não impede suas próximas mensagens. Envie sua solicitação de novo com outras palavras.",
   "error.provider.codexSafetyBlockedKept":
     "O {provider} bloqueou esta mensagem por causa das regras de segurança dele: {reason} Se o {provider} também bloquear suas próximas mensagens, inicie um novo chat.",
   "error.provider.codexAudioRefused":
-    "Este modelo não consegue ouvir áudio, por isso não aceitou o som deste chat. O OpenBot iniciou uma nova sessão do Codex com o histórico do chat. Para continuar, envie sua solicitação de novo e peça ao agente para trabalhar sem o som. Para verificar o som, selecione no menu de modelos do agente um modelo que consiga ouvir áudio.",
+    "Este modelo não consegue ouvir áudio, por isso não aceitou o som deste chat. O E6 Code iniciou uma nova sessão do Codex com o histórico do chat. Para continuar, envie sua solicitação de novo e peça ao agente para trabalhar sem o som. Para verificar o som, selecione no menu de modelos do agente um modelo que consiga ouvir áudio.",
   "error.provider.imageTooSmall":
-    "O modelo não aceitou uma imagem deste chat porque a imagem é pequena demais. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
+    "O modelo não aceitou uma imagem deste chat porque a imagem é pequena demais. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.imageTooLarge":
-    "O modelo não aceitou uma imagem deste chat porque a imagem é grande demais. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
+    "O modelo não aceitou uma imagem deste chat porque a imagem é grande demais. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.imageCountLimit":
-    "O modelo não aceitou este chat porque ele tem imagens demais. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
+    "O modelo não aceitou este chat porque ele tem imagens demais. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.imageUnreadable":
-    "O modelo não conseguiu ler uma imagem deste chat. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente. Se você enviou uma imagem, envie outra.",
+    "O modelo não conseguiu ler uma imagem deste chat. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente. Se você enviou uma imagem, envie outra.",
   "error.provider.requestTooLarge":
-    "Este chat ficou grande demais para ser enviado ao modelo. As imagens do chat costumam causar isso. O OpenBot iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
+    "Este chat ficou grande demais para ser enviado ao modelo. As imagens do chat costumam causar isso. O E6 Code iniciou uma nova sessão do {provider} com o histórico do chat. Tente novamente.",
   "error.provider.opencodeSessionRejected":
-    "O OpenCode recusou a solicitação e não informou a causa. Isso pode acontecer em um chat longo ou depois de trocar de modelo. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente. Se o erro continuar, escolha outro modelo ou um esforço menor.",
+    "O OpenCode recusou a solicitação e não informou a causa. Isso pode acontecer em um chat longo ou depois de trocar de modelo. O E6 Code iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente. Se o erro continuar, escolha outro modelo ou um esforço menor.",
   "error.provider.opencodeInputRefused":
-    "O modelo recusou o conteúdo deste chat e não informou a causa. Um arquivo no chat, como um PDF ou uma imagem, pode causar isso. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem de novo sem o arquivo ou escolha outro modelo.",
+    "O modelo recusou o conteúdo deste chat e não informou a causa. Um arquivo no chat, como um PDF ou uma imagem, pode causar isso. O E6 Code iniciou uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem de novo sem o arquivo ou escolha outro modelo.",
   "error.provider.opencodeCompactionFailed":
-    "O modelo não conseguiu resumir este chat longo para liberar espaço na janela de contexto. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente. Se o erro continuar, escolha um modelo mais potente.",
+    "O modelo não conseguiu resumir este chat longo para liberar espaço na janela de contexto. O E6 Code iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente. Se o erro continuar, escolha um modelo mais potente.",
   "error.provider.museMcpStartupFault":
-    "O Muse não conseguiu iniciar um servidor MCP e bloqueou o MCP nesta sessão. O OpenBot iniciou uma nova sessão do Muse com o histórico do chat. Tente novamente. Se o erro continuar, desative o Uso do computador ou o servidor MCP que falhou para este agente.",
+    "O Muse não conseguiu iniciar um servidor MCP e bloqueou o MCP nesta sessão. O E6 Code iniciou uma nova sessão do Muse com o histórico do chat. Tente novamente. Se o erro continuar, desative o Uso do computador ou o servidor MCP que falhou para este agente.",
   "error.provider.claudeSessionMissing":
-    "O Claude Code não encontrou a sessão salva deste chat. O OpenBot iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
+    "O Claude Code não encontrou a sessão salva deste chat. O E6 Code iniciou uma nova sessão do Claude Code com o histórico do chat. Tente novamente.",
   "error.provider.grokSignIn": "Execute `grok login` ou defina XAI_API_KEY para usar o Grok.",
   "error.provider.acpSignInTimedOut": "O tempo do login esgotou.",
   "error.provider.acpSignInStopped": "O login parou antes de terminar.",
@@ -456,7 +456,7 @@ export const messages = {
   "error.provider.acpSignInFailed": "O login não foi concluído.",
   "error.provider.acpSignInFailedReason": "O login não foi concluído: {reason}",
   "error.provider.acpSignInNetwork":
-    "O login não conseguiu acessar o servidor do provedor. Verifique a conexão de rede e as configurações de DNS do computador que executa o OpenBot e tente novamente.",
+    "O login não conseguiu acessar o servidor do provedor. Verifique a conexão de rede e as configurações de DNS do computador que executa o E6 Code e tente novamente.",
   "error.provider.acpSignOutFailed": "O logout não foi concluído.",
   "error.provider.acpSignOutFailedReason": "O logout não foi concluído: {reason}",
   "error.provider.acpSignInMethodMissing":
@@ -471,7 +471,7 @@ export const messages = {
   "error.provider.geminiAccountSettingsUnreadable":
     "O Gemini não consegue abrir o arquivo de configurações desta conta, então não consegue entrar. Remova esta conta e adicione-a novamente.",
   "error.provider.geminiSettingsUnreadable":
-    "O Gemini não consegue abrir o arquivo de configurações dele neste computador, então não consegue entrar. Feche os outros apps que usam o Gemini e depois feche e abra o OpenBot novamente.",
+    "O Gemini não consegue abrir o arquivo de configurações dele neste computador, então não consegue entrar. Feche os outros apps que usam o Gemini e depois feche e abra o E6 Code novamente.",
   "error.provider.geminiVerificationRequired":
     "O Google precisa verificar sua conta antes que o Gemini possa responder. Verifique sua conta do Google em um navegador e envie sua mensagem novamente.",
   "error.provider.keyProviderRefused":
@@ -484,7 +484,7 @@ export const messages = {
     "O serviço do modelo recusou a solicitação. Escolha outro modelo ou verifique seu acesso a este modelo no serviço.",
   "error.provider.modelServiceRefusedReason":
     "O serviço do modelo recusou a solicitação: {reason}. Escolha outro modelo ou verifique seu acesso a este modelo no serviço.",
-  "error.provider.messageTooLarge": "O OpenBot interrompeu {provider} porque enviou uma mensagem maior que {limit} MB.",
+  "error.provider.messageTooLarge": "O E6 Code interrompeu {provider} porque enviou uma mensagem maior que {limit} MB.",
   "error.provider.customAgentIdInvalid":
     "Um ID de agente deve conter letras minúsculas, dígitos ou `-`, e não pode ser o ID de um provedor integrado.",
   "error.provider.customAgentEnvInvalid":
@@ -498,10 +498,10 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Um comando .cmd ou .bat só aceita letras, números e - _ . , : = @ + / \\ em seus argumentos.",
   "error.provider.customAgentNotFound":
-    "O OpenBot não consegue encontrar {command}. Digite o caminho completo do comando.",
+    "O E6 Code não consegue encontrar {command}. Digite o caminho completo do comando.",
   "error.provider.customAgentCheckTimedOut": "O agente não respondeu em 20 segundos.",
   "error.provider.customAgentCheckStopped": "O agente parou antes de responder.",
-  "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O OpenBot usa a versão 1.",
+  "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O E6 Code usa a versão 1.",
   "error.provider.customAgentCheckFailed": "O agente não respondeu como um agente ACP.",
   "error.provider.customAgentRemoveBusy":
     "Aguarde o turno ativo e a fila terminarem antes de remover este agente personalizado.",
@@ -509,23 +509,23 @@ export const messages = {
   "error.provider.customAgentMissing": "Este agente personalizado não está salvo agora. Escolha outro modelo.",
   "error.provider.customAgentSignIn": "Entre com o comando do próprio agente e tente novamente.",
   "error.provider.customAgentsReadOnly":
-    "Os agentes personalizados salvos foram gravados por uma versão mais recente do OpenBot, ou o arquivo não pode ser lido. Atualize o OpenBot para alterá-los.",
+    "Os agentes personalizados salvos foram gravados por uma versão mais recente do E6 Code, ou o arquivo não pode ser lido. Atualize o E6 Code para alterá-los.",
   "error.provider.customAgentNoSecureStorage":
     "Este computador não tem armazenamento seguro, por isso não é possível salvar os valores das variáveis de ambiente. Remova-os e tente novamente.",
   "error.provider.customAgentNotSaved": "Este agente personalizado não está salvo. Atualize a lista e tente novamente.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. «Espaço de trabalho» bloqueia isso. Tente «Acesso completo».",
   "error.provider.customAgentTooMany": "Você pode salvar no máximo {count} agentes personalizados.",
   "error.provider.customAgentEnvValueMissing": "Digite um valor para {name}.",
-  "error.provider.off": "{provider} está desligado no OpenBot. Ligue-o nas configurações de provedor primeiro.",
+  "error.provider.off": "{provider} está desligado no E6 Code. Ligue-o nas configurações de provedor primeiro.",
   "error.provider.inUse": "Um agente usa {provider}. Mude o modelo dele antes de desligar este provedor.",
   "error.provider.useBusy": "Aguarde a verificação ou o login do provedor terminar e tente de novo.",
   "error.provider.useSettingsReadOnly":
-    "As configurações salvas do provedor não podem ser lidas. Atualize o OpenBot antes de alterá-las.",
-  "error.provider.useChangeFailed": "O OpenBot não conseguiu mudar a configuração do provedor.",
+    "As configurações salvas do provedor não podem ser lidas. Atualize o E6 Code antes de alterá-las.",
+  "error.provider.useChangeFailed": "O E6 Code não conseguiu mudar a configuração do provedor.",
   "error.provider.accountsUnsupported": "{provider} aceita apenas uma conta.",
   "error.provider.accountNeedsConnection": "Conecte {provider} antes de adicionar outra conta.",
   "error.provider.usageResetUnsupported": "{provider} não pode redefinir limites de uso.",
-  "error.provider.signOutUnsupported": "O OpenBot não pode desconectar o login do {provider}.",
+  "error.provider.signOutUnsupported": "O E6 Code não pode desconectar o login do {provider}.",
   "error.provider.usageResetNotConnected": "Entre novamente nesta conta do {provider} antes de redefinir o uso dela.",
   "error.provider.accountLimit": "{provider} aceita no máximo {limit} contas.",
   "error.provider.accountNotFound": "Esta conta de {provider} não está neste computador. Atualize e tente novamente.",
@@ -534,16 +534,16 @@ export const messages = {
   "error.provider.accountUsesKey":
     "Esta conta de {provider} usa a chave de API salva e não tem login. Altere a chave em Configurações do servidor → Provedores.",
   "error.provider.accountNeedsKey":
-    "Uma nova conta de {provider} precisa de uma chave de API. Atualize o OpenBot neste dispositivo e adicione a conta de novo.",
+    "Uma nova conta de {provider} precisa de uma chave de API. Atualize o E6 Code neste dispositivo e adicione a conta de novo.",
   "error.provider.accountKeyRefused": "{provider} não aceitou esta chave de API. Verifique a chave e tente novamente.",
   "error.provider.accountKeyUnreachable":
-    "O OpenBot não conseguiu acessar {provider} para verificar a chave de API. Verifique a conexão com a internet e tente novamente.",
+    "O E6 Code não conseguiu acessar {provider} para verificar a chave de API. Verifique a conexão com a internet e tente novamente.",
   "error.provider.accountKeySignedOut":
     "{provider} não aceita mais a chave de API desta conta. Informe uma nova chave para a conta.",
   "error.provider.accountInUse":
     "Um agente que usa esta conta está trabalhando. Tente novamente quando o agente parar.",
   "error.provider.accountsReadOnly":
-    "As contas salvas do provedor não podem ser lidas. Atualize o OpenBot antes de alterá-las.",
+    "As contas salvas do provedor não podem ser lidas. Atualize o E6 Code antes de alterá-las.",
   "error.provider.accountSignedOut": "A sessão desta conta de {provider} foi encerrada. Entre novamente.",
   "error.provider.sessionSettingUnavailable": "Esta configuração não está disponível na sessão atual do provedor.",
   "error.provider.sessionSettingInvalid": "Este valor não está disponível para a configuração.",
@@ -587,7 +587,7 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "A conexão com o Muse falhou. Retome a conversa para recuperar o histórico salvo.",
   "error.provider.museUnknownSession": "Sessão Muse desconhecida.",
-  "error.provider.museInvalidToolResult": "Resultado de ferramenta do OpenBot inválido.",
+  "error.provider.museInvalidToolResult": "Resultado de ferramenta do E6 Code inválido.",
   "error.provider.museMcpRequired": "O Muse precisa suportar servidores MCP de sessão.",
   "error.provider.museSessionMismatch": "O Muse retornou uma sessão diferente.",
   "error.provider.museCompactRejected": "O Muse não aceitou a compactação.",

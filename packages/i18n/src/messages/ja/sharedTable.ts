@@ -10,7 +10,7 @@ export const messages = {
     "まだテーブルはありません。タスクでターン間にレコードが必要になると、エージェントが自分で作成します。どのエージェントも使用できます。",
   "sharedTable.loadFailed": "テーブルを読み込めませんでした。",
   "sharedTable.deleteFailed": "削除できませんでした。",
-  "sharedTable.madeOutside": "OpenBot の外部で作成 · どのエージェントでも削除できます",
+  "sharedTable.madeOutside": "E6 Code の外部で作成 · どのエージェントでも削除できます",
   "sharedTable.keptBy": "{name} が保持",
   "sharedTable.keptByDeleted": "存在しないエージェントが保持",
   "sharedTable.deleteName": "{name} を削除",

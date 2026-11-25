@@ -45,7 +45,7 @@ export const messages = {
     "{name} se instaló antes del seguimiento de versiones exactas. Actualízala o repárala antes de publicar.",
   "error.skill.tooManySkills": "Un agente puede tener hasta {limit} habilidades.",
   "error.skill.unmanagedExists": "Ya existe una habilidad no gestionada en {path}.",
-  "error.skill.managedSlug": "OpenBot da a cada agente su propia habilidad {slug}. Ponle otro nombre a esta habilidad.",
+  "error.skill.managedSlug": "E6 Code da a cada agente su propia habilidad {slug}. Ponle otro nombre a esta habilidad.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md supera los 64 KB. Acórtalo antes de publicar.",
   "error.skill.localNoRevisions": "La habilidad local no tiene revisiones publicadas.",
   "error.skill.localNotFound": "Esta habilidad local no existe. Comprueba su ID en la lista de habilidades locales.",
@@ -63,13 +63,13 @@ export const messages = {
   "error.skill.pathSymlink": "Las rutas de habilidades no pueden contener enlaces simbólicos.",
   "error.skill.folderNotRead": "{provider} no lee {folder}. Copia esta carpeta a {target}.",
   "error.skill.githubLinkInvalid": "Pega un enlace a un repositorio o carpeta de GitHub.",
-  "error.skill.githubNotFound": "OpenBot no puede abrir {repository}. El repositorio es privado o no existe.",
+  "error.skill.githubNotFound": "E6 Code no puede abrir {repository}. El repositorio es privado o no existe.",
   "error.skill.githubNoSkills": "No hay ningún SKILL.md en {folder}.",
-  "error.skill.githubUnavailable": "OpenBot no puede leer GitHub ahora. Inténtalo de nuevo más tarde.",
+  "error.skill.githubUnavailable": "E6 Code no puede leer GitHub ahora. Inténtalo de nuevo más tarde.",
   "error.skill.githubRateLimited":
-    "GitHub limita la frecuencia con la que OpenBot puede leerlo sin una cuenta. Inténtalo de nuevo en una hora.",
+    "GitHub limita la frecuencia con la que E6 Code puede leerlo sin una cuenta. Inténtalo de nuevo en una hora.",
   "error.skill.githubTooLarge":
-    "OpenBot no puede leer todos los archivos de {repository}. El repositorio es demasiado grande.",
+    "E6 Code no puede leer todos los archivos de {repository}. El repositorio es demasiado grande.",
   "error.skill.githubHostTooOld": "Actualiza este servidor para añadir habilidades desde GitHub.",
   "error.skill.publishGithub": "{name} viene de GitHub. Solo puedes publicar las habilidades que creaste tú.",
 } as const satisfies PartialTranslation<typeof source>;

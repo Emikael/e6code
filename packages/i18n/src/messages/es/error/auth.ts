@@ -3,13 +3,13 @@ import type { messages as source } from "../../en/error/auth";
 
 export const messages = {
   "error.auth.serviceUnavailable":
-    "OpenBot no pudo acceder al servicio de cuentas. Comprueba que la API esté en funcionamiento e inténtalo de nuevo.",
-  "error.auth.sessionTimeout": "OpenBot no respondió a tiempo. Comprueba tu conexión a internet y vuelve a intentarlo.",
+    "E6 Code no pudo acceder al servicio de cuentas. Comprueba que la API esté en funcionamiento e inténtalo de nuevo.",
+  "error.auth.sessionTimeout": "E6 Code no respondió a tiempo. Comprueba tu conexión a internet y vuelve a intentarlo.",
   "error.auth.networkBlocked":
-    "Un cortafuegos o proxy de esta red impidió que OpenBot accediera a {host}. Pide al administrador de la red que permita {host} e inténtalo de nuevo.",
+    "Un cortafuegos o proxy de esta red impidió que E6 Code accediera a {host}. Pide al administrador de la red que permita {host} e inténtalo de nuevo.",
   "error.auth.signInFirst": "Primero inicia sesión en OpenBot.",
   "error.auth.signInRequired": "Es necesario iniciar sesión.",
-  "error.auth.localOnly": "Las cuentas y los servicios en línea no están disponibles en esta versión de E6 Code 2.",
+  "error.auth.localOnly": "Las cuentas y los servicios en línea no están disponibles en esta versión de E6 Code.",
   "error.auth.chatColorUnavailable":
     "El servicio de cuentas todavía no admite colores de chat. Inténtalo de nuevo más tarde.",
   "error.auth.accountChangedDuringRegister":
@@ -19,16 +19,16 @@ export const messages = {
   "error.auth.codeNotVerified": "No se pudo verificar el código de inicio de sesión.",
   "error.auth.serviceError": "El servicio de cuentas devolvió un error.",
   "error.auth.serviceUnreachable":
-    "OpenBot no pudo acceder al servicio de cuentas. Comprueba tu conexión e inténtalo de nuevo.",
+    "E6 Code no pudo acceder al servicio de cuentas. Comprueba tu conexión e inténtalo de nuevo.",
   "error.auth.serviceTimeout": "El servicio de cuentas no respondió a tiempo. Inténtalo de nuevo.",
   "error.auth.serviceStatus": "El servicio de cuentas devolvió un error ({status}). Inténtalo de nuevo más tarde.",
   "error.auth.invalidHostedServer": "El servicio de cuentas devolvió un servidor alojado no válido.",
   "error.auth.invalidServerClaim": "El servicio de cuentas devolvió un código de servidor no válido.",
-  "error.auth.codeNotSent": "OpenBot no pudo enviar el código de inicio de sesión.",
+  "error.auth.codeNotSent": "E6 Code no pudo enviar el código de inicio de sesión.",
   "error.auth.deliveryTimeout":
-    "OpenBot no pudo confirmar la entrega a tiempo. El código aún puede llegar; comprueba la entrega antes de enviarlo de nuevo.",
+    "E6 Code no pudo confirmar la entrega a tiempo. El código aún puede llegar; comprueba la entrega antes de enviarlo de nuevo.",
   "error.auth.deliveryInterrupted":
-    "La conexión terminó antes de que OpenBot confirmara la entrega. Comprueba la entrega para evitar enviar otro código.",
+    "La conexión terminó antes de que E6 Code confirmara la entrega. Comprueba la entrega para evitar enviar otro código.",
   "error.auth.deliveryUnknown":
-    "OpenBot no pudo confirmar si se envió el código de inicio de sesión. Comprueba la entrega antes de enviarlo de nuevo.",
+    "E6 Code no pudo confirmar si se envió el código de inicio de sesión. Comprueba la entrega antes de enviarlo de nuevo.",
 } as const satisfies PartialTranslation<typeof source>;

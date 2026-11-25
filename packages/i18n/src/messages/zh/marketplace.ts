@@ -26,7 +26,7 @@ export const messages = {
   "marketplace.description.agents": "带有自身指令和技能的现成助手。",
   "marketplace.description.skills": "教助手完成某项任务或使用某个工具的指令。",
 
-  "marketplace.plugins.missing": "OpenBot 目录中没有该插件。",
+  "marketplace.plugins.missing": "E6 Code 目录中没有该插件。",
 
   "marketplace.agents.loadingDetail": "正在加载助手详情…",
   "marketplace.agents.skills": "技能",
@@ -37,15 +37,15 @@ export const messages = {
   "marketplace.agents.yours": "我的助手",
   "marketplace.agents.all": "全部助手",
   "marketplace.agents.missing": "市场中没有该助手。",
-  "marketplace.agents.trust.reviewed": "由其他 OpenBot 用户创建。上线前已经 OpenBot 审核。",
+  "marketplace.agents.trust.reviewed": "由其他 E6 Code 用户创建。上线前已经 E6 Code 审核。",
   "marketplace.agents.trust.reviewedBeforeAdd":
-    "由其他 OpenBot 用户创建。上线前已经 OpenBot 审核。添加后，它可以代表你执行操作。",
-  "marketplace.agents.trust.pending": "创建者在 OpenBot 审核前分享了它。",
-  "marketplace.agents.trust.pendingBeforeAdd": "创建者在 OpenBot 审核前分享了它。添加后，它可以代表你执行操作。",
+    "由其他 E6 Code 用户创建。上线前已经 E6 Code 审核。添加后，它可以代表你执行操作。",
+  "marketplace.agents.trust.pending": "创建者在 E6 Code 审核前分享了它。",
+  "marketplace.agents.trust.pendingBeforeAdd": "创建者在 E6 Code 审核前分享了它。添加后，它可以代表你执行操作。",
   "marketplace.agents.source.pending": "尚未审核",
 
   "marketplace.skill.loading": "正在加载技能",
-  "marketplace.try.readFailed": "OpenBot 无法读取该助手的技能，请重试。",
+  "marketplace.try.readFailed": "E6 Code 无法读取该助手的技能，请重试。",
   "marketplace.try.enable": "请在助手设置中启用该技能后再试用。",
   "marketplace.try.repair": "请在助手设置中修复该技能后再试用。",
   "marketplace.try.update": "请更新该技能后再试用该版本。",
@@ -126,24 +126,24 @@ export const messages = {
   "marketplace.app.setup.account": "在浏览器中使用你的 {name} 账号登录。",
   "marketplace.app.setup.key": "需要你的 {name} 账号中的 API 密钥。",
   "marketplace.app.setup.keySaved": "{field} 已保存在 {host} 上。",
-  "marketplace.app.account.removeDescription": "OpenBot 会删除 {host} 上该账号的登录凭据。",
+  "marketplace.app.account.removeDescription": "E6 Code 会删除 {host} 上该账号的登录凭据。",
   "marketplace.app.setup.desktop": "在 {name} 桌面应用中运行，地址为 {address}。",
   "marketplace.app.setup.desktopConnected": "已连接到 {address}。",
   "marketplace.app.setup.open": "无需登录或密钥。",
   "marketplace.app.blocked.update":
-    "{host} 运行的 OpenBot 版本较旧，无法连接应用。请更新 {host} 上的 OpenBot，或请其所有者更新。",
+    "{host} 运行的 E6 Code 版本较旧，无法连接应用。请更新 {host} 上的 E6 Code，或请其所有者更新。",
   "marketplace.app.blocked.member":
-    "只有 {host} 的所有者或管理员可以在那里连接应用。请他们连接 {name}，或更新 {host} 上的 OpenBot，以便成员也能连接应用。",
-  "marketplace.app.blocked.mac": "{name} 仅在运行 OpenBot 的 Mac 上可用。",
+    "只有 {host} 的所有者或管理员可以在那里连接应用。请他们连接 {name}，或更新 {host} 上的 E6 Code，以便成员也能连接应用。",
+  "marketplace.app.blocked.mac": "{name} 仅在运行 E6 Code 的 Mac 上可用。",
   "marketplace.app.connectAgain": "再次连接",
   "marketplace.app.automation.askOnInstall": "安装时向 macOS 请求访问权限",
   "marketplace.app.automation.title": "Apple 应用访问权限",
   "marketplace.app.automation.description": "macOS 会为每个应用显示一次提示。已关闭的应用会短暂打开，然后退出。",
   "marketplace.app.automation.request": "请求访问",
-  "marketplace.app.automation.allowed": "OpenBot 现在可以控制所有 Apple 应用。",
+  "marketplace.app.automation.allowed": "E6 Code 现在可以控制所有 Apple 应用。",
   "marketplace.app.automation.refused":
-    "macOS 没有授予对 {apps} 的访问权限。在系统设置 › 隐私与安全性 › 自动化中允许 OpenBot。",
-  "marketplace.app.automation.failed": "OpenBot 无法就 {apps} 询问 macOS。请重试。",
+    "macOS 没有授予对 {apps} 的访问权限。在系统设置 › 隐私与安全性 › 自动化中允许 E6 Code。",
+  "marketplace.app.automation.failed": "E6 Code 无法就 {apps} 询问 macOS。请重试。",
   "marketplace.app.automation.app.calendar": "日历",
   "marketplace.app.automation.app.contacts": "通讯录",
   "marketplace.app.automation.app.mail": "邮件",
@@ -192,7 +192,7 @@ export const messages = {
   "marketplace.plugin.cobrain.prompt.saveNote": "在 Cobrain 中保存一条笔记，记下我们今天做了什么、还剩什么。",
   "marketplace.plugin.honcho.tagline": "跨 AI 工具的个人记忆",
   "marketplace.plugin.honcho.description":
-    "Plastic Labs 的 Honcho 为智能体提供关于你的长期记忆，你连接的其他 AI 工具也可以共享。智能体保存所学内容，Honcho 据此推理，构建你的偏好、目标和工作方式的模型。智能体在开始前会向它提问。OpenBot 智能体也有自己的记忆；Honcho 是跟随你到其他工具的记忆。智能体保存的消息会发送到你的 Honcho 账户。",
+    "Plastic Labs 的 Honcho 为智能体提供关于你的长期记忆，你连接的其他 AI 工具也可以共享。智能体保存所学内容，Honcho 据此推理，构建你的偏好、目标和工作方式的模型。智能体在开始前会向它提问。E6 Code 智能体也有自己的记忆；Honcho 是跟随你到其他工具的记忆。智能体保存的消息会发送到你的 Honcho 账户。",
   "marketplace.plugin.honcho.app": "通过一个 MCP 服务器，在 Honcho 工作区中保存和查询长期记忆。",
   "marketplace.plugin.honcho.prompt.recall": "开始之前，问问 Honcho 它对我喜欢的工作方式了解多少。",
   "marketplace.plugin.honcho.prompt.save": "把这个对话中的决定保存到 Honcho。",
@@ -200,7 +200,7 @@ export const messages = {
   "marketplace.plugin.honcho.hint.apiKey": "在 app.honcho.dev 创建密钥。",
   "marketplace.plugin.hindsight.tagline": "随时间学习的记忆",
   "marketplace.plugin.hindsight.description":
-    "Vectorize 的 Hindsight 为智能体提供 Hindsight Cloud 中的长期记忆。智能体保留事实和事件，按含义、时间和实体回忆它们，并对其进行反思以形成心智模型。记忆保存在记忆库中，智能体可以为每个项目或每个人创建一个记忆库。OpenBot 智能体也有自己的记忆；Hindsight 是你连接的其他 AI 工具可以共享的记忆。智能体保留的内容会发送到你的 Hindsight Cloud 账户。",
+    "Vectorize 的 Hindsight 为智能体提供 Hindsight Cloud 中的长期记忆。智能体保留事实和事件，按含义、时间和实体回忆它们，并对其进行反思以形成心智模型。记忆保存在记忆库中，智能体可以为每个项目或每个人创建一个记忆库。E6 Code 智能体也有自己的记忆；Hindsight 是你连接的其他 AI 工具可以共享的记忆。智能体保留的内容会发送到你的 Hindsight Cloud 账户。",
   "marketplace.plugin.hindsight.app": "通过一个 MCP 服务器，在 Hindsight Cloud 记忆库中保留、回忆和反思记忆。",
   "marketplace.plugin.hindsight.prompt.recall": "开始之前，从 Hindsight 中回忆我们对这个项目的了解。",
   "marketplace.plugin.hindsight.prompt.retain": "把这个对话中的决定和未解决的问题保留到 Hindsight。",
@@ -215,7 +215,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.assets": "把营销图标按 2 倍导出，用于应用打包。",
   "marketplace.plugin.paper.tagline": "基于 HTML 与 CSS 的设计画布",
   "marketplace.plugin.paper.description":
-    "Paper 让助手读写 Paper Desktop 中打开的设计文件：检查画板、选区、计算样式、JSX 与 token，并创建或修改画框、文本和样式。请先安装 Paper Desktop，打开一次，并在开始前打开一个文件。OpenBot 会启动 Paper Desktop 安装的 Paper CLI。Paper 不需要密钥。写入类工具会改动当前文件，因此每次批准前请先核对。",
+    "Paper 让助手读写 Paper Desktop 中打开的设计文件：检查画板、选区、计算样式、JSX 与 token，并创建或修改画框、文本和样式。请先安装 Paper Desktop，打开一次，并在开始前打开一个文件。E6 Code 会启动 Paper Desktop 安装的 Paper CLI。Paper 不需要密钥。写入类工具会改动当前文件，因此每次批准前请先核对。",
   "marketplace.plugin.paper.app":
     "通过 Paper CLI 转发的本地 MCP 服务器读写已打开的 Paper Desktop 文件。需要 Paper Desktop，并打开一个文件。",
   "marketplace.plugin.paper.prompt.implement": "按我们的代码规范，在这个代码库里实现选中的 Paper 画框。",
@@ -246,7 +246,7 @@ export const messages = {
   "marketplace.plugin.elevenlabs.prompt.conversations": "总结我的客服语音智能体最近十次对话。",
   "marketplace.plugin.appleApps.tagline": "Mac 上的邮件、日历等",
   "marketplace.plugin.appleApps.description":
-    "Apple apps 让助手使用这台 Mac 上的邮件、日历、通讯录、提醒事项、备忘录、信息和 Safari。它仅适用于 macOS。OpenBot 会启动 mcp-icloud，这是一个社区服务器，不是 Apple 或 OpenBot 制作的。该服务器在这台电脑上通过 AppleScript 控制这些应用，不需要账号和密钥。安装时，OpenBot 可以一次性向 macOS 请求访问所有这些应用，每个应用显示一次提示。如果不这样做，macOS 会在助手第一次使用某个应用时询问。如需之后更改，打开系统设置 › 隐私与安全性 › 自动化。助手可以发送邮件和 iMessage，并修改或删除日程、联系人和提醒事项，因此请在批准前检查每次写入。工具读取的内容（例如邮件正文）会发送给助手的模型提供商。",
+    "Apple apps 让助手使用这台 Mac 上的邮件、日历、通讯录、提醒事项、备忘录、信息和 Safari。它仅适用于 macOS。E6 Code 会启动 mcp-icloud，这是一个社区服务器，不是 Apple 或 E6 Code 制作的。该服务器在这台电脑上通过 AppleScript 控制这些应用，不需要账号和密钥。安装时，E6 Code 可以一次性向 macOS 请求访问所有这些应用，每个应用显示一次提示。如果不这样做，macOS 会在助手第一次使用某个应用时询问。如需之后更改，打开系统设置 › 隐私与安全性 › 自动化。助手可以发送邮件和 iMessage，并修改或删除日程、联系人和提醒事项，因此请在批准前检查每次写入。工具读取的内容（例如邮件正文）会发送给助手的模型提供商。",
   "marketplace.plugin.appleApps.app":
     "通过本地 mcp-icloud 服务器使用邮件、日历、通讯录、提醒事项、备忘录、信息和 Safari。需要 macOS 和自动化权限。",
   "marketplace.plugin.appleApps.prompt.unread": "总结我今天在 Apple 邮件中的未读邮件。",
@@ -518,7 +518,7 @@ export const messages = {
   "marketplace.skills.origin.github": "来自 GitHub · {repository}",
   "marketplace.skills.github.search": "搜索，或粘贴 GitHub 链接",
   "marketplace.skills.github.reading": "正在仓库中查找技能",
-  "marketplace.skills.github.trust": "OpenBot 未审核来自 GitHub 的技能。添加前请先阅读技能内容。",
+  "marketplace.skills.github.trust": "E6 Code 未审核来自 GitHub 的技能。添加前请先阅读技能内容。",
   "marketplace.skills.github.source": "GitHub · {repository}，提交 {commit}",
   "marketplace.skills.github.open": "GitHub",
   "marketplace.skills.github.openName": "在 GitHub 上打开 {repository}",

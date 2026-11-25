@@ -17,14 +17,14 @@ export const messages = {
   "error.remote.sessionCapacity": "L'host ha già quattro sessioni attive.",
   "error.remote.linuxNeedsX11": "Il desktop remoto su Linux richiede una sessione X11. Wayland non è supportato.",
   "error.remote.runtimeMissing":
-    "Il runtime di Sunshine e Moonlight Web manca o non è supportato su questo host. Installa la versione completa di OpenBot su un Mac, un host Windows x64 o un host Linux x64, poi riavvia OpenBot.",
+    "Il runtime di Sunshine e Moonlight Web manca o non è supportato su questo host. Installa la versione completa di E6 Code su un Mac, un host Windows x64 o un host Linux x64, poi riavvia E6 Code.",
   "error.remote.testActive": "Un test del desktop remoto è in corso. Riprova quando finisce.",
   "error.remote.screenRecordingDenied":
-    "L'host non ha consentito a OpenBot di registrare lo schermo. Concedi la registrazione dello schermo sull'host, poi riprova.",
+    "L'host non ha consentito a E6 Code di registrare lo schermo. Concedi la registrazione dello schermo sull'host, poi riprova.",
   "error.remote.windowsSessionDisconnected":
     "La sessione Windows dell'host è disconnessa, quindi non c'è uno schermo da condividere. Accedi a Windows dallo schermo dell'host, poi riprova.",
   "error.remote.windowsCaptureDenied":
-    "Windows sull'host non consente a OpenBot di registrare lo schermo. Sblocca Windows dallo schermo dell'host, chiudi eventuali richieste di amministratore, poi riprova. Se il problema continua, riavvia l'host.",
+    "Windows sull'host non consente a E6 Code di registrare lo schermo. Sblocca Windows dallo schermo dell'host, chiudi eventuali richieste di amministratore, poi riprova. Se il problema continua, riavvia l'host.",
   "error.remote.macScreenLocked":
     "Il Mac è bloccato, quindi non può condividere lo schermo. Sblocca il Mac dal suo schermo, poi riprova.",
   "error.remote.streamTooSlowLowerQuality":
@@ -45,7 +45,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "Moonlight Web non si è avviato sull'host. Controlla i log del desktop remoto sull'host, poi riprova.",
   "error.remote.pairingFailed":
-    "Moonlight non è riuscito ad associarsi a Sunshine sull'host. Riprova. Se il problema continua, riavvia OpenBot sull'host.",
+    "Moonlight non è riuscito ad associarsi a Sunshine sull'host. Riprova. Se il problema continua, riavvia E6 Code sull'host.",
   "error.remote.runtimeStartFailed":
     "Il runtime del desktop remoto non si è avviato sull'host. Controlla i log del desktop remoto sull'host, poi riprova.",
   "error.remote.hostUnreachable": "L'host non è raggiungibile.",
@@ -53,7 +53,7 @@ export const messages = {
   "error.remote.invalidData": "L'host ha restituito dati non validi.",
   "error.remote.unsafeData": "L'host ha restituito dati che questa app non ha potuto usare in sicurezza.",
   "error.remote.requestFailedStatus": "Richiesta al server remoto non riuscita ({status}).",
-  "error.remote.appUpdateRequired": "Aggiorna questa app OpenBot prima di collegarti all'host.",
+  "error.remote.appUpdateRequired": "Aggiorna questa app E6 Code prima di collegarti all'host.",
   "error.remote.identityNotVerified": "Non è stato possibile verificare l'identità del server.",
   "error.remote.webRtcUnavailable": "Il trasporto WebRTC non è disponibile.",
   "error.remote.invalidCompatibility": "L'host ha restituito informazioni di compatibilità non valide.",
@@ -73,8 +73,8 @@ export const messages = {
   "error.remote.inviteIdentityChanged": "L'identità dell'host dell'invito è cambiata mentre veniva accettato.",
   "error.remote.localServerRemove": "Il server locale non può essere rimosso.",
   "error.remote.desktopSetupHostUpdate":
-    "Aggiorna OpenBot sull'host per controllare la configurazione del desktop remoto.",
-  "error.remote.desktopTestHostUpdate": "Aggiorna OpenBot sull'host per testare la configurazione del desktop remoto.",
+    "Aggiorna E6 Code sull'host per controllare la configurazione del desktop remoto.",
+  "error.remote.desktopTestHostUpdate": "Aggiorna E6 Code sull'host per testare la configurazione del desktop remoto.",
   "error.remote.viewerProxyUnavailable": "Il proxy locale del visualizzatore remoto non è disponibile.",
   "error.remote.viewerTransportInvalid": "Il trasporto del visualizzatore remoto non è valido.",
   "error.remote.viewerProxyNoPort": "Il proxy locale del visualizzatore remoto non ha ottenuto una porta.",
@@ -92,12 +92,12 @@ export const messages = {
   "error.remote.requestTimeout": "La richiesta remota è scaduta.",
   "error.remote.requestFailed": "La richiesta remota non è riuscita.",
   "error.remote.hostKeyMissing":
-    "OpenBot non può verificare questo server perché la sua chiave di sicurezza manca o è cambiata. Chiedi al proprietario del server di controllarlo.",
+    "E6 Code non può verificare questo server perché la sua chiave di sicurezza manca o è cambiata. Chiedi al proprietario del server di controllarlo.",
   "error.remote.connectionNotStarted":
-    "OpenBot non è riuscito ad avviare la connessione a questo server. Se il problema continua, chiudi OpenBot e riaprilo.",
+    "E6 Code non è riuscito ad avviare la connessione a questo server. Se il problema continua, chiudi E6 Code e riaprilo.",
   "error.remote.connectionServiceUnreachable":
     "Questo computer non riesce a raggiungere il servizio di connessione di OpenBot. Controlla la sua connessione a Internet. OpenBot si riconnette automaticamente.",
-  "error.remote.serverAnswerTimeout": "Il server non ha risposto in tempo. OpenBot si riconnette automaticamente.",
+  "error.remote.serverAnswerTimeout": "Il server non ha risposto in tempo. E6 Code si riconnette automaticamente.",
   "error.remote.connectionCancelled": "La connessione remota è stata annullata.",
   "error.remote.hostDisconnected":
     "La connessione al server si è interrotta. Controlla se l'azione è stata completata, poi riprova.",
@@ -179,7 +179,7 @@ export const messages = {
   "error.remote.signalInvalidMessage": "Signal ha restituito un messaggio non valido.",
   "error.remote.sessionInvalid": "La sessione remota non è valida.",
   "error.remote.ticketInvalid": "Il ticket di connessione non è valido.",
-  "error.remote.mobileUpdateRequired": "Aggiorna OpenBot Mobile o l'app desktop prima di collegarti.",
+  "error.remote.mobileUpdateRequired": "Aggiorna E6 Code Mobile o l'app desktop prima di collegarti.",
   "error.remote.connectionStepFailed": "Non è stato possibile completare questo passaggio della connessione.",
   "error.remote.signalNotConnected": "Signal non è collegato.",
   "error.remote.signalFrameUnreadable": "Signal ha inviato un frame che questo peer non riesce a leggere.",
@@ -188,9 +188,9 @@ export const messages = {
   "error.remote.hostBusy": "L'host è occupato con un'altra connessione. Riprova tra un attimo.",
   "error.remote.signalPermissionDenied":
     "Il tuo account non ha accesso a questo host. Chiedi l'accesso al proprietario.",
-  "error.remote.signalRateLimited": "Troppi tentativi di connessione. OpenBot riproverà tra {seconds} secondi.",
+  "error.remote.signalRateLimited": "Troppi tentativi di connessione. E6 Code riproverà tra {seconds} secondi.",
   "error.remote.signalProtocolError":
-    "Signal e questa app non concordano sul protocollo di connessione. Aggiorna OpenBot, poi riprova.",
+    "Signal e questa app non concordano sul protocollo di connessione. Aggiorna E6 Code, poi riprova.",
   "error.remote.signalRefused": "Signal ha rifiutato la connessione.",
   "error.remote.signalClosed": "La connessione a Signal si è chiusa prima che l'host rispondesse.",
   "error.remote.relayUnavailable": "Signal non ha inviato server relay per questa connessione. Riprova più tardi.",
@@ -198,7 +198,7 @@ export const messages = {
     "Non è stato possibile stabilire una connessione diretta con l'host. Un firewall, una VPN o un proxy possono bloccarla.",
   "error.remote.iceDisconnected": "La connessione diretta con l'host è andata persa.",
   "error.remote.webrtcBlocked":
-    "Questo dispositivo blocca la connessione di cui OpenBot ha bisogno. Se la modalità di isolamento è attiva, disattivala per OpenBot in Impostazioni > Privacy e sicurezza > Modalità di isolamento.",
+    "Questo dispositivo blocca la connessione di cui E6 Code ha bisogno. Se la modalità di isolamento è attiva, disattivala per E6 Code in Impostazioni > Privacy e sicurezza > Modalità di isolamento.",
   "error.remote.directoryUnreachable":
     "OpenBot non è riuscito a raggiungere il servizio OpenBot. Controlla la connessione.",
   "error.remote.directoryTimeout": "Il servizio OpenBot non ha risposto in tempo. Riprova.",
@@ -220,7 +220,7 @@ export const messages = {
   "error.remote.hostedServerRemoval": "Usa Fatturazione per eliminare un server ospitato.",
   "error.remote.hostRemoved": "Il proprietario ha rimosso questo server dall'account.",
   "error.remote.ownerTransferSelf": "Questo server è già tuo. Inserisci l'email del nuovo proprietario.",
-  "error.remote.ownerTransferHosted": "Un server ospitato da OpenBot non può cambiare proprietario.",
+  "error.remote.ownerTransferHosted": "Un server ospitato da E6 Code non può cambiare proprietario.",
   "error.remote.ownerTransferInvalid":
     "Questo trasferimento di proprietà non è più disponibile. Chiedi al proprietario di inviarlo di nuovo.",
   "error.remote.channelsUnsupported": "Aggiorna questo server desktop per usare i canali.",
@@ -229,9 +229,9 @@ export const messages = {
     "Il messaggio è stato inviato, ma non è stato possibile aggiornare la cronologia della chat.",
   "error.remote.taskHistoryRefreshFailed":
     "L'attività è stata modificata, ma non è stato possibile aggiornare la cronologia della chat.",
-  "error.remote.serverNotLoaded": "OpenBot non è riuscito a caricare il server. Riprova.",
+  "error.remote.serverNotLoaded": "E6 Code non è riuscito a caricare il server. Riprova.",
   "error.remote.localServerNotStarted":
-    "Il server su questo computer non si è avviato. Riprova. Se non si avvia, riavvia OpenBot su questo computer.",
+    "Il server su questo computer non si è avviato. Riprova. Se non si avvia, riavvia E6 Code su questo computer.",
   "error.remote.localServerAccountRemovalFailed":
     "Il server è eliminato sul suo computer, ma l’account lo elenca ancora. Eliminalo di nuovo per rimuoverlo dall’account.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -32,7 +32,7 @@ export const messages = {
   "provider.status.checking": "检查中",
   "provider.status.off": "已关闭",
   "provider.gemini.hostSignIn":
-    "要连接 Gemini，请在主机上打开 OpenBot，然后在“服务器设置 > 服务商”中选择“连接”。Google 登录需要该主机上有浏览器，不支持远程登录。",
+    "要连接 Gemini，请在主机上打开 E6 Code，然后在“服务器设置 > 服务商”中选择“连接”。Google 登录需要该主机上有浏览器，不支持远程登录。",
 
   "provider.key.free": "免费",
 
@@ -60,20 +60,20 @@ export const messages = {
   "provider.aria.cancelSignIn": "取消 {name} 的登录",
   "provider.aria.apiKey": "{name} API 密钥",
   "provider.connecting.browserHint": "如果弹出浏览器页面，请在那里完成登录。",
-  "provider.connecting.cancelFailed": "OpenBot 无法取消 {name} 的登录，请重试。",
+  "provider.connecting.cancelFailed": "E6 Code 无法取消 {name} 的登录，请重试。",
   "provider.aria.install": "安装 {name}",
   "provider.aria.signIn": "登录 {name}",
   "provider.aria.codeFallback": "用验证码登录 {name}",
   "provider.aria.moreActions": "{name} 的更多操作",
 
-  "provider.aria.use": "在 OpenBot 中使用 {name}",
+  "provider.aria.use": "在 E6 Code 中使用 {name}",
   "provider.use.inUseOne": "{agent} 正在使用 {name}。请先更改该助手的模型，再关闭 {name}。",
   "provider.use.inUse": {
     other: "{count} 个助手正在使用 {name}。请先更改这些助手的模型，再关闭 {name}。",
   },
 
   "provider.codeLogin.title": "用验证码登录 {name}",
-  "provider.codeLogin.description": "在你的手机或另一个浏览器上完成，OpenBot 会在这里等待。",
+  "provider.codeLogin.description": "在你的手机或另一个浏览器上完成，E6 Code 会在这里等待。",
   "provider.codeLogin.starting": "正在从 {name} 获取验证码…",
   "provider.codeLogin.qrLabel": "{name} 登录页面的二维码",
   "provider.codeLogin.open": "打开",
@@ -94,13 +94,13 @@ export const messages = {
   "provider.codeLogin.pageDescription": "该页面已在 {host} 的浏览器中打开，请在这里登录。",
   "provider.codeLogin.relayStarting": "正在 {host} 上启动 {name} 登录…",
   "provider.codeLogin.pageOpening": "正在 {host} 上打开 {name} 登录页面…",
-  "provider.codeLogin.linkStep": "登录 {name}，OpenBot 会自动继续。",
+  "provider.codeLogin.linkStep": "登录 {name}，E6 Code 会自动继续。",
   "provider.codeLogin.chatgptDeviceSetting":
     "在电脑上的 ChatGPT 中打开安全设置，为 Codex 开启设备代码登录。工作账号由工作区管理员开启。",
 
-  "provider.useApp.title": "在 OpenBot 应用中连接 {name}",
+  "provider.useApp.title": "在 E6 Code 应用中连接 {name}",
   "provider.useApp.description":
-    "{name} 的登录结果会返回发起登录的电脑，浏览器标签页无法接收。请在 OpenBot 应用中连接 {name}，应用会自动完成登录。",
+    "{name} 的登录结果会返回发起登录的电脑，浏览器标签页无法接收。请在 E6 Code 应用中连接 {name}，应用会自动完成登录。",
   "provider.useApp.download": "获取应用",
 
   "provider.picker.noEndpoints": "还没有端点",
@@ -111,7 +111,7 @@ export const messages = {
   "provider.picker.providers": "模型服务商",
   "provider.picker.downloading": "正在下载 {percent}",
   "provider.picker.unavailable": "{name} 不可用。",
-  "provider.picker.updateToUse": "更新 OpenBot 以使用 {name}",
+  "provider.picker.updateToUse": "更新 E6 Code 以使用 {name}",
   "provider.picker.models": "{name} 的模型",
   "provider.picker.addProvider": "添加服务商",
   "provider.picker.download": "{name} 下载",
@@ -186,21 +186,21 @@ export const messages = {
   "provider.cursorKey.label": "Cursor API 密钥",
   "provider.inceptionKey.title": "Inception API 密钥",
   "provider.inceptionKey.description":
-    "在这台电脑上保存 Inception API 密钥，即可使用 Mercury 模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在这台电脑上保存 Inception API 密钥，即可使用 Mercury 模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.inceptionKey.descriptionHost":
-    "在主机上保存 Inception API 密钥，即可使用 Mercury 模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在主机上保存 Inception API 密钥，即可使用 Mercury 模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.inceptionKey.label": "Inception API 密钥",
   "provider.deepseekKey.title": "DeepSeek API 密钥",
   "provider.deepseekKey.description":
-    "在这台电脑上保存 DeepSeek API 密钥，即可使用 DeepSeek 模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在这台电脑上保存 DeepSeek API 密钥，即可使用 DeepSeek 模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.deepseekKey.descriptionHost":
-    "在主机上保存 DeepSeek API 密钥，即可使用 DeepSeek 模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在主机上保存 DeepSeek API 密钥，即可使用 DeepSeek 模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.deepseekKey.label": "DeepSeek API 密钥",
   "provider.openrouterKey.title": "OpenRouter API 密钥",
   "provider.openrouterKey.description":
-    "在这台电脑上保存 OpenRouter API 密钥，即可使用 OpenRouter 提供的模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在这台电脑上保存 OpenRouter API 密钥，即可使用 OpenRouter 提供的模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.openrouterKey.descriptionHost":
-    "在主机上保存 OpenRouter API 密钥，即可使用 OpenRouter 提供的模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+    "在主机上保存 OpenRouter API 密钥，即可使用 OpenRouter 提供的模型。E6 Code 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.openrouterKey.label": "OpenRouter API 密钥",
 
   "provider.openCodeKey.title": "登录 OpenCode Go",
@@ -275,11 +275,11 @@ export const messages = {
   "provider.settings.removeTitle": "移除 {name}？",
   "provider.settings.removeMoves": "{agents} 将改用 {name}。",
   "provider.settings.removeUnused": "没有助手使用该账号。",
-  "provider.settings.removeCredentials": "OpenBot 会从这台电脑删除该账号的登录凭据。",
+  "provider.settings.removeCredentials": "E6 Code 会从这台电脑删除该账号的登录凭据。",
   "provider.settings.disconnectTitle": "断开 {name}？",
   "provider.settings.disconnectOthers": "在你重新连接 {provider} 之前，其他 {provider} 账号会等待。",
-  "provider.settings.disconnectLocal": "OpenBot 会在这台电脑上退出 {provider}。终端中的 {provider} CLI 也会退出。",
-  "provider.settings.disconnectHost": "OpenBot 会在服务器上退出 {provider}。",
+  "provider.settings.disconnectLocal": "E6 Code 会在这台电脑上退出 {provider}。终端中的 {provider} CLI 也会退出。",
+  "provider.settings.disconnectHost": "E6 Code 会在服务器上退出 {provider}。",
   "provider.settings.usageLow": "剩余 {percent} · {window}",
   "provider.settings.usageOf": "{name} 的用量",
   "provider.settings.signIn": "登录",
@@ -298,12 +298,12 @@ export const messages = {
   "provider.settings.version": "版本",
   "provider.settings.versionAvailable": "{installed} · 有 {available} 可用",
   "provider.settings.versionInstalledByUser": "{version} · 你自己安装的",
-  "provider.settings.versionDownloaded": "{version} · 由 OpenBot 下载",
+  "provider.settings.versionDownloaded": "{version} · 由 E6 Code 下载",
   "provider.settings.otherVersionInstalledByUser": "未使用：{version} · 你自己安装的",
-  "provider.settings.otherVersionDownloaded": "未使用：{version} · 由 OpenBot 下载",
-  "provider.settings.installedVersionIncomplete": "部分模型需要此版本缺少的组件。下载 OpenBot 的版本即可使用它们。",
+  "provider.settings.otherVersionDownloaded": "未使用：{version} · 由 E6 Code 下载",
+  "provider.settings.installedVersionIncomplete": "部分模型需要此版本缺少的组件。下载 E6 Code 的版本即可使用它们。",
   "provider.settings.useInstalledVersion": "使用已安装的版本",
-  "provider.settings.useDownloadedVersion": "使用 OpenBot 的版本",
+  "provider.settings.useDownloadedVersion": "使用 E6 Code 的版本",
   "provider.settings.update": "更新",
   "provider.settings.downloadLabel": "{name} 的下载",
   "provider.settings.diagnostics": "诊断",
@@ -373,13 +373,13 @@ export const messages = {
   "provider.settings.makeDefault": "设为默认",
   "provider.settings.useTitle": "使用 {name}",
   "provider.settings.deleteTitle": "删除 {name}",
-  "provider.settings.deleteOn": "关闭 {name}，并删除 OpenBot 下载的 CLI。账户、登录和智能体会保留。",
-  "provider.settings.deleteOff": "删除 OpenBot 为 {name} 下载的 CLI（{size}）。账户、登录和智能体会保留。",
+  "provider.settings.deleteOn": "关闭 {name}，并删除 E6 Code 下载的 CLI。账户、登录和智能体会保留。",
+  "provider.settings.deleteOff": "删除 E6 Code 为 {name} 下载的 CLI（{size}）。账户、登录和智能体会保留。",
   "provider.settings.removeDownloadFailed": "无法移除下载。",
   "provider.settings.endpoints": "端点",
   "provider.settings.noEndpoints": "没有端点。",
   "provider.settings.endpointModels": { other: "{url} · {count} 个模型" },
   "provider.settings.disconnectLocalOnly":
-    "OpenBot 会在这台电脑上退出 {provider}。终端中的 {provider} CLI 保持自己的登录。",
+    "E6 Code 会在这台电脑上退出 {provider}。终端中的 {provider} CLI 保持自己的登录。",
   "provider.settings.updateAll": "全部更新",
 } as const satisfies PartialTranslation<typeof source>;

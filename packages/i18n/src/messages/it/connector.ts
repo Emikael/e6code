@@ -19,7 +19,7 @@ export const messages = {
     "Gli agenti possono usare solo i repository in cui è installata la GitHub App di OpenBot.",
   "connector.github.chooseRepositories": "Scegli i repository",
   "connector.github.repositoriesLoading": "Lettura dei repository da GitHub",
-  "connector.github.repositoriesFailed": "OpenBot non è riuscito a leggere i repository da GitHub.",
+  "connector.github.repositoriesFailed": "E6 Code non è riuscito a leggere i repository da GitHub.",
   "connector.github.noRepositories": "La GitHub App di OpenBot non è ancora installata su nessun repository.",
   "connector.github.moreRepositories": { one: "E {count} altro repository", other: "E altri {count} repository" },
   "connector.github.private": "Privato",
@@ -29,7 +29,7 @@ export const messages = {
   "connector.github.expiredTitle": "La connessione a GitHub è scaduta",
   "connector.github.expiredDescription": "Connettiti di nuovo come @{login} per ridare GitHub agli agenti.",
   "connector.github.reconnect": "Riconnetti",
-  "connector.github.actionFailed": "OpenBot non è riuscito a cambiare la connessione a GitHub.",
+  "connector.github.actionFailed": "E6 Code non è riuscito a cambiare la connessione a GitHub.",
   "connector.github.statusConnected": "Connesso",
   "connector.github.statusConnecting": "Connessione",
   "connector.github.statusExpired": "Scaduto",
@@ -39,7 +39,7 @@ export const messages = {
   "connector.github.noMatch": "Nessun repository corrisponde a «{query}».",
   "connector.github.stepSignIn": "Accedi",
   "connector.github.stepConnected": "Connesso",
-  "connector.github.requestingCode": "OpenBot chiede un codice a GitHub.",
+  "connector.github.requestingCode": "E6 Code chiede un codice a GitHub.",
   "connector.github.codeLabel": "Codice {code}",
   "connector.github.failedTitle": "GitHub non si è connesso",
   "connector.github.cancelConnecting": "Annulla la connessione a GitHub",
@@ -52,7 +52,7 @@ export const messages = {
   "connector.github.disconnectConfirmTitle": "Disconnettere GitHub?",
   "connector.github.disconnectConfirmDescription": "«Disconnetti» rimuove l'accesso di @{login} da questo computer.",
   "connector.github.disconnectEffectTools": "Ogni agente perde i tool GitHub, gh e git.",
-  "connector.github.disconnectEffectRevoke": "Poi si apre GitHub, dove puoi revocare OpenBot.",
+  "connector.github.disconnectEffectRevoke": "Poi si apre GitHub, dove puoi revocare E6 Code.",
   "connector.github.disconnectEffectKept": "Chat, file e memoria degli agenti restano su questo computer.",
   "connector.github.descriptionHost":
     "Ogni agente su {host} può usare i tuoi repository, issue e pull request GitHub, oltre a gh e git.",
@@ -66,7 +66,7 @@ export const messages = {
   "connector.github.close": "Chiudi",
   "connector.dangerZone": "Zona pericolosa",
   "connector.statusUnknown": "Sconosciuto",
-  "connector.readFailed": "OpenBot non è riuscito a leggere lo stato di questa connessione.",
+  "connector.readFailed": "E6 Code non è riuscito a leggere lo stato di questa connessione.",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
@@ -90,10 +90,10 @@ export const messages = {
   "connector.slack.disconnectAllSummary":
     "Tutti i workspace vengono disconnessi. Nessuno potrà più raggiungere i tuoi agenti tramite @OpenBot.",
   "connector.slack.disconnectAllSummaryOrchestrator":
-    "Tutti i workspace vengono disconnessi. Lo Slack Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "Tutti i workspace vengono disconnessi. Lo Slack Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.slack.missingScopes":
-    "OpenBot non ha questi permessi in Slack: {scopes}. Disconnetti il workspace, poi connettilo di nuovo.",
-  "connector.slack.retryAt": "Slack ha chiesto a OpenBot di aspettare. Nuovo tentativo alle {time}.",
+    "E6 Code non ha questi permessi in Slack: {scopes}. Disconnetti il workspace, poi connettilo di nuovo.",
+  "connector.slack.retryAt": "Slack ha chiesto a E6 Code di aspettare. Nuovo tentativo alle {time}.",
   "connector.slack.reconnect": "Riconnetti",
   "connector.slack.pause": "Pausa",
   "connector.slack.resume": "Riprendi",
@@ -110,7 +110,7 @@ export const messages = {
   "connector.slack.stepAgent": "Agente",
   "connector.slack.connectTitle": "Connetti un workspace Slack",
   "connector.slack.connectDescription":
-    "OpenBot installa nel workspace una sola app, chiamata OpenBot, che entra in ogni canale pubblico.",
+    "E6 Code installa nel workspace una sola app, chiamata E6 Code, che entra in ogni canale pubblico.",
   "connector.slack.connectStepBrowser": "Slack si apre nel browser",
   "connector.slack.connectStepAllow": "Seleziona il workspace in alto a destra, poi Consenti",
   "connector.slack.connectStepReturn": "Questa finestra prosegue quando Slack ha finito",
@@ -125,19 +125,19 @@ export const messages = {
   "connector.slack.orchestratorDoesDelegate": "Affida ogni compito all'agente più adatto",
   "connector.slack.orchestratorDoesAnswer": "Pubblica la risposta nel thread di Slack",
   "connector.slack.orchestratorModel": "Modello",
-  "connector.slack.doneTitle": "OpenBot è in {workspace}",
+  "connector.slack.doneTitle": "E6 Code è in {workspace}",
   "connector.slack.doneDescription":
     "Menziona @OpenBot in un canale pubblico qualsiasi, oppure mandagli un messaggio diretto.",
   "connector.slack.done": "Fine",
   "connector.slack.disconnectTitle": "Disconnettere {workspace}?",
   "connector.slack.disconnectDescription":
-    "OpenBot smette di rispondere in {workspace} e rimuove da questo computer il suo token Slack.",
+    "E6 Code smette di rispondere in {workspace} e rimuove da questo computer il suo token Slack.",
   "connector.slack.disconnectDescriptionHost":
-    "OpenBot smette di rispondere in {workspace} e rimuove da {host} il suo token Slack.",
+    "E6 Code smette di rispondere in {workspace} e rimuove da {host} il suo token Slack.",
   "connector.slack.disconnectEffect":
     "Le persone in {workspace} non possono più raggiungere i tuoi agenti tramite @OpenBot.",
-  "connector.slack.removeEffectKept": "Le conversazioni e lo Slack Orchestrator restano in OpenBot.",
-  "connector.slack.removeEffectDeleted": "Lo Slack Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+  "connector.slack.removeEffectKept": "Le conversazioni e lo Slack Orchestrator restano in E6 Code.",
+  "connector.slack.removeEffectDeleted": "Lo Slack Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.slack.keep": "Resta connesso",
   "connector.slack.close": "Chiudi",
   "connector.slack.addWorkspace": "Aggiungi workspace",
@@ -172,10 +172,10 @@ export const messages = {
   "connector.discord.disconnectAllSummary":
     "Tutti i server vengono disconnessi. Nessuno potrà più raggiungere i tuoi agenti tramite @OpenBot.",
   "connector.discord.disconnectAllSummaryOrchestrator":
-    "Tutti i server vengono disconnessi. Il Discord Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "Tutti i server vengono disconnessi. Il Discord Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.discord.missingScopes":
-    "OpenBot non ha questi permessi in Discord: {scopes}. Disconnetti il server Discord, poi connettilo di nuovo.",
-  "connector.discord.retryAt": "Discord ha chiesto a OpenBot di aspettare. Nuovo tentativo alle {time}.",
+    "E6 Code non ha questi permessi in Discord: {scopes}. Disconnetti il server Discord, poi connettilo di nuovo.",
+  "connector.discord.retryAt": "Discord ha chiesto a E6 Code di aspettare. Nuovo tentativo alle {time}.",
   "connector.discord.reconnect": "Riconnetti",
   "connector.discord.pause": "Pausa",
   "connector.discord.resume": "Riprendi",
@@ -186,11 +186,11 @@ export const messages = {
   "connector.discord.orchestratorNone": "Nessun agente risponde ancora",
   "connector.discord.orchestratorNoneDescription":
     "Aggiungi il Discord Orchestrator, altrimenti Discord non riceve risposta.",
-  "connector.discord.channelsNote": "OpenBot vede i canali che il suo ruolo può visualizzare.",
+  "connector.discord.channelsNote": "E6 Code vede i canali che il suo ruolo può visualizzare.",
   "connector.discord.stepWorkspace": "Server Discord",
   "connector.discord.stepAgent": "Agente",
   "connector.discord.connectTitle": "Connetti un server Discord",
-  "connector.discord.connectDescription": "OpenBot aggiunge al server Discord un solo bot, chiamato OpenBot.",
+  "connector.discord.connectDescription": "E6 Code aggiunge al server Discord un solo bot, chiamato E6 Code.",
   "connector.discord.connectStepBrowser": "Discord si apre nel browser",
   "connector.discord.connectStepAllow": "Seleziona il server, poi Autorizza",
   "connector.discord.connectStepReturn": "Questa finestra prosegue quando Discord ha finito",
@@ -205,19 +205,19 @@ export const messages = {
   "connector.discord.orchestratorDoesDelegate": "Affida ogni compito all'agente più adatto",
   "connector.discord.orchestratorDoesAnswer": "Risponde nel canale Discord",
   "connector.discord.orchestratorModel": "Modello",
-  "connector.discord.doneTitle": "OpenBot è in {workspace}",
+  "connector.discord.doneTitle": "E6 Code è in {workspace}",
   "connector.discord.doneDescription": "Menziona @OpenBot in un canale. Rispondi a OpenBot per continuare.",
   "connector.discord.done": "Fine",
   "connector.discord.disconnectTitle": "Disconnettere {workspace}?",
   "connector.discord.disconnectDescription":
-    "OpenBot smette di rispondere in {workspace} e rimuove da questo computer la connessione a Discord.",
+    "E6 Code smette di rispondere in {workspace} e rimuove da questo computer la connessione a Discord.",
   "connector.discord.disconnectDescriptionHost":
-    "OpenBot smette di rispondere in {workspace} e rimuove da {host} la connessione a Discord.",
+    "E6 Code smette di rispondere in {workspace} e rimuove da {host} la connessione a Discord.",
   "connector.discord.disconnectEffect":
     "Le persone in {workspace} non possono più raggiungere i tuoi agenti tramite @OpenBot.",
-  "connector.discord.removeEffectKept": "Le conversazioni e il Discord Orchestrator restano in OpenBot.",
+  "connector.discord.removeEffectKept": "Le conversazioni e il Discord Orchestrator restano in E6 Code.",
   "connector.discord.removeEffectDeleted":
-    "Il Discord Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "Il Discord Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.discord.keep": "Resta connesso",
   "connector.discord.close": "Chiudi",
   "connector.discord.addWorkspace": "Aggiungi server Discord",
@@ -229,25 +229,25 @@ export const messages = {
     one: "{count} server Discord · Il Discord Orchestrator risponde",
     other: "{count} server Discord · Il Discord Orchestrator risponde",
   },
-  "connector.discord.accessTitle": "Chi può usare OpenBot",
-  "connector.discord.accessDescription": "OpenBot risponde solo a queste persone. Ignora le menzioni degli altri.",
+  "connector.discord.accessTitle": "Chi può usare E6 Code",
+  "connector.discord.accessDescription": "E6 Code risponde solo a queste persone. Ignora le menzioni degli altri.",
   "connector.discord.accessEveryone": "Tutti nel server",
   "connector.discord.accessEveryoneDescription":
-    "Chiunque possa scrivere in un canale che OpenBot vede può menzionarlo.",
+    "Chiunque possa scrivere in un canale che E6 Code vede può menzionarlo.",
   "connector.discord.accessRoles": "Membri con {roles}",
   "connector.discord.accessChoose": "Scegli ruoli",
-  "connector.discord.accessDialogTitle": "Chi può usare OpenBot in {workspace}?",
-  "connector.discord.accessDialogDescription": "Senza ruoli selezionati, tutti possono menzionare OpenBot.",
+  "connector.discord.accessDialogTitle": "Chi può usare E6 Code in {workspace}?",
+  "connector.discord.accessDialogDescription": "Senza ruoli selezionati, tutti possono menzionare E6 Code.",
   "connector.discord.accessLoading": "Caricamento ruoli…",
   "connector.discord.accessLoadFailed": "I ruoli Discord non sono stati caricati",
   "connector.discord.accessNoRoles": "Questo server non ha ruoli da scegliere.",
   "connector.discord.accessRoleDeleted": "{role} (eliminato)",
   "connector.discord.accessSave": "Salva",
-  "connector.discord.accessHostUpdate": "Aggiorna OpenBot su {host} per scegliere i ruoli.",
+  "connector.discord.accessHostUpdate": "Aggiorna E6 Code su {host} per scegliere i ruoli.",
 
   "connector.telegram.title": "Telegram",
   "connector.telegram.description":
-    "Aggiungi il bot OpenBot a un gruppo Telegram o apri una chat diretta con lui. Il Telegram Orchestrator interpella l'agente giusto e risponde.",
+    "Aggiungi il bot E6 Code a un gruppo Telegram o apri una chat diretta con lui. Il Telegram Orchestrator interpella l'agente giusto e risponde.",
   "connector.telegram.statusConnected": "Connesso",
   "connector.telegram.statusAttention": "Richiede attenzione",
   "connector.telegram.summaryConnected": {
@@ -270,32 +270,32 @@ export const messages = {
   "connector.telegram.groupDescription": "Le persone menzionano il bot o rispondono ai suoi messaggi.",
   "connector.telegram.directDescription": "Ogni messaggio di questa chat va al Telegram Orchestrator.",
   "connector.telegram.helpRemoved":
-    "Il bot OpenBot non è più in questa chat. Disconnetti la chat, poi aggiungi di nuovo il bot.",
+    "Il bot E6 Code non è più in questa chat. Disconnetti la chat, poi aggiungi di nuovo il bot.",
   "connector.telegram.helpRelayUnavailable":
-    "OpenBot non può ricevere i messaggi di Telegram su questo computer. Accedi, dai un nome a questo computer nelle impostazioni del server e tieni OpenBot aperto.",
+    "E6 Code non può ricevere i messaggi di Telegram su questo computer. Accedi, dai un nome a questo computer nelle impostazioni del server e tieni E6 Code aperto.",
   "connector.telegram.helpRelayUnavailableHost":
-    "OpenBot su {host} non può ricevere i messaggi di Telegram. Su {host}, accedi, dai un nome al server nelle impostazioni del server e tieni OpenBot aperto.",
+    "E6 Code su {host} non può ricevere i messaggi di Telegram. Su {host}, accedi, dai un nome al server nelle impostazioni del server e tieni E6 Code aperto.",
   "connector.telegram.helpError":
-    "OpenBot non riesce a raggiungere questa chat. Riconnettiti, oppure disconnetti la chat.",
+    "E6 Code non riesce a raggiungere questa chat. Riconnettiti, oppure disconnetti la chat.",
   "connector.telegram.helpNotLinked":
     "Questa chat non è collegata a questo server. Seleziona Riconnetti per collegarla.",
-  "connector.telegram.retryAt": "Telegram ha chiesto a OpenBot di aspettare. Nuovo tentativo alle {time}.",
+  "connector.telegram.retryAt": "Telegram ha chiesto a E6 Code di aspettare. Nuovo tentativo alle {time}.",
   "connector.telegram.pause": "Pausa",
   "connector.telegram.resume": "Riprendi",
   "connector.telegram.reconnect": "Riconnetti",
   "connector.telegram.disconnectChat": "Disconnetti",
   "connector.telegram.disconnectAllTitle": "Disconnetti Telegram",
   "connector.telegram.disconnectAllSummary":
-    "Tutte le chat vengono disconnesse. Nessuno potrà più raggiungere i tuoi agenti tramite il bot OpenBot.",
+    "Tutte le chat vengono disconnesse. Nessuno potrà più raggiungere i tuoi agenti tramite il bot E6 Code.",
   "connector.telegram.disconnectAllSummaryOrchestrator":
-    "Tutte le chat vengono disconnesse. Il Telegram Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "Tutte le chat vengono disconnesse. Il Telegram Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.telegram.rowAction": "{action}: {name}",
   "connector.telegram.linkChat": "Collega una chat",
   "connector.telegram.addToGroup": "Aggiungi a un gruppo",
   "connector.telegram.openDirectChat": "Apri una chat diretta",
   "connector.telegram.orchestratorTitle": "Telegram Orchestrator",
   "connector.telegram.orchestratorDescription":
-    "Questo agente riceve i messaggi per OpenBot da tutte le tue chat Telegram. Risponde da solo a quelli brevi, passa il resto all'agente giusto e pubblica la risposta nella chat.",
+    "Questo agente riceve i messaggi per E6 Code da tutte le tue chat Telegram. Risponde da solo a quelli brevi, passa il resto all'agente giusto e pubblica la risposta nella chat.",
   "connector.telegram.orchestratorNone": "Nessun agente risponde ancora",
   "connector.telegram.orchestratorNoneDescription":
     "Aggiungi il Telegram Orchestrator, altrimenti Telegram non riceve risposta.",
@@ -305,29 +305,29 @@ export const messages = {
   "connector.telegram.stepAgent": "Agente",
   "connector.telegram.connectTitle": "Collega una chat Telegram",
   "connector.telegram.connectDescription":
-    "Aggiungi il bot OpenBot a un gruppo, oppure apri una chat diretta con lui. Un solo bot serve tutte le tue chat.",
+    "Aggiungi il bot E6 Code a un gruppo, oppure apri una chat diretta con lui. Un solo bot serve tutte le tue chat.",
   "connector.telegram.connectStepBrowser": "Telegram si apre nel browser",
   "connector.telegram.connectStepPick": "Seleziona il gruppo, oppure premi Avvia nella chat diretta",
   "connector.telegram.connectStepReturn": "Questa finestra prosegue quando la chat è collegata",
   "connector.telegram.connectWaiting": "In attesa di Telegram. Seleziona la chat in Telegram.",
   "connector.telegram.agentStepTitle": "Aggiungi il Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
-    "Questo nuovo agente risponde ai messaggi per OpenBot in {chat} e in ogni chat che collegherai in seguito.",
+    "Questo nuovo agente risponde ai messaggi per E6 Code in {chat} e in ogni chat che collegherai in seguito.",
   "connector.telegram.orchestratorName": "Telegram Orchestrator",
   "connector.telegram.orchestratorRole": "Risponde in Telegram e interpella il team",
-  "connector.telegram.orchestratorDoesReceive": "Riceve per primo ogni messaggio Telegram per OpenBot",
+  "connector.telegram.orchestratorDoesReceive": "Riceve per primo ogni messaggio Telegram per E6 Code",
   "connector.telegram.orchestratorDoesDelegate": "Affida ogni compito all'agente più adatto",
   "connector.telegram.orchestratorDoesAnswer": "Pubblica la risposta nella chat Telegram",
   "connector.telegram.orchestratorModel": "Modello",
-  "connector.telegram.doneTitle": "OpenBot è in {chat}",
+  "connector.telegram.doneTitle": "E6 Code è in {chat}",
   "connector.telegram.done": "Fine",
   "connector.telegram.disconnectTitle": "Disconnettere {chat}?",
-  "connector.telegram.leaveDescription": "Il bot OpenBot esce da {chat} e OpenBot smette di rispondere lì.",
+  "connector.telegram.leaveDescription": "Il bot E6 Code esce da {chat} e E6 Code smette di rispondere lì.",
   "connector.telegram.disconnectEffect":
-    "Le persone in {chat} non possono più raggiungere i tuoi agenti tramite il bot OpenBot.",
-  "connector.telegram.removeEffectKept": "Le conversazioni e il Telegram Orchestrator restano in OpenBot.",
+    "Le persone in {chat} non possono più raggiungere i tuoi agenti tramite il bot E6 Code.",
+  "connector.telegram.removeEffectKept": "Le conversazioni e il Telegram Orchestrator restano in E6 Code.",
   "connector.telegram.removeEffectDeleted":
-    "È l’ultima chat, quindi il Telegram Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "È l’ultima chat, quindi il Telegram Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.telegram.keep": "Resta connesso",
   "connector.telegram.close": "Chiudi",
   "connector.whatsapp.title": "WhatsApp",
@@ -356,18 +356,18 @@ export const messages = {
   "connector.whatsapp.numbersTitle": "Numeri",
   "connector.whatsapp.linkNumber": "Collega un numero",
   "connector.whatsapp.ownNumberNote":
-    "La tua chat «Messaggio a te stesso» e le persone che autorizzi raggiungono OpenBot.",
+    "La tua chat «Messaggio a te stesso» e le persone che autorizzi raggiungono E6 Code.",
   "connector.whatsapp.dedicatedNote":
-    "La tua chat «Messaggio a te stesso» e le persone che autorizzi raggiungono OpenBot. Le altre ricevono un codice da darti.",
+    "La tua chat «Messaggio a te stesso» e le persone che autorizzi raggiungono E6 Code. Le altre ricevono un codice da darti.",
   "connector.whatsapp.helpLoggedOut":
     "WhatsApp ha rimosso questo computer dai dispositivi collegati. Collega di nuovo il numero.",
   "connector.whatsapp.helpLoggedOutHost":
     "WhatsApp ha rimosso questo server dai dispositivi collegati. Collega di nuovo il numero.",
   "connector.whatsapp.helpError":
-    "OpenBot non riesce a raggiungere WhatsApp su questo numero. Riconnettiti, oppure disconnetti il numero.",
+    "E6 Code non riesce a raggiungere WhatsApp su questo numero. Riconnettiti, oppure disconnetti il numero.",
   "connector.whatsapp.helpKeysUnreadable":
-    "OpenBot non riesce a leggere le chiavi salvate di questo numero. Collega di nuovo il numero.",
-  "connector.whatsapp.retryAt": "WhatsApp ha chiesto a OpenBot di aspettare. Nuovo tentativo alle {time}.",
+    "E6 Code non riesce a leggere le chiavi salvate di questo numero. Collega di nuovo il numero.",
+  "connector.whatsapp.retryAt": "WhatsApp ha chiesto a E6 Code di aspettare. Nuovo tentativo alle {time}.",
   "connector.whatsapp.pause": "Pausa",
   "connector.whatsapp.resume": "Riprendi",
   "connector.whatsapp.reconnect": "Riconnetti",
@@ -377,20 +377,20 @@ export const messages = {
   "connector.whatsapp.disconnectAllSummary":
     "Tutti i numeri vengono disconnessi. Nessuno potrà più raggiungere i tuoi agenti tramite WhatsApp.",
   "connector.whatsapp.disconnectAllSummaryOrchestrator":
-    "Tutti i numeri vengono disconnessi. Il WhatsApp Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "Tutti i numeri vengono disconnessi. Il WhatsApp Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.whatsapp.rowAction": "{action}: {name}",
   "connector.whatsapp.ownNumber": "Numero personale",
   "connector.whatsapp.ownNumberDescription":
-    "Possono scrivere solo la tua chat «Messaggio a te stesso» e le persone che autorizzi. Le altre non ricevono risposta. Quando è disattivato, OpenBot risponde alle persone sconosciute con un codice.",
+    "Possono scrivere solo la tua chat «Messaggio a te stesso» e le persone che autorizzi. Le altre non ricevono risposta. Quando è disattivato, E6 Code risponde alle persone sconosciute con un codice.",
   "connector.whatsapp.workingMessage": "Messaggio «Ci sto lavorando…»",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot lo invia mentre l’agente lavora, poi lo sostituisce con la risposta. Una richiesta che attende una richiesta precedente riceve anche un messaggio di attesa. Disattiva per inviare solo la risposta.",
+    "E6 Code lo invia mentre l’agente lavora, poi lo sostituisce con la risposta. Una richiesta che attende una richiesta precedente riceve anche un messaggio di attesa. Disattiva per inviare solo la risposta.",
   "connector.whatsapp.statusReactions": "Reazioni di stato",
   "connector.whatsapp.statusReactionsDescription":
-    "OpenBot reagisce con 👀 quando arriva un messaggio e con ✅ quando la risposta è pronta. Disattiva per non inviare reazioni.",
+    "E6 Code reagisce con 👀 quando arriva un messaggio e con ✅ quando la risposta è pronta. Disattiva per non inviare reazioni.",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
-    "Questo agente riceve i messaggi per OpenBot da tutti i tuoi numeri collegati. Risponde da solo a quelli brevi, passa il resto all'agente giusto e risponde su WhatsApp.",
+    "Questo agente riceve i messaggi per E6 Code da tutti i tuoi numeri collegati. Risponde da solo a quelli brevi, passa il resto all'agente giusto e risponde su WhatsApp.",
   "connector.whatsapp.orchestratorNone": "Nessun agente risponde ancora",
   "connector.whatsapp.orchestratorNoneDescription":
     "Aggiungi il WhatsApp Orchestrator, altrimenti WhatsApp non riceve risposta.",
@@ -405,10 +405,10 @@ export const messages = {
   "connector.whatsapp.kindLabel": "Numero",
   "connector.whatsapp.kindPersonal": "Il mio numero personale",
   "connector.whatsapp.kindPersonalDescription":
-    "OpenBot risponde solo alla tua chat «Messaggio a te stesso» e alle persone che autorizzi. Le altre persone non ricevono risposta.",
-  "connector.whatsapp.kindDedicated": "Un numero solo per OpenBot",
+    "E6 Code risponde solo alla tua chat «Messaggio a te stesso» e alle persone che autorizzi. Le altre persone non ricevono risposta.",
+  "connector.whatsapp.kindDedicated": "Un numero solo per E6 Code",
   "connector.whatsapp.kindDedicatedDescription":
-    "OpenBot risponde da questo numero a ogni persona sconosciuta con un codice da darti. Le approvi qui.",
+    "E6 Code risponde da questo numero a ogni persona sconosciuta con un codice da darti. Le approvi qui.",
   "connector.whatsapp.methodLabel": "Come collegare",
   "connector.whatsapp.methodQr": "Codice QR",
   "connector.whatsapp.methodCode": "Codice di abbinamento",
@@ -434,26 +434,26 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp ha rifiutato il collegamento. Aspetta qualche minuto, poi riprova.",
   "connector.whatsapp.failedBusy": "È in corso un altro collegamento. Aspetta che finisca, poi riprova.",
   "connector.whatsapp.failedUnavailable":
-    "OpenBot non riesce a raggiungere WhatsApp. Controlla la connessione a Internet.",
+    "E6 Code non riesce a raggiungere WhatsApp. Controlla la connessione a Internet.",
   "connector.whatsapp.tryAgain": "Riprova",
   "connector.whatsapp.agentStepTitle": "Aggiungi il WhatsApp Orchestrator",
   "connector.whatsapp.agentStepDescription":
-    "Questo nuovo agente risponde ai messaggi per OpenBot su {number} e su ogni numero che collegherai in seguito.",
+    "Questo nuovo agente risponde ai messaggi per E6 Code su {number} e su ogni numero che collegherai in seguito.",
   "connector.whatsapp.orchestratorName": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorRole": "Risponde in WhatsApp e interpella il team",
-  "connector.whatsapp.orchestratorDoesReceive": "Riceve per primo ogni messaggio WhatsApp per OpenBot",
+  "connector.whatsapp.orchestratorDoesReceive": "Riceve per primo ogni messaggio WhatsApp per E6 Code",
   "connector.whatsapp.orchestratorDoesDelegate": "Affida ogni compito all'agente più adatto",
   "connector.whatsapp.orchestratorDoesAnswer": "Risponde nella chat WhatsApp",
   "connector.whatsapp.orchestratorModel": "Modello",
-  "connector.whatsapp.doneTitle": "OpenBot è collegato a {number}",
+  "connector.whatsapp.doneTitle": "E6 Code è collegato a {number}",
   "connector.whatsapp.done": "Fine",
   "connector.whatsapp.disconnectTitle": "Disconnettere {number}?",
   "connector.whatsapp.disconnectDescription":
-    "OpenBot esce da WhatsApp su {number}. Se OpenBot era spento, rimuovi anche il dispositivo in WhatsApp > Dispositivi collegati.",
+    "E6 Code esce da WhatsApp su {number}. Se E6 Code era spento, rimuovi anche il dispositivo in WhatsApp > Dispositivi collegati.",
   "connector.whatsapp.disconnectEffect": "Nessuno può più raggiungere i tuoi agenti tramite {number}.",
-  "connector.whatsapp.removeEffectKept": "Le conversazioni e il WhatsApp Orchestrator restano in OpenBot.",
+  "connector.whatsapp.removeEffectKept": "Le conversazioni e il WhatsApp Orchestrator restano in E6 Code.",
   "connector.whatsapp.removeEffectDeleted":
-    "È l'ultimo numero, quindi il WhatsApp Orchestrator e le sue conversazioni vengono eliminati da OpenBot.",
+    "È l'ultimo numero, quindi il WhatsApp Orchestrator e le sue conversazioni vengono eliminati da E6 Code.",
   "connector.whatsapp.keep": "Resta collegato",
   "connector.whatsapp.close": "Chiudi",
   "connector.whatsapp.sendersTitle": "Chi può scrivere a {number}",
@@ -474,7 +474,7 @@ export const messages = {
     "Le persone in questo gruppo possono affidare lavoro ai tuoi agenti quando menzionano il numero o rispondono ai suoi messaggi.",
   "connector.whatsapp.groupSearch": "Cerca gruppi",
   "connector.whatsapp.groupsLoading": "Lettura dei gruppi…",
-  "connector.whatsapp.groupsLoadFailed": "OpenBot non è riuscito a leggere i gruppi",
+  "connector.whatsapp.groupsLoadFailed": "E6 Code non è riuscito a leggere i gruppi",
   "connector.whatsapp.groupsEmpty": "Questo numero non è in nessun gruppo.",
   "connector.whatsapp.groupsNoMatch": "Nessun gruppo ha questo nome.",
   "connector.whatsapp.groupAdded": "Aggiunto",
@@ -487,9 +487,9 @@ export const messages = {
   "connector.whatsapp.deny": "Rifiuta",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
-    "Condividi con OpenBot un vault 1Password dedicato tramite un account di servizio, così gli agenti possono accedere ai siti nel browser di OpenBot.",
+    "Condividi con E6 Code un vault 1Password dedicato tramite un account di servizio, così gli agenti possono accedere ai siti nel browser di E6 Code.",
   "connector.onePassword.howItWorks":
-    "Connettendo, viene creato un vault «Condiviso con OpenBot» nel tuo account 1Password, insieme a un account di servizio che può leggere solo quel vault. OpenBot compila gli accessi salvati nel suo browser su questo computer, quindi vengono condivisi solo gli elementi che sposti in quel vault. Gli agenti non vedono mai una password.",
+    "Connettendo, viene creato un vault «Condiviso con E6 Code» nel tuo account 1Password, insieme a un account di servizio che può leggere solo quel vault. E6 Code compila gli accessi salvati nel suo browser su questo computer, quindi vengono condivisi solo gli elementi che sposti in quel vault. Gli agenti non vedono mai una password.",
   "connector.onePassword.connect": "Connetti 1Password",
   "connector.onePassword.setupTitle": "Configurazione",
   "connector.onePassword.stepCliTitle": "Installa la CLI di 1Password",
@@ -497,20 +497,20 @@ export const messages = {
   "connector.onePassword.stepCliInstalling": "Download della CLI di 1Password da 1Password",
   "connector.onePassword.stepCliReady": "La versione {version} è installata.",
   "connector.onePassword.stepCliMissing":
-    "OpenBot la scarica da 1Password nella sua cartella. Non serve la password di amministratore.",
+    "E6 Code la scarica da 1Password nella sua cartella. Non serve la password di amministratore.",
   "connector.onePassword.stepCliManual":
-    "OpenBot non può installarla su questo computer. Installala da 1Password, poi torna in questa pagina.",
+    "E6 Code non può installarla su questo computer. Installala da 1Password, poi torna in questa pagina.",
   "connector.onePassword.installCli": "Installa",
   "connector.onePassword.stepAppTitle": "Attiva l'integrazione con la CLI",
   "connector.onePassword.stepAppDescription":
     "Nell'app 1Password apri Impostazioni > Sviluppatore e attiva «Integra con la CLI di 1Password».",
   "connector.onePassword.stepAppReady": "L'app 1Password permette alla CLI di creare il vault condiviso.",
   "connector.onePassword.openApp": "Apri 1Password",
-  "connector.onePassword.openAppFailed": "OpenBot non è riuscito ad aprire 1Password.",
+  "connector.onePassword.openAppFailed": "E6 Code non è riuscito ad aprire 1Password.",
   "connector.onePassword.checkAgain": "Ricontrolla",
   "connector.onePassword.stepVaultTitle": "Crea il vault condiviso",
   "connector.onePassword.stepVaultDescription":
-    "OpenBot crea il vault «Shared with OpenBot» e un account di servizio che può solo leggerlo. 1Password ti chiede di approvare.",
+    "E6 Code crea il vault «Shared with E6 Code» e un account di servizio che può solo leggerlo. 1Password ti chiede di approvare.",
   "connector.onePassword.useTokenDescription":
     "Invece di questi passaggi, incolla un token dell'account di servizio da 1Password.com.",
   "connector.onePassword.useTokenAction": "Usa token",
@@ -520,7 +520,7 @@ export const messages = {
   "connector.onePassword.approveInApp": "Approva la richiesta nell'app 1Password",
   "connector.onePassword.cancel": "Annulla",
   "connector.onePassword.chooseAccountTitle": "Scegli un account",
-  "connector.onePassword.chooseAccountDescription": "OpenBot crea il vault condiviso nell'account che scegli.",
+  "connector.onePassword.chooseAccountDescription": "E6 Code crea il vault condiviso nell'account che scegli.",
   "connector.onePassword.useAccount": "Usa questo account",
   "connector.onePassword.vaultTitle": "Vault condiviso",
   "connector.onePassword.vaultDescription":
@@ -530,14 +530,14 @@ export const messages = {
   "connector.onePassword.disconnect": "Disconnetti",
   "connector.onePassword.disconnectTitle": "Disconnetti 1Password",
   "connector.onePassword.disconnectSummary":
-    "OpenBot dimentica il token. Il vault e l'account di servizio restano in 1Password: rimuovili lì se non ti servono più.",
-  "connector.onePassword.actionFailed": "OpenBot non è riuscito a cambiare la connessione a 1Password.",
+    "E6 Code dimentica il token. Il vault e l'account di servizio restano in 1Password: rimuovili lì se non ti servono più.",
+  "connector.onePassword.actionFailed": "E6 Code non è riuscito a cambiare la connessione a 1Password.",
   "connector.onePassword.statusConnected": "Connesso",
   "connector.onePassword.statusConnecting": "Connessione",
   "connector.onePassword.descriptionHost":
-    "Condividi con OpenBot su {host} un vault 1Password dedicato tramite un account di servizio, così gli agenti su {host} possono accedere ai siti nel suo browser.",
+    "Condividi con E6 Code su {host} un vault 1Password dedicato tramite un account di servizio, così gli agenti su {host} possono accedere ai siti nel suo browser.",
   "connector.onePassword.howItWorksHost":
-    "{host} si connette con un token di account di servizio. Su 1Password.com, crea un account di servizio che può leggere solo il vault che condividi con OpenBot, poi incolla qui il suo token. {host} verifica il token e lo conserva; questo computer no. Gli agenti non vedono mai una password.",
+    "{host} si connette con un token di account di servizio. Su 1Password.com, crea un account di servizio che può leggere solo il vault che condividi con E6 Code, poi incolla qui il suo token. {host} verifica il token e lo conserva; questo computer no. Gli agenti non vedono mai una password.",
   "connector.onePassword.disconnectSummaryHost":
     "{host} dimentica il token. Il vault e l'account di servizio restano in 1Password: rimuovili lì se non ti servono più.",
   "connector.bitwarden.title": "Bitwarden",
@@ -547,17 +547,17 @@ export const messages = {
   "connector.bitwarden.scope":
     "Tutti gli agenti su questo computer possono usare gli accessi corrispondenti in Shared with OpenBot. OpenBot usa origini HTTPS esatte. Non usa gli elementi che richiedono la password principale o una regola di corrispondenza URI personalizzata.",
   "connector.bitwarden.session":
-    "La chiave di sessione resta in memoria. Connettiti di nuovo dopo 8 ore senza uso del vault o dopo l'uscita da OpenBot. «Disconnetti» interrompe l'accesso di OpenBot; non blocca gli altri client Bitwarden.",
+    "La chiave di sessione resta in memoria. Connettiti di nuovo dopo 8 ore senza uso del vault o dopo l'uscita da E6 Code. «Disconnetti» interrompe l'accesso di E6 Code; non blocca gli altri client Bitwarden.",
   "connector.bitwarden.sessionKey": "Chiave di sessione Bitwarden",
   "connector.bitwarden.connect": "Connetti Bitwarden",
   "connector.bitwarden.disconnect": "Disconnetti Bitwarden",
   "connector.bitwarden.disconnectAction": "Disconnetti",
   "connector.bitwarden.disconnectSummary":
-    "OpenBot dimentica la chiave di sessione. Gli agenti non possono più compilare gli accessi da Bitwarden. Gli altri client Bitwarden restano sbloccati.",
+    "E6 Code dimentica la chiave di sessione. Gli agenti non possono più compilare gli accessi da Bitwarden. Gli altri client Bitwarden restano sbloccati.",
   "connector.bitwarden.disconnectSummaryHost":
     "{host} rimuove la chiave API e la password principale. Gli agenti su {host} non possono più compilare gli accessi da Bitwarden.",
   "connector.bitwarden.connected": "Connesso",
-  "connector.bitwarden.actionFailed": "OpenBot non è riuscito a cambiare la connessione a Bitwarden.",
+  "connector.bitwarden.actionFailed": "E6 Code non è riuscito a cambiare la connessione a Bitwarden.",
   "connector.bitwarden.descriptionHost": "Compila gli accessi del browser su {host} da Bitwarden o Vaultwarden.",
   "connector.bitwarden.setupHost":
     "{host} accede con la propria CLI di Bitwarden. Nella tua cassaforte, crea una cartella chiamata Shared with OpenBot e mettici solo gli accessi che gli agenti possono usare. Nella cassaforte web, apri Impostazioni › Sicurezza › Chiavi e mostra la tua chiave API. Inserisci qui sotto l’indirizzo del server, client_id, client_secret e la tua password principale.",
@@ -569,7 +569,7 @@ export const messages = {
   "connector.bitwarden.folderTitle": "Cartella condivisa",
   "connector.bitwarden.folderDescription":
     "Sposta un accesso in questa cartella in Bitwarden per permettere agli agenti di usarlo. Rimuovilo per smettere.",
-  "connector.bitwarden.folderName": "Shared with OpenBot",
+  "connector.bitwarden.folderName": "Shared with E6 Code",
   "connector.bitwarden.folderKind": "Cartella in Bitwarden",
   "connector.bitwarden.clientId": "client_id della chiave API",
   "connector.bitwarden.clientSecret": "client_secret della chiave API",
@@ -587,19 +587,19 @@ export const messages = {
   "connector.protonPass.keyPlaceholder": "pst_…",
   "connector.protonPass.setupTitle": "Configura",
   "connector.protonPass.setupDescription":
-    "Connetti apre l’accesso a Proton nel browser. Poi OpenBot crea la cassaforte condivisa e conserva solo una chiave di sola lettura.",
+    "Connetti apre l’accesso a Proton nel browser. Poi E6 Code crea la cassaforte condivisa e conserva solo una chiave di sola lettura.",
   "connector.protonPass.setupDescriptionHost":
     "Connetti apre l’accesso a Proton nel browser. Poi {host} crea la cassaforte condivisa e conserva solo una chiave di sola lettura.",
-  "connector.protonPass.vaultName": "Shared with OpenBot",
+  "connector.protonPass.vaultName": "Shared with E6 Code",
   "connector.protonPass.vaultSetup":
-    "OpenBot crea questa cassaforte quando connetti. Spostaci le credenziali per condividerle.",
+    "E6 Code crea questa cassaforte quando connetti. Spostaci le credenziali per condividerle.",
   "connector.protonPass.showSteps": "Mostra passaggi",
   "connector.protonPass.stepsLabel": "Passaggi di connessione",
   "connector.protonPass.stepSignIn": "Accedi",
   "connector.protonPass.stepVault": "Crea la cassaforte condivisa",
   "connector.protonPass.stepDone": "Fatto",
   "connector.protonPass.signInTitle": "Accedi a Proton",
-  "connector.protonPass.signInStarting": "OpenBot avvia l’accesso. La pagina di Proton si apre nel browser.",
+  "connector.protonPass.signInStarting": "E6 Code avvia l’accesso. La pagina di Proton si apre nel browser.",
   "connector.protonPass.signInDescription":
     "L’accesso è aperto nel browser. Proton chiede la password e il secondo fattore.",
   "connector.protonPass.signInDescriptionHost":
@@ -610,7 +610,7 @@ export const messages = {
   "connector.protonPass.continue": "Continua",
   "connector.protonPass.setupStepTitle": "Creazione della cassaforte condivisa",
   "connector.protonPass.setupStepDescription":
-    "OpenBot crea la cassaforte «{vault}» e una chiave di sola lettura. Poi chiude la tua sessione Proton.",
+    "E6 Code crea la cassaforte «{vault}» e una chiave di sola lettura. Poi chiude la tua sessione Proton.",
   "connector.protonPass.doneTitle": "Proton Pass è connesso",
   "connector.protonPass.doneDescription":
     "Sposta le credenziali in «{vault}» per permettere agli agenti di accedere con esse.",
@@ -640,9 +640,9 @@ export const messages = {
   "connector.protonPass.keyNoExpiry": "Sola lettura. Non scade.",
   "connector.protonPass.disconnectTitle": "Disconnetti Proton Pass",
   "connector.protonPass.disconnectSummary":
-    "OpenBot elimina la sua chiave di accesso su questo computer. La cassaforte e le sue credenziali restano nel tuo account Proton.",
+    "E6 Code elimina la sua chiave di accesso su questo computer. La cassaforte e le sue credenziali restano nel tuo account Proton.",
   "connector.protonPass.disconnectSummaryHost":
-    "OpenBot elimina la sua chiave di accesso su {host}. La cassaforte e le sue credenziali restano nel tuo account Proton.",
+    "E6 Code elimina la sua chiave di accesso su {host}. La cassaforte e le sue credenziali restano nel tuo account Proton.",
   "connector.protonPass.disconnect": "Disconnetti",
-  "connector.protonPass.actionFailed": "OpenBot non è riuscito a modificare la connessione a Proton Pass.",
+  "connector.protonPass.actionFailed": "E6 Code non è riuscito a modificare la connessione a Proton Pass.",
 } as const satisfies PartialTranslation<typeof source>;

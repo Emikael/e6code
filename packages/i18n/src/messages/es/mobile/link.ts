@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "OpenBot no pudo conectarse. Inténtalo de nuevo.",
+  "mobile.link.connectFailed": "E6 Code no pudo conectarse. Inténtalo de nuevo.",
   "mobile.link.invite.signInTitle": "Inicia sesión para unirte a este servidor",
   "mobile.link.invite.signInDescription":
-    "Escanea el código QR en OpenBot en tu equipo. Después podrás revisar la invitación.",
+    "Escanea el código QR en E6 Code en tu equipo. Después podrás revisar la invitación.",
   "mobile.link.invite.cancel": "Cancelar invitación",
   "mobile.link.pairing.title": "Conectar este teléfono",
   "mobile.link.pairing.alreadySignedIn":
@@ -23,7 +23,7 @@ export const messages = {
     "Este enlace no es válido, ya no está disponible o no es compatible con el móvil.",
   "mobile.link.template.signInTitle": "Inicia sesión para añadir este agente",
   "mobile.link.template.signInDescription":
-    "Escanea el código QR en OpenBot en tu equipo. Después podrás revisar el agente antes de añadirlo.",
+    "Escanea el código QR en E6 Code en tu equipo. Después podrás revisar el agente antes de añadirlo.",
   "mobile.link.template.loading": "Cargando agente…",
   "mobile.link.template.creator": "Por {name}",
   "mobile.link.template.section.instructions": "Instrucciones",
@@ -35,7 +35,7 @@ export const messages = {
   "mobile.link.template.skill.marketplace": "Habilidad de Marketplace, versión {version}",
   "mobile.link.template.server.title": "Añadir al servidor",
   "mobile.link.template.server.footer": "Solo se muestran los servidores en los que eres propietario o administrador.",
-  "mobile.link.template.server.updateRequired": "Actualiza OpenBot en este servidor para añadir agentes compartidos.",
+  "mobile.link.template.server.updateRequired": "Actualiza E6 Code en este servidor para añadir agentes compartidos.",
   "mobile.link.template.server.none":
     "Debes ser propietario o administrador de un servidor para añadir un agente compartido.",
   "mobile.link.template.install.action": "Añadir agente",
@@ -46,5 +46,5 @@ export const messages = {
   "mobile.link.template.error.title": "No se pudo cargar el agente",
   "mobile.link.template.error.loadFailed": "No se pudo leer el agente compartido. Inténtalo de nuevo.",
   "mobile.link.template.error.unsupported":
-    "Este servidor no puede añadir agentes compartidos. Actualiza OpenBot en el equipo que ejecuta el servidor.",
+    "Este servidor no puede añadir agentes compartidos. Actualiza E6 Code en el equipo que ejecuta el servidor.",
 } as const satisfies PartialTranslation<typeof source>;

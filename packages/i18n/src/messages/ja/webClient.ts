@@ -2,14 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/webClient";
 
 export const messages = {
-  "webClient.loading": "OpenBot を読み込んでいます…",
+  "webClient.loading": "E6 Code を読み込んでいます…",
   "webClient.loadingLine.wake": "エージェントを起こしています…",
   "webClient.loadingLine.coffee": "エージェントにコーヒーを淹れています…",
   "webClient.loadingLine.tokens": "トークンを指で数えています…",
   "webClient.loadingLine.prompts": "プロンプトのもつれをほどいています…",
   "webClient.loadingLine.sleepy": "寝ている子にやさしくお願いしています…",
   "webClient.loadingLine.almost": "もうすぐです。たぶん。",
-  "webClient.slowLoad.title": "OpenBot の読み込みにいつもより時間がかかっています",
+  "webClient.slowLoad.title": "E6 Code の読み込みにいつもより時間がかかっています",
   "webClient.slowLoad.body": "インターネット接続を確認してから、ページを再読み込みしてください。",
   "webClient.slowLoad.reload": "再読み込み",
   "webClient.login.failed": "サインインに失敗しました。",
@@ -21,9 +21,9 @@ export const messages = {
   "webClient.pane.navigation": "ワークスペースのナビゲーション",
   "webClient.pane.chat": "チャット",
   "webClient.pane.workspace": "ワークスペース",
-  "webClient.phoneApp.title": "OpenBot アプリを使う",
+  "webClient.phoneApp.title": "E6 Code アプリを使う",
   "webClient.phoneApp.description":
-    "スマートフォンでは、OpenBot はアプリで最も快適に使えます。同じメールアドレスでサインインしてください。",
+    "スマートフォンでは、E6 Code はアプリで最も快適に使えます。同じメールアドレスでサインインしてください。",
   "webClient.phoneApp.ios": "iPhone 版をダウンロード",
   "webClient.phoneApp.android": "Android 版をダウンロード",
   "webClient.phoneApp.continue": "ブラウザで続ける",
@@ -32,19 +32,19 @@ export const messages = {
   "webClient.notice.hostsFailed": "サーバーを読み込めませんでした",
   "webClient.notice.connectComputer": "サーバーを接続してください",
   "webClient.connect.description":
-    "コンピューターで OpenBot を実行すると、このブラウザーからエージェントとチャットできます。招待でサーバーに参加することもできます。",
+    "コンピューターで E6 Code を実行すると、このブラウザーからエージェントとチャットできます。招待でサーバーに参加することもできます。",
   "webClient.connect.descriptionHosted":
-    "ホスト型サーバーを作成すると、このブラウザーからエージェントとチャットできます。コンピューターで OpenBot を実行するか、招待でサーバーに参加することもできます。",
-  "webClient.connect.stepInstall": "コンピューターに OpenBot をインストールして開きます。",
+    "ホスト型サーバーを作成すると、このブラウザーからエージェントとチャットできます。コンピューターで E6 Code を実行するか、招待でサーバーに参加することもできます。",
+  "webClient.connect.stepInstall": "コンピューターに E6 Code をインストールして開きます。",
   "webClient.connect.stepSignIn": "メールアドレスでサインインします。",
   "webClient.connect.stepRemote":
-    "OpenBot で「サーバーの設定」>「メンバー」を開き、「このサーバーを公開」をオンにします。",
-  "webClient.notice.download": "OpenBot をダウンロード",
+    "E6 Code で「サーバーの設定」>「メンバー」を開き、「このサーバーを公開」をオンにします。",
+  "webClient.notice.download": "E6 Code をダウンロード",
   "webClient.notice.createServer": "ホスト型サーバーを作成",
   "webClient.notice.join": "招待で参加",
   "webClient.notice.refreshHosts": "サーバーを更新",
   "webClient.otherTab.title": "{name} は別のタブで開かれています",
-  "webClient.otherTab.description": "OpenBot は一度に 1 つのタブでのみサーバーを使用できます。",
+  "webClient.otherTab.description": "E6 Code は一度に 1 つのタブでのみサーバーを使用できます。",
   "webClient.otherTab.useHere": "ここで使用",
   "webClient.agent.modelsFailed": "サーバーのモデルを読み込めませんでした。",
   "webClient.agent.refreshFailed":
@@ -54,7 +54,7 @@ export const messages = {
   "webClient.error.usageOffline": "使用量を表示するには、サーバーに接続してください。",
   "webClient.error.desktopOnly": "この操作はデスクトップアプリで使えます。",
   "webClient.settings.preferences.title": "環境設定",
-  "webClient.settings.preferences.description": "このブラウザーでの OpenBot の言語とサウンドを選びます。",
+  "webClient.settings.preferences.description": "このブラウザーでの E6 Code の言語とサウンドを選びます。",
   "webClient.error.checkConversation": "もう一度送信する前に会話を確認してください。",
   "webClient.error.hostReported": "サーバーがエラーを報告しました。会話とサーバーの状態を確認してください。",
   "webClient.error.requestFailed": "リクエストに失敗しました。",
@@ -91,7 +91,7 @@ export const messages = {
   "webClient.error.duplication": "このサーバーはエージェントの複製に対応していません。",
   "webClient.error.connectServerFirst": "先にこのサーバーに接続してください。",
   "webClient.error.agentInstallNotAllowed":
-    "ここにエージェントを追加できるのはオーナーまたは管理者のみで、サーバーでは最新の OpenBot が動作している必要があります。",
+    "ここにエージェントを追加できるのはオーナーまたは管理者のみで、サーバーでは最新の E6 Code が動作している必要があります。",
   "webClient.error.linkDesktopOnly": "このリンクはデスクトップアプリでのみ開けます。",
   "webClient.error.saveEndpointOffline": "エンドポイントを保存するには、サーバーに接続してください。",
   "webClient.error.removeEndpointOffline": "エンドポイントを削除するには、サーバーに接続してください。",

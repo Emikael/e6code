@@ -32,7 +32,7 @@ export const messages = {
   "provider.status.checking": "Controllo",
   "provider.status.off": "Disattivato",
   "provider.gemini.hostSignIn":
-    "Per connettere Gemini, apri OpenBot sull'host e seleziona «Connetti» in Impostazioni server > Provider. L'accesso a Google richiede un browser su quell'host. L'accesso remoto non è supportato.",
+    "Per connettere Gemini, apri E6 Code sull'host e seleziona «Connetti» in Impostazioni server > Provider. L'accesso a Google richiede un browser su quell'host. L'accesso remoto non è supportato.",
 
   "provider.key.free": "Gratuito",
 
@@ -60,13 +60,13 @@ export const messages = {
   "provider.aria.cancelSignIn": "Annulla l'accesso a {name}",
   "provider.aria.apiKey": "Chiave API di {name}",
   "provider.connecting.browserHint": "Completa l'accesso se si apre una pagina del browser.",
-  "provider.connecting.cancelFailed": "OpenBot non è riuscito ad annullare l'accesso a {name}. Riprova.",
+  "provider.connecting.cancelFailed": "E6 Code non è riuscito ad annullare l'accesso a {name}. Riprova.",
   "provider.aria.install": "Installa {name}",
   "provider.aria.signIn": "Accedi a {name}",
   "provider.aria.codeFallback": "Accedi a {name} con un codice",
   "provider.aria.moreActions": "Altre azioni per {name}",
 
-  "provider.aria.use": "Usa {name} in OpenBot",
+  "provider.aria.use": "Usa {name} in E6 Code",
   "provider.use.inUseOne": "{agent} usa {name}. Cambia il modello di questo agente, poi disattiva {name}.",
   "provider.use.inUse": {
     one: "{count} agente usa {name}. Cambia il modello di questo agente, poi disattiva {name}.",
@@ -74,7 +74,7 @@ export const messages = {
   },
 
   "provider.codeLogin.title": "Accedi a {name} con un codice",
-  "provider.codeLogin.description": "Completa l'accesso sul telefono o in un altro browser. OpenBot aspetta qui.",
+  "provider.codeLogin.description": "Completa l'accesso sul telefono o in un altro browser. E6 Code aspetta qui.",
   "provider.codeLogin.starting": "Richiesta del codice a {name}…",
   "provider.codeLogin.qrLabel": "Codice QR per la pagina di accesso di {name}",
   "provider.codeLogin.open": "Apri",
@@ -95,12 +95,12 @@ export const messages = {
   "provider.codeLogin.pageDescription": "Questa pagina è aperta nel browser su {host}. Accedi da qui.",
   "provider.codeLogin.relayStarting": "Avvio dell'accesso a {name} su {host}…",
   "provider.codeLogin.pageOpening": "Apertura della pagina di accesso di {name} su {host}…",
-  "provider.codeLogin.linkStep": "Accedi a {name}. OpenBot continua da solo.",
+  "provider.codeLogin.linkStep": "Accedi a {name}. E6 Code continua da solo.",
   "provider.codeLogin.chatgptDeviceSetting":
     "In ChatGPT su un computer, apri le impostazioni di sicurezza e attiva l’accesso con codice dispositivo per Codex. Per un account di lavoro, lo attiva l’amministratore del workspace.",
-  "provider.useApp.title": "Connetti {name} nell'app OpenBot",
+  "provider.useApp.title": "Connetti {name} nell'app E6 Code",
   "provider.useApp.description":
-    "L'accesso a {name} torna al computer che lo ha avviato, e una scheda del browser non può riceverlo. Connetti {name} nell'app OpenBot. L'app completa l'accesso da sola.",
+    "L'accesso a {name} torna al computer che lo ha avviato, e una scheda del browser non può riceverlo. Connetti {name} nell'app E6 Code. L'app completa l'accesso da sola.",
   "provider.useApp.download": "Scarica l'app",
 
   "provider.picker.noEndpoints": "Ancora nessun endpoint",
@@ -111,7 +111,7 @@ export const messages = {
   "provider.picker.providers": "Provider di modelli",
   "provider.picker.downloading": "Download {percent}",
   "provider.picker.unavailable": "{name} non è disponibile.",
-  "provider.picker.updateToUse": "Aggiorna OpenBot per usare {name}",
+  "provider.picker.updateToUse": "Aggiorna E6 Code per usare {name}",
   "provider.picker.models": "Modelli di {name}",
   "provider.picker.addProvider": "Aggiungi provider",
   "provider.picker.download": "Download di {name}",
@@ -192,21 +192,21 @@ export const messages = {
   "provider.cursorKey.label": "Chiave API di Cursor",
   "provider.inceptionKey.title": "Chiave API di Inception",
   "provider.inceptionKey.description":
-    "Salva una chiave API di Inception su questo computer per usare i modelli Mercury. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di Inception su questo computer per usare i modelli Mercury. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.inceptionKey.descriptionHost":
-    "Salva una chiave API di Inception sull'host per usare i modelli Mercury. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di Inception sull'host per usare i modelli Mercury. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.inceptionKey.label": "Chiave API di Inception",
   "provider.deepseekKey.title": "Chiave API di DeepSeek",
   "provider.deepseekKey.description":
-    "Salva una chiave API di DeepSeek su questo computer per usare i modelli DeepSeek. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di DeepSeek su questo computer per usare i modelli DeepSeek. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.deepseekKey.descriptionHost":
-    "Salva una chiave API di DeepSeek sull'host per usare i modelli DeepSeek. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di DeepSeek sull'host per usare i modelli DeepSeek. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.deepseekKey.label": "Chiave API di DeepSeek",
   "provider.openrouterKey.title": "Chiave API di OpenRouter",
   "provider.openrouterKey.description":
-    "Salva una chiave API di OpenRouter su questo computer per usare i modelli di OpenRouter. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di OpenRouter su questo computer per usare i modelli di OpenRouter. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.openrouterKey.descriptionHost":
-    "Salva una chiave API di OpenRouter sull'host per usare i modelli di OpenRouter. OpenBot li esegue nella CLI di Pi che scarica.",
+    "Salva una chiave API di OpenRouter sull'host per usare i modelli di OpenRouter. E6 Code li esegue nella CLI di Pi che scarica.",
   "provider.openrouterKey.label": "Chiave API di OpenRouter",
 
   "provider.openCodeKey.title": "Accedi a OpenCode Go",
@@ -266,20 +266,20 @@ export const messages = {
   "provider.settings.disconnectTitle": "Disconnettere {name}?",
   "provider.settings.disconnectOthers": "Gli altri account {provider} attendono finché non ricolleghi {provider}.",
   "provider.settings.disconnectLocal":
-    "OpenBot disconnette {provider} su questo computer. Anche la CLI {provider} nel terminale viene disconnessa.",
-  "provider.settings.disconnectHost": "OpenBot disconnette {provider} sul server.",
+    "E6 Code disconnette {provider} su questo computer. Anche la CLI {provider} nel terminale viene disconnessa.",
+  "provider.settings.disconnectHost": "E6 Code disconnette {provider} sul server.",
   "provider.settings.geminiKeyReplacesAccount":
     "Una chiave API Gemini salvata viene usata al posto di un accesso con Google. Per usare un piano Google e i suoi modelli, rimuovi la chiave.",
   "provider.settings.museKeyInUse":
     "Muse usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
   "provider.settings.versionInstalledByUser": "{version} · installata da te",
-  "provider.settings.versionDownloaded": "{version} · scaricata da OpenBot",
+  "provider.settings.versionDownloaded": "{version} · scaricata da E6 Code",
   "provider.settings.otherVersionInstalledByUser": "Non in uso: {version} · installata da te",
-  "provider.settings.otherVersionDownloaded": "Non in uso: {version} · scaricata da OpenBot",
+  "provider.settings.otherVersionDownloaded": "Non in uso: {version} · scaricata da E6 Code",
   "provider.settings.installedVersionIncomplete":
-    "Alcuni modelli richiedono un componente che manca in questa versione. Scarica la versione di OpenBot per usarli.",
+    "Alcuni modelli richiedono un componente che manca in questa versione. Scarica la versione di E6 Code per usarli.",
   "provider.settings.useInstalledVersion": "Usa quella installata",
-  "provider.settings.useDownloadedVersion": "Usa quella di OpenBot",
+  "provider.settings.useDownloadedVersion": "Usa quella di E6 Code",
   "provider.settings.cache": "Cache",
   "provider.settings.promptCache": "Cache dei prompt",
   "provider.settings.promptCacheDescription":
@@ -343,11 +343,11 @@ export const messages = {
   "provider.settings.modelsLoadFailed": "Impossibile caricare i modelli di questo server.",
   "provider.settings.deleteTitle": "Elimina {name}",
   "provider.settings.deleteOn":
-    "Disattiva {name} ed elimina la CLI scaricata da OpenBot. Account, accessi e agenti restano.",
+    "Disattiva {name} ed elimina la CLI scaricata da E6 Code. Account, accessi e agenti restano.",
   "provider.settings.deleteOff":
-    "Elimina la CLI che OpenBot ha scaricato per {name} ({size}). Account, accessi e agenti restano.",
+    "Elimina la CLI che E6 Code ha scaricato per {name} ({size}). Account, accessi e agenti restano.",
   "provider.settings.removeDownloadFailed": "Impossibile rimuovere il download.",
   "provider.settings.disconnectLocalOnly":
-    "OpenBot disconnette {provider} su questo computer. La CLI di {provider} nel tuo terminale mantiene il proprio accesso.",
+    "E6 Code disconnette {provider} su questo computer. La CLI di {provider} nel tuo terminale mantiene il proprio accesso.",
   "provider.settings.updateAll": "Aggiorna tutti",
 } as const satisfies PartialTranslation<typeof source>;

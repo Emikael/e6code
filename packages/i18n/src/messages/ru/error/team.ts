@@ -9,7 +9,7 @@ export const messages = {
   "error.team.identityCreateFailed": "Не удалось создать идентификатор команды.",
   "error.team.accountChangedDuringCreate":
     "Аккаунт, в который выполнен вход, изменился во время создания этого сервера.",
-  "error.team.notConfigured": "Этот OpenBot не настроен.",
+  "error.team.notConfigured": "Этот E6 Code не настроен.",
   "error.team.keyRotationMissing": "Нет ожидающей смены ключа сервера.",
   "error.team.serverNotActive": "Этот сервер больше не является активным для аккаунта, в который выполнен вход.",
   "error.team.logoInvalid": "Выберите корректное изображение PNG, JPEG или WebP размером до 512 КБ.",
@@ -52,16 +52,16 @@ export const messages = {
   "error.team.routeNotFound": "Маршрут не найден.",
   "error.team.requestFailed": "Запрос не удался.",
   "error.team.tooManySignInAttempts": "Слишком много попыток входа. Повторите попытку позже.",
-  "error.team.clientUpdateRequired": "Обновите этот клиент OpenBot, прежде чем подключаться к этому хосту.",
-  "error.team.hostUpdateRequired": "Обновите OpenBot на хосте, прежде чем подключаться.",
-  "error.team.serverSafeMode": "Этот сервер находится в безопасном режиме, потому что OpenBot на нём не запускается.",
+  "error.team.clientUpdateRequired": "Обновите этот клиент E6 Code, прежде чем подключаться к этому хосту.",
+  "error.team.hostUpdateRequired": "Обновите E6 Code на хосте, прежде чем подключаться.",
+  "error.team.serverSafeMode": "Этот сервер находится в безопасном режиме, потому что E6 Code на нём не запускается.",
   "error.team.serverSafeModeNewerDatabase":
-    "OpenBot {version} на этом сервере не может открыть свои данные, потому что их сохранила более новая версия OpenBot. Более новый выпуск OpenBot на сервере устранит проблему.",
+    "E6 Code {version} на этом сервере не может открыть свои данные, потому что их сохранила более новая версия E6 Code. Более новый выпуск E6 Code на сервере устранит проблему.",
   "error.team.serverSafeModeStartFailed":
-    "OpenBot {version} на этом сервере остановлен после многих неудачных запусков. Более новый выпуск OpenBot на сервере устранит проблему.",
+    "E6 Code {version} на этом сервере остановлен после многих неудачных запусков. Более новый выпуск E6 Code на сервере устранит проблему.",
   "error.team.sidebarLayoutUnavailable": "Структура боковой панели недоступна.",
   "error.team.providersUnsupported": "Это подключение не поддерживает настройки провайдеров.",
-  "error.team.providerNotManaged": "OpenBot не управляет CLI этого провайдера.",
+  "error.team.providerNotManaged": "E6 Code не управляет CLI этого провайдера.",
   "error.team.channelsUnsupported": "Это подключение не поддерживает чаты каналов.",
   "error.team.channelContextUnsupported": "Это подключение не поддерживает новый разговор и сжатие в канале.",
   "error.team.channelPictureUnsupported": "Это подключение не поддерживает изображения каналов.",
@@ -95,9 +95,9 @@ export const messages = {
   "error.team.libraryFoldersUnsupported": "Это подключение не поддерживает папки Библиотеки.",
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
-    "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите OpenBot на компьютере, где он работает.",
+    "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите E6 Code на компьютере, где он работает.",
   "error.team.sidebarPinsUnsupported":
-    "Этот сервер не может хранить закреплённые чаты для всех ваших устройств. Обновите OpenBot на компьютере, на котором он работает.",
+    "Этот сервер не может хранить закреплённые чаты для всех ваших устройств. Обновите E6 Code на компьютере, на котором он работает.",
   "error.team.agentInstructionsUnsupported": "Это подключение не поддерживает редактирование инструкций агентов.",
   "error.team.agentPublishUnsupported": "Это подключение не поддерживает публикацию агентов.",
   "error.team.agentUpdateUnsupported": "Это подключение не поддерживает обновление агентов.",
@@ -109,9 +109,9 @@ export const messages = {
   "error.team.threadMessageSearchUnsupported": "Это подключение не поддерживает поиск в побочных ветках.",
   "error.team.sideQuestionUnsupported": "Это подключение не поддерживает побочные вопросы.",
   "error.team.liveVoiceUnsupported":
-    "Этот сервер не поддерживает живой голос Codex. Обновите OpenBot на компьютере, где он работает.",
+    "Этот сервер не поддерживает живой голос Codex. Обновите E6 Code на компьютере, где он работает.",
   "error.team.routineFlowsUnsupported":
-    "Этот сервер не поддерживает цепочки регулярных задач. Обновите OpenBot на компьютере, где он работает.",
+    "Этот сервер не поддерживает цепочки регулярных задач. Обновите E6 Code на компьютере, где он работает.",
   "error.team.routineCanvasTooLarge":
     "Эта схема регулярных задач слишком велика для отправки на это устройство. Сократите инструкции регулярных задач на компьютере, где работает сервер.",
   "error.team.conversationPageTooLarge":
@@ -154,9 +154,9 @@ export const messages = {
   "error.team.browserSessionNotFound": "Сессия вида браузера не найдена.",
   "error.team.mcpUnsupported": "Это подключение не поддерживает серверы MCP.",
   "error.team.mcpServerListNeedsUpdate":
-    "Обновите OpenBot на этом устройстве, чтобы использовать на этом сервере больше {limit} серверов MCP.",
+    "Обновите E6 Code на этом устройстве, чтобы использовать на этом сервере больше {limit} серверов MCP.",
   "error.team.providerAccountListNeedsUpdate":
-    "Обновите OpenBot на этом устройстве, чтобы использовать на этом сервере больше {limit} аккаунтов одного провайдера.",
+    "Обновите E6 Code на этом устройстве, чтобы использовать на этом сервере больше {limit} аккаунтов одного провайдера.",
   "error.team.storageUnsupported": "Это подключение не поддерживает хранилище.",
   "error.team.machineResourcesUnsupported": "Это подключение не поддерживает данные о машине.",
   "error.team.machineAlertMemberInvalid":
@@ -186,10 +186,10 @@ export const messages = {
   "error.team.mcpServerNotYours": "Изменить этот MCP-сервер может только тот, кто его добавил, или администратор.",
   "error.team.ownerRequired": "Это может сделать только владелец сервера.",
   "error.team.requestTooLarge": "Тело запроса слишком большое.",
-  "error.team.signInRelayUnsupported": "Этот сервер не может передавать входы. Обновите OpenBot на хосте.",
-  "error.team.connectorsUnsupported": "Подключениями этого сервера нельзя управлять отсюда. Обновите OpenBot на хосте.",
-  "error.team.discordAccessUnsupported": "Этот сервер не может задать роли Discord. Обновите на нём OpenBot.",
-  "error.team.connectorPageRefused": "Сервер прислал страницу, которую OpenBot не открывает.",
+  "error.team.signInRelayUnsupported": "Этот сервер не может передавать входы. Обновите E6 Code на хосте.",
+  "error.team.connectorsUnsupported": "Подключениями этого сервера нельзя управлять отсюда. Обновите E6 Code на хосте.",
+  "error.team.discordAccessUnsupported": "Этот сервер не может задать роли Discord. Обновите на нём E6 Code.",
+  "error.team.connectorPageRefused": "Сервер прислал страницу, которую E6 Code не открывает.",
   "error.team.signInRelayUnknown": "Этот вход завершён или не существует.",
   "error.team.signInRelayUsed": "Этот вход уже отправлен.",
   "error.team.signInRelayMismatch": "Этот адрес не относится к этому входу.",

@@ -4,9 +4,9 @@ import type { messages as source } from "../en/vault";
 export const messages = {
   "vault.items.title": "已保存的项目",
   "vault.items.description":
-    "该服务器上的所有助手都可以使用这些项目。OpenBot 会把密码、卡号和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。",
+    "该服务器上的所有助手都可以使用这些项目。E6 Code 会把密码、卡号和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。",
   "vault.items.scopedDescription":
-    "每个项目只供你选择的助手使用。OpenBot 会把密码、卡号和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。所有助手都以同一个系统用户运行，因此助手也能读取为其他助手保存的 API 密钥文件。",
+    "每个项目只供你选择的助手使用。E6 Code 会把密码、卡号和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。所有助手都以同一个系统用户运行，因此助手也能读取为其他助手保存的 API 密钥文件。",
   "vault.agents.label": "助手",
   "vault.agents.all": "所有助手",
   "vault.agents.some": "{chosen}/{total}",
@@ -89,18 +89,18 @@ export const messages = {
   "vault.importMenu": "从 CSV 导入",
   "vault.importTitle": "从 CSV 文件导入",
   "vault.importDescription":
-    "从 1Password、Bitwarden、Chrome、Edge、Firefox、Safari、Apple Passwords、LastPass 或 Proton Pass 导出的 CSV 文件导入登录信息。OpenBot 在这台电脑上读取该文件，不会上传。",
+    "从 1Password、Bitwarden、Chrome、Edge、Firefox、Safari、Apple Passwords、LastPass 或 Proton Pass 导出的 CSV 文件导入登录信息。E6 Code 在这台电脑上读取该文件，不会上传。",
   "vault.importChoose": "选择 CSV 文件",
   "vault.importDone": "已导入：{imported}。已跳过：{skipped}。",
   "vault.unavailableTitle": "这台电脑无法保管密钥",
-  "vault.unavailableDescription": "OpenBot 使用系统的密钥存储来加密保险库。请先设置钥匙串，然后重新打开该页面。",
-  "vault.unreadableTitle": "OpenBot 无法读取保险库",
+  "vault.unavailableDescription": "E6 Code 使用系统的密钥存储来加密保险库。请先设置钥匙串，然后重新打开该页面。",
+  "vault.unreadableTitle": "E6 Code 无法读取保险库",
   "vault.unreadableDescription":
-    "保险库文件在这台电脑上，但 OpenBot 无法解密。系统钥匙串发生变化时可能出现这种情况。重置保险库后将从空白开始。",
+    "保险库文件在这台电脑上，但 E6 Code 无法解密。系统钥匙串发生变化时可能出现这种情况。重置保险库后将从空白开始。",
   "vault.reset": "重置保险库",
   "vault.resetTitle": "重置保险库？",
   "vault.resetDescription":
-    "OpenBot 会删除保险库中的所有项目。如果文件无法读取，OpenBot 会先在原文件旁保留一份副本。该操作无法撤销。",
+    "E6 Code 会删除保险库中的所有项目。如果文件无法读取，E6 Code 会先在原文件旁保留一份副本。该操作无法撤销。",
   "vault.request.private": "将保存到你的保险库。{agent} 永远看不到它。",
   "vault.request.privateUnnamed": "将保存到你的保险库。助手永远看不到它。",
   "vault.request.addLogin": "添加登录信息",
@@ -116,7 +116,7 @@ export const messages = {
   "vault.twoStep.copyFor": "复制 {site} 的两步验证码：{code}",
   "vault.twoStep.remaining": { one: "{count} 秒后生成下一个验证码", other: "{count} 秒后生成下一个验证码" },
   "vault.twoStep.setupTitle": "设置两步验证码",
-  "vault.twoStep.setupIntro": "在 {site} 上用身份验证器应用开启两步验证。网站显示二维码时，把它的密钥交给 OpenBot。",
+  "vault.twoStep.setupIntro": "在 {site} 上用身份验证器应用开启两步验证。网站显示二维码时，把它的密钥交给 E6 Code。",
   "vault.twoStep.keyLabel": "设置密钥或 otpauth:// 链接",
   "vault.twoStep.keyHint": "大多数网站会在二维码下方显示，例如“无法扫描？”或“手动输入密钥”。",
   "vault.twoStep.keyInvalid": "这不是两步验证密钥。",
@@ -130,8 +130,8 @@ export const messages = {
   },
   "vault.twoStep.theSite": "该网站",
   "vault.items.descriptionNoCards":
-    "该服务器上的所有助手都可以使用这些项目。OpenBot 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。",
+    "该服务器上的所有助手都可以使用这些项目。E6 Code 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。",
   "vault.items.scopedDescriptionNoCards":
-    "每个项目只供你选择的助手使用。OpenBot 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。所有助手都以同一个系统用户运行，因此助手也能读取为其他助手保存的 API 密钥文件。",
+    "每个项目只供你选择的助手使用。E6 Code 会把密码和安全码直接填入页面，助手不会看到它们。助手从文件中读取 API 密钥，而不是从聊天中读取。所有助手都以同一个系统用户运行，因此助手也能读取为其他助手保存的 API 密钥文件。",
   "vault.emptyNoCards": "还没有保存任何内容。点“新建项目”添加登录信息、联系信息或 API 密钥。",
 } as const satisfies PartialTranslation<typeof source>;

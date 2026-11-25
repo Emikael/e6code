@@ -24,7 +24,7 @@ export const messages = {
     "Questa licenza non può passare a quel piano. Annullala e acquista il nuovo piano.",
   "error.billing.noLicense": "Questo account non ha una licenza.",
   "error.billing.countryRequired":
-    "Indica il paese di fatturazione prima di pagare. Aggiorna OpenBot per farlo, poi riprova.",
+    "Indica il paese di fatturazione prima di pagare. Aggiorna E6 Code per farlo, poi riprova.",
   "error.billing.detailsInvalid": "Controlla il paese e la partita IVA. La partita IVA deve essere del paese scelto.",
   "error.billing.vatIdInvalid":
     "Il sistema IVA dell’UE non conosce questa partita IVA. Controlla il numero o continua senza partita IVA.",

@@ -26,7 +26,7 @@ export const messages = {
   "marketplace.description.agents": "Готовые агенты со своими инструкциями и навыками.",
   "marketplace.description.skills": "Инструкции, которые учат агента задаче или инструменту.",
 
-  "marketplace.plugins.missing": "Этого плагина нет в каталоге OpenBot.",
+  "marketplace.plugins.missing": "Этого плагина нет в каталоге E6 Code.",
 
   "marketplace.agents.loadingDetail": "Загрузка сведений об агенте…",
   "marketplace.agents.skills": "Навыки",
@@ -42,16 +42,16 @@ export const messages = {
   "marketplace.agents.yours": "Ваши агенты",
   "marketplace.agents.all": "Все агенты",
   "marketplace.agents.missing": "Этого агента нет в каталоге.",
-  "marketplace.agents.trust.reviewed": "Создан другим пользователем OpenBot. OpenBot проверил его перед публикацией.",
+  "marketplace.agents.trust.reviewed": "Создан другим пользователем E6 Code. E6 Code проверил его перед публикацией.",
   "marketplace.agents.trust.reviewedBeforeAdd":
-    "Создан другим пользователем OpenBot. OpenBot проверил его перед публикацией. После добавления он может действовать от вашего имени.",
-  "marketplace.agents.trust.pending": "Автор поделился им до проверки OpenBot.",
+    "Создан другим пользователем E6 Code. E6 Code проверил его перед публикацией. После добавления он может действовать от вашего имени.",
+  "marketplace.agents.trust.pending": "Автор поделился им до проверки E6 Code.",
   "marketplace.agents.trust.pendingBeforeAdd":
-    "Автор поделился им до проверки OpenBot. После добавления он может действовать от вашего имени.",
+    "Автор поделился им до проверки E6 Code. После добавления он может действовать от вашего имени.",
   "marketplace.agents.source.pending": "Ещё не проверен",
 
   "marketplace.skill.loading": "Загрузка навыка",
-  "marketplace.try.readFailed": "OpenBot не удалось прочитать навыки этого агента. Повторите попытку.",
+  "marketplace.try.readFailed": "E6 Code не удалось прочитать навыки этого агента. Повторите попытку.",
   "marketplace.try.enable": "Чтобы попробовать этот навык, включите его в настройках агента.",
   "marketplace.try.repair": "Чтобы попробовать этот навык, восстановите его в настройках агента.",
   "marketplace.try.update": "Чтобы попробовать эту версию, обновите навык.",
@@ -154,25 +154,25 @@ export const messages = {
   "marketplace.app.setup.account": "Войдите в аккаунт {name} в браузере.",
   "marketplace.app.setup.key": "Нужен ключ API из аккаунта {name}.",
   "marketplace.app.setup.keySaved": "{field} хранится на {host}.",
-  "marketplace.app.account.removeDescription": "OpenBot удалит данные входа этого аккаунта на {host}.",
+  "marketplace.app.account.removeDescription": "E6 Code удалит данные входа этого аккаунта на {host}.",
   "marketplace.app.setup.desktop": "Работает в настольном приложении {name} по адресу {address}.",
   "marketplace.app.setup.desktopConnected": "Подключено к {address}.",
   "marketplace.app.setup.open": "Вход и ключ не нужны.",
   "marketplace.app.blocked.update":
-    "На {host} работает старая версия OpenBot, которая не может подключать приложения. Обновите OpenBot на {host} или попросите владельца обновить его.",
+    "На {host} работает старая версия E6 Code, которая не может подключать приложения. Обновите E6 Code на {host} или попросите владельца обновить его.",
   "marketplace.app.blocked.member":
-    "Подключать приложения на {host} может только владелец или администратор. Попросите одного из них подключить {name} или обновить OpenBot на {host}, чтобы участники могли подключать приложения.",
-  "marketplace.app.blocked.mac": "{name} работает только на Mac, где запущен OpenBot.",
+    "Подключать приложения на {host} может только владелец или администратор. Попросите одного из них подключить {name} или обновить E6 Code на {host}, чтобы участники могли подключать приложения.",
+  "marketplace.app.blocked.mac": "{name} работает только на Mac, где запущен E6 Code.",
   "marketplace.app.connectAgain": "Подключить снова",
   "marketplace.app.automation.askOnInstall": "Запросить доступ у macOS при установке",
   "marketplace.app.automation.title": "Доступ к приложениям Apple",
   "marketplace.app.automation.description":
     "macOS показывает один запрос для каждого приложения. Закрытое приложение ненадолго откроется, а затем закроется.",
   "marketplace.app.automation.request": "Запросить доступ",
-  "marketplace.app.automation.allowed": "Теперь OpenBot может управлять всеми приложениями Apple.",
+  "marketplace.app.automation.allowed": "Теперь E6 Code может управлять всеми приложениями Apple.",
   "marketplace.app.automation.refused":
-    "macOS не дала доступ к приложениям: {apps}. Разрешите OpenBot в Системных настройках › Конфиденциальность и безопасность › Автоматизация.",
-  "marketplace.app.automation.failed": "OpenBot не смог запросить macOS о приложениях: {apps}. Попробуйте ещё раз.",
+    "macOS не дала доступ к приложениям: {apps}. Разрешите E6 Code в Системных настройках › Конфиденциальность и безопасность › Автоматизация.",
+  "marketplace.app.automation.failed": "E6 Code не смог запросить macOS о приложениях: {apps}. Попробуйте ещё раз.",
   "marketplace.app.automation.app.calendar": "Календарь",
   "marketplace.app.automation.app.contacts": "Контакты",
   "marketplace.app.automation.app.mail": "Почта",
@@ -234,7 +234,7 @@ export const messages = {
     "Сохраните в Cobrain заметку о том, что мы сделали сегодня и что осталось.",
   "marketplace.plugin.honcho.tagline": "Ваша память во всех ИИ-инструментах",
   "marketplace.plugin.honcho.description":
-    "Honcho от Plastic Labs даёт агентам долговременную память о вас, которую могут разделять другие подключённые ИИ-инструменты. Агенты сохраняют то, что узнали, а Honcho делает из этого выводы и строит модель ваших предпочтений, целей и способов работы. Агенты задают ему вопросы перед началом работы. У агентов OpenBot есть и своя память; Honcho — это память, которая следует за вами в другие инструменты. Сообщения, которые сохраняют агенты, попадают в ваш аккаунт Honcho.",
+    "Honcho от Plastic Labs даёт агентам долговременную память о вас, которую могут разделять другие подключённые ИИ-инструменты. Агенты сохраняют то, что узнали, а Honcho делает из этого выводы и строит модель ваших предпочтений, целей и способов работы. Агенты задают ему вопросы перед началом работы. У агентов E6 Code есть и своя память; Honcho — это память, которая следует за вами в другие инструменты. Сообщения, которые сохраняют агенты, попадают в ваш аккаунт Honcho.",
   "marketplace.plugin.honcho.app":
     "Сохранение и запросы к долговременной памяти в ваших рабочих пространствах Honcho через один MCP-сервер.",
   "marketplace.plugin.honcho.prompt.recall":
@@ -244,7 +244,7 @@ export const messages = {
   "marketplace.plugin.honcho.hint.apiKey": "Создайте ключ на app.honcho.dev.",
   "marketplace.plugin.hindsight.tagline": "Память, которая учится со временем",
   "marketplace.plugin.hindsight.description":
-    "Hindsight от Vectorize даёт агентам долговременную память в Hindsight Cloud. Агенты запоминают факты и события, находят их по смыслу, времени и сущности и размышляют над ними, чтобы строить ментальные модели. Воспоминания хранятся в банках, и агенты могут создать банк для каждого проекта или человека. У агентов OpenBot есть и своя память; Hindsight — это память, которую могут разделять другие подключённые ИИ-инструменты. То, что запоминают агенты, попадает в ваш аккаунт Hindsight Cloud.",
+    "Hindsight от Vectorize даёт агентам долговременную память в Hindsight Cloud. Агенты запоминают факты и события, находят их по смыслу, времени и сущности и размышляют над ними, чтобы строить ментальные модели. Воспоминания хранятся в банках, и агенты могут создать банк для каждого проекта или человека. У агентов E6 Code есть и своя память; Hindsight — это память, которую могут разделять другие подключённые ИИ-инструменты. То, что запоминают агенты, попадает в ваш аккаунт Hindsight Cloud.",
   "marketplace.plugin.hindsight.app":
     "Запоминание, поиск и осмысление воспоминаний в ваших банках Hindsight Cloud через один MCP-сервер.",
   "marketplace.plugin.hindsight.prompt.recall":
@@ -264,7 +264,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.assets": "Экспортируйте маркетинговые иконки в 2x для сборки приложения.",
   "marketplace.plugin.paper.tagline": "Холст для дизайна на HTML и CSS",
   "marketplace.plugin.paper.description":
-    "Paper позволяет агентам читать и изменять файл дизайна, открытый в Paper Desktop: изучать артборды, выделение, вычисленные стили, JSX и токены, а также создавать и менять фреймы, текст и стили. Установите Paper Desktop, запустите его хотя бы раз и откройте файл перед началом работы. OpenBot запускает Paper CLI, который устанавливает Paper Desktop. Ключ для Paper не нужен. Инструменты записи меняют открытый файл, поэтому проверяйте каждое изменение перед тем, как его одобрить.",
+    "Paper позволяет агентам читать и изменять файл дизайна, открытый в Paper Desktop: изучать артборды, выделение, вычисленные стили, JSX и токены, а также создавать и менять фреймы, текст и стили. Установите Paper Desktop, запустите его хотя бы раз и откройте файл перед началом работы. E6 Code запускает Paper CLI, который устанавливает Paper Desktop. Ключ для Paper не нужен. Инструменты записи меняют открытый файл, поэтому проверяйте каждое изменение перед тем, как его одобрить.",
   "marketplace.plugin.paper.app":
     "Читает и изменяет открытый файл Paper Desktop через локальный сервер MCP, к которому подключается Paper CLI. Нужен Paper Desktop с открытым файлом.",
   "marketplace.plugin.paper.prompt.implement":
@@ -303,7 +303,7 @@ export const messages = {
     "Кратко опишите последние десять разговоров моего голосового агента поддержки.",
   "marketplace.plugin.appleApps.tagline": "Почта, Календарь и другое на вашем Mac",
   "marketplace.plugin.appleApps.description":
-    "Apple apps позволяет агентам работать с приложениями Почта, Календарь, Контакты, Напоминания, Заметки, Сообщения и Safari на этом Mac. Работает только в macOS. OpenBot запускает mcp-icloud — сервер сообщества, который не создан Apple или OpenBot. Сервер управляет приложениями через AppleScript на этом компьютере, и ему не нужны аккаунт или ключ. При установке OpenBot может сразу запросить у macOS доступ ко всем этим приложениям, по одному запросу на приложение. Иначе macOS спросит, когда агент впервые использует приложение. Чтобы изменить это позже, откройте Системные настройки › Конфиденциальность и безопасность › Автоматизация. Агенты могут отправлять письма и iMessage, а также изменять или удалять события, контакты и напоминания, поэтому проверяйте каждую запись перед подтверждением. То, что читают инструменты, например текст писем, передаётся провайдеру модели агента.",
+    "Apple apps позволяет агентам работать с приложениями Почта, Календарь, Контакты, Напоминания, Заметки, Сообщения и Safari на этом Mac. Работает только в macOS. E6 Code запускает mcp-icloud — сервер сообщества, который не создан Apple или E6 Code. Сервер управляет приложениями через AppleScript на этом компьютере, и ему не нужны аккаунт или ключ. При установке E6 Code может сразу запросить у macOS доступ ко всем этим приложениям, по одному запросу на приложение. Иначе macOS спросит, когда агент впервые использует приложение. Чтобы изменить это позже, откройте Системные настройки › Конфиденциальность и безопасность › Автоматизация. Агенты могут отправлять письма и iMessage, а также изменять или удалять события, контакты и напоминания, поэтому проверяйте каждую запись перед подтверждением. То, что читают инструменты, например текст писем, передаётся провайдеру модели агента.",
   "marketplace.plugin.appleApps.app":
     "Почта, Календарь, Контакты, Напоминания, Заметки, Сообщения и Safari через локальный сервер mcp-icloud. Нужны macOS и доступ в разделе «Автоматизация».",
   "marketplace.plugin.appleApps.prompt.unread": "Кратко перескажите мои непрочитанные письма за сегодня в Apple Почте.",
@@ -618,7 +618,7 @@ export const messages = {
   "marketplace.skills.origin.github": "Из GitHub · {repository}",
   "marketplace.skills.github.search": "Поиск или ссылка на GitHub",
   "marketplace.skills.github.reading": "Поиск навыков в репозитории",
-  "marketplace.skills.github.trust": "OpenBot не проверял навыки из GitHub. Прочитайте навык, прежде чем добавить его.",
+  "marketplace.skills.github.trust": "E6 Code не проверял навыки из GitHub. Прочитайте навык, прежде чем добавить его.",
   "marketplace.skills.github.source": "GitHub · {repository}, коммит {commit}",
   "marketplace.skills.github.open": "GitHub",
   "marketplace.skills.github.openName": "Открыть {repository} на GitHub",

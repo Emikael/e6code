@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/computerUse";
 
 export const messages = {
-  "error.computerUse.noAppToDrag": "Esta versión de OpenBot no tiene ninguna aplicación que se pueda arrastrar.",
+  "error.computerUse.noAppToDrag": "Esta versión de E6 Code no tiene ninguna aplicación que se pueda arrastrar.",
   "error.computerUse.helpWindowChanged": "La ventana de ayuda de permisos cambió antes de iniciar el arrastre.",
-  "error.computerUse.noAppToShow": "Esta versión de OpenBot no tiene ninguna aplicación que se pueda mostrar.",
+  "error.computerUse.noAppToShow": "Esta versión de E6 Code no tiene ninguna aplicación que se pueda mostrar.",
   "error.computerUse.noDriver": "Este equipo no tiene un controlador de uso del equipo.",
   "error.computerUse.socketPathTooLong":
     "La ruta del socket de uso del equipo tiene {length} caracteres y este sistema permite {limit}.",

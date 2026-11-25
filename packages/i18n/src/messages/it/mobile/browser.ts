@@ -41,7 +41,7 @@ export const messages = {
   "mobile.browser.status.offline": "Il server non è connesso.",
   "mobile.browser.status.noTab": "{name} non ha nessuna scheda del browser aperta.",
   "mobile.browser.status.unsupported":
-    "Questo server non può mostrare il suo browser su un telefono. Aggiorna OpenBot su questo server.",
+    "Questo server non può mostrare il suo browser su un telefono. Aggiorna E6 Code su questo server.",
   "mobile.browser.status.off": "Il browser non è disponibile in questa versione dell'app.",
   "mobile.browser.notice.copied": "Copiato sul telefono.",
   "mobile.browser.notice.nothingSelected": "Nella pagina non c'è nulla di selezionato.",

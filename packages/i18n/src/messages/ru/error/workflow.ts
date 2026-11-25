@@ -7,23 +7,23 @@ export const messages = {
   "error.workflow.annotation": "У текста, заметок и фигур не может быть связей.",
   "error.workflow.port": "Шаг не может принимать такой тип входных данных.",
   "error.workflow.unknownValue":
-    "Этот OpenBot не знает настройку одного из шагов. Обновите OpenBot и повторите попытку.",
+    "Этот E6 Code не знает настройку одного из шагов. Обновите E6 Code и повторите попытку.",
   "error.workflow.branch": "Только у условия могут быть связи «да» и «нет».",
   "error.workflow.conditionBranch": "Каждая связь от условия должна быть «да» или «нет».",
   "error.workflow.duplicateEdge": "У этих двух шагов уже есть такая связь.",
   "error.workflow.serverTooOld":
-    "Этот сервер не поддерживает рабочие процессы. Обновите OpenBot на компьютере, на котором он работает.",
+    "Этот сервер не поддерживает рабочие процессы. Обновите E6 Code на компьютере, на котором он работает.",
   "error.workflow.newerSteps":
-    "В этом рабочем процессе есть шаги из более новой версии OpenBot. Обновите OpenBot, чтобы изменить его.",
+    "В этом рабочем процессе есть шаги из более новой версии E6 Code. Обновите E6 Code, чтобы изменить его.",
   "error.workflow.nodeUnsupported":
-    "Эта версия OpenBot пока не может выполнять шаги с изображениями, файлами и сообщениями.",
+    "Эта версия E6 Code пока не может выполнять шаги с изображениями, файлами и сообщениями.",
   "error.workflow.webhookUnavailable":
     "Триггер webhook недоступен в этой сборке: ему нужны онлайн-сервисы OpenBot, которые она не использует. Используйте расписание или ручной запуск.",
   "error.workflow.creditStepUnavailable":
-    "Этот шаг использует модель с кредитами. В E6 Code 2 кредитов нет, поэтому создать или выполнить его нельзя. Выберите модель сервиса, в который вы вошли, или удалите шаг.",
-  "error.workflow.interrupted": "OpenBot остановился во время этого шага. Запустите его снова.",
+    "Этот шаг использует модель с кредитами. В E6 Code кредитов нет, поэтому создать или выполнить его нельзя. Выберите модель сервиса, в который вы вошли, или удалите шаг.",
+  "error.workflow.interrupted": "E6 Code остановился во время этого шага. Запустите его снова.",
   "error.workflow.agentMissing": "Выберите агента для этого шага.",
-  "error.workflow.handoffFailed": "OpenBot не смог отправить этот шаг агенту.",
+  "error.workflow.handoffFailed": "E6 Code не смог отправить этот шаг агенту.",
   "error.workflow.agentStepEnded": "Сообщение агенту было удалено до его ответа.",
   "error.workflow.agentStepStopped": "Агент остановился, не ответив на этот шаг. Запустите шаг снова.",
   "error.workflow.conditionUnclear": "Модель не ответила «да» или «нет».",
@@ -49,7 +49,7 @@ export const messages = {
   "error.workflow.modelUnavailable": "Модель этого шага недоступна. Выберите другую модель для этого шага.",
   "error.workflow.providerBusy": "Провайдер занят. Подождите несколько минут и запустите шаг снова.",
   "error.workflow.providerOffline":
-    "OpenBot не смог связаться с провайдером. Проверьте подключение к интернету и запустите шаг снова.",
+    "E6 Code не смог связаться с провайдером. Проверьте подключение к интернету и запустите шаг снова.",
   "error.workflow.modelBusy": "Выполняется другой запрос к модели. Скоро запустите шаг снова.",
   "error.workflow.mediaFailed": "Модели не удалось создать изображение или видео. Запустите шаг снова.",
   "error.workflow.mediaNotMade": "Модель не создала изображение или видео. Её ответ: {answer}",
@@ -67,7 +67,7 @@ export const messages = {
   "error.workflow.noDecision": "Этот шаг не ждет решения.",
   "error.workflow.outputPlaceMissing": "Выберите место в мессенджере для этого вывода.",
   "error.workflow.outputChannelMissing": "Выберите канал для этого вывода.",
-  "error.workflow.outputChannelFailed": "OpenBot не смог опубликовать результат в канале. Запустите шаг снова.",
+  "error.workflow.outputChannelFailed": "E6 Code не смог опубликовать результат в канале. Запустите шаг снова.",
   "error.workflow.discordNoMessage":
     "Этот вывод действует на сообщение Discord, которое запустило выполнение. Запустите его упоминанием в Discord или выберите «Опубликовать в канале».",
   "error.workflow.slackNoMessage":
@@ -77,7 +77,7 @@ export const messages = {
   "error.workflow.outputConnectionOff":
     "Подключение мессенджера для этого вывода выключено или удалено. Выберите место снова.",
   "error.workflow.outputNotRunning": "Подключение мессенджера сейчас не работает. Повторите, когда оно заработает.",
-  "error.workflow.outputRefused": "Место отклонило публикацию. Убедитесь, что OpenBot может публиковать там.",
+  "error.workflow.outputRefused": "Место отклонило публикацию. Убедитесь, что E6 Code может публиковать там.",
   "error.workflow.outputUncertain":
     "Публикация остановилась на полпути. Часть её может уже быть в этом месте. Проверьте перед повтором.",
   "error.workflow.tooLarge":
@@ -103,7 +103,7 @@ export const messages = {
     "OpenBot GitHub App не может изменять этот репозиторий. Откройте GitHub и дайте приложению доступ.",
   "error.workflow.githubLocked": "Это обсуждение заблокировано на GitHub.",
   "error.workflow.githubRefused": "GitHub отклонил изменение: {detail}",
-  "error.workflow.githubUnreachable": "OpenBot не удалось связаться с GitHub. Запустите шаг снова.",
+  "error.workflow.githubUnreachable": "E6 Code не удалось связаться с GitHub. Запустите шаг снова.",
   "error.workflow.githubUncertain":
     "Изменение остановилось на полпути. Оно может уже быть на GitHub. Проверьте там, прежде чем запускать шаг снова.",
   "error.workflow.githubNoEvent": "На GitHub нет задачи или пул-реквеста, на которых запускается этот триггер.",
@@ -116,7 +116,7 @@ export const messages = {
     "Sunra принимает входные изображения только с личным аккаунтом. Выберите личный аккаунт в Sunra или удалите связи с изображениями.",
   "error.workflow.sunraFailed": "Sunra не удалось создать файл: {reason}",
   "error.workflow.sunraTimeout":
-    "Sunra не завершила файл вовремя. Проверьте проект OpenBot на sunra.ai, прежде чем запускать шаг снова.",
+    "Sunra не завершила файл вовремя. Проверьте проект E6 Code на sunra.ai, прежде чем запускать шаг снова.",
   "error.workflow.higgsfieldSignIn":
     "Войдите в Higgsfield в разделе «Приложения», чтобы использовать модели Higgsfield.",
   "error.workflow.higgsfieldNoCredits":

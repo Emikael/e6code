@@ -17,10 +17,10 @@ export const messages = {
   "notification.channelMessage": "Новое сообщение.",
   "notification.usageLimit.title": "Аккаунт {provider} достиг лимита",
   "notification.usageLimit.body": {
-    one: "Ждёт {count} агент. OpenBot попробует позже.",
-    few: "Ждут {count} агента. OpenBot попробует позже.",
-    many: "Ждут {count} агентов. OpenBot попробует позже.",
-    other: "Ждут {count} агента. OpenBot попробует позже.",
+    one: "Ждёт {count} агент. E6 Code попробует позже.",
+    few: "Ждут {count} агента. E6 Code попробует позже.",
+    many: "Ждут {count} агентов. E6 Code попробует позже.",
+    other: "Ждут {count} агента. E6 Code попробует позже.",
   },
   "notification.usageLimit.bodyResets": {
     one: "Ждёт {count} агент. Сброс {reset}.",
@@ -33,7 +33,7 @@ export const messages = {
   "notification.machineAlert.cpu": "{server}: CPU загружен на {percent}",
   "notification.machineAlert.body": "Превышен порог оповещения {level}. См. «Настройки сервера» → «Хранилище».",
   "notification.test": "Уведомления работают.",
-  "notification.welcome": "OpenBot сообщит здесь, когда вы понадобитесь агенту.",
+  "notification.welcome": "E6 Code сообщит здесь, когда вы понадобитесь агенту.",
   "notification.toast.region": "Уведомления",
   "notification.toast.close": "Закрыть уведомление",
 } as const satisfies PartialTranslation<typeof source>;

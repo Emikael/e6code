@@ -17,14 +17,14 @@ export const messages = {
   "error.remote.sessionCapacity": "На хосте уже четыре активные сессии.",
   "error.remote.linuxNeedsX11": "Для удалённого рабочего стола в Linux нужна сессия X11. Wayland не поддерживается.",
   "error.remote.runtimeMissing":
-    "Среда Sunshine и Moonlight Web отсутствует или не поддерживается на этом хосте. Установите полный релиз OpenBot на Mac, хост Windows x64 или хост Linux x64 и перезапустите OpenBot.",
+    "Среда Sunshine и Moonlight Web отсутствует или не поддерживается на этом хосте. Установите полный релиз E6 Code на Mac, хост Windows x64 или хост Linux x64 и перезапустите E6 Code.",
   "error.remote.testActive": "Идёт проверка удалённого рабочего стола. Повторите попытку, когда она закончится.",
   "error.remote.screenRecordingDenied":
-    "Хост не разрешил OpenBot записывать экран. Разрешите запись экрана на хосте и повторите попытку.",
+    "Хост не разрешил E6 Code записывать экран. Разрешите запись экрана на хосте и повторите попытку.",
   "error.remote.windowsSessionDisconnected":
     "Сеанс Windows на хосте отключён, поэтому нет экрана для показа. Войдите в Windows на экране хоста и повторите попытку.",
   "error.remote.windowsCaptureDenied":
-    "Windows на хосте не разрешает OpenBot записывать экран. Разблокируйте Windows на экране хоста, закройте все запросы администратора и повторите попытку. Если проблема не исчезнет, перезапустите хост.",
+    "Windows на хосте не разрешает E6 Code записывать экран. Разблокируйте Windows на экране хоста, закройте все запросы администратора и повторите попытку. Если проблема не исчезнет, перезапустите хост.",
   "error.remote.macScreenLocked":
     "Mac заблокирован, поэтому не может показать свой экран. Разблокируйте Mac на его экране и повторите попытку.",
   "error.remote.streamTooSlowLowerQuality":
@@ -45,7 +45,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "Moonlight Web не запустился на хосте. Проверьте журналы удалённого рабочего стола на хосте и повторите попытку.",
   "error.remote.pairingFailed":
-    "Moonlight не удалось выполнить сопряжение с Sunshine на хосте. Повторите попытку. Если проблема не исчезает, перезапустите OpenBot на хосте.",
+    "Moonlight не удалось выполнить сопряжение с Sunshine на хосте. Повторите попытку. Если проблема не исчезает, перезапустите E6 Code на хосте.",
   "error.remote.runtimeStartFailed":
     "Среда удалённого рабочего стола не запустилась на хосте. Проверьте журналы удалённого рабочего стола на хосте и повторите попытку.",
   "error.remote.hostUnreachable": "Хост недоступен.",
@@ -53,7 +53,7 @@ export const messages = {
   "error.remote.invalidData": "Хост вернул некорректные данные.",
   "error.remote.unsafeData": "Хост вернул данные, которые приложение не смогло безопасно использовать.",
   "error.remote.requestFailedStatus": "Запрос к удалённому серверу не удался ({status}).",
-  "error.remote.appUpdateRequired": "Обновите это приложение OpenBot, прежде чем подключаться к хосту.",
+  "error.remote.appUpdateRequired": "Обновите это приложение E6 Code, прежде чем подключаться к хосту.",
   "error.remote.identityNotVerified": "Не удалось проверить идентификатор сервера.",
   "error.remote.webRtcUnavailable": "Транспорт WebRTC недоступен.",
   "error.remote.invalidCompatibility": "Хост вернул некорректные сведения о совместимости.",
@@ -72,9 +72,9 @@ export const messages = {
   "error.remote.inviteIdentityChanged": "Идентификатор хоста приглашения изменился во время принятия.",
   "error.remote.localServerRemove": "Локальный сервер нельзя удалить.",
   "error.remote.desktopSetupHostUpdate":
-    "Обновите OpenBot на хосте, чтобы проверить настройку удалённого рабочего стола.",
+    "Обновите E6 Code на хосте, чтобы проверить настройку удалённого рабочего стола.",
   "error.remote.desktopTestHostUpdate":
-    "Обновите OpenBot на хосте, чтобы проверить настройку удалённого рабочего стола.",
+    "Обновите E6 Code на хосте, чтобы проверить настройку удалённого рабочего стола.",
   "error.remote.viewerProxyUnavailable": "Локальный прокси просмотра удалённого рабочего стола недоступен.",
   "error.remote.viewerTransportInvalid": "Транспорт просмотра удалённого рабочего стола некорректен.",
   "error.remote.viewerProxyNoPort": "Локальный прокси просмотра удалённого рабочего стола не получил порт.",
@@ -92,12 +92,12 @@ export const messages = {
   "error.remote.requestTimeout": "Время удалённого запроса истекло.",
   "error.remote.requestFailed": "Удалённый запрос не удался.",
   "error.remote.hostKeyMissing":
-    "OpenBot не может проверить этот сервер: его ключ безопасности отсутствует или изменился. Попросите владельца сервера проверить сервер.",
+    "E6 Code не может проверить этот сервер: его ключ безопасности отсутствует или изменился. Попросите владельца сервера проверить сервер.",
   "error.remote.connectionNotStarted":
-    "OpenBot не удалось начать подключение к этому серверу. Если проблема повторяется, закройте OpenBot и откройте его снова.",
+    "E6 Code не удалось начать подключение к этому серверу. Если проблема повторяется, закройте E6 Code и откройте его снова.",
   "error.remote.connectionServiceUnreachable":
     "Этот компьютер не может подключиться к сервису соединений OpenBot. Проверьте его подключение к интернету. OpenBot подключится снова автоматически.",
-  "error.remote.serverAnswerTimeout": "Сервер не ответил вовремя. OpenBot подключится снова автоматически.",
+  "error.remote.serverAnswerTimeout": "Сервер не ответил вовремя. E6 Code подключится снова автоматически.",
   "error.remote.connectionCancelled": "Удалённое подключение отменено.",
   "error.remote.hostDisconnected":
     "Соединение с сервером прервано. Проверьте, выполнено ли действие, и повторите попытку.",
@@ -180,7 +180,7 @@ export const messages = {
   "error.remote.sessionInvalid": "Удалённая сессия некорректна.",
   "error.remote.ticketInvalid": "Билет подключения некорректен.",
   "error.remote.mobileUpdateRequired":
-    "Обновите OpenBot Mobile или приложение для компьютера, прежде чем подключаться.",
+    "Обновите E6 Code Mobile или приложение для компьютера, прежде чем подключаться.",
   "error.remote.connectionStepFailed": "Не удалось выполнить этот шаг подключения.",
   "error.remote.signalNotConnected": "Signal не подключён.",
   "error.remote.signalFrameUnreadable": "Signal прислал кадр, который этот узел не может прочитать.",
@@ -188,9 +188,9 @@ export const messages = {
   "error.remote.dataChannelFailed": "Сбой канала {kind}.",
   "error.remote.hostBusy": "Хост занят другим подключением. Повторите попытку чуть позже.",
   "error.remote.signalPermissionDenied": "У вашего аккаунта нет доступа к этому хосту. Попросите доступ у владельца.",
-  "error.remote.signalRateLimited": "Слишком много попыток подключения. OpenBot повторит попытку через {seconds} с.",
+  "error.remote.signalRateLimited": "Слишком много попыток подключения. E6 Code повторит попытку через {seconds} с.",
   "error.remote.signalProtocolError":
-    "Signal и это приложение используют несовместимые протоколы подключения. Обновите OpenBot и повторите попытку.",
+    "Signal и это приложение используют несовместимые протоколы подключения. Обновите E6 Code и повторите попытку.",
   "error.remote.signalRefused": "Signal отклонил подключение.",
   "error.remote.signalClosed": "Подключение к Signal закрылось до ответа хоста.",
   "error.remote.relayUnavailable":
@@ -199,7 +199,7 @@ export const messages = {
     "Не удалось установить прямое подключение к хосту. Его может блокировать брандмауэр, VPN или прокси.",
   "error.remote.iceDisconnected": "Прямое подключение к хосту потеряно.",
   "error.remote.webrtcBlocked":
-    "Это устройство блокирует подключение, которое нужно OpenBot. Если включен режим блокировки, выключите его для OpenBot в Настройки > Конфиденциальность и безопасность > Режим блокировки.",
+    "Это устройство блокирует подключение, которое нужно E6 Code. Если включен режим блокировки, выключите его для E6 Code в Настройки > Конфиденциальность и безопасность > Режим блокировки.",
   "error.remote.directoryUnreachable": "OpenBot не смог связаться со службой OpenBot. Проверьте подключение.",
   "error.remote.directoryTimeout": "Служба OpenBot не ответила вовремя. Повторите попытку.",
   "error.remote.inviteAlreadyUsed": "Это приглашение уже использовано. Попросите новое приглашение.",
@@ -219,7 +219,7 @@ export const messages = {
   "error.remote.hostedServerRemoval": "Чтобы удалить размещённый сервер, используйте раздел «Оплата».",
   "error.remote.hostRemoved": "Владелец удалил этот сервер из аккаунта.",
   "error.remote.ownerTransferSelf": "Этот сервер уже принадлежит вам. Введите email нового владельца.",
-  "error.remote.ownerTransferHosted": "Сервер, который размещает OpenBot, не может сменить владельца.",
+  "error.remote.ownerTransferHosted": "Сервер, который размещает E6 Code, не может сменить владельца.",
   "error.remote.ownerTransferInvalid":
     "Эта передача владения больше недоступна. Попросите владельца отправить её снова.",
   "error.remote.channelsUnsupported": "Обновите этот сервер на компьютере, чтобы использовать каналы.",
@@ -228,7 +228,7 @@ export const messages = {
   "error.remote.taskHistoryRefreshFailed": "Задача изменена, но историю чата обновить не удалось.",
   "error.remote.serverNotLoaded": "Не удалось загрузить сервер. Повторите попытку.",
   "error.remote.localServerNotStarted":
-    "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите OpenBot на этом компьютере.",
+    "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите E6 Code на этом компьютере.",
   "error.remote.localServerAccountRemovalFailed":
     "Сервер удалён на своём компьютере, но в аккаунте он ещё есть. Удалите его ещё раз, чтобы убрать из аккаунта.",
 } as const satisfies PartialTranslation<typeof source>;

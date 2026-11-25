@@ -2,10 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "OpenBot は接続できませんでした。もう一度お試しください。",
+  "mobile.link.connectFailed": "E6 Code は接続できませんでした。もう一度お試しください。",
   "mobile.link.invite.signInTitle": "サインインしてこのサーバーに参加",
   "mobile.link.invite.signInDescription":
-    "コンピューターの OpenBot に表示される QR コードをスキャンしてください。その後、招待を確認できます。",
+    "コンピューターの E6 Code に表示される QR コードをスキャンしてください。その後、招待を確認できます。",
   "mobile.link.invite.cancel": "招待をキャンセル",
   "mobile.link.pairing.title": "このスマートフォンを接続",
   "mobile.link.pairing.alreadySignedIn":
@@ -22,7 +22,7 @@ export const messages = {
   "mobile.link.unavailable.description": "このリンクは無効か、利用できなくなったか、モバイルでサポートされていません。",
   "mobile.link.template.signInTitle": "サインインしてこのエージェントを追加",
   "mobile.link.template.signInDescription":
-    "コンピューターの OpenBot に表示される QR コードをスキャンしてください。その後、追加する前にエージェントを確認できます。",
+    "コンピューターの E6 Code に表示される QR コードをスキャンしてください。その後、追加する前にエージェントを確認できます。",
   "mobile.link.template.loading": "エージェントを読み込み中…",
   "mobile.link.template.creator": "作成者: {name}",
   "mobile.link.template.section.instructions": "指示",
@@ -35,7 +35,7 @@ export const messages = {
   "mobile.link.template.server.title": "追加先のサーバー",
   "mobile.link.template.server.footer": "オーナーまたは管理者であるサーバーのみが表示されます。",
   "mobile.link.template.server.updateRequired":
-    "共有エージェントを追加するには、このサーバーの OpenBot を更新してください。",
+    "共有エージェントを追加するには、このサーバーの E6 Code を更新してください。",
   "mobile.link.template.server.none":
     "共有エージェントを追加するには、サーバーのオーナーまたは管理者である必要があります。",
   "mobile.link.template.install.action": "エージェントを追加",
@@ -46,5 +46,5 @@ export const messages = {
   "mobile.link.template.error.title": "エージェントを読み込めませんでした",
   "mobile.link.template.error.loadFailed": "共有エージェントを読み込めませんでした。もう一度お試しください。",
   "mobile.link.template.error.unsupported":
-    "このサーバーは共有エージェントを追加できません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
+    "このサーバーは共有エージェントを追加できません。サーバーを実行しているコンピューターの E6 Code を更新してください。",
 } as const satisfies PartialTranslation<typeof source>;

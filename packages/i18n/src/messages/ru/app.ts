@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "Загрузка OpenBot",
+  "app.loading": "Загрузка E6 Code",
   "app.link.unavailable.title": "Эта ссылка недоступна в этой сборке",
   "app.link.unavailable.body":
     "Эта сборка работает только на этом компьютере. Приглашениям, общим агентам и записям каталога нужны онлайн-сервисы OpenBot, которые она не использует.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "Срок действия кода {name} истёк",
   "app.provider.codeExpiredDescription": "Его не ввели вовремя. Этот код больше не работает.",
   "app.provider.connectFailed": "Не удалось подключить {name}",
-  "app.provider.connectFailedRetry": "OpenBot не смог подключить {name}. Повторите попытку.",
+  "app.provider.connectFailedRetry": "E6 Code не смог подключить {name}. Повторите попытку.",
   "app.provider.restartFailed": "Не удалось перезапустить {name}",
-  "app.provider.included": "{name} входит в OpenBot.",
+  "app.provider.included": "{name} входит в E6 Code.",
   "app.clipboard.copyFailed": "Не удалось скопировать текст.",
   "app.voice.tooLong": "Голосовые записи ограничены 10 минутами.",
   "app.avatar.type": "Выберите изображение PNG, JPEG, GIF или WebP.",
   "app.avatar.size": "Выберите изображение размером меньше 10 МБ.",
   "app.avatar.processingUnavailable": "Обработка изображений недоступна.",
-  "app.avatar.tooLarge": "OpenBot не смог достаточно уменьшить это изображение. Выберите более простое изображение.",
-  "app.avatar.processFailed": "OpenBot не смог обработать это изображение.",
+  "app.avatar.tooLarge": "E6 Code не смог достаточно уменьшить это изображение. Выберите более простое изображение.",
+  "app.avatar.processFailed": "E6 Code не смог обработать это изображение.",
   "app.chart.total": "Итого",
   "app.modelVariant.default": "По умолчанию",
   "app.qrCode.label": "QR-код",

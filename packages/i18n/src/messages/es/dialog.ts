@@ -18,9 +18,9 @@ export const messages = {
   "dialog.saveExportSkill": "Guardar la habilidad de exportación",
   "dialog.saveTransfer": "Guardar el archivo de transferencia",
   "dialog.chooseTransfer": "Elegir un archivo de transferencia",
-  "dialog.filter.transfer": "Archivos de transferencia de OpenBot",
+  "dialog.filter.transfer": "Archivos de transferencia de E6 Code",
   "dialog.saveWorkflow": "Guardar el archivo del flujo de trabajo",
-  "dialog.filter.workflow": "Archivos de flujo de trabajo de OpenBot",
+  "dialog.filter.workflow": "Archivos de flujo de trabajo de E6 Code",
   "dialog.chooseExternalLinkApp": "Elige un navegador",
   "dialog.filter.applications": "Aplicaciones",
 } as const satisfies PartialTranslation<typeof source>;

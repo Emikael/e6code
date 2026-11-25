@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "正在加载 OpenBot",
+  "app.loading": "正在加载 E6 Code",
   "app.link.unavailable.title": "此版本不支持这个链接",
   "app.link.unavailable.body":
     "此版本只在这台电脑上运行。邀请、共享的智能体和市场条目需要 OpenBot 的在线服务，而此版本不使用这些服务。",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "{name} 验证码已过期",
   "app.provider.codeExpiredDescription": "没在有效期内输入，验证码已失效。",
   "app.provider.connectFailed": "无法连接 {name}",
-  "app.provider.connectFailedRetry": "OpenBot 无法连接 {name}，请重试。",
+  "app.provider.connectFailedRetry": "E6 Code 无法连接 {name}，请重试。",
   "app.provider.restartFailed": "无法重启 {name}",
-  "app.provider.included": "{name} 已包含在 OpenBot 中。",
+  "app.provider.included": "{name} 已包含在 E6 Code 中。",
   "app.clipboard.copyFailed": "无法复制文本。",
   "app.voice.tooLong": "语音录制最长为 10 分钟。",
   "app.avatar.type": "请选择 PNG、JPEG、GIF 或 WebP 图片。",
   "app.avatar.size": "请选择小于 10 MB 的图片。",
   "app.avatar.processingUnavailable": "图片处理不可用。",
-  "app.avatar.tooLarge": "OpenBot 无法把这张图压缩到足够小，请换一张更简单的图片。",
-  "app.avatar.processFailed": "OpenBot 无法处理这张图片。",
+  "app.avatar.tooLarge": "E6 Code 无法把这张图压缩到足够小，请换一张更简单的图片。",
+  "app.avatar.processFailed": "E6 Code 无法处理这张图片。",
   "app.chart.total": "合计",
   "app.modelVariant.default": "默认",
   "app.qrCode.label": "二维码",

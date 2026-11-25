@@ -7,23 +7,23 @@ export const messages = {
   "error.workflow.annotation": "Textos, notas e formas não podem ter conexões.",
   "error.workflow.port": "Uma etapa não pode receber este tipo de entrada.",
   "error.workflow.unknownValue":
-    "Este OpenBot não conhece uma configuração de uma etapa. Atualize o OpenBot e tente novamente.",
+    "Este E6 Code não conhece uma configuração de uma etapa. Atualize o E6 Code e tente novamente.",
   "error.workflow.branch": "Somente uma condição pode ter conexões de sim e não.",
   "error.workflow.conditionBranch": "Cada conexão de uma condição deve ser sim ou não.",
   "error.workflow.duplicateEdge": "Estas duas etapas já têm esta conexão.",
   "error.workflow.serverTooOld":
-    "Este servidor não oferece suporte a fluxos de trabalho. Atualize o OpenBot no computador que o executa.",
+    "Este servidor não oferece suporte a fluxos de trabalho. Atualize o E6 Code no computador que o executa.",
   "error.workflow.newerSteps":
-    "Este fluxo de trabalho tem etapas de uma versão mais recente do OpenBot. Atualize o OpenBot para alterá-lo.",
+    "Este fluxo de trabalho tem etapas de uma versão mais recente do E6 Code. Atualize o E6 Code para alterá-lo.",
   "error.workflow.nodeUnsupported":
-    "Esta versão do OpenBot ainda não pode executar etapas de imagem, arquivo e mensagem.",
+    "Esta versão do E6 Code ainda não pode executar etapas de imagem, arquivo e mensagem.",
   "error.workflow.webhookUnavailable":
     "Um gatilho de webhook não está disponível nesta versão: ele precisa dos serviços online do OpenBot, que esta versão não usa. Use um agendamento ou um gatilho manual.",
   "error.workflow.creditStepUnavailable":
-    "Esta etapa usa um modelo de créditos. O E6 Code 2 não tem créditos, então não pode criá-la nem executá-la. Escolha um modelo de um serviço em que você entrou ou remova a etapa.",
-  "error.workflow.interrupted": "O OpenBot parou enquanto esta etapa era executada. Execute-a novamente.",
+    "Esta etapa usa um modelo de créditos. O E6 Code não tem créditos, então não pode criá-la nem executá-la. Escolha um modelo de um serviço em que você entrou ou remova a etapa.",
+  "error.workflow.interrupted": "O E6 Code parou enquanto esta etapa era executada. Execute-a novamente.",
   "error.workflow.agentMissing": "Escolha um agente para esta etapa.",
-  "error.workflow.handoffFailed": "O OpenBot não conseguiu enviar esta etapa ao agente.",
+  "error.workflow.handoffFailed": "O E6 Code não conseguiu enviar esta etapa ao agente.",
   "error.workflow.agentStepEnded": "A mensagem ao agente foi removida antes da resposta.",
   "error.workflow.agentStepStopped": "O agente parou antes de responder a esta etapa. Execute a etapa novamente.",
   "error.workflow.conditionUnclear": "O modelo não respondeu sim ou não.",
@@ -50,7 +50,7 @@ export const messages = {
   "error.workflow.modelUnavailable": "O modelo desta etapa não está disponível. Escolha outro modelo para esta etapa.",
   "error.workflow.providerBusy": "O provedor está ocupado. Aguarde alguns minutos e execute a etapa novamente.",
   "error.workflow.providerOffline":
-    "O OpenBot não conseguiu acessar o provedor. Verifique a conexão com a internet e execute a etapa novamente.",
+    "O E6 Code não conseguiu acessar o provedor. Verifique a conexão com a internet e execute a etapa novamente.",
   "error.workflow.modelBusy": "Outra solicitação ao modelo está em andamento. Execute a etapa novamente em breve.",
   "error.workflow.mediaFailed": "O modelo não conseguiu criar a imagem ou o vídeo. Execute a etapa novamente.",
   "error.workflow.mediaNotMade": "O modelo não criou a imagem ou o vídeo. Ele respondeu: {answer}",
@@ -72,7 +72,7 @@ export const messages = {
   "error.workflow.outputPlaceMissing": "Escolha um local de mensagens para esta saída.",
   "error.workflow.outputChannelMissing": "Escolha um canal para esta saída.",
   "error.workflow.outputChannelFailed":
-    "O OpenBot não conseguiu publicar o resultado no canal. Execute a etapa novamente.",
+    "O E6 Code não conseguiu publicar o resultado no canal. Execute a etapa novamente.",
   "error.workflow.discordNoMessage":
     "Esta saída age na mensagem do Discord que iniciou a execução. Inicie a execução a partir de uma menção no Discord ou escolha Publicar no canal.",
   "error.workflow.slackNoMessage":
@@ -82,7 +82,7 @@ export const messages = {
   "error.workflow.outputConnectionOff":
     "A conexão de mensagens desta saída está desativada ou foi removida. Escolha um local novamente.",
   "error.workflow.outputNotRunning": "A conexão de mensagens não está em execução agora. Tente de novo quando estiver.",
-  "error.workflow.outputRefused": "O local recusou a publicação. Verifique se o OpenBot pode publicar lá.",
+  "error.workflow.outputRefused": "O local recusou a publicação. Verifique se o E6 Code pode publicar lá.",
   "error.workflow.outputUncertain":
     "A publicação parou no caminho. Uma parte pode já estar no local. Verifique antes de tentar de novo.",
   "error.workflow.tooLarge":
@@ -108,7 +108,7 @@ export const messages = {
     "O GitHub App do OpenBot não pode alterar este repositório. Abra o GitHub e dê acesso ao app.",
   "error.workflow.githubLocked": "Esta conversa está bloqueada no GitHub.",
   "error.workflow.githubRefused": "O GitHub recusou a alteração: {detail}",
-  "error.workflow.githubUnreachable": "O OpenBot não conseguiu acessar o GitHub. Execute a etapa novamente.",
+  "error.workflow.githubUnreachable": "O E6 Code não conseguiu acessar o GitHub. Execute a etapa novamente.",
   "error.workflow.githubUncertain":
     "A alteração parou no caminho. Ela pode já estar no GitHub. Verifique lá antes de executar a etapa novamente.",
   "error.workflow.githubNoEvent": "O GitHub não tem issue nem pull request para este gatilho iniciar.",
@@ -121,7 +121,7 @@ export const messages = {
     "O Sunra usa imagens de entrada apenas com uma conta pessoal. Selecione sua conta pessoal no Sunra ou remova as conexões de imagem.",
   "error.workflow.sunraFailed": "O Sunra não conseguiu criar o arquivo: {reason}",
   "error.workflow.sunraTimeout":
-    "O Sunra não terminou o arquivo a tempo. Veja o projeto OpenBot em sunra.ai antes de executar a etapa novamente.",
+    "O Sunra não terminou o arquivo a tempo. Veja o projeto E6 Code em sunra.ai antes de executar a etapa novamente.",
   "error.workflow.higgsfieldSignIn": "Entre no Higgsfield em Apps para usar os modelos do Higgsfield.",
   "error.workflow.higgsfieldNoCredits":
     "Sua conta do Higgsfield não tem créditos suficientes. Adicione créditos em higgsfield.ai/pricing e execute a etapa novamente.",

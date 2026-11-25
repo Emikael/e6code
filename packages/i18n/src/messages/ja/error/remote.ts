@@ -19,14 +19,14 @@ export const messages = {
   "error.remote.linuxNeedsX11":
     "Linux のリモートデスクトップには X11 セッションが必要です。Wayland には対応していません。",
   "error.remote.runtimeMissing":
-    "Sunshine と Moonlight Web のランタイムがないか、このホストでは対応していません。Mac、Windows x64 または Linux x64 のホストに OpenBot のフルリリースをインストールしてから、OpenBot を再起動してください。",
+    "Sunshine と Moonlight Web のランタイムがないか、このホストでは対応していません。Mac、Windows x64 または Linux x64 のホストに E6 Code のフルリリースをインストールしてから、E6 Code を再起動してください。",
   "error.remote.testActive": "リモートデスクトップのテストを実行中です。終了してから再試行してください。",
   "error.remote.screenRecordingDenied":
-    "ホストが OpenBot に画面の収録を許可していません。ホストで画面収録を許可してから、再試行してください。",
+    "ホストが E6 Code に画面の収録を許可していません。ホストで画面収録を許可してから、再試行してください。",
   "error.remote.windowsSessionDisconnected":
     "ホストの Windows セッションが切断されているため、共有する画面がありません。ホストの画面で Windows にサインインしてから、再試行してください。",
   "error.remote.windowsCaptureDenied":
-    "ホストの Windows が OpenBot による画面の記録を許可していません。ホストの画面で Windows のロックを解除し、管理者の確認画面をすべて閉じてから、再試行してください。解決しない場合は、ホストを再起動してください。",
+    "ホストの Windows が E6 Code による画面の記録を許可していません。ホストの画面で Windows のロックを解除し、管理者の確認画面をすべて閉じてから、再試行してください。解決しない場合は、ホストを再起動してください。",
   "error.remote.macScreenLocked":
     "Mac がロックされているため、画面を共有できません。Mac の画面でロックを解除してから、再試行してください。",
   "error.remote.streamTooSlowLowerQuality":
@@ -48,7 +48,7 @@ export const messages = {
   "error.remote.moonlightStartFailed":
     "ホストで Moonlight Web を起動できませんでした。ホストのリモートデスクトップのログを確認してから、もう一度お試しください。",
   "error.remote.pairingFailed":
-    "ホストで Moonlight と Sunshine をペアリングできませんでした。もう一度お試しください。問題が続く場合は、ホストで OpenBot を再起動してください。",
+    "ホストで Moonlight と Sunshine をペアリングできませんでした。もう一度お試しください。問題が続く場合は、ホストで E6 Code を再起動してください。",
   "error.remote.runtimeStartFailed":
     "ホストでリモートデスクトップのランタイムを起動できませんでした。ホストのリモートデスクトップのログを確認してから、もう一度お試しください。",
   "error.remote.hostUnreachable": "ホストに接続できません。",
@@ -56,7 +56,7 @@ export const messages = {
   "error.remote.invalidData": "ホストが無効なデータを返しました。",
   "error.remote.unsafeData": "ホストが、このアプリで安全に使用できないデータを返しました。",
   "error.remote.requestFailedStatus": "リモートサーバーへのリクエストに失敗しました ({status})。",
-  "error.remote.appUpdateRequired": "ホストに接続する前に、この OpenBot アプリを更新してください。",
+  "error.remote.appUpdateRequired": "ホストに接続する前に、この E6 Code アプリを更新してください。",
   "error.remote.identityNotVerified": "サーバーの ID を確認できませんでした。",
   "error.remote.webRtcUnavailable": "WebRTC トランスポートを利用できません。",
   "error.remote.invalidCompatibility": "ホストが無効な互換性情報を返しました。",
@@ -75,9 +75,9 @@ export const messages = {
   "error.remote.inviteIdentityChanged": "招待の承認中に、ホストの ID が変わりました。",
   "error.remote.localServerRemove": "ローカルサーバーは削除できません。",
   "error.remote.desktopSetupHostUpdate":
-    "リモートデスクトップの設定を確認するには、ホストの OpenBot を更新してください。",
+    "リモートデスクトップの設定を確認するには、ホストの E6 Code を更新してください。",
   "error.remote.desktopTestHostUpdate":
-    "リモートデスクトップの設定をテストするには、ホストの OpenBot を更新してください。",
+    "リモートデスクトップの設定をテストするには、ホストの E6 Code を更新してください。",
   "error.remote.viewerProxyUnavailable": "リモートビューアーのローカルプロキシを利用できません。",
   "error.remote.viewerTransportInvalid": "リモートビューアーのトランスポートが無効です。",
   "error.remote.viewerProxyNoPort": "リモートビューアーのローカルプロキシがポートを取得できませんでした。",
@@ -95,12 +95,12 @@ export const messages = {
   "error.remote.requestTimeout": "リモートリクエストがタイムアウトしました。",
   "error.remote.requestFailed": "リモートリクエストに失敗しました。",
   "error.remote.hostKeyMissing":
-    "セキュリティキーがないか変更されたため、OpenBot はこのサーバーを確認できません。サーバーの所有者にサーバーの確認を依頼してください。",
+    "セキュリティキーがないか変更されたため、E6 Code はこのサーバーを確認できません。サーバーの所有者にサーバーの確認を依頼してください。",
   "error.remote.connectionNotStarted":
-    "OpenBot はこのサーバーへの接続を開始できませんでした。問題が続く場合は、OpenBot を終了してもう一度開いてください。",
+    "E6 Code はこのサーバーへの接続を開始できませんでした。問題が続く場合は、E6 Code を終了してもう一度開いてください。",
   "error.remote.connectionServiceUnreachable":
     "このコンピューターから OpenBot の接続サービスに接続できません。インターネット接続を確認してください。OpenBot は自動で再接続します。",
-  "error.remote.serverAnswerTimeout": "サーバーが時間内に応答しませんでした。OpenBot は自動で再接続します。",
+  "error.remote.serverAnswerTimeout": "サーバーが時間内に応答しませんでした。E6 Code は自動で再接続します。",
   "error.remote.connectionCancelled": "リモート接続がキャンセルされました。",
   "error.remote.hostDisconnected":
     "サーバーとの接続が切れました。操作が完了したか確認してから、もう一度お試しください。",
@@ -182,7 +182,7 @@ export const messages = {
   "error.remote.signalInvalidMessage": "Signal が無効なメッセージを返しました。",
   "error.remote.sessionInvalid": "リモートセッションが無効です。",
   "error.remote.ticketInvalid": "接続チケットが無効です。",
-  "error.remote.mobileUpdateRequired": "接続する前に、OpenBot Mobile またはデスクトップアプリを更新してください。",
+  "error.remote.mobileUpdateRequired": "接続する前に、E6 Code Mobile またはデスクトップアプリを更新してください。",
   "error.remote.connectionStepFailed": "この接続ステップを完了できませんでした。",
   "error.remote.signalNotConnected": "Signal に接続していません。",
   "error.remote.signalFrameUnreadable": "Signal から、このピアが読み取れないフレームが送信されました。",
@@ -191,9 +191,9 @@ export const messages = {
   "error.remote.hostBusy": "ホストは別の接続を処理中です。しばらくしてからもう一度お試しください。",
   "error.remote.signalPermissionDenied":
     "あなたのアカウントにはこのホストへのアクセス権がありません。オーナーにアクセスを依頼してください。",
-  "error.remote.signalRateLimited": "接続の試行が多すぎます。OpenBot は {seconds} 秒後にもう一度試します。",
+  "error.remote.signalRateLimited": "接続の試行が多すぎます。E6 Code は {seconds} 秒後にもう一度試します。",
   "error.remote.signalProtocolError":
-    "Signal とこのアプリの接続プロトコルが一致しません。OpenBot を更新してから、もう一度お試しください。",
+    "Signal とこのアプリの接続プロトコルが一致しません。E6 Code を更新してから、もう一度お試しください。",
   "error.remote.signalRefused": "Signal が接続を拒否しました。",
   "error.remote.signalClosed": "ホストが応答する前に Signal への接続が閉じました。",
   "error.remote.relayUnavailable": "Signal はこの接続にリレーサーバーを送りませんでした。後でもう一度お試しください。",
@@ -201,7 +201,7 @@ export const messages = {
     "ホストに直接接続できませんでした。ファイアウォール、VPN、プロキシが接続をブロックしている可能性があります。",
   "error.remote.iceDisconnected": "ホストへの直接接続が切れました。",
   "error.remote.webrtcBlocked":
-    "このデバイスは OpenBot に必要な接続をブロックしています。ロックダウンモードがオンの場合は、設定 > プライバシーとセキュリティ > ロックダウンモードで OpenBot に対してオフにしてください。",
+    "このデバイスは E6 Code に必要な接続をブロックしています。ロックダウンモードがオンの場合は、設定 > プライバシーとセキュリティ > ロックダウンモードで E6 Code に対してオフにしてください。",
   "error.remote.directoryUnreachable": "OpenBot は OpenBot サービスに接続できませんでした。接続を確認してください。",
   "error.remote.directoryTimeout": "OpenBot サービスが時間内に応答しませんでした。もう一度お試しください。",
   "error.remote.inviteAlreadyUsed": "この招待はすでに使用されています。新しい招待を依頼してください。",
@@ -224,16 +224,16 @@ export const messages = {
   "error.remote.hostRemoved": "所有者がこのサーバーをアカウントから削除しました。",
   "error.remote.ownerTransferSelf":
     "このサーバーはすでにあなたのものです。新しい所有者のメールアドレスを入力してください。",
-  "error.remote.ownerTransferHosted": "OpenBot がホストするサーバーは所有者を変更できません。",
+  "error.remote.ownerTransferHosted": "E6 Code がホストするサーバーは所有者を変更できません。",
   "error.remote.ownerTransferInvalid":
     "この所有権の移行は利用できなくなりました。所有者にもう一度送るよう依頼してください。",
   "error.remote.channelsUnsupported": "チャンネルを使うには、このデスクトップサーバーを更新してください。",
   "error.remote.channelDeleteUnsupported": "チャンネルを削除するには、このデスクトップサーバーを更新してください。",
   "error.remote.historyRefreshFailed": "メッセージは送信されましたが、チャット履歴を更新できませんでした。",
   "error.remote.taskHistoryRefreshFailed": "タスクは変更されましたが、チャット履歴を更新できませんでした。",
-  "error.remote.serverNotLoaded": "OpenBot はサーバーを読み込めませんでした。もう一度お試しください。",
+  "error.remote.serverNotLoaded": "E6 Code はサーバーを読み込めませんでした。もう一度お試しください。",
   "error.remote.localServerNotStarted":
-    "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで OpenBot を再起動してください。",
+    "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで E6 Code を再起動してください。",
   "error.remote.localServerAccountRemovalFailed":
     "サーバーはそのコンピュータで削除されましたが、アカウントにはまだ表示されています。アカウントから外すには、もう一度削除してください。",
 } as const satisfies PartialTranslation<typeof source>;

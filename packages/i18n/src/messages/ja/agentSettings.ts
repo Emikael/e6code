@@ -43,7 +43,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder} は共有フォルダー内にあるため、{agent} はすでに変更できます",
   "agentSettings.folders.inFolder": "{folder} は追加済みの {parent} 内にあります",
   "agentSettings.folders.protected":
-    "{folder} は追加できません。OpenBot のデータか他のエージェントのファイルが含まれています",
+    "{folder} は追加できません。E6 Code のデータか他のエージェントのファイルが含まれています",
   "agentSettings.folders.missing": "{folder} はこのコンピューター上のフォルダーではありません",
   "agentSettings.folders.limit": { other: "追加できるフォルダーは最大 {count} 個です" },
   "agentSettings.folders.browse.places": "移動",
@@ -151,7 +151,7 @@ export const messages = {
   "agentSettings.runtime.fullAccessNote":
     "エージェントは、ワークスペースと共有フォルダーからコンピューターへのフルアクセスで実行されます。",
   "agentSettings.runtime.askNote":
-    "OpenBot のツールを使う前、サイトを公開する前、およびプロバイダーが承認を求めたときに確認します。",
+    "E6 Code のツールを使う前、サイトを公開する前、およびプロバイダーが承認を求めたときに確認します。",
   "agentSettings.runtime.fullNote": "あなたへの質問を除き、確認せずに操作します。",
 
   "agentSettings.access.workspace": "ワークスペースのみ",
@@ -188,7 +188,7 @@ export const messages = {
   "agentSettings.deleteHistory.button": "削除",
   "agentSettings.deleteHistory.confirmTitle": "{name} とのチャット履歴を削除しますか？",
   "agentSettings.deleteHistory.confirmDescription":
-    "このチャットのすべてのメッセージとファイルをOpenBotから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
+    "このチャットのすべてのメッセージとファイルをE6 Codeから削除し、エージェントも忘れます。元に戻せません。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
   "agentSettings.deleteHistory.confirm": "履歴を削除",
   "agentSettings.deleteHistory.failed": "履歴を削除できませんでした。",
 
@@ -219,7 +219,7 @@ export const messages = {
   "agentSettings.runtime.workspaceEnforcedClaude":
     "外部のファイル編集は、先に確認します。コマンドは外部に書き込めません。",
   "agentSettings.runtime.workspaceUnlimited":
-    "Computer Use と OpenBot ブラウザーは制限されません。Computer Use は下でオフにできます。",
+    "Computer Use と E6 Code ブラウザーは制限されません。Computer Use は下でオフにできます。",
   "agentSettings.computerUse.title": "Computer Use",
   "agentSettings.computerUse.description": "このエージェントにこのコンピューターのアプリの操作を許可します",
   "agentSettings.automation.title": "ローカルスクリプト",
@@ -230,7 +230,7 @@ export const messages = {
     "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。",
   "agentSettings.quickAcknowledgement.title": "長いタスクの前に計画を表示",
   "agentSettings.quickAcknowledgement.description": "長いタスクの前に、エージェントが計画を表示します。",
-  "agentSettings.builtinMemory.title": "OpenBot のメモリー",
+  "agentSettings.builtinMemory.title": "E6 Code のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",
   "agentSettings.browserProfile.label": "ブラウザープロファイル",

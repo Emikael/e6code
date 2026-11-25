@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/import";
 
 export const messages = {
   "error.import.manifestNotJson": "{manifest} non è un JSON valido.",
-  "error.import.notAgentExport": "{manifest} non è un'esportazione di agenti OpenBot.",
+  "error.import.notAgentExport": "{manifest} non è un'esportazione di agenti E6 Code.",
   "error.import.newerExportSkill":
-    "Questa esportazione è stata creata da una skill di esportazione più recente. Aggiorna OpenBot e riprova.",
+    "Questa esportazione è stata creata da una skill di esportazione più recente. Aggiorna E6 Code e riprova.",
   "error.import.noAgents": "L'esportazione non contiene agenti.",
   "error.import.tooManyAgents": "L'esportazione contiene più di {limit} agenti.",
   "error.import.tooManyChannels": "L'esportazione contiene più di {limit} canali.",
@@ -50,16 +50,16 @@ export const messages = {
   "error.import.uploadDiskSpace":
     "L'esportazione richiede {size} GB di spazio libero sul server, e ne sono liberi {free} GB. Libera spazio sul server, poi scegli di nuovo l'esportazione.",
   "error.import.remoteZipTooLargeOldHost":
-    "Questo server accetta un'esportazione fino a 100 MB. Aggiorna OpenBot sul server per importare un'esportazione più grande.",
+    "Questo server accetta un'esportazione fino a 100 MB. Aggiorna E6 Code sul server per importare un'esportazione più grande.",
   "error.import.skillKept":
     "{name}: il server ha già la skill «{skill}», quindi l'agente usa quella skill. Chiedi a un amministratore di aggiornarla.",
   "error.import.skillRenamed":
     "{name}: il nome della skill «{skill}» è troppo simile a quello di un'altra skill, quindi viene salvata come «{renamed}».",
   "error.import.transferRemoteTooLarge":
     "Un file di trasferimento per un server a cui ti sei unito deve pesare meno di 100 MB. Disattiva i file del workspace o esporta meno agenti.",
-  "error.import.transferNotFile": "Questo file non è un file di trasferimento OpenBot.",
+  "error.import.transferNotFile": "Questo file non è un file di trasferimento E6 Code.",
   "error.import.transferNewer":
-    "Questo file è stato creato da una versione più recente di OpenBot. Aggiorna OpenBot e riprova.",
+    "Questo file è stato creato da una versione più recente di E6 Code. Aggiorna E6 Code e riprova.",
   "error.import.transferEmpty": "Il file non contiene agenti né impostazioni.",
   "error.import.transferTooLarge":
     "Un file di trasferimento deve pesare meno di 2 GB e contenere meno di 50.000 file. Disattiva i file del workspace o esporta meno agenti.",

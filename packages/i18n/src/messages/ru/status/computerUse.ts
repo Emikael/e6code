@@ -7,9 +7,9 @@ export const messages = {
   "status.computerUse.driverNoAnswer": "Драйвер управления компьютером не ответил. {reason}",
   "status.computerUse.driverStopped": "Драйвер управления компьютером остановлен.",
   "status.computerUse.unsupported": "Управление компьютером доступно в macOS, Windows и Linux.",
-  "status.computerUse.driverMissing": "В этой сборке OpenBot нет драйвера управления компьютером.",
+  "status.computerUse.driverMissing": "В этой сборке E6 Code нет драйвера управления компьютером.",
   "status.computerUse.inputRefused":
-    "На этом рабочем столе OpenBot не может печатать и нажимать в других приложениях. Для задач на сайтах попросите агента использовать браузер OpenBot.",
+    "На этом рабочем столе E6 Code не может печатать и нажимать в других приложениях. Для задач на сайтах попросите агента использовать браузер E6 Code.",
   "status.computerUse.progressActing": "Работаю с приложением на этом компьютере…",
   "status.computerUse.progressDeciding": "Выбираю следующий шаг в приложении…",
 } as const satisfies PartialTranslation<typeof source>;

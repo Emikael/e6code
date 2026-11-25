@@ -5,7 +5,7 @@ export const messages = {
   "error.app.externalLinkProtocol": "Во внешнем браузере можно открывать только ссылки HTTP(S).",
   "error.app.notificationsUnsupported": "Эта система не поддерживает уведомления на рабочем столе.",
   "error.app.notificationSettingsMissing": "В этой системе нет страницы настроек уведомлений.",
-  "error.app.notReady": "OpenBot не готов.",
+  "error.app.notReady": "E6 Code не готов.",
   "error.app.macSecureStorageUnavailable": "Защищённое хранилище macOS недоступно.",
   "error.app.secretStorageUnavailable": "Системное хранилище секретов недоступно.",
   "error.app.remoteIdentityUnavailable": "Идентификатор удалённого хоста недоступен.",

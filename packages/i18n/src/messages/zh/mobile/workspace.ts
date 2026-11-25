@@ -18,7 +18,7 @@ export const messages = {
   "mobile.workspace.error.leaveOwnServer": "只能退出已加入的远程服务器。",
   "mobile.workspace.error.removeOwnedServerOnly": "只有所有者可以移除该服务器。",
   "mobile.workspace.error.agentNotOnHost": "该助手不在这台主机上。",
-  "mobile.workspace.error.filesUnsupported": "这台主机不支持文件管理，请更新主机上的 OpenBot。",
+  "mobile.workspace.error.filesUnsupported": "这台主机不支持文件管理，请更新主机上的 E6 Code。",
   "mobile.workspace.error.agentUnavailableOnHost": "该助手在这台主机上不可用。",
   "mobile.workspace.error.agentUnavailable": "该助手不可用。",
   "mobile.workspace.error.formUnavailable": "该表单已不可用。",

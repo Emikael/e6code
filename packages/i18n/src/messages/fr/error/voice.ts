@@ -10,8 +10,8 @@ export const messages = {
   "error.voice.modelUnavailable": "Le modèle vocal est indisponible.",
   "error.voice.transcriptionTimedOut": "La transcription vocale a expiré.",
   "error.voice.prepareRequired":
-    "La transcription vocale locale est indisponible. Exécutez `bun run voice:prepare` et redémarrez OpenBot.",
-  "error.voice.transcriptionFailed": "OpenBot n’a pas pu transcrire cet enregistrement.",
+    "La transcription vocale locale est indisponible. Exécutez `bun run voice:prepare` et redémarrez E6 Code.",
+  "error.voice.transcriptionFailed": "E6 Code n’a pas pu transcrire cet enregistrement.",
   "error.voice.videoModelMissing":
     "Aucun modèle de reconnaissance vocale pour les enregistrements n’est configuré dans Réglages → Voix.",
   "error.voice.videoModelMissingServer":
@@ -28,9 +28,9 @@ export const messages = {
   "error.voice.speech.runtimeUnavailable": "La synthèse vocale locale n’est pas disponible sur cette plateforme.",
   "error.voice.speech.modelRequired": "Téléchargez le modèle de synthèse vocale dans Réglages → Voix.",
   "error.voice.speech.timedOut": "La lecture à voix haute de la réponse a expiré.",
-  "error.voice.speech.failed": "OpenBot n’a pas pu lire la réponse à voix haute.",
+  "error.voice.speech.failed": "E6 Code n’a pas pu lire la réponse à voix haute.",
   "error.voice.speech.providerRefused": "{provider} a refusé de créer l’audio : {reason}",
-  "error.voice.recordingNotKept": "OpenBot n’a pas pu conserver l’enregistrement vocal.",
+  "error.voice.recordingNotKept": "E6 Code n’a pas pu conserver l’enregistrement vocal.",
   "error.voice.live.timedOut": "La voix en direct Codex n’a pas démarré à temps. Réessayez.",
   "error.voice.live.failed": "La voix en direct s’est arrêtée : {reason}",
   "error.voice.live.disconnected": "La voix en direct est déconnectée.",

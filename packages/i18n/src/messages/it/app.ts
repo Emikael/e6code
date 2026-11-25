@@ -2,7 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/app";
 
 export const messages = {
-  "app.loading": "Caricamento di OpenBot",
+  "app.loading": "Caricamento di E6 Code",
   "app.link.unavailable.title": "Questo link non è disponibile in questa versione",
   "app.link.unavailable.body":
     "Questa versione funziona solo su questo computer. Inviti, agenti condivisi e schede del marketplace richiedono i servizi online di OpenBot, che non usa.",
@@ -31,16 +31,16 @@ export const messages = {
   "app.provider.codeExpired": "Il codice di {name} è scaduto",
   "app.provider.codeExpiredDescription": "Nessuno l'ha inserito in tempo. Quel codice non funziona più.",
   "app.provider.connectFailed": "Impossibile connettere {name}",
-  "app.provider.connectFailedRetry": "OpenBot non è riuscito a connettere {name}. Riprova.",
+  "app.provider.connectFailedRetry": "E6 Code non è riuscito a connettere {name}. Riprova.",
   "app.provider.restartFailed": "Impossibile riavviare {name}",
-  "app.provider.included": "{name} è incluso in OpenBot.",
+  "app.provider.included": "{name} è incluso in E6 Code.",
   "app.clipboard.copyFailed": "Impossibile copiare il testo.",
   "app.voice.tooLong": "Le registrazioni vocali sono limitate a 10 minuti.",
   "app.avatar.type": "Scegli un'immagine PNG, JPEG, GIF o WebP.",
   "app.avatar.size": "Scegli un'immagine più piccola di 10 MB.",
   "app.avatar.processingUnavailable": "L'elaborazione delle immagini non è disponibile.",
-  "app.avatar.tooLarge": "OpenBot non è riuscito a ridurre abbastanza questa immagine. Scegline una più semplice.",
-  "app.avatar.processFailed": "OpenBot non è riuscito a elaborare questa immagine.",
+  "app.avatar.tooLarge": "E6 Code non è riuscito a ridurre abbastanza questa immagine. Scegline una più semplice.",
+  "app.avatar.processFailed": "E6 Code non è riuscito a elaborare questa immagine.",
   "app.chart.total": "Totale",
   "app.modelVariant.default": "Predefinito",
   "app.qrCode.label": "Codice QR",

@@ -8,7 +8,7 @@ export const messages = {
   "error.team.alreadyConfigured": "Le serveur de l’équipe est déjà configuré.",
   "error.team.identityCreateFailed": "Impossible de créer l’identité de l’équipe.",
   "error.team.accountChangedDuringCreate": "Le compte connecté a changé pendant la création de ce serveur.",
-  "error.team.notConfigured": "Cet OpenBot n’a pas été configuré.",
+  "error.team.notConfigured": "Cet E6 Code n’a pas été configuré.",
   "error.team.keyRotationMissing": "Aucun changement de clé du serveur n’est en attente.",
   "error.team.serverNotActive": "Ce serveur n’est plus le serveur actif du compte connecté.",
   "error.team.logoInvalid": "Choisissez une image PNG, JPEG ou WebP valide de 512 Ko au maximum.",
@@ -53,16 +53,16 @@ export const messages = {
   "error.team.routeNotFound": "Route introuvable.",
   "error.team.requestFailed": "La requête a échoué.",
   "error.team.tooManySignInAttempts": "Trop de tentatives de connexion. Réessayez plus tard.",
-  "error.team.clientUpdateRequired": "Mettez à jour ce client OpenBot avant de vous connecter à cet hôte.",
-  "error.team.hostUpdateRequired": "Mettez à jour OpenBot sur l’hôte avant de vous connecter.",
-  "error.team.serverSafeMode": "Ce serveur est en mode sans échec, car OpenBot ne démarre pas dessus.",
+  "error.team.clientUpdateRequired": "Mettez à jour ce client E6 Code avant de vous connecter à cet hôte.",
+  "error.team.hostUpdateRequired": "Mettez à jour E6 Code sur l’hôte avant de vous connecter.",
+  "error.team.serverSafeMode": "Ce serveur est en mode sans échec, car E6 Code ne démarre pas dessus.",
   "error.team.serverSafeModeNewerDatabase":
-    "OpenBot {version} sur ce serveur ne peut pas ouvrir ses données, car une version plus récente d’OpenBot les a enregistrées. Une version plus récente d’OpenBot sur le serveur corrige ce problème.",
+    "E6 Code {version} sur ce serveur ne peut pas ouvrir ses données, car une version plus récente d’E6 Code les a enregistrées. Une version plus récente d’E6 Code sur le serveur corrige ce problème.",
   "error.team.serverSafeModeStartFailed":
-    "OpenBot {version} sur ce serveur s’est arrêté après de nombreux échecs de démarrage. Une version plus récente d’OpenBot sur le serveur corrige ce problème.",
+    "E6 Code {version} sur ce serveur s’est arrêté après de nombreux échecs de démarrage. Une version plus récente d’E6 Code sur le serveur corrige ce problème.",
   "error.team.sidebarLayoutUnavailable": "La disposition de la barre latérale n’est pas disponible.",
   "error.team.providersUnsupported": "Les réglages des fournisseurs ne sont pas pris en charge par cette connexion.",
-  "error.team.providerNotManaged": "OpenBot ne gère pas la CLI de ce fournisseur.",
+  "error.team.providerNotManaged": "E6 Code ne gère pas la CLI de ce fournisseur.",
   "error.team.channelsUnsupported": "Les discussions de canal ne sont pas prises en charge par cette connexion.",
   "error.team.channelContextUnsupported":
     "Cette connexion ne prend pas en charge une nouvelle conversation ni la compaction dans un canal.",
@@ -107,9 +107,9 @@ export const messages = {
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":
-    "Ce serveur ne peut pas garder votre propre niveau de notifications pour chaque agent. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+    "Ce serveur ne peut pas garder votre propre niveau de notifications pour chaque agent. Mettez à jour E6 Code sur l’ordinateur qui l’exécute.",
   "error.team.sidebarPinsUnsupported":
-    "Ce serveur ne peut pas garder vos discussions épinglées pour tous vos appareils. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+    "Ce serveur ne peut pas garder vos discussions épinglées pour tous vos appareils. Mettez à jour E6 Code sur l’ordinateur qui l’exécute.",
   "error.team.agentInstructionsUnsupported":
     "La modification des instructions d’agent n’est pas prise en charge par cette connexion.",
   "error.team.agentPublishUnsupported": "La publication d’agents n’est pas prise en charge par cette connexion.",
@@ -125,9 +125,9 @@ export const messages = {
     "La recherche dans les fils annexes n’est pas prise en charge par cette connexion.",
   "error.team.sideQuestionUnsupported": "Les questions annexes ne sont pas prises en charge par cette connexion.",
   "error.team.liveVoiceUnsupported":
-    "Ce serveur ne prend pas en charge la voix en direct Codex. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+    "Ce serveur ne prend pas en charge la voix en direct Codex. Mettez à jour E6 Code sur l’ordinateur qui l’exécute.",
   "error.team.routineFlowsUnsupported":
-    "Ce serveur ne prend pas en charge les flux de routines. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+    "Ce serveur ne prend pas en charge les flux de routines. Mettez à jour E6 Code sur l’ordinateur qui l’exécute.",
   "error.team.routineCanvasTooLarge":
     "Ce canevas de routines est trop volumineux pour être envoyé à cet appareil. Raccourcissez les instructions des routines sur l’ordinateur qui exécute le serveur.",
   "error.team.conversationPageTooLarge":
@@ -177,9 +177,9 @@ export const messages = {
   "error.team.browserSessionNotFound": "Session de vue du navigateur introuvable.",
   "error.team.mcpUnsupported": "Les serveurs MCP ne sont pas pris en charge par cette connexion.",
   "error.team.mcpServerListNeedsUpdate":
-    "Mettez à jour OpenBot sur cet appareil pour utiliser plus de {limit} serveurs MCP sur ce serveur.",
+    "Mettez à jour E6 Code sur cet appareil pour utiliser plus de {limit} serveurs MCP sur ce serveur.",
   "error.team.providerAccountListNeedsUpdate":
-    "Mettez à jour OpenBot sur cet appareil pour utiliser plus de {limit} comptes d’un fournisseur sur ce serveur.",
+    "Mettez à jour E6 Code sur cet appareil pour utiliser plus de {limit} comptes d’un fournisseur sur ce serveur.",
   "error.team.storageUnsupported": "Le stockage n’est pas pris en charge par cette connexion.",
   "error.team.machineResourcesUnsupported":
     "L’utilisation de la machine n’est pas prise en charge par cette connexion.",
@@ -212,12 +212,12 @@ export const messages = {
   "error.team.ownerRequired": "Seul le propriétaire de ce serveur peut faire cela.",
   "error.team.requestTooLarge": "Le corps de la requête est trop volumineux.",
   "error.team.signInRelayUnsupported":
-    "Ce serveur ne peut pas relayer les connexions. Mettez à jour OpenBot sur l’hôte.",
+    "Ce serveur ne peut pas relayer les connexions. Mettez à jour E6 Code sur l’hôte.",
   "error.team.connectorsUnsupported":
-    "Les connexions de ce serveur ne peuvent pas être gérées d’ici. Mettez à jour OpenBot sur l’hôte.",
+    "Les connexions de ce serveur ne peuvent pas être gérées d’ici. Mettez à jour E6 Code sur l’hôte.",
   "error.team.discordAccessUnsupported":
-    "Ce serveur ne peut pas définir de rôles Discord. Mettez à jour OpenBot sur ce serveur.",
-  "error.team.connectorPageRefused": "Le serveur a envoyé une page qu’OpenBot n’ouvre pas.",
+    "Ce serveur ne peut pas définir de rôles Discord. Mettez à jour E6 Code sur ce serveur.",
+  "error.team.connectorPageRefused": "Le serveur a envoyé une page qu’E6 Code n’ouvre pas.",
   "error.team.signInRelayUnknown": "Cette connexion est terminée ou n’existe pas.",
   "error.team.signInRelayUsed": "Cette connexion a déjà été envoyée.",
   "error.team.signInRelayMismatch": "Cette adresse ne vient pas de cette connexion.",

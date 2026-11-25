@@ -2,9 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/link";
 
 export const messages = {
-  "mobile.link.connectFailed": "OpenBot 无法连接，请重试。",
+  "mobile.link.connectFailed": "E6 Code 无法连接，请重试。",
   "mobile.link.invite.signInTitle": "登录后加入该服务器",
-  "mobile.link.invite.signInDescription": "扫描电脑上 OpenBot 显示的二维码，然后就能查看邀请。",
+  "mobile.link.invite.signInDescription": "扫描电脑上 E6 Code 显示的二维码，然后就能查看邀请。",
   "mobile.link.invite.cancel": "取消邀请",
   "mobile.link.pairing.title": "连接这台手机",
   "mobile.link.pairing.alreadySignedIn": "你已登录。连接其他账号前请先在设置中退出登录。",
@@ -18,7 +18,7 @@ export const messages = {
   "mobile.link.unavailable.title": "链接不可用",
   "mobile.link.unavailable.description": "该链接无效、已失效，或在手机端不受支持。",
   "mobile.link.template.signInTitle": "登录后添加该助手",
-  "mobile.link.template.signInDescription": "扫描电脑上 OpenBot 显示的二维码，然后就能在添加前查看该助手。",
+  "mobile.link.template.signInDescription": "扫描电脑上 E6 Code 显示的二维码，然后就能在添加前查看该助手。",
   "mobile.link.template.loading": "正在加载助手…",
   "mobile.link.template.creator": "作者：{name}",
   "mobile.link.template.section.instructions": "指令",
@@ -30,7 +30,7 @@ export const messages = {
   "mobile.link.template.skill.marketplace": "市场技能，版本 {version}",
   "mobile.link.template.server.title": "添加到服务器",
   "mobile.link.template.server.footer": "仅列出你是所有者或管理员的服务器。",
-  "mobile.link.template.server.updateRequired": "请更新该服务器上的 OpenBot 以添加共享助手。",
+  "mobile.link.template.server.updateRequired": "请更新该服务器上的 E6 Code 以添加共享助手。",
   "mobile.link.template.server.none": "只有服务器所有者或管理员才能添加共享助手。",
   "mobile.link.template.install.action": "添加助手",
   "mobile.link.template.install.pending": "正在添加…",
@@ -39,5 +39,5 @@ export const messages = {
   "mobile.link.template.notFound.description": "该共享助手不存在，或创建者已取消发布。",
   "mobile.link.template.error.title": "无法加载该助手",
   "mobile.link.template.error.loadFailed": "无法读取该共享助手，请重试。",
-  "mobile.link.template.error.unsupported": "该服务器无法添加共享助手。请更新运行该服务器的电脑上的 OpenBot。",
+  "mobile.link.template.error.unsupported": "该服务器无法添加共享助手。请更新运行该服务器的电脑上的 E6 Code。",
 } as const satisfies PartialTranslation<typeof source>;
