@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { INVALID_HOST } from "../src/main/request-host";
 import type { RequestLogEntry } from "../src/main/request-log";
 import { IPC_CALL_LOG_FAILED } from "../src/main/request-log-config";
+import { marketplaceRequestVerdict } from "./e6-marketplace-icons";
 import {
   appListenersOffLoopback,
   appListenerVerdict,
@@ -1264,5 +1265,119 @@ describe("the start time of a request in the log", () => {
       line({ startedAt: "2026-01-01T00:00:05.000Z" }) + line({ startedAt: "yesterday" }) + line({}),
     );
     expect(parsed.entries.map((entry) => entry.startedAt)).toEqual(["2026-01-01T00:00:05.000Z", undefined, undefined]);
+  });
+});
+
+describe("the attempt and the completion of a Chromium request", () => {
+  const SESSION = "6f2b0a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+  const record = (fields: Record<string, string | number>) =>
+    `${JSON.stringify({ method: "GET", initiator: "renderer", via: "chromium", session: SESSION, ...fields })}\n`;
+  const sent = (id: number, host: string, at: string) => record({ id, host, at, phase: "sent" });
+  const done = (id: number, host: string, at: string, status = 200) => record({ id, host, at, status });
+
+  it("are one request: the completion keeps the start time of the attempt", () => {
+    const parsed = parseRequestLog(
+      sent(1, "a.test", "2026-01-01T00:00:01.000Z") + done(1, "a.test", "2026-01-01T00:00:09.000Z"),
+    );
+    expect(parsed.entries).toHaveLength(1);
+    expect(parsed.entries[0]).toMatchObject({
+      host: "a.test",
+      at: "2026-01-01T00:00:09.000Z",
+      startedAt: "2026-01-01T00:00:01.000Z",
+      status: 200,
+    });
+    expect(parsed.entries[0]?.phase).toBeUndefined();
+  });
+
+  it("leave a request that never completed as an attempt with no status", () => {
+    const parsed = parseRequestLog(
+      sent(1, "a.test", "2026-01-01T00:00:01.000Z") +
+        sent(2, "remote.example", "2026-01-01T00:00:02.000Z") +
+        done(1, "a.test", "2026-01-01T00:00:03.000Z"),
+    );
+    expect(parsed.entries.map((entry) => [entry.host, entry.status, entry.phase])).toEqual([
+      ["a.test", 200, undefined],
+      ["remote.example", undefined, "sent"],
+    ]);
+    expect(summarizeHosts(parsed.entries).map((host) => [host.host, host.requests])).toEqual([
+      ["a.test", 1],
+      ["remote.example", 1],
+    ]);
+  });
+
+  it("keep a completion that has no attempt, and count one request per attempt", () => {
+    const parsed = parseRequestLog(
+      done(5, "failed-early.example", "2026-01-01T00:00:03.000Z") +
+        sent(6, "a.test", "2026-01-01T00:00:04.000Z") +
+        done(6, "a.test", "2026-01-01T00:00:05.000Z"),
+    );
+    expect(parsed.entries.map((entry) => entry.host)).toEqual(["failed-early.example", "a.test"]);
+  });
+
+  it("join each redirect hop to the completion of its own host", () => {
+    const parsed = parseRequestLog(
+      sent(3, "first.example", "2026-01-01T00:00:01.000Z") +
+        sent(3, "second.example", "2026-01-01T00:00:02.000Z") +
+        done(3, "second.example", "2026-01-01T00:00:03.000Z"),
+    );
+    expect(parsed.entries.map((entry) => [entry.host, entry.phase, entry.status])).toEqual([
+      ["first.example", "sent", undefined],
+      ["second.example", undefined, 200],
+    ]);
+  });
+
+  it("do not join across sessions that reuse the same id", () => {
+    const other = "11111111-2222-4333-8444-555555555555";
+    const parsed = parseRequestLog(
+      sent(1, "a.test", "2026-01-01T00:00:01.000Z") +
+        `${JSON.stringify({ method: "GET", initiator: "renderer", via: "chromium", session: other, id: 1, host: "a.test", at: "2026-01-01T00:00:02.000Z", status: 200 })}\n`,
+    );
+    expect(parsed.entries).toHaveLength(2);
+  });
+
+  it("reject a phase that is not the attempt marker", () => {
+    const parsed = parseRequestLog(record({ id: 1, host: "a.test", at: "2026-01-01T00:00:01.000Z", phase: "done" }));
+    expect(parsed.entries).toEqual([]);
+  });
+});
+
+describe("the request verdicts over attempts", () => {
+  const SESSION = "6f2b0a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+  const log = (...records: Record<string, string | number>[]) =>
+    records
+      .map((fields) =>
+        JSON.stringify({ method: "GET", initiator: "renderer", via: "chromium", session: SESSION, ...fields }),
+      )
+      .join("\n");
+  const window = { from: "2026-01-01T00:00:00.000Z", to: "2026-01-01T00:01:00.000Z" };
+  const verdict = (text: string) =>
+    marketplaceRequestVerdict({ entries: parseRequestLog(text).entries, window, iconHosts: new Set() });
+
+  it("fail the Marketplace verdict for a remote attempt that never completed", () => {
+    const text = log(
+      { id: 1, host: "localhost:5173", at: "2026-01-01T00:00:01.000Z", phase: "sent" },
+      { id: 1, host: "localhost:5173", at: "2026-01-01T00:00:02.000Z", status: 200 },
+      { id: 2, host: "images.vendor.example", at: "2026-01-01T00:00:03.000Z", phase: "sent" },
+    );
+    const result = verdict(text);
+    expect(result.ok).toBe(false);
+    expect(result.detail).toContain("images.vendor.example");
+  });
+
+  it("pass it for a local request that completed, one request per attempt", () => {
+    const text = log(
+      { id: 1, host: "localhost:5173", at: "2026-01-01T00:00:01.000Z", phase: "sent" },
+      { id: 1, host: "localhost:5173", at: "2026-01-01T00:00:02.000Z", status: 200 },
+    );
+    const result = verdict(text);
+    expect(result.ok).toBe(true);
+    expect(result.detail).toContain("1 request ");
+  });
+
+  it("fail the central-contact verdict for an attempt at an OpenBot host that never completed", () => {
+    const text = log({ id: 2, host: "api.openbot.run", at: "2026-01-01T00:00:03.000Z", phase: "sent" });
+    const hosts = summarizeHosts(parseRequestLog(text).entries).map((host) => host.host);
+    expect(hosts).toEqual(["api.openbot.run"]);
+    expect(forbiddenHosts(hosts, { authApiPorts: [] })).toEqual(["api.openbot.run"]);
   });
 });

@@ -788,7 +788,7 @@ describe("Node-side messages", () => {
 });
 
 describe("Chromium hooks", () => {
-  it("attaches only the two observer events and logs what they report", () => {
+  it("attaches only the observer events, and logs what the completion and failure report", () => {
     const entries: RequestLogEntry[] = [];
     const registered: string[] = [];
     const completed: ((details: ChromiumRequestDetails) => void)[] = [];
@@ -816,65 +816,91 @@ describe("Chromium hooks", () => {
     ]);
   });
 
-  it("stamps a Chromium entry with the time its request started, which differs from the time it completed", () => {
+  const SESSION = "6f2b0a1e-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+  function chromiumHooks(session = SESSION) {
     const entries: RequestLogEntry[] = [];
-    const started: ((details: ChromiumRequestDetails) => void)[] = [];
+    const sent: ((details: ChromiumRequestDetails) => void)[] = [];
     const completed: ((details: ChromiumRequestDetails) => void)[] = [];
+    const failed: ((details: ChromiumRequestDetails) => void)[] = [];
     subscribeChromiumRequests({
       write: (entry) => entries.push(entry),
       now: () => NOW,
+      session,
       chromium: {
-        onSendHeaders: (listener) => started.push(listener),
+        onSendHeaders: (listener) => sent.push(listener),
         onCompleted: (listener) => completed.push(listener),
-        onErrorOccurred: () => undefined,
+        onErrorOccurred: (listener) => failed.push(listener),
       },
     });
-    const startedAt = new Date("2026-11-24T09:59:50.000Z");
-    started[0]?.({ id: 7, timestamp: startedAt.getTime(), url: "https://a.test/slow.png", method: "GET" });
-    completed[0]?.({ id: 7, url: "https://a.test/slow.png", method: "GET", statusCode: 200 });
+    return { entries, sent: sent[0], completed: completed[0], failed: failed[0] };
+  }
+
+  it("writes one attempt record when the headers are sent, before anything completes", () => {
+    const { entries, sent } = chromiumHooks();
+    const at = new Date("2026-11-24T09:59:50.000Z");
+    sent?.({ id: 7, timestamp: at.getTime(), url: "https://a.test/slow.png?token=1", method: "get", webContentsId: 3 });
+    expect(entries).toEqual([
+      {
+        at: at.toISOString(),
+        method: "GET",
+        host: "a.test",
+        initiator: "renderer",
+        via: "chromium",
+        phase: "sent",
+        session: SESSION,
+        id: 7,
+      },
+    ]);
+  });
+
+  it("redacts an attempt like every entry: no query, no unlisted path, no status or address", () => {
+    const { entries, sent } = chromiumHooks();
+    sent?.({
+      id: 1,
+      url: "https://user:pw@a.test/private/secret-path?k=v",
+      method: "GET",
+      statusCode: 200,
+      ip: "203.0.113.9",
+    });
     expect(entries).toHaveLength(1);
-    expect(entries[0]?.at).toBe(NOW.toISOString());
-    expect(entries[0]?.startedAt).toBe(startedAt.toISOString());
+    const text = JSON.stringify(entries[0]);
+    expect(text).not.toMatch(/secret|private|k=v|user|pw|203\.0\.113\.9/u);
+    expect(entries[0]?.status).toBeUndefined();
+    expect(entries[0]?.ip).toBeUndefined();
   });
 
-  it("leaves startedAt out when no start was seen for the request, and uses a start only once", () => {
-    const entries: RequestLogEntry[] = [];
-    const started: ((details: ChromiumRequestDetails) => void)[] = [];
-    const completed: ((details: ChromiumRequestDetails) => void)[] = [];
-    subscribeChromiumRequests({
-      write: (entry) => entries.push(entry),
-      now: () => NOW,
-      chromium: {
-        onSendHeaders: (listener) => started.push(listener),
-        onCompleted: (listener) => completed.push(listener),
-        onErrorOccurred: () => undefined,
-      },
-    });
-    completed[0]?.({ id: 1, url: "https://a.test/x", method: "GET", statusCode: 200 });
-    started[0]?.({ id: 2, timestamp: NOW.getTime() - 1_000, url: "https://a.test/y", method: "GET" });
-    completed[0]?.({ id: 2, url: "https://a.test/y", method: "GET", statusCode: 200 });
-    completed[0]?.({ id: 2, url: "https://a.test/y", method: "GET", statusCode: 200 });
-    expect(entries.map((entry) => entry.startedAt !== undefined)).toEqual([false, true, false]);
+  it("writes no attempt for a request with a scheme that is not a network one, or with no id", () => {
+    const { entries, sent } = chromiumHooks();
+    sent?.({ id: 1, url: "file:///a", method: "GET" });
+    sent?.({ url: "https://a.test/x", method: "GET" });
+    expect(entries).toEqual([]);
   });
 
-  it("keeps the start of a request that never completes only up to a bound, so a long run does not grow without limit", () => {
-    const started: ((details: ChromiumRequestDetails) => void)[] = [];
-    const entries: RequestLogEntry[] = [];
-    const completed: ((details: ChromiumRequestDetails) => void)[] = [];
-    subscribeChromiumRequests({
-      write: (entry) => entries.push(entry),
-      now: () => NOW,
-      chromium: {
-        onSendHeaders: (listener) => started.push(listener),
-        onCompleted: (listener) => completed.push(listener),
-        onErrorOccurred: () => undefined,
-      },
-    });
-    for (let id = 1; id <= 20_000; id += 1)
-      started[0]?.({ id, timestamp: NOW.getTime(), url: "https://a.test/z", method: "GET" });
-    completed[0]?.({ id: 1, url: "https://a.test/z", method: "GET", statusCode: 200 });
-    completed[0]?.({ id: 20_000, url: "https://a.test/z", method: "GET", statusCode: 200 });
-    expect(entries[0]?.startedAt).toBeUndefined();
-    expect(entries[1]?.startedAt).toBe(NOW.toISOString());
+  it("writes the completion and the failure under the same session and id, so they can be joined to the attempt", () => {
+    const { entries, completed, failed } = chromiumHooks();
+    completed?.({ id: 7, url: "https://a.test/ok", method: "GET", statusCode: 200 });
+    failed?.({ id: 8, url: "https://b.test/no", method: "GET", error: "net::ERR_NAME_NOT_RESOLVED" });
+    expect(entries.map((entry) => [entry.session, entry.id, entry.phase])).toEqual([
+      [SESSION, 7, undefined],
+      [SESSION, 8, undefined],
+    ]);
+  });
+
+  it("uses a session of its own when none is given, so its ids never meet those of the Node requests", () => {
+    const first: RequestLogEntry[] = [];
+    const second: RequestLogEntry[] = [];
+    for (const target of [first, second])
+      subscribeChromiumRequests({
+        write: (entry) => target.push(entry),
+        now: () => NOW,
+        chromium: {
+          onSendHeaders: (listener) => listener({ id: 1, url: "https://a.test/x", method: "GET" }),
+          onCompleted: () => undefined,
+          onErrorOccurred: () => undefined,
+        },
+      });
+    expect(first[0]?.session).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(first[0]?.session).not.toBe(second[0]?.session);
   });
 });

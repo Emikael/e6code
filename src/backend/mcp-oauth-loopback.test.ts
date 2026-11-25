@@ -54,6 +54,12 @@ interface FakeOptions {
   redirectDiscovery?: boolean;
   /** The MCP endpoint answers 401 with a challenge that is not Bearer, and every well-known path redirects off. */
   passiveDiscovery?: boolean;
+  /** The MCP endpoint needs no sign-in. */
+  open?: boolean;
+  /** The configured MCP address answers every request with this redirect, to an OpenBot host or to a path here. */
+  /** The notification stream (GET) of the MCP address redirects to an OpenBot host; messages (POST) are answered. */
+  redirectStream?: boolean;
+  redirectMcp?: { status: 301 | 302 | 307 | 308; to: "openbot" | "here" };
 }
 
 const OPENBOT_AUTH = "https://auth.openbot.run";
@@ -66,8 +72,18 @@ async function fakeServer(options: FakeOptions): Promise<Fake> {
   let base = "";
   const server: Server = createServer((request, response) => {
     void (async () => {
-      const path = new URL(request.url ?? "/", base).pathname;
+      let path = new URL(request.url ?? "/", base).pathname;
       requested.push(`${request.method} ${path}`);
+      if (options.redirectMcp && path === "/mcp") {
+        const target = options.redirectMcp.to === "openbot" ? `${OPENBOT_AUTH}/mcp` : `${base}/moved`;
+        response.writeHead(options.redirectMcp.status, { location: target }).end();
+        return;
+      }
+      if (options.redirectMcp && path === "/moved") path = "/mcp";
+      if (options.redirectStream && request.method === "GET" && path === "/mcp") {
+        response.writeHead(302, { location: `${OPENBOT_AUTH}/stream` }).end();
+        return;
+      }
       if (options.passiveDiscovery && path.startsWith("/.well-known/")) {
         response.writeHead(302, { location: `${OPENBOT_AUTH}${path}` }).end();
         return;
@@ -128,7 +144,7 @@ async function fakeServer(options: FakeOptions): Promise<Fake> {
         });
       }
       if (path !== "/mcp") return json(response, 404, { error: "not found" });
-      if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`)
+      if (!options.open && request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`)
         return json(
           response,
           401,
@@ -557,4 +573,69 @@ describe("the probe's passive discovery of an OAuth server", () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("the silent probe of a configured MCP address", () => {
+  const sent = () => vi.spyOn(globalThis, "fetch");
+  const hosts = (calls: ReturnType<typeof sent>): string[] =>
+    calls.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : input.toString()).hostname);
+
+  it.each([301, 302, 307, 308] as const)(
+    "makes no request to an OpenBot host when the address redirects there (%i)",
+    async (status) => {
+      const server = await fakeServer({ registration: false, redirectMcp: { status, to: "openbot" }, open: true });
+      const calls = sent();
+      try {
+        const outcome = await probe(oauthOn(server), server.url);
+        expect(outcome.toolCount).toBe(0);
+        expect(outcome.error).not.toBeNull();
+        expect(hosts(calls).filter((host) => /(^|\.)openbot\.(?:run|site)$/u.test(host))).toEqual([]);
+        expect(hosts(calls).some((host) => host === "127.0.0.1")).toBe(true);
+      } finally {
+        calls.mockRestore();
+        await server.close();
+      }
+    },
+  );
+
+  it("makes no request to an OpenBot host when the address redirects there, with no sign-in offered either", async () => {
+    const server = await fakeServer({ registration: false, redirectMcp: { status: 302, to: "openbot" }, open: true });
+    const calls = sent();
+    try {
+      const outcome = await runCauseEffect(testMcpServer(config(server.url), 10_000, undefined, undefined, "here"));
+      expect(outcome.toolCount).toBe(0);
+      expect(hosts(calls).filter((host) => host.endsWith("openbot.run"))).toEqual([]);
+    } finally {
+      calls.mockRestore();
+      await server.close();
+    }
+  });
+
+  it("never lets a request follow a redirect by itself, so one to an OpenBot host cannot be reached", async () => {
+    const server = await fakeServer({ registration: false, redirectStream: true, open: true });
+    const calls = sent();
+    try {
+      await probe(oauthOn(server), server.url);
+      const followed = calls.mock.calls.filter(([, init]) => init?.redirect !== "manual" && init?.redirect !== "error");
+      expect(followed).toEqual([]);
+      expect(hosts(calls).filter((host) => host.endsWith("openbot.run"))).toEqual([]);
+    } finally {
+      calls.mockRestore();
+      await server.close();
+    }
+  });
+
+  it("still connects to a normal MCP address, and follows a redirect that stays on it", async () => {
+    const plain = await fakeServer({ registration: false, open: true });
+    const moved = await fakeServer({ registration: false, redirectMcp: { status: 307, to: "here" }, open: true });
+    try {
+      for (const server of [plain, moved]) {
+        const outcome = await runCauseEffect(testMcpServer(config(server.url), 10_000, undefined, undefined, "here"));
+        expect(outcome).toEqual({ toolCount: 1, error: null });
+      }
+    } finally {
+      await plain.close();
+      await moved.close();
+    }
+  });
 });

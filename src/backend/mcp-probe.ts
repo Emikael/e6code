@@ -35,6 +35,7 @@ import {
   type McpSignIn,
   namesAuthorizationServer,
   normalizeResource,
+  openBotRefusingFetch,
   secureOAuthFetch,
 } from "./mcp-oauth-provider";
 import {
@@ -372,6 +373,7 @@ const connectAndCountModernEffect = Effect.fnUntraced(function* (server: Resolve
       versionNegotiation: { mode: { pin: MODERN_PROTOCOL_VERSION } },
     });
     const transport = new ModernHttpTransport(new URL(server.config.url), {
+      fetch: openBotRefusingFetch(),
       requestInit: { headers: mcpHandoffHeaders(server) },
     });
     return { client, transport, connect: (signal) => client.connect(transport, { signal }) };
@@ -531,8 +533,9 @@ function createTransport(
 }
 
 function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {
+  const guarded = openBotRefusingFetch();
   return async (input, init) => {
-    const response = await fetch(input, init);
+    const response = await guarded(input, init);
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);

@@ -69,6 +69,8 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
   const id = typeof value.id === "number" && Number.isInteger(value.id) && value.id >= 1 ? value.id : undefined;
   const session = isLoggedSession(value.session) ? value.session : undefined;
   const sessionBad = value.session !== undefined && session === undefined;
+  const phase = value.phase === "sent" ? "sent" : undefined;
+  const phaseBad = value.phase !== undefined && phase === undefined;
   const error = typeof value.error === "string" && !BENIGN_ERRORS.has(value.error) ? value.error : undefined;
   const status = typeof value.status === "number" ? value.status : undefined;
   const bad =
@@ -79,6 +81,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
     (port !== undefined && !(Number.isInteger(port) && port >= 1 && port <= 65_535)) ||
     (port !== undefined && ip === undefined) ||
     sessionBad ||
+    phaseBad ||
     (error !== undefined && !LOGGED_ERROR.test(error)) ||
     (status !== undefined && !(Number.isInteger(status) && status >= 100 && status <= 599));
   if (bad) return { entry: null, valid: true };
@@ -98,6 +101,7 @@ function entryFields(value: DynamicRecord): { entry: RequestLogEntry | null; val
       ...(id === undefined ? {} : { id }),
       ...(status === undefined ? {} : { status }),
       ...(error === undefined ? {} : { error }),
+      ...(phase === undefined ? {} : { phase }),
     },
   };
 }
@@ -165,12 +169,54 @@ export function parseRequestLog(text: string): ParsedRequestLog {
     }
   }
   // A main-process entry is written before its connection exists; its peer record, of the same id, gives the address.
-  const joined = entries.map((entry) => {
+  const withPeers = entries.map((entry) => {
     const peer =
       entry.id === undefined || entry.session === undefined ? undefined : peers.get(`${entry.session}|${entry.id}`);
     return peer === undefined || entry.ip !== undefined ? entry : { ...entry, ip: peer.ip, port: peer.port };
   });
+  const joined = joinAttempts(withPeers);
   return { header, entries: joined, skippedLines, droppedEntries, invalidHosts };
+}
+
+/**
+ * A Chromium request writes its attempt (`phase: "sent"`) when its headers are sent and its completion, or failure,
+ * later; both carry the same session and id. They are one request: the completion takes the attempt's place and keeps
+ * its start time. An attempt that was never completed stays as the request that it is, with no status. A completion
+ * with no attempt (a request that failed before it was sent) stands alone. A redirect sends headers again under the same
+ * id, so the completion joins the latest open attempt for its own host, method and route.
+ */
+function joinAttempts(entries: readonly RequestLogEntry[]): RequestLogEntry[] {
+  const result: RequestLogEntry[] = [];
+  const open = new Map<string, number[]>();
+  for (const entry of entries) {
+    if (entry.session === undefined || entry.id === undefined || entry.via !== "chromium") {
+      result.push(entry);
+      continue;
+    }
+    const key = `${entry.session}|${entry.id}`;
+    if (entry.phase === "sent") {
+      open.set(key, [...(open.get(key) ?? []), result.length]);
+      result.push(entry);
+      continue;
+    }
+    const candidates = open.get(key) ?? [];
+    const position = candidates.findLast((index) => {
+      const attempt = result[index];
+      return attempt !== undefined && attempt.host === entry.host && attempt.method === entry.method;
+    });
+    const attempt = position === undefined ? undefined : result[position];
+    if (position === undefined || attempt === undefined) {
+      result.push(entry);
+      continue;
+    }
+    open.set(
+      key,
+      candidates.filter((index) => index !== position),
+    );
+    const { phase: _sent, ...completed } = entry;
+    result[position] = { ...completed, startedAt: attempt.at };
+  }
+  return result;
 }
 
 export interface HostSummary {

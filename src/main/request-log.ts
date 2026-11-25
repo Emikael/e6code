@@ -13,8 +13,17 @@ export interface RequestLogEntry {
   method: string;
   host: string;
   path?: string;
-  /** When a Chromium request started, when its start was seen: `at` is when it completed. */
+  /**
+   * When a Chromium request started, set when its attempt record and its completion were joined: `at` is then when it
+   * completed.
+   */
   startedAt?: string;
+  /**
+   * `sent` marks the attempt record that is written when a Chromium request's headers are sent. A request that never
+   * completes (a stalled image, an aborted page) leaves only this record. The completion of the same request is
+   * written later under the same session and id, and the report joins the two.
+   */
+  phase?: "sent";
   initiator: RequestInitiator;
   via: RequestVia;
   /** The remote address and port of the connection that carried the request, like Chromium's `ip`. Nothing else. */
@@ -107,17 +116,12 @@ function netErrorCode(error: string | undefined): string | undefined {
   return match === null ? "error" : match[0];
 }
 
-export function entryFromChromium(
-  details: ChromiumRequestDetails,
-  now: Date,
-  startedAt?: Date,
-): RequestLogEntry | null {
+export function entryFromChromium(details: ChromiumRequestDetails, now: Date): RequestLogEntry | null {
   const target = redactTarget(details.url);
   if (target === null) return null;
   const error = netErrorCode(details.error);
   return {
     at: now.toISOString(),
-    ...(startedAt === undefined ? {} : { startedAt: startedAt.toISOString() }),
     method: details.method.toUpperCase(),
     host: target.host,
     ...(target.path === undefined ? {} : { path: target.path }),
@@ -127,6 +131,21 @@ export function entryFromChromium(
     ...(details.statusCode !== undefined ? { status: details.statusCode } : {}),
     ...(error !== undefined ? { error } : {}),
   };
+}
+
+/** The attempt record of a Chromium request: what is known when its headers are sent, redacted like every entry. */
+export function attemptFromChromium(details: ChromiumRequestDetails, now: Date): RequestLogEntry | null {
+  const { url, method, webContentsId, webContents } = details;
+  const entry = entryFromChromium(
+    {
+      url,
+      method,
+      ...(webContentsId === undefined ? {} : { webContentsId }),
+      ...(webContents == null ? {} : { webContents }),
+    },
+    details.timestamp === undefined ? now : new Date(details.timestamp),
+  );
+  return entry === null ? null : { ...entry, phase: "sent" };
 }
 
 export interface NodeRequestParts {
@@ -319,36 +338,27 @@ export function subscribeNodeRequests(
   options.sources.subscribe("http.client.request.start", onNodeRequest);
 }
 
-/** How many request starts are remembered at once; a request that never completes cannot make the map grow. */
-const MAX_REMEMBERED_STARTS = 10_000;
-
 export function subscribeChromiumRequests(
   options: LogOptions & {
     chromium: Pick<RequestLogSources, "onCompleted" | "onErrorOccurred"> & {
       /** A non-blocking observer that fires when a request's headers are sent, which is when it starts. */
       onSendHeaders?: (listener: (details: ChromiumRequestDetails) => void) => void;
     };
+    /** The producer's session id; a random one is made when it is not given. */
+    session?: string;
   },
 ): void {
   const now = options.now ?? (() => new Date());
+  const session = options.session ?? randomUUID();
   const emit = emitter(options);
-  const started = new Map<number, Date>();
+  const keyed = (entry: RequestLogEntry | null, id: number | undefined): RequestLogEntry | null =>
+    entry === null || id === undefined ? entry : { ...entry, session, id };
+  // The attempt is written when the headers are sent, so a request that never completes still leaves its record.
   options.chromium.onSendHeaders?.((details) => {
-    if (details.id === undefined) return;
-    started.delete(details.id);
-    started.set(details.id, details.timestamp === undefined ? now() : new Date(details.timestamp));
-    for (const oldest of started.keys()) {
-      if (started.size <= MAX_REMEMBERED_STARTS) break;
-      started.delete(oldest);
-    }
+    if (details.id !== undefined) emit(keyed(attemptFromChromium(details, now()), details.id));
   });
-  const entry = (details: ChromiumRequestDetails) => {
-    const start = details.id === undefined ? undefined : started.get(details.id);
-    if (details.id !== undefined) started.delete(details.id);
-    return entryFromChromium(details, now(), start);
-  };
-  options.chromium.onCompleted((details) => emit(entry(details)));
-  options.chromium.onErrorOccurred((details) => emit(entry(details)));
+  options.chromium.onCompleted((details) => emit(keyed(entryFromChromium(details, now()), details.id)));
+  options.chromium.onErrorOccurred((details) => emit(keyed(entryFromChromium(details, now()), details.id)));
 }
 
 export function formatHeader(now: Date, pid: number): string {

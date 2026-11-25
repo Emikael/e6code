@@ -1568,6 +1568,41 @@ export function secureOAuthFetch(options: SecureOAuthFetchOptions = {}): FetchLi
   return (input, init) => runCauseEffect(secureOAuthRequest(input, init, options.signal, guard, mcpTraffic));
 }
 
+/**
+ * The fetch for the MCP endpoint's own requests when nothing is signed in (the silent probe and its transport
+ * fallback). It follows redirects by hand and refuses a request, or a redirect, to one of OpenBot's own sites before
+ * anything is sent. Nothing else changes: any address that the app already accepts for an MCP server (including http
+ * on a private network) still works. A caller that asks for `manual` or `error` redirects gets exactly that, one
+ * request at a time, so a transport that follows redirects itself is checked at every hop it makes.
+ */
+export function openBotRefusingFetch(): FetchLike {
+  return async (input, init) => {
+    let url = new URL(input instanceof URL ? input.toString() : input);
+    let request: RequestInit = { ...init };
+    if (request.redirect === "manual" || request.redirect === "error") {
+      if (openBotHost(url.hostname)) throw notAvailableInThisBuild();
+      return fetch(url, request);
+    }
+    for (let hop = 0; ; hop++) {
+      if (openBotHost(url.hostname)) throw notAvailableInThisBuild();
+      const response = await fetch(url, { ...request, redirect: "manual" });
+      const location = REDIRECT_STATUSES.has(response.status) ? response.headers.get("location") : null;
+      if (location === null) return response;
+      await response.body?.cancel().catch(() => undefined);
+      if (hop >= MAX_OAUTH_REDIRECTS) throw new Error(sourceText("error.backend.oauthTooManyRedirects"));
+      const next = new URL(location, url);
+      request = redirected(next.origin === url.origin ? request : withoutCredentials(request), response.status);
+      url = next;
+    }
+  };
+}
+
+function withoutCredentials(request: RequestInit): RequestInit {
+  const headers = new Headers(request.headers);
+  for (const name of ["authorization", "cookie", "proxy-authorization"]) headers.delete(name);
+  return { ...request, headers };
+}
+
 export interface SecureOAuthFetchOptions {
   signal?: AbortSignal;
   resource?: string;
