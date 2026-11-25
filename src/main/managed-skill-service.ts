@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, realpath, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { agentProviderDescriptor, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
+import { hiddenValues } from "@openbot/contracts/hidden-features";
 import type { AgentSummary, InstalledSkill } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -24,13 +24,6 @@ export const OWNERSHIP_MARKER = SKILL_OWNERSHIP_MARKER;
 
 const logger = createOpenBotLogger("managed-skill-service");
 
-export interface ManagedSkillRemovalHooks {
-  /** Runs after a copy was judged identical to the bundled skill, before it is renamed. */
-  afterCheck?: (directory: string) => Promise<void> | void;
-  /** Runs after the copy was renamed to its quarantine name, before it is verified again. */
-  afterRename?: (original: string, quarantine: string) => Promise<void> | void;
-}
-
 interface SyncTargetsResult {
   collisions: string[];
   failures: { target: string; error: unknown }[];
@@ -49,19 +42,32 @@ export class ManagedSkillService {
     },
     private readonly slug = MANAGED_SKILL_SLUG,
     /**
-     * HIDE-1: while the feature of this skill is hidden, a copy that is byte-identical to the bundled skill is removed
-     * from the workspace and no copy is written. The normal sync writes it again when the feature is shown, with the same
-     * bytes, so nothing is lost by removing it.
+     * HIDE-1: while the feature of this skill is hidden, nothing is written for it and nothing is removed or moved: a
+     * copy that is already in a workspace stays exactly as it is, and `reportHiddenCopy` is told once per workspace.
+     * The normal sync writes the skill again when the feature is shown.
      */
     private readonly hidden = false,
-    /** Test seams between the steps of a removal. */
-    private readonly hooks: ManagedSkillRemovalHooks = {},
+    private readonly reportHiddenCopy: (workspacePath: string) => void = (workspacePath) => {
+      logger.info(`OpenBot left the hidden site hosting skill in ${workspacePath} as it is.`);
+    },
   ) {}
 
   private sync(workspacePath: string, content: string) {
-    return this.hidden
-      ? removeTargets(workspacePath, content, this.slug, this.hooks)
-      : syncTargets(workspacePath, content, this.slug);
+    return this.hidden ? this.leaveCopies(workspacePath) : syncTargets(workspacePath, content, this.slug);
+  }
+
+  /** Looks (with lstat, the way sync does) for a copy and says so. It reads, writes, moves and removes nothing. */
+  private leaveCopies(workspacePath: string): Effect.Effect<SyncTargetsResult, ManagedSkillFailure> {
+    return Effect.gen({ self: this }, function* () {
+      for (const folder of MANAGED_SKILL_FOLDERS) {
+        const found = yield* optionalStats(join(workspacePath, folder, this.slug));
+        if (found !== null) {
+          this.reportHiddenCopy(workspacePath);
+          break;
+        }
+      }
+      return { collisions: [], failures: [] };
+    });
   }
 
   syncAll(agents: AgentSummary[]): Effect.Effect<void> {
@@ -181,95 +187,6 @@ const optionalStats = Effect.fn("ManagedSkill.optionalStats")((path: string) =>
   ),
 );
 
-/**
- * Whether a folder is exactly the bundled skill as this app writes it: two regular files (no symlink), the marker of
- * this slug, and the bundled bytes. Anything else, an edit included, is not an app-owned copy.
- */
-const isIdenticalCopy = Effect.fn("ManagedSkill.isIdenticalCopy")(function* (
-  directory: string,
-  slug: string,
-  content: string,
-) {
-  const entries = yield* managedIO(() => readdir(directory));
-  if (entries.length !== 2 || !entries.includes("SKILL.md") || !entries.includes(OWNERSHIP_MARKER)) return false;
-  for (const name of ["SKILL.md", OWNERSHIP_MARKER]) {
-    const stats = yield* managedIO(() => lstat(join(directory, name)));
-    if (stats.isSymbolicLink() || !stats.isFile()) return false;
-  }
-  const marker = yield* managedIO(() => readFile(join(directory, OWNERSHIP_MARKER)));
-  const skill = yield* managedIO(() => readFile(join(directory, "SKILL.md")));
-  return marker.equals(Buffer.from(ownershipText(slug))) && skill.equals(Buffer.from(content));
-});
-
-const removeTargets = Effect.fn("ManagedSkill.removeTargets")(function* (
-  workspacePath: string,
-  content: string,
-  slug: string,
-  hooks: ManagedSkillRemovalHooks,
-) {
-  const workspaceRoot = yield* managedIO(() => realpath(resolve(workspacePath)));
-  const failures: SyncTargetsResult["failures"] = [];
-  for (const folder of MANAGED_SKILL_FOLDERS) {
-    const result = yield* Effect.result(removeTarget(workspaceRoot, folder, content, slug, hooks));
-    if (Result.isFailure(result))
-      failures.push({ target: join(workspaceRoot, folder, slug), error: result.failure.cause });
-    else if (result.success !== null)
-      failures.push({ target: join(workspaceRoot, folder, slug), error: result.success });
-  }
-  return { collisions: [], failures } satisfies SyncTargetsResult;
-});
-
-/**
- * Removes one copy that is byte-identical to the bundled skill. It never follows a link and never replaces anything:
- * every component from the workspace root is a real directory, the copy is renamed (a rename moves the entry) to a
- * unique name beside it, checked again there, and only then deleted. If the second check fails it is given back under
- * its own name, created exclusively; if that name is taken, the copy stays under its quarantine name and is reported.
- * Returns null, or the problem to report.
- */
-const removeTarget = Effect.fn("ManagedSkill.removeTarget")(function* (
-  workspaceRoot: string,
-  folder: string,
-  content: string,
-  slug: string,
-  hooks: ManagedSkillRemovalHooks,
-) {
-  let directory = workspaceRoot;
-  for (const part of [...folder.split("/"), slug]) {
-    directory = join(directory, part);
-    const stats = yield* optionalStats(directory);
-    if (stats === null || stats.isSymbolicLink() || !stats.isDirectory()) return null;
-  }
-  const parent = dirname(directory);
-  if (!(yield* isIdenticalCopy(directory, slug, content))) return null;
-  yield* managedIO(async () => hooks.afterCheck?.(directory));
-  const quarantine = join(parent, `.${slug}.removing-${randomUUID()}`);
-  yield* managedIO(() => rename(directory, quarantine));
-  yield* managedIO(async () => hooks.afterRename?.(directory, quarantine));
-  const inPlace = yield* Effect.result(
-    managedIO(() => realpath(parent)).pipe(
-      Effect.map((resolved) => resolved === join(workspaceRoot, ...folder.split("/"))),
-    ),
-  );
-  const verified =
-    Result.isSuccess(inPlace) && inPlace.success
-      ? yield* Effect.result(isIdenticalCopy(quarantine, slug, content))
-      : Result.succeed(false);
-  if (Result.isSuccess(verified) && verified.success) {
-    yield* managedIO(() => unlink(join(quarantine, "SKILL.md")));
-    yield* managedIO(() => unlink(join(quarantine, OWNERSHIP_MARKER)));
-    yield* managedIO(() => rmdir(quarantine));
-    return null;
-  }
-  // Not what was judged: give it back under its own name, created exclusively so that nothing is replaced.
-  const made = yield* Effect.result(managedIO(() => mkdir(directory)));
-  if (Result.isSuccess(made)) {
-    const back = yield* Effect.result(managedIO(() => rename(quarantine, directory)));
-    if (Result.isSuccess(back)) return null;
-    yield* managedIO(() => rmdir(directory)).pipe(Effect.catch(() => Effect.void));
-  }
-  return new Error(`The managed skill copy changed while it was removed and stays in quarantine at ${quarantine}.`);
-});
-
 const atomicWrite = Effect.fn("ManagedSkill.atomicWrite")(function* (
   workspaceRoot: string,
   target: string,
@@ -355,7 +272,11 @@ function isFileExistsError(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "EEXIST";
 }
 
-export const listManagedSkillsForChat = Effect.fn("ManagedSkill.listForChat")(function* (agent: AgentSummary) {
+export const listManagedSkillsForChat = Effect.fn("ManagedSkill.listForChat")(function* (
+  agent: AgentSummary,
+  /** Managed skills that a hidden feature takes away: not listed, whatever the workspace holds. */
+  hiddenSlugs: readonly string[] = hiddenValues("managedSkills"),
+) {
   const root = yield* managedIO(() => realpath(agent.workspacePath));
   const reads = agentProviderDescriptor(agent.provider).skillFolders;
   const directory = join(root, MANAGED_SKILL_FOLDERS.find((folder) => reads.includes(folder)) ?? reads[0]);
@@ -363,7 +284,7 @@ export const listManagedSkillsForChat = Effect.fn("ManagedSkill.listForChat")(fu
   yield* Effect.gen(function* () {
     yield* verifySafeDirectory(root, directory);
     for (const entry of yield* managedIO(() => readdir(directory, { withFileTypes: true }))) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || hiddenSlugs.includes(entry.name)) continue;
       yield* Effect.gen(function* () {
         const folder = join(directory, entry.name);
         yield* verifySafeDirectory(root, folder);
