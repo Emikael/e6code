@@ -185,6 +185,7 @@ async function runCase(name: string, metadata: Metadata, signIn: boolean): Promi
     const authority = {
       accessToken: (url: string) => oauth.accessToken(url),
       signIn: signIn ? (url: string) => oauth.signIn(url) : () => null,
+      signInRefusal: (url: string) => oauth.signInRefusal(url),
     };
     const result = await runCauseEffect(
       testMcpServer(httpConfig(server.url), 10_000, undefined, authority, signIn ? "here" : null),

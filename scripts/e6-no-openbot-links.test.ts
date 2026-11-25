@@ -96,6 +96,12 @@ const EXACT: readonly Exact[] = [
     reason: `Guidance for the send_feedback tool, which is ${CENTRAL}`,
   },
   {
+    file: "src/backend/mcp-oauth-provider.ts",
+    text: '["openbot.run", "openbot.site"]',
+    reason:
+      "The list of hosts that MCP sign-in refuses before any request: a policy that blocks OpenBot's sites, not a link to them.",
+  },
+  {
     file: "packages/contracts/src/marketplace-links.ts",
     text: 'OPENBOT_MARKETPLACE_ORIGIN = "https://openbot.run"',
     reason:

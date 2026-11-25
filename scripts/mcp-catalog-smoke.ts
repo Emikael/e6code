@@ -11,7 +11,7 @@ import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/tran
 import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { secureOAuthFetch } from "../src/backend/mcp-oauth-provider";
+import { secureOAuthFetch, signInPath } from "../src/backend/mcp-oauth-provider";
 import { hostAddresses, isPublicAddress, systemAddressLookup } from "../src/backend/network-address";
 import { defaultPluginCatalogPaths, loadPluginCatalog, type PluginApp } from "./build-plugin-catalog";
 
@@ -20,6 +20,15 @@ const TIMEOUT_MS = 20_000;
 const logger = createOpenBotLogger("mcp-catalog-smoke");
 
 type Kind = "open" | "link";
+
+/**
+ * MCP sign-in is loopback only (T8, D3): the app registers itself, and E6 hosts no client metadata document. A listing
+ * whose authorization server reads only such a document cannot be signed in to, so it is skipped, marked, not passed.
+ */
+const DOCUMENT_ONLY =
+  "not available in this build: the authorization server has no registration endpoint and reads only a hosted client metadata document";
+
+class NotAvailable extends Error {}
 
 interface Checked {
   slug: string;
@@ -160,15 +169,9 @@ async function checkLink(url: string, requests: string[]): Promise<LinkDetails> 
   const metadata = await discoverAuthorizationServerMetadata(issuer, { fetchFn: oauthFetch });
   check(metadata, `no authorization server metadata at ${issuer}`);
   const clientIdMetadataDocument = metadata.client_id_metadata_document_supported === true;
-  check(
-    metadata.registration_endpoint || clientIdMetadataDocument,
-    "no registration_endpoint and no client metadata document: the user would need a sign-in app",
-  );
-  const methods = metadata.token_endpoint_auth_methods_supported;
-  check(
-    metadata.registration_endpoint || methods?.includes("none"),
-    "the client metadata document needs the none token endpoint auth method",
-  );
+  const path = signInPath(metadata);
+  if (path === "document-only") throw new NotAvailable(DOCUMENT_ONLY);
+  check(path === "register", "no registration_endpoint: the user would need a sign-in app");
   check(metadata.code_challenge_methods_supported?.includes("S256"), "S256 PKCE is not listed");
   check(metadata.response_types_supported.includes("code"), "response type code is not supported");
 
@@ -213,6 +216,11 @@ async function main(): Promise<void> {
         const details = kind === "open" ? await checkOpen(url, requests) : await checkLink(url, requests);
         entry = { slug: plugin.slug, app: app.id, url, kind, ok: true, failure: null, details, requests };
       } catch (error) {
+        if (error instanceof NotAvailable) {
+          skipped.push({ slug: plugin.slug, app: app.id, reason: error.message });
+          logger.warn("Catalog server skipped: not available in this build.", { slug: plugin.slug });
+          continue;
+        }
         const failure = error instanceof Error ? error.message : String(error);
         entry = { slug: plugin.slug, app: app.id, url, kind, ok: false, failure, details: null, requests };
       }

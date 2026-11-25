@@ -327,6 +327,7 @@ async function localCase(name: string, finish: 0 | 1 | "cancel"): Promise<CaseRe
   const authority = {
     accessToken: (url: string) => setup.oauth.accessToken(url),
     signIn: (url: string) => setup.oauth.signIn(url),
+    signInRefusal: (url: string) => setup.oauth.signInRefusal(url),
   };
   const press = () => Effect.runFork(testMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
   try {
@@ -364,6 +365,7 @@ async function settledWhileRegistering(name: string): Promise<CaseResult> {
   const authority = {
     accessToken: (url: string) => setup.oauth.accessToken(url),
     signIn: (url: string) => setup.oauth.signIn(url),
+    signInRefusal: (url: string) => setup.oauth.signInRefusal(url),
   };
   const press = () => Effect.runFork(testMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
   try {
@@ -424,6 +426,7 @@ async function joinedCase(name: string, action: JoinedAction): Promise<CaseResul
           {
             accessToken: (url) => setup.oauth.accessToken(url),
             signIn: (url) => setup.oauth.signIn(url, open, deepLinkRedirectUrl),
+            signInRefusal: (url) => setup.oauth.signInRefusal(url),
           },
           "here",
         ).pipe(Effect.mapError((cause) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause }))),

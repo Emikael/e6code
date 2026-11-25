@@ -31,6 +31,7 @@ import {
   isLoopback,
   MCP_TOKEN_TIMEOUT_MS,
   type McpOAuthAuthority,
+  type McpProbeAuthority,
   type McpSignIn,
   namesAuthorizationServer,
   normalizeResource,
@@ -83,7 +84,7 @@ export const testMcpServer = Effect.fnUntraced(function* (
   config: McpServerConfig,
   timeoutMs = probeTimeoutMs(config),
   tools: McpToolRuntimes = NO_MCP_TOOL_RUNTIMES,
-  oauth?: Pick<McpOAuthAuthority, "accessToken" | "signIn">,
+  oauth?: McpProbeAuthority,
   signInPlace: McpSignInPlace | null = null,
 ) {
   const { toolCount, error } = yield* inspectMcpServer(config, timeoutMs, tools, oauth, signInPlace);
@@ -94,10 +95,15 @@ export const inspectMcpServer = Effect.fnUntraced(function* (
   config: McpServerConfig,
   timeoutMs = probeTimeoutMs(config),
   tools: McpToolRuntimes = NO_MCP_TOOL_RUNTIMES,
-  oauth?: Pick<McpOAuthAuthority, "accessToken" | "signIn">,
+  oauth?: McpProbeAuthority,
   signInPlace: McpSignInPlace | null = null,
 ) {
   clearMcpCommandCache();
+  // A server that this build does not sign in to is refused before the probe is given a sign-in provider: the SDK would
+  // otherwise start discovery and OAuth on its first 401.
+  const refusal = config.transport === "http" ? (oauth?.signInRefusal(config.url) ?? null) : null;
+  if (refusal !== null)
+    return { toolCount: 0, error: boundedError(refusal), tools: [], needs: null } satisfies McpProbeOutcome;
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => (config.transport === "http" ? (oauth?.signIn(config.url) ?? null) : null)),
     (signIn) =>

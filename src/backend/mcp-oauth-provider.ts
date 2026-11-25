@@ -76,6 +76,59 @@ function namesHostedDocument(clientId: string): boolean {
   return url?.protocol === "https:" || url?.protocol === "http:";
 }
 
+/**
+ * Nothing in MCP sign-in talks to OpenBot's own sites: an endpoint, a discovery redirect or a resource on one of them
+ * is refused before any request, with the build's message.
+ */
+const OPENBOT_HOSTS: readonly string[] = ["openbot.run", "openbot.site"];
+
+function openBotHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/u, "");
+  return OPENBOT_HOSTS.some((name) => host === name || host.endsWith(`.${name}`));
+}
+
+function openBotAddress(address: string | undefined): boolean {
+  const url = address === undefined ? null : URL.parse(address);
+  return url !== null && openBotHost(url.hostname);
+}
+
+function notAvailableInThisBuild(): Error {
+  return new Error(sourceText("error.backend.mcpSignInRelayOnly"));
+}
+
+interface SignInMetadata {
+  registration_endpoint?: string | undefined;
+  client_id_metadata_document_supported?: boolean | undefined;
+}
+
+/**
+ * How the app can sign in to an authorization server: by registering itself, not at all (it reads only a client
+ * metadata document that someone hosts, which E6 does not), or only with a sign-in app that the user registers.
+ */
+export function signInPath(metadata: SignInMetadata): "register" | "document-only" | "app-needed" {
+  if (metadata.registration_endpoint) return "register";
+  return metadata.client_id_metadata_document_supported === true ? "document-only" : "app-needed";
+}
+
+/**
+ * A client that an earlier build saved as a hosted metadata document is not used and is not sent anywhere, not even to
+ * revoke a token: the record is migrated when it is read. The client goes, and so do the tokens that were issued to it
+ * (unless the user's own sign-in app holds the record, whose tokens belong to that app).
+ */
+function withoutHostedDocumentClients(storage: McpOAuthStorage): McpOAuthStorage {
+  return {
+    ...storage,
+    read: (resource) => {
+      const record = storage.read(resource);
+      if (!record?.client || !namesHostedDocument(record.client.client_id)) return record;
+      const { client: _client, tokens, obtainedAt, ...rest } = record;
+      const migrated: McpOAuthRecord = record.app ? { ...rest, tokens, obtainedAt } : rest;
+      Effect.runFork(storage.write(resource, migrated).pipe(Effect.ignore));
+      return migrated;
+    },
+  };
+}
+
 export const MCP_OAUTH_CALLBACK_PATH = "/callback";
 
 export const mcpOAuthRecordSchema = z.object({
@@ -140,7 +193,7 @@ const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 const MCP_REVOCATION_TIMEOUT_MS = 5_000;
 
-export type McpSignInOffer = "none" | "offered" | "refused";
+export type McpSignInOffer = "none" | "offered" | "refused" | "unavailable";
 
 export interface McpSignIn {
   readonly provider: OAuthClientProvider;
@@ -168,6 +221,8 @@ export interface McpOAuthAuthority {
   refreshAccessToken: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
   endRefusedSignIn: (url: string, rejected: string) => Effect.Effect<boolean, McpOperationError>;
   signIn: (url: string, open?: McpSignInOpener, deepLinkRedirectUrl?: string) => McpSignIn | null;
+  /** The reason that this build does not sign in to the server, or null. Asked before any request is made. */
+  signInRefusal: (url: string) => string | null;
   cancelSignIn: (url: string) => boolean;
   signInLink: (url: string) => string | null;
   receiveSignInAddress: (url: string, address: string) => McpSignInAddressOutcome;
@@ -184,6 +239,9 @@ export interface McpOAuthAuthority {
   removeSignInApp: (url: string) => Effect.Effect<boolean, McpOperationError>;
 }
 
+/** What a probe of an MCP server is given: the stored token, the sign-in it may start, and the refusal asked first. */
+export type McpProbeAuthority = Pick<McpOAuthAuthority, "accessToken" | "signIn" | "signInRefusal">;
+
 export class McpOAuth implements McpOAuthAuthority {
   readonly #options: McpOAuthOptions;
   readonly #waiting = new Map<string, (code: string | null) => void>();
@@ -198,7 +256,13 @@ export class McpOAuth implements McpOAuthAuthority {
   constructor(options: McpOAuthOptions) {
     const refusal = describeUnusableRedirectUrl(options.redirectUrl);
     if (refusal) throw new Error(refusal);
-    this.#options = options;
+    this.#options = { ...options, storage: withoutHostedDocumentClients(options.storage) };
+  }
+
+  signInRefusal(url: string): string | null {
+    const resource = normalizeResource(url);
+    if (!resource) return null;
+    return relayOnlyResource(resource) || openBotAddress(resource) ? notAvailableInThisBuild().message : null;
   }
 
   readonly accessToken = Effect.fn("McpOAuth.accessToken")(function* (
@@ -299,7 +363,7 @@ export class McpOAuth implements McpOAuthAuthority {
 
   signIn(url: string, open?: McpSignInOpener, deepLinkRedirectUrl?: string): McpSignIn | null {
     const key = mcpOAuthAccountKey(url);
-    if (!key) return null;
+    if (!key || this.signInRefusal(url) !== null) return null;
     const attempts = this.#attempts.get(key) ?? new Set<SignInAttempt>();
     this.#attempts.set(key, attempts);
     const unanswered = [...attempts].at(-1)?.unanswered() ?? this.#unanswered.get(key);
@@ -365,8 +429,7 @@ export class McpOAuth implements McpOAuthAuthority {
       begin: () =>
         Effect.gen({ self: this }, function* () {
           if (cancelled || abandoned || this.#options.storage.read(key)?.tokens) return false;
-          if (relayOnlyResource(resource))
-            return yield* mcpFailure(new Error(sourceText("error.backend.mcpSignInRelayOnly")));
+          if (this.signInRefusal(resource) !== null) return yield* mcpFailure(notAvailableInThisBuild());
           const controller = new AbortController();
           const fetchFn = provider.watchRegistration(this.#fetch(key, controller.signal));
           return yield* withTimeout(
@@ -519,7 +582,7 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly signInOffer = Effect.fn("McpOAuth.signInOffer")(function* (this: McpOAuth, url: string) {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
-    if (!key || record?.tokens || relayOnlyResource(key)) return "none";
+    if (!key || record?.tokens || this.signInRefusal(url) !== null) return "none";
     const controller = new AbortController();
     const fetchFn = this.#fetch(key, controller.signal);
     const timeoutMs = this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS;
@@ -532,7 +595,8 @@ export class McpOAuth implements McpOAuthAuthority {
       const client = record?.client;
       if (record?.app || (client && (typeof client.issuer !== "string" || issuersMatch(client.issuer, issuer))))
         return "offered";
-      return (yield* acceptsNewClient(issuer, fetchFn, timeoutMs)) ? "offered" : "refused";
+      const path = yield* signInPathOf(issuer, fetchFn, timeoutMs);
+      return path === "register" ? "offered" : path === "document-only" ? "unavailable" : "refused";
     }).pipe(Effect.ensuring(Effect.sync(() => controller.abort())));
   });
 
@@ -1103,6 +1167,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         if (!this.#options.state) return yield* mcpFailure(new Error(sourceText("error.backend.mcpSignInNoBrowser")));
         if (!isAuthorizationUrlSafe(authorizationUrl))
           return yield* mcpFailure(new Error(sourceText("error.backend.mcpSignInNotWebPage")));
+        if (openBotHost(authorizationUrl.hostname)) return yield* mcpFailure(notAvailableInThisBuild());
         const { app } = this.#record();
         const url = withGoogleOfflineAccess(
           app?.scope
@@ -1132,6 +1197,19 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       Effect.gen({ self: this }, function* () {
         this.#activeIssuer = discovery.authorizationServerUrl;
         this.#discoveryState = discovery;
+        const metadata = discovery.authorizationServerMetadata;
+        const endpoints = [
+          discovery.authorizationServerUrl,
+          discovery.resourceMetadataUrl,
+          metadata?.issuer,
+          metadata?.authorization_endpoint,
+          metadata?.token_endpoint,
+          metadata?.registration_endpoint,
+          metadata && "revocation_endpoint" in metadata ? metadata.revocation_endpoint : undefined,
+        ];
+        if (endpoints.some((endpoint) => openBotAddress(endpoint))) return yield* mcpFailure(notAvailableInThisBuild());
+        if (metadata && signInPath(metadata) === "document-only" && !this.#record().app)
+          return yield* mcpFailure(notAvailableInThisBuild());
         if (
           this.#options.hasUnboundCredentials &&
           (!this.#options.legacyIssuer || !issuersMatch(this.#options.legacyIssuer, discovery.authorizationServerUrl))
@@ -1282,14 +1360,12 @@ export const namesAuthorizationServer = Effect.fnUntraced(function* (resource: s
   );
 });
 
-const acceptsNewClient = Effect.fnUntraced(function* (issuer: string, fetchFn: FetchLike, timeoutMs: number) {
+const signInPathOf = Effect.fnUntraced(function* (issuer: string, fetchFn: FetchLike, timeoutMs: number) {
   const metadata = yield* mcpCall(() => discoverAuthorizationServerMetadata(issuer, { fetchFn })).pipe(
     Effect.timeoutOrElse({ duration: timeoutMs, orElse: () => Effect.succeed(undefined) }),
     Effect.catch(() => Effect.succeed(undefined)),
   );
-  return (
-    !metadata || Boolean(metadata.registration_endpoint) || metadata.client_id_metadata_document_supported === true
-  );
+  return metadata ? signInPath(metadata) : "register";
 });
 
 function legacyIssuer(record: McpOAuthRecord | null): string | undefined {
@@ -1515,6 +1591,8 @@ const secureOAuthRequest = Effect.fn("McpOAuth.secureFetch")(function* (
   const mcpTraffic = mcpServer !== null && withoutHash(url) === withoutHash(mcpServer);
   let request: RequestInit = { ...init, ...(signal ? { signal } : {}), redirect: "manual" };
   for (let hop = 0; ; hop++) {
+    // Before the address is looked up or anything is sent: a request, or a redirect, to one of OpenBot's own sites.
+    if (openBotHost(url.hostname)) return yield* mcpFailure(notAvailableInThisBuild());
     if (!isSecureEndpoint(url))
       return yield* mcpFailure(new Error(sourceText("error.backend.oauthNotHttps", { origin: url.origin })));
     if (guard) yield* checkEndpointAddress(url, guard);

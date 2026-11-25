@@ -53,6 +53,7 @@ async function runCase(name: string, scope: string): Promise<Case> {
     const authority = {
       accessToken: (url: string) => oauth.accessToken(url),
       signIn: (url: string) => oauth.signIn(url),
+      signInRefusal: (url: string) => oauth.signInRefusal(url),
     };
     await runCauseEffect(testMcpServer(httpConfig(SERVER_URL), 20_000, undefined, authority, "here"));
   } finally {

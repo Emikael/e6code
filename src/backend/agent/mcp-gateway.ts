@@ -21,6 +21,7 @@ import type { McpOperationError } from "../mcp-effects";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
   type McpOAuthAuthority,
+  type McpProbeAuthority,
   type McpSignInAddressOutcome,
   type McpSignInOffer,
   type McpSignInOpener,
@@ -276,16 +277,21 @@ export class McpGateway {
     const firstError = errors.name ?? errors.command ?? errors.url ?? errors.headers;
     if (firstError) return yield* new McpGatewayFailed({ cause: new Error(firstError) });
     const stored = this.#oauth;
-    const silent: Pick<McpOAuthAuthority, "accessToken" | "signIn"> | undefined =
+    const silent: McpProbeAuthority | undefined =
       !options.interactive && options.storedCredentials && stored
-        ? { accessToken: (url) => stored.accessToken(url), signIn: () => null }
+        ? {
+            accessToken: (url) => stored.accessToken(url),
+            signIn: () => null,
+            signInRefusal: (url) => stored.signInRefusal(url),
+          }
         : undefined;
     const open = options.open;
-    const opened: Pick<McpOAuthAuthority, "accessToken" | "signIn"> | undefined =
+    const opened: McpProbeAuthority | undefined =
       stored && open
         ? {
             accessToken: (url) => stored.accessToken(url),
             signIn: (url) => stored.signIn(url, open, options.deepLinkRedirectUrl),
+            signInRefusal: (url) => stored.signInRefusal(url),
           }
         : (stored ?? undefined);
     if (options.interactive) {
@@ -300,15 +306,20 @@ export class McpGateway {
     }
     const outcome = yield* this.#probeStoredSignIn(config, silent, options.signInPlace ?? null);
     yield* this.#refreshForTestedTools(config, outcome);
-    const refused = outcome.error === null && (yield* this.signInOffer(config)) === "refused";
-    const error = refused ? sourceText("error.backend.mcpRegistrationUnavailable") : outcome.error;
+    const offer = outcome.error === null ? yield* this.signInOffer(config) : "none";
+    const error =
+      offer === "refused"
+        ? sourceText("error.backend.mcpRegistrationUnavailable")
+        : offer === "unavailable"
+          ? sourceText("error.backend.mcpSignInRelayOnly")
+          : outcome.error;
     return { toolCount: outcome.toolCount, error };
   });
 
   readonly #probeStoredSignIn = Effect.fnUntraced(function* (
     this: McpGateway,
     config: McpServerConfig,
-    oauth: Pick<McpOAuthAuthority, "accessToken" | "signIn"> | undefined,
+    oauth: McpProbeAuthority | undefined,
     signInPlace: McpSignInPlace | null,
   ) {
     const probe = inspectMcpServer(config, undefined, this.#toolRuntimes(), oauth, signInPlace).pipe(
@@ -352,8 +363,12 @@ export class McpGateway {
     const firstError = errors.name ?? errors.command ?? errors.url;
     if (firstError) return yield* new McpGatewayFailed({ cause: new Error(firstError) });
     const stored = this.#oauth;
-    const silent: Pick<McpOAuthAuthority, "accessToken" | "signIn"> | undefined = stored
-      ? { accessToken: (url) => stored.accessToken(url), signIn: () => null }
+    const silent: McpProbeAuthority | undefined = stored
+      ? {
+          accessToken: (url) => stored.accessToken(url),
+          signIn: () => null,
+          signInRefusal: (url) => stored.signInRefusal(url),
+        }
       : undefined;
     const outcome = yield* this.#probeStoredSignIn(normalized, silent, "here");
     if (tested) yield* this.#refreshForTestedTools(normalized, outcome);

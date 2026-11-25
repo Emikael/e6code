@@ -432,6 +432,14 @@ removed because they led back to OpenBot's service:
   this build**: no sign-in is offered, and starting one fails with that message before any request is made. A sign-in
   app saved for it names the loopback redirect.
 
+Three more rules keep sign-in off OpenBot's sites (T8 fix round):
+
+- **Refused first.** A server that this build does not sign in to (Meta Ads, or a resource on an OpenBot site) is refused by `McpOAuth.signInRefusal` before the probe is given a sign-in provider, so no discovery or OAuth request is made. An authorization server that reads only a hosted client metadata document and has no registration endpoint (ElevenLabs is one) is "not available in this build" (`signInOffer` is `unavailable`, and the sign-in fails with that message before any page opens), unless the user has saved a sign-in app of their own for it. The catalog smoke (`scripts/mcp-catalog-smoke.ts`) skips such listings, marked, instead of passing them.
+- **Endpoint policy.** Any request or redirect to `openbot.run`, `openbot.site` or one of their sub-domains is refused before the address is looked up, and so is a discovered endpoint (issuer, authorization, token, registration, revocation) or an authorization page on one of them.
+- **Saved clients.** The stored record of an earlier build is migrated when it is read: a client whose id is a web address is dropped with the tokens issued to it (a user's own sign-in app keeps its tokens), and that id is never sent anywhere, revocation included. The next sign-in registers the app with the loopback redirect.
+
+The callback has one local exception: `e6code2://mcp-auth`. The app uses it when its loopback listener cannot start, or when a saved registration already names it (a server that refused the loopback name after two attempts). It is the operating system's link to this app, not a web address, so no OpenBot service is involved.
+
 The registration also no longer sends OpenBot's `logo_uri`; its `client_uri` is E6's home page. Tests:
 [`mcp-oauth-loopback.test.ts`](../../src/backend/mcp-oauth-loopback.test.ts). The remote-sign-in callback relay
 between a host and a joined client (below) is not an OpenBot service and is unchanged. `apps/auth-api` still has the

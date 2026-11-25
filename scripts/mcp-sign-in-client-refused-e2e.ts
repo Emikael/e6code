@@ -353,11 +353,16 @@ async function runCase(
       accessToken: (url: string) => oauth.accessToken(url),
       signIn: (url: string) =>
         relayDeepLink === undefined ? oauth.signIn(url) : oauth.signIn(url, relayed, relayDeepLink ?? undefined),
+      signInRefusal: (url: string) => oauth.signInRefusal(url),
     };
     const results: Case["attempts"] = [];
     for (attempt = 0; attempt < attempts; attempt++)
       results.push(await runCauseEffect(testMcpServer(httpConfig(server.url), 10_000, undefined, authority, "here")));
-    const silent = { accessToken: (url: string) => oauth.accessToken(url), signIn: () => null };
+    const silent = {
+      accessToken: (url: string) => oauth.accessToken(url),
+      signIn: () => null,
+      signInRefusal: (url: string) => oauth.signInRefusal(url),
+    };
     const silentTest = accountRefused
       ? await runCauseEffect(inspectMcpServer(httpConfig(server.url), 10_000, undefined, silent, "here"))
       : null;
