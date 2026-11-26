@@ -67,10 +67,12 @@ for (let at = 0; at < rgba.length; at += 4) {
 const TINT = "#5e9efd";
 const tinted = tintDevelopmentPixels(bitmap, TINT);
 
-// The tile is 1288 of the 1600 canvas (compile-macos-icon.ts). The eye's white is where the dev icon's own layer puts
-// it, on its 1024-point canvas.
-const TILE = 1288;
+// The tile is 824 of a 1024 canvas (compile-macos-icon.ts's ratio). The eye's white is where the dev icon's own layer
+// puts it, on its 1024-point canvas.
+const TILE = (width * 824) / 1024;
 const INSET = (width - TILE) / 2;
+/** A floor for a count of pixels, as a share of the canvas. */
+const share = (part: number) => width * height * part;
 const onCanvas = (points: number) => (points / 1024) * TILE;
 const [, eyeX = "", eyeY = "", eyeRadius = ""] =
   /<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill="#ffffff"\/>/u.exec(
@@ -87,13 +89,13 @@ const distance = (a: readonly number[], b: readonly number[]) =>
 const same = (at: number) => tinted.readUInt32LE(at) === bitmap.readUInt32LE(at);
 
 describe("the dev worktree tint on the rendered dev icon", () => {
-  it("reads the rendered 1600 px icon and keeps its size", () => {
-    expect([width, height, tinted.length]).toEqual([1600, 1600, bitmap.length]);
+  it("reads the rendered 1024 px icon and keeps its size", () => {
+    expect([width, height, tinted.length]).toEqual([1024, 1024, bitmap.length]);
   });
 
   it("leaves every pixel of the eye as it is: the white, the iris, the pupil and the glint", () => {
     const radius = onCanvas(Number(eyeRadius)) - 2;
-    expect(radius).toBeGreaterThan(100);
+    expect(radius).toBeGreaterThan(width / 16);
     let changed = 0;
     let white = 0;
     let coloured = 0;
@@ -108,8 +110,8 @@ describe("the dev worktree tint on the rendered dev icon", () => {
       }
     expect(changed).toBe(0);
     // The circle really holds the white and the iris.
-    expect(white).toBeGreaterThan(10_000);
-    expect(coloured).toBeGreaterThan(5_000);
+    expect(white).toBeGreaterThan(share(0.0039));
+    expect(coloured).toBeGreaterThan(share(0.00195));
   });
 
   it("leaves every pixel of the 6 as it is", () => {
@@ -120,7 +122,7 @@ describe("the dev worktree tint on the rendered dev icon", () => {
       ink += 1;
       if (!same(at)) changed += 1;
     }
-    expect(ink).toBeGreaterThan(100_000);
+    expect(ink).toBeGreaterThan(share(0.039));
     expect(changed).toBe(0);
   });
 
@@ -162,8 +164,8 @@ describe("the dev worktree tint on the rendered dev icon", () => {
       if (isViolet) violet += 1;
       if ((isNeutral || isViolet) && !same(at)) changed += 1;
     }
-    expect(neutral).toBeGreaterThan(300_000);
-    expect(violet).toBeGreaterThan(10_000);
+    expect(neutral).toBeGreaterThan(share(0.117));
+    expect(violet).toBeGreaterThan(share(0.0039));
     expect(changed).toBe(0);
   });
 
