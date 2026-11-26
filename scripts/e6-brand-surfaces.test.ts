@@ -27,6 +27,7 @@ import {
  */
 
 interface FixtureElement {
+  contains(node: unknown): boolean;
   getBoundingClientRect(): { width: number; height: number; top: number; left: number; right: number; bottom: number };
   getAttribute(name: string): string | null;
 }
@@ -64,8 +65,14 @@ const nameScreen = (
 ) => `<title>E6 Code 2</title><body><main class="account-login-screen"><div class="account-login-shell">
   <header class="account-login-brand-lockup"><span class="account-login-wordmark">E6 Code 2</span></header>
   <section class="account-login"><h1 id="local-profile-title">${t("onboarding.profile.title")}</h1></section></div></main></body>`;
-const sidebarScreen = (t = english, extra = "") => `<title>E6 Code 2</title><body><aside id="agent-sidebar">
-  <button class="sidebar-search-trigger" aria-label="${t("conversation.globalSearch.title")}">Search</button>${extra}</aside></body>`;
+type SidebarMode = "full" | "compact";
+const searchButton = (variant: SidebarMode, label: string, active: boolean) =>
+  `<button class="${variant === "full" ? "search-field sidebar-search-trigger" : "sidebar-compact-search"}" aria-label="${label}"${active ? "" : ' aria-hidden="true"'}></button>`;
+/** SidebarSearch.tsx renders both search buttons; the one of the other mode is marked `aria-hidden`. */
+const sidebarScreen = (t = english, extra = "", mode: SidebarMode = "full") => {
+  const label = t("conversation.globalSearch.title");
+  return `<title>E6 Code 2</title><body><aside id="agent-sidebar"><div class="sidebar-search-wrap">${searchButton("full", label, mode === "full")}${searchButton("compact", label, mode === "compact")}</div>${extra}</aside></body>`;
+};
 /** The Settings page: the shell's description line, and the panel of the selected tab. */
 const settingsPage = (heading: string, panel: string) => `<title>E6 Code 2</title><body>
   <section class="settings-modal settings-modal-page"><h2 class="settings-page-heading">${heading}</h2>${panel}</section></body>`;
@@ -100,9 +107,11 @@ describe("the three steps on pages that render the catalogs", () => {
     for (const locale of TRANSLATED_LOCALES) {
       const t = translateFor(locale);
       expect(verdict("brand-onboarding", onboardingReads(t)), `${locale} onboarding`).toMatchObject({ ok: true });
-      expect(verdict("brand-sidebar", sidebarReads(sidebarScreen(t), t)), `${locale} sidebar`).toMatchObject({
-        ok: true,
-      });
+      for (const mode of ["full", "compact"] as const)
+        expect(
+          verdict("brand-sidebar", sidebarReads(sidebarScreen(t, "", mode), t)),
+          `${locale} ${mode} sidebar`,
+        ).toMatchObject({ ok: true });
       expect(verdict("brand-settings", settingsReads(t)), `${locale} settings`).toMatchObject({ ok: true });
     }
   });
@@ -204,6 +213,64 @@ describe("the false passes that Reviewer found", () => {
     }
   });
 
+  it("fails a shown anchor whose expected text sits only in a hidden child", () => {
+    const title = english("settings.interfaceSize.description");
+    for (const attributes of [
+      "hidden",
+      "inert",
+      'aria-hidden="true"',
+      'style="display:none"',
+      'style="visibility:hidden"',
+      'style="opacity:0"',
+      'style="clip-path:inset(50%)"',
+      'style="position:absolute;clip:rect(0px, 0px, 0px, 0px)"',
+      'data-box="none"',
+      'data-box="pixel"',
+    ])
+      for (const inner of [
+        `<span ${attributes}>${title}</span>`,
+        `Settings of OpenBot<span ${attributes}>${title}</span>`,
+        `<b><span ${attributes}>${title}</span></b>`,
+      ]) {
+        const html = appearanceScreen().replace(`>${title}<`, `>${inner}<`);
+        expect(html, inner).not.toBe(appearanceScreen());
+        const result = verdict("brand-settings", settingsReads(english, generalScreen(), html));
+        expect(result.ok, inner).toBe(false);
+        expect(result.detail, inner).toContain("interface-size");
+      }
+    const heading = english("settings.tab.general.title");
+    const general = generalScreen().replace(`>${heading}<`, `><span hidden>${heading}</span><`);
+    expect(general).not.toBe(generalScreen());
+    expect(verdict("brand-settings", settingsReads(english, general)).ok).toBe(false);
+    const wordmark = nameScreen().replace(
+      ">E6 Code 2</span>",
+      '>OpenBot<span style="display:none">E6 Code 2</span></span>',
+    );
+    expect(wordmark).toContain('account-login-wordmark">OpenBot<span');
+    expect(
+      verdict("brand-onboarding", [
+        { screen: "language", read: read(page(languageScreen()), "language") },
+        { screen: "name", read: read(page(wordmark), "name") },
+      ]).ok,
+    ).toBe(false);
+  });
+
+  it("compares what is shown: a hidden extra child is left out, and shown children count, contents boxes too", () => {
+    const title = english("settings.interfaceSize.description");
+    for (const inner of [
+      `${title}<span hidden>OpenBot</span>`,
+      `<span>${title}</span><span style="display:none">OpenBot</span>`,
+      `<span style="display:contents" data-box="none">${title}</span>`,
+      title.replace("E6 Code", "<b>E6</b> <b>Code</b>"),
+    ]) {
+      const html = appearanceScreen().replace(`>${title}<`, `>${inner}<`);
+      expect(html, inner).not.toBe(appearanceScreen());
+      expect(verdict("brand-settings", settingsReads(english, generalScreen(), html)), inner).toMatchObject({
+        ok: true,
+      });
+    }
+  });
+
   it("does not use the page's description line, which the app clips for screen readers only", () => {
     const css = readFileSync(
       join(import.meta.dirname, "../packages/ui/src/features/settings/settings-modal.css"),
@@ -212,7 +279,7 @@ describe("the false passes that Reviewer found", () => {
     expect(css).toMatch(/\.settings-page-description \{[^}]*clip-path: inset\(50%\)/u);
     for (const screen of BRAND_SCREEN_IDS)
       for (const anchor of expectedAnchors(screen, english))
-        expect(anchor.selector).not.toContain("settings-page-description");
+        expect(anchor.selectors.join(" ")).not.toContain("settings-page-description");
   });
 
   it("fails Settings when the interface-size row is on any tab but Appearance, where the app renders it", () => {
@@ -234,14 +301,54 @@ describe("the false passes that Reviewer found", () => {
     expect(verdict("brand-sidebar", sidebarReads(hidden)).ok).toBe(false);
   });
 
-  it("fails a missing anchor, an anchor that appears twice, and an anchor outside the root", () => {
+  it("fails a missing search button, one that appears twice, and one outside the root: each variant, both modes", () => {
     const label = english("conversation.globalSearch.title");
-    const gone = sidebarScreen().replace('class="sidebar-search-trigger"', 'class="other"');
-    expect(verdict("brand-sidebar", sidebarReads(gone)).ok).toBe(false);
-    const twice = sidebarScreen(english, `<button class="sidebar-search-trigger" aria-label="${label}"></button>`);
-    expect(verdict("brand-sidebar", sidebarReads(twice)).ok).toBe(false);
-    const outside = `<title>E6 Code 2</title><body><aside id="agent-sidebar"></aside><button class="sidebar-search-trigger" aria-label="${label}"></button></body>`;
-    expect(verdict("brand-sidebar", sidebarReads(outside)).ok).toBe(false);
+    for (const mode of ["full", "compact"] as const)
+      for (const variant of ["full", "compact"] as const) {
+        const name = `${mode} mode, ${variant} button`;
+        const button = searchButton(variant, label, mode === variant);
+        const screen = sidebarScreen(english, "", mode);
+        expect(screen, name).toContain(button);
+        for (const html of [
+          screen.replace(button, ""),
+          screen.replace(button, `${button}${button}`),
+          screen.replace(button, "").replace("</body>", `${button}</body>`),
+        ]) {
+          const result = verdict("brand-sidebar", sidebarReads(html));
+          expect(result.ok, name).toBe(false);
+          expect(result.detail, name).toContain("search label");
+        }
+      }
+  });
+
+  it("fails when both search buttons or neither is shown", () => {
+    const both = sidebarScreen().replace(' aria-hidden="true"', "");
+    const neither = sidebarScreen().replace(
+      'class="search-field sidebar-search-trigger"',
+      'class="search-field sidebar-search-trigger" aria-hidden="true"',
+    );
+    for (const html of [both, neither]) {
+      expect(html).not.toBe(sidebarScreen());
+      expect(verdict("brand-sidebar", sidebarReads(html)).detail).toContain("search label");
+      expect(verdict("brand-sidebar", sidebarReads(html)).ok).toBe(false);
+    }
+  });
+
+  it("judges the label of the button that is shown, in both modes, and does not read the other one's", () => {
+    const label = english("conversation.globalSearch.title");
+    for (const mode of ["full", "compact"] as const) {
+      const other = mode === "full" ? "compact" : "full";
+      const screen = sidebarScreen(english, "", mode);
+      const staleShown = screen.replace(searchButton(mode, label, true), searchButton(mode, "Search OpenBot", true));
+      expect(staleShown, mode).not.toBe(screen);
+      expect(verdict("brand-sidebar", sidebarReads(staleShown)).ok, mode).toBe(false);
+      const staleHidden = screen.replace(
+        searchButton(other, label, false),
+        searchButton(other, "Search OpenBot", false),
+      );
+      expect(staleHidden, mode).not.toBe(screen);
+      expect(verdict("brand-sidebar", sidebarReads(staleHidden)).ok, mode).toBe(true);
+    }
   });
 
   it("fails a value that is not the catalog's: the old name, the name split into spans, another locale, another title", () => {
@@ -302,6 +409,31 @@ describe("what the probe reads", () => {
     expect(verdict("brand-sidebar", [{ screen: "sidebar", read: decodeScreenRead(result) }]).ok).toBe(true);
   });
 
+  it("reads text only inside a text anchor", () => {
+    const rows = '<div class="agent-row">OpenBot Fan Club</div><input value="OpenBot Fan Club">';
+    const window = page(appearanceScreen().replace("</section>", `${rows}</section>${rows}`));
+    const touched = new Set<unknown>();
+    for (const property of ["textContent", "innerText", "nodeValue"]) {
+      const original = Object.getOwnPropertyDescriptor(window.Node.prototype, property);
+      if (!original?.get) continue;
+      const get = original.get;
+      Object.defineProperty(window.Node.prototype, property, {
+        configurable: true,
+        get() {
+          touched.add(this);
+          return get.call(this);
+        },
+      });
+    }
+    const result = window.eval(brandProbeSource("settings-appearance", english));
+    const anchor = Array.from(window.document.querySelectorAll(".ui-item-description"))[0];
+    expect(anchor).toBeDefined();
+    expect(touched.size).toBeGreaterThan(0);
+    // The anchor or a node inside it; compared as booleans, as above.
+    expect([...touched].map((node) => anchor?.contains(node))).toEqual([...touched].map(() => true));
+    expect(decodeScreenRead(result)?.anchors.map((answer) => answer.matches)).toEqual([true]);
+  });
+
   it("returns booleans and counts only, so no page text can reach the report", () => {
     const result = page(appearanceScreen()).eval(brandProbeSource("settings-appearance", english));
     expect(JSON.stringify(result)).not.toContain("E6 Code");
@@ -352,8 +484,12 @@ describe("the selectors are the app's own", () => {
     expect(name).toContain('t("onboarding.profile.title")');
     expect(source("packages/ui/src/features/sidebar/SidebarFrame.tsx")).toContain('id="agent-sidebar"');
     const search = source("packages/ui/src/features/sidebar/SidebarSearch.tsx");
-    expect(search).toContain("sidebar-search-trigger");
-    expect(search).toContain('aria-label={t("conversation.globalSearch.title")}');
+    for (const part of ['class="search-field sidebar-search-trigger"', 'class="sidebar-compact-search"'])
+      expect(search).toContain(part);
+    expect(search.split('aria-label={t("conversation.globalSearch.title")}')).toHaveLength(3);
+    // Each button is marked hidden in the other mode, which is how the probe tells the shown one.
+    expect(search).toContain('aria-hidden={props.compact ? "true" : undefined}');
+    expect(search).toContain('aria-hidden={props.compact ? undefined : "true"}');
     expect(source("src/renderer/index.html")).toContain("<title>E6 Code 2</title>");
     const shell = source("packages/ui/src/features/settings/SettingsDialogShell.tsx");
     for (const part of ["settings-modal settings-modal-page", 'class="settings-page-heading"'])

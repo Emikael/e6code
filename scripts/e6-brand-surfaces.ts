@@ -8,10 +8,12 @@ import type { StepVerdict } from "./e6-paid-surfaces";
  * check (`e6-brand-check.ts --final`), which reads every catalog and code string; these steps do not search the page.
  *
  * Each screen has one visible root and a short list of static anchors inside it: elements that hold app copy and
- * nothing a person or an agent wrote. An anchor must be the only match of its selector inside the root, shown (it and
- * every ancestor, and not clipped away as screen-reader-only copy is), with a box inside the window, and its text (or its label) must equal the expected value: the catalog
- * value of the window's language, by key, or the installed app's wordmark. The comparison happens in the page, and only
- * booleans and counts leave it. Nothing else on the page is read.
+ * nothing a person or an agent wrote. An anchor must be the only match of its selector inside the root (an anchor that
+ * the app renders in two variants has each of them once, and shows exactly one), shown (it and every ancestor, and not
+ * clipped away as screen-reader-only copy is), with a box inside the window. The text a person sees in it, without its
+ * hidden parts (or its label), must equal the expected value: the catalog value of the window's language, by key, or the
+ * installed app's wordmark. The comparison happens in the page, and only booleans and counts leave it. Nothing else on
+ * the page is read.
  */
 
 export type Translate = (key: AppTextKey) => string;
@@ -28,7 +30,8 @@ const STEP_SCREENS: Readonly<Record<BrandStepId, readonly BrandScreenId[]>> = {
 interface Anchor {
   /** What a failure names: the anchor, never what the page shows. */
   readonly id: string;
-  readonly selector: string;
+  /** One selector, or one for each variant that the app renders of this anchor: exactly one of them is shown. */
+  readonly selectors: readonly string[];
   /** The attribute that holds the copy; without it, the element's text. */
   readonly attribute?: "aria-label";
   /** The expected copy: a catalog key, resolved in the window's language, or a fixed wordmark. */
@@ -52,13 +55,13 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
     anchors: [
       {
         id: "language wordmark",
-        selector: ".language-wheel-shell .account-login-wordmark",
+        selectors: [".language-wheel-shell .account-login-wordmark"],
         expected: { wordmark: "E6 Code 2" },
         carriesName: true,
       },
       {
         id: "language title",
-        selector: "h1.language-wheel-title",
+        selectors: ["h1.language-wheel-title"],
         expected: { key: "account.language.title" },
         carriesName: false,
       },
@@ -70,13 +73,13 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
     anchors: [
       {
         id: "name-step wordmark",
-        selector: ".account-login-shell .account-login-wordmark",
+        selectors: [".account-login-shell .account-login-wordmark"],
         expected: { wordmark: "E6 Code 2" },
         carriesName: true,
       },
       {
         id: "name-step title",
-        selector: "h1#local-profile-title",
+        selectors: ["h1#local-profile-title"],
         expected: { key: "onboarding.profile.title" },
         carriesName: false,
       },
@@ -88,7 +91,8 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
     anchors: [
       {
         id: "search label",
-        selector: "button.sidebar-search-trigger",
+        // The full search field, or the button of the compact sidebar; the other one is marked aria-hidden.
+        selectors: ["button.sidebar-search-trigger", "button.sidebar-compact-search"],
         attribute: "aria-label",
         expected: { key: "conversation.globalSearch.title" },
         carriesName: true,
@@ -103,7 +107,7 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
     anchors: [
       {
         id: "General heading",
-        selector: "h2.settings-page-heading",
+        selectors: ["h2.settings-page-heading"],
         expected: { key: "settings.tab.general.title" },
         carriesName: false,
       },
@@ -115,7 +119,7 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
     anchors: [
       {
         id: "interface-size description",
-        selector: '[data-tab="appearance"] [data-settings-row="settings.interfaceSize.title"] .ui-item-description',
+        selectors: ['[data-tab="appearance"] [data-settings-row="settings.interfaceSize.title"] .ui-item-description'],
         expected: { key: "settings.interfaceSize.description" },
         carriesName: true,
       },
@@ -127,7 +131,7 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
 export function expectedAnchors(screen: BrandScreenId, t: Translate) {
   return BRAND_SCREENS[screen].anchors.map((anchor) => ({
     id: anchor.id,
-    selector: anchor.selector,
+    selectors: anchor.selectors,
     attribute: anchor.attribute ?? null,
     expected: "key" in anchor.expected ? t(anchor.expected.key) : anchor.expected.wordmark,
     carriesName: anchor.carriesName,
@@ -135,8 +139,10 @@ export function expectedAnchors(screen: BrandScreenId, t: Translate) {
 }
 
 /**
- * The expression that runs in the page for one screen. It touches the root, the anchors and their ancestors' styles;
- * it reads the text or label of an anchor and of nothing else, and answers with booleans and counts.
+ * The expression that runs in the page for one screen. It touches the root, the anchors, what is inside them and their
+ * ancestors' styles; it reads the text or label of the shown anchor and of nothing else, and answers with booleans and
+ * counts. The text is gathered node by node, leaving out hidden parts: `textContent` counts them, and `innerText`
+ * applies the page's text transforms.
  */
 export function brandProbeSource(screen: BrandScreenId, t: Translate): string {
   const spec = {
@@ -147,28 +153,44 @@ export function brandProbeSource(screen: BrandScreenId, t: Translate): string {
   return `(() => {
     const spec = ${JSON.stringify(spec)};
     const clean = (text) => String(text ?? "").replace(/\\s+/gu, " ").trim();
-    const shown = (element) => {
-      for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        if (node.hasAttribute("hidden") || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return false;
-        if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
-        if (style.opacity !== "" && Number(style.opacity) === 0) return false;
-        // Copy for screen readers only is clipped away or squeezed into one pixel: it is not shown.
-        if (/^inset\\((50|100)%/u.test(style.getPropertyValue("clip-path"))) return false;
-        if (/^rect\\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\\)$/u.test(style.getPropertyValue("clip"))) return false;
-      }
+    const concealed = (element) => {
+      const style = getComputedStyle(element);
+      if (element.hasAttribute("hidden") || element.hasAttribute("inert") || element.getAttribute("aria-hidden") === "true") return true;
+      if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return true;
+      if (style.opacity !== "" && Number(style.opacity) === 0) return true;
+      // Copy for screen readers only is clipped away or squeezed into one pixel: it is not shown.
+      if (/^inset\\((50|100)%/u.test(style.getPropertyValue("clip-path"))) return true;
+      return /^rect\\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\\)$/u.test(style.getPropertyValue("clip"));
+    };
+    const boxed = (element) => {
       const box = element.getBoundingClientRect();
       return box.width > 1 && box.height > 1 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
     };
+    const shown = (element) => {
+      for (let node = element; node && node.nodeType === 1; node = node.parentElement) if (concealed(node)) return false;
+      return boxed(element);
+    };
+    // The copy a person sees in a shown anchor. An element with "display: contents" has no box of its own.
+    const seenText = (element) =>
+      Array.from(element.childNodes, (node) => {
+        if (node.nodeType === 3) return node.nodeValue;
+        if (node.nodeType !== 1 || concealed(node)) return "";
+        return getComputedStyle(node).display === "contents" || boxed(node) ? seenText(node) : "";
+      }).join("");
     const roots = document.querySelectorAll(spec.root);
     const root = roots.length === 1 ? roots[0] : null;
     const anchors = spec.anchors.map((anchor) => {
-      const found = root === null ? [] : root.querySelectorAll(anchor.selector);
-      if (found.length !== 1 || clean(anchor.expected) === "") return { id: anchor.id, count: found.length, shown: false, matches: false };
-      const element = found[0];
-      if (!shown(element)) return { id: anchor.id, count: 1, shown: false, matches: false };
-      const value = anchor.attribute === null ? element.textContent : element.getAttribute(anchor.attribute);
-      return { id: anchor.id, count: 1, shown: true, matches: clean(value) === clean(anchor.expected) };
+      const answer = (count, visible, matches) => ({ id: anchor.id, count, shown: visible, matches });
+      const variants = anchor.selectors.map((selector) => (root === null ? [] : Array.from(root.querySelectorAll(selector))));
+      // The app renders each variant once.
+      const wrong = variants.find((found) => found.length !== 1);
+      if (wrong !== undefined) return answer(wrong.length, false, false);
+      const visible = variants.map((found) => found[0]).filter(shown);
+      if (visible.length > 1) return answer(visible.length, false, false);
+      const element = visible[0];
+      if (element === undefined || clean(anchor.expected) === "") return answer(1, false, false);
+      const value = anchor.attribute === null ? seenText(element) : element.getAttribute(anchor.attribute);
+      return answer(1, true, clean(value) === clean(anchor.expected));
     });
     return {
       rootCount: roots.length,

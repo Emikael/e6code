@@ -1,6 +1,7 @@
 import { translateFor } from "@openbot/i18n";
 import { LanguageWheel } from "@openbot/ui/features/account/LanguageWheel";
 import { LocalProfileStep } from "@openbot/ui/features/account/LocalProfileStep";
+import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarFrame } from "@openbot/ui/features/sidebar/SidebarFrame";
 import { render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +48,46 @@ describe("the brand anchors on the real onboarding components", () => {
     language.unmount();
     render(() => <LocalProfileStep variant="production" onSave={async () => undefined} />);
     expect(brandStepVerdict("brand-onboarding", [first, read("name")])).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    { compact: false, mode: "full" },
+    { compact: true, mode: "compact" },
+  ])("are found on the real sidebar in $mode mode, on the search button that mode shows", ({ compact }) => {
+    withLayout();
+    document.title = "E6 Code 2";
+    render(() => (
+      <Sidebar
+        compact={compact}
+        serverName="Local"
+        agents={[]}
+        activeAgentId=""
+        people={[]}
+        directThreads={[]}
+        activeDirectMemberId={null}
+        agentStates={{}}
+        agentMoods={{}}
+        layout={{ revision: 1, sections: [], order: ["people", "unassigned"], agentAssignments: {}, agentOrder: [] }}
+        collapsedSectionIds={[]}
+        onMutateLayout={async () => undefined}
+        onToggleSection={() => undefined}
+        pinnedItems={[]}
+        peopleOrder={[]}
+        onPin={() => undefined}
+        onUnpin={() => undefined}
+        onReorderPinned={() => undefined}
+        onReorderPeople={() => undefined}
+        onSelectAgent={() => undefined}
+        onSelectPerson={() => undefined}
+        onCreateAgent={() => undefined}
+        onEditAgent={() => undefined}
+        onDeleteAgent={async () => undefined}
+        onExpand={() => undefined}
+        onOpenSearch={() => undefined}
+        onOpenMarketplace={() => undefined}
+      />
+    ));
+    expect(brandStepVerdict("brand-sidebar", [read("sidebar")])).toMatchObject({ ok: true });
   });
 
   it("do not pass on a sidebar frame without its search button", () => {

@@ -196,8 +196,8 @@ async function readBrandScreen(
   t: ReturnType<typeof translateFor>,
 ): Promise<StepRead> {
   // An anchor below the fold is scrolled to, as a person would; one that is missing is left to the check to report.
-  for (const anchor of BRAND_SCREENS[screen].anchors) {
-    const element = page.locator(`${BRAND_SCREENS[screen].root} ${anchor.selector}`);
+  for (const selector of BRAND_SCREENS[screen].anchors.flatMap((anchor) => anchor.selectors)) {
+    const element = page.locator(`${BRAND_SCREENS[screen].root} ${selector}`);
     if ((await element.count()) === 1)
       await element.scrollIntoViewIfNeeded({ timeout: UI_TIMEOUT_MS }).catch(() => undefined);
   }
