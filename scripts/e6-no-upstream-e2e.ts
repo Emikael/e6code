@@ -38,9 +38,12 @@ import {
   brandProbeSource,
   brandScreenshot,
   brandStepVerdict,
+  brandWaitForGone,
   decodeScreenRead,
+  OPEN_MENU,
   runBrandStep,
   SETTINGS_OPENER,
+  SPLASH,
   type StepRead,
 } from "./e6-brand-surfaces";
 import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
@@ -205,10 +208,11 @@ async function readBrandScreen(
   return { screen, read: answer.ok ? decodeScreenRead(answer.value) : null };
 }
 
-// The startup splash covers the window until it has played out; wait for it to leave the page.
-async function waitForSplashToLeave(page: Page, t: ReturnType<typeof translateFor>): Promise<void> {
+// The startup splash covers the window until it has played out; wait for it to leave the page. It is found by its
+// element, so that no text on the page is read.
+async function waitForSplashToLeave(page: Page): Promise<void> {
   await page
-    .getByText(t("app.loading"), { exact: true })
+    .locator(SPLASH)
     .first()
     .waitFor({ state: "detached", timeout: START_TIMEOUT_MS / 4 });
 }
@@ -325,13 +329,12 @@ async function walkFreshOnboarding(
 ): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
-    const initial = await uiTranslator(page);
-    await waitForSplashToLeave(page, initial.t);
+    await waitForSplashToLeave(page);
     await applyLanguageOverride(page);
     const first = await uiTranslator(page);
     // The language step is photographed as it is, before it is left: after the startup splash has gone and its own
     // opening animation has ended. Both are waited for on the page, not on the clock.
-    await waitForSplashToLeave(page, first.t);
+    await waitForSplashToLeave(page);
     const continueButton = page
       .getByRole("button", { name: first.t("account.language.continue"), exact: true })
       .first();
@@ -435,7 +438,7 @@ async function checkServerMenu(
   mustBeAbsent: readonly string[],
 ): Promise<void> {
   try {
-    await waitForSplashToLeave(page, ui.t);
+    await waitForSplashToLeave(page);
     const trigger = page.locator(".window-rail-server, .sidebar-server-name").first();
     await trigger.click({ timeout: UI_TIMEOUT_MS });
     const menu = page.getByRole("menu").first();
@@ -537,14 +540,9 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
       : "Screenshots skipped: this run did not create the profile.";
   // The brand steps report fixed diagnostics only, also on a reused profile: see runBrandStep.
   const sidebarStep = await runBrandStep("brand-sidebar", async () => {
-    await brandPhase("the wait for the startup splash (app.loading) to leave", () => waitForSplashToLeave(page, ui.t));
+    await brandWaitForGone(page, SPLASH, START_TIMEOUT_MS / 4);
     // The server menu of the step before hides the rest of the window while it is open: wait for it to be gone.
-    const menu = page.getByRole("menu");
-    await brandPhase(
-      'the wait for [role="menu"] to leave',
-      () => menu.first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS }),
-      () => menu.count(),
-    );
+    await brandWaitForGone(page, OPEN_MENU, UI_TIMEOUT_MS);
     await brandPhase("the wait for the screen to settle", () => waitForScreenToSettle(page));
     await brandPhase("the whole-window screenshot", () => photograph("sidebar"));
     const sidebarBrand = brandStepVerdict("brand-sidebar", [
@@ -558,7 +556,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   step("brand-sidebar", sidebarStep.ok, sidebarStep.detail);
   let settingsOpened = false;
   const settingsStep = await runBrandStep("brand-settings", async () => {
-    await brandClick(page, SETTINGS_OPENER, ui.t, UI_TIMEOUT_MS);
+    await brandClick(page, SETTINGS_OPENER, UI_TIMEOUT_MS);
     settingsOpened = true;
     await sleep(SETTLE_MS);
     const root = BRAND_SCREENS["settings-general"].root;
@@ -569,7 +567,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     const generalShot = await brandScreenshot(context.freshProfile, "brand-settings", (name) =>
       shot(page, screens, name),
     );
-    await brandClick(page, APPEARANCE_TAB, ui.t, UI_TIMEOUT_MS);
+    await brandClick(page, APPEARANCE_TAB, UI_TIMEOUT_MS);
     await sleep(SETTLE_MS / 4);
     settingsReads.push(
       await brandPhase(`the read of ${root} (Appearance)`, () => readBrandScreen(page, "settings-appearance", ui.t)),
@@ -763,7 +761,7 @@ async function checkPaidSurfaces(
       if (!planted.ok) throw new Error(`Could not plant the old preferences: ${planted.text}`);
       previous = parseKeyValues(String(planted.value)) ?? previous;
       await page.reload();
-      await waitForSplashToLeave(page, ui.t).catch(() => undefined);
+      await waitForSplashToLeave(page).catch(() => undefined);
       await waitForWorkspace(page, ui);
       const read = await bridge(page, readExpression(seeded.map(([key]) => key)));
       const after = read.ok ? parseKeyValues(String(read.value)) : null;
@@ -962,7 +960,7 @@ async function checkHiddenSurfaces(
   const copyTexts = (selector: string) =>
     page.locator(selector).evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
   try {
-    await waitForSplashToLeave(page, ui.t);
+    await waitForSplashToLeave(page);
     await page.locator(".window-rail-server, .sidebar-server-name").first().click({ timeout: UI_TIMEOUT_MS });
     await page
       .getByRole("menuitem", { name: ui.t("server.rail.settings"), exact: true })

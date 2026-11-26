@@ -1,16 +1,27 @@
 import { translateFor } from "@openbot/i18n";
 import { LanguageWheel } from "@openbot/ui/features/account/LanguageWheel";
 import { LocalProfileStep } from "@openbot/ui/features/account/LocalProfileStep";
+import { DEFAULT_GENERAL_SETTINGS } from "@openbot/ui/features/settings/app-settings";
+import type { SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarFrame } from "@openbot/ui/features/sidebar/SidebarFrame";
-import { render } from "@solidjs/testing-library";
+import { PageRail } from "@openbot/ui/features/window/PageRail";
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  APPEARANCE_TAB,
   type BrandScreenId,
   brandProbeSource,
   brandStepVerdict,
   decodeScreenRead,
+  SETTINGS_OPENER,
 } from "../../../../../scripts/e6-brand-surfaces";
+import { createMockOpenBot } from "../../../stories/mock-openbot";
+import { LayoutProvider } from "../../layout";
+import { PlatformProvider } from "../../platform";
+import { SettingsModal } from "../settings/SettingsModal";
+import { SettingsPageFrame } from "../window/SettingsPageFrame";
 
 /**
  * T10 (10f): the anchors of the onboarding steps are looked up on the real components, so a changed class, id or text
@@ -97,5 +108,95 @@ describe("the brand anchors on the real onboarding components", () => {
     const result = brandStepVerdict("brand-sidebar", [read("sidebar")]);
     expect(result.ok).toBe(false);
     expect(result.detail).toContain("search label");
+  });
+
+  it.each([{ notice: undefined }, { notice: "Update ready" }])(
+    "find the Settings button on the real page rail once (notice: $notice)",
+    ({ notice }) => {
+      render(() => (
+        <PageRail
+          hidden={false}
+          current={null}
+          pinned={[]}
+          onPinChange={() => undefined}
+          usageRows={[]}
+          onAgents={() => undefined}
+          onUsage={() => undefined}
+          onSettings={() => undefined}
+          onMarketplace={() => undefined}
+          onWorkflows={() => undefined}
+          settingsNotice={notice}
+          help={null}
+        />
+      ));
+      const matched = [...document.querySelectorAll(SETTINGS_OPENER)].map((button) =>
+        button.getAttribute("aria-label"),
+      );
+      const label =
+        notice === undefined ? english("app.rail.settings") : english("app.rail.settingsNotice", { notice });
+      expect(matched).toEqual([label]);
+    },
+  );
+
+  it("find the Appearance tab on the real Settings, and both Settings screens pass around that click", async () => {
+    withLayout();
+    const previous = window.openbot;
+    const mock = createMockOpenBot();
+    window.openbot = mock.api;
+    const settings = () => {
+      const [placement, setPlacement] = createSignal<SettingsPagePlacement>();
+      return (
+        <PlatformProvider>
+          <LayoutProvider>
+            <SettingsPageFrame
+              heading={null}
+              onMounts={setPlacement}
+              onEscape={() => undefined}
+              onClose={() => undefined}
+            />
+            <SettingsModal
+              open
+              page={placement()}
+              value={DEFAULT_GENERAL_SETTINGS}
+              onValueChange={() => undefined}
+              appInfo={{ name: "E6 Code 2", version: "0.2.1", platform: "darwin", variant: "dev" }}
+              updateStatus={{
+                phase: "idle",
+                currentVersion: "0.2.1",
+                availableVersion: null,
+                progress: null,
+                checkedAt: null,
+                message: null,
+                errorCode: null,
+              }}
+              onUpdateAction={async () => undefined}
+              account={{ id: "user-1", email: "person@example.com", name: "Test", avatarUrl: null }}
+              onUpdateAccountName={async () => undefined}
+              onUpdateAccountAvatar={async () => undefined}
+              onSetChatColor={async () => undefined}
+            />
+          </LayoutProvider>
+        </PlatformProvider>
+      );
+    };
+    const view = render(settings);
+    try {
+      const tab = await waitFor(() => {
+        const found = document.querySelectorAll(APPEARANCE_TAB);
+        expect(found).toHaveLength(1);
+        const [first] = found;
+        if (!(first instanceof HTMLElement)) throw new Error("The Appearance tab is not an element.");
+        return first;
+      });
+      const general = read("settings-general");
+      fireEvent.pointerDown(tab, { button: 0, pointerType: "mouse" });
+      fireEvent.click(tab);
+      await waitFor(() => expect(document.querySelector('[data-tab="appearance"]') === null).toBe(false));
+      expect(brandStepVerdict("brand-settings", [general, read("settings-appearance")])).toMatchObject({ ok: true });
+    } finally {
+      view.unmount();
+      mock.dispose();
+      window.openbot = previous;
+    }
   });
 });

@@ -524,71 +524,62 @@ describe("brand step failures hold no page text (privacy)", () => {
   const fanClub = '<body><div class="agent-row" aria-label="OpenBot Fan Club">OpenBot Fan Club</div></body>';
 
   /** A reused profile's page on which no control can be clicked, with the error text that browser automation gives. */
-  function unclickable(window: FixtureWindow, asked: unknown[] = []) {
+  function unclickable(window: FixtureWindow, asked: string[] = []) {
     return {
-      getByRole(role: string, options: { name: string; exact: true }) {
-        asked.push([role, options]);
-        const matches = () => window.document.querySelectorAll(`button[aria-label="${options.name}"]`);
+      locator(selector: string) {
+        asked.push(selector);
         return {
-          count: async () => matches().length,
-          first: () => ({
-            click: async () => {
+          count: async () => window.document.querySelectorAll(selector).length,
+          first: () => {
+            const fail = async (): Promise<never> => {
               throw new Error(
                 `locator.click: Timeout exceeded. Call log: resolved to ${window.document.body.textContent}`,
               );
-            },
-          }),
+            };
+            return { click: fail, waitFor: fail };
+          },
         };
       },
     };
   }
 
-  it("fails the Settings opener with the step, the control's catalog key and a count, and no page text", async () => {
-    const asked: unknown[] = [];
-    const window = page(fanClub);
-    const result = await runBrandStep("brand-settings", async () => {
-      await brandClick(unclickable(window, asked), SETTINGS_OPENER, english, 1);
+  const click = (source: Parameters<typeof brandClick>[0], selector: Parameters<typeof brandClick>[1]) =>
+    runBrandStep("brand-settings", async () => {
+      await brandClick(source, selector, 1);
       return { ok: true, detail: "not reached" };
     });
-    expect(result).toEqual({
+
+  it("fails the Settings opener with the step, its selector and a count, and no page text", async () => {
+    const asked: string[] = [];
+    expect(await click(unclickable(page(fanClub), asked), SETTINGS_OPENER)).toEqual({
       ok: false,
       detail:
-        "brand-settings could not run: the click on the button named by app.rail.settings failed (it matched 0 elements).",
+        "brand-settings could not run: the click on nav.window-rail button.window-rail-button:has(> svg.lucide-settings) failed (it matched 0 elements).",
     });
-    expect(asked).toEqual([["button", { name: english("app.rail.settings"), exact: true }]]);
+    expect(asked).toEqual([SETTINGS_OPENER]);
   });
 
   it("counts what the opener matched, and says so when even the count fails", async () => {
-    const window = page(
-      fanClub.replace("</body>", `<button aria-label="${english("app.rail.settings")}"></button></body>`),
-    );
-    const opener = unclickable(window);
-    const run = (source: Parameters<typeof brandClick>[0]) =>
-      runBrandStep("brand-settings", async () => {
-        await brandClick(source, SETTINGS_OPENER, english, 1);
-        return { ok: true, detail: "not reached" };
-      });
-    expect((await run(opener)).detail).toContain("(it matched 1 element)");
+    const rail =
+      '<nav class="window-rail"><button class="window-rail-button"><svg class="lucide lucide-settings"></svg></button></nav>';
+    const opener = unclickable(page(fanClub.replace("</body>", `${rail}</body>`)));
+    expect((await click(opener, SETTINGS_OPENER)).detail).toContain("(it matched 1 element)");
     const noCount = {
-      getByRole: (role: "button" | "tab", options: { name: string; exact: true }) => ({
-        ...opener.getByRole(role, options),
+      locator: (selector: string) => ({
+        ...opener.locator(selector),
         count: async (): Promise<number> => {
           throw new Error("OpenBot Fan Club");
         },
       }),
     };
-    expect((await run(noCount)).detail).toBe(
-      "brand-settings could not run: the click on the button named by app.rail.settings failed (it matched an unknown number of elements).",
+    expect((await click(noCount, SETTINGS_OPENER)).detail).toBe(
+      "brand-settings could not run: the click on nav.window-rail button.window-rail-button:has(> svg.lucide-settings) failed (it matched an unknown number of elements).",
     );
   });
 
-  it("names the Appearance tab by its key when that click fails", async () => {
-    const result = await runBrandStep("brand-settings", async () => {
-      await brandClick(unclickable(page(fanClub)), APPEARANCE_TAB, english, 1);
-      return { ok: true, detail: "not reached" };
-    });
-    expect(result.detail).toBe(
-      "brand-settings could not run: the click on the tab named by settings.appearance.title failed (it matched 0 elements).",
+  it("names the Appearance tab by its selector when that click fails", async () => {
+    expect((await click(unclickable(page(fanClub)), APPEARANCE_TAB)).detail).toBe(
+      'brand-settings could not run: the click on .settings-page-nav button.settings-modal-nav-item[data-key="appearance"] failed (it matched 0 elements).',
     );
   });
 
@@ -637,6 +628,7 @@ describe("brand step failures hold no page text (privacy)", () => {
     expect(brandBlock.match(/clickByName|clickLabel|openRailPage|errorText|SCREEN_PROBE|\.click\(/gu) ?? []).toEqual(
       [],
     );
+    expect(brandBlock).toContain("brandWaitForGone(page, SPLASH");
     expect(brandBlock).toContain("brandClick(page, SETTINGS_OPENER");
     expect(brandBlock).toContain("brandClick(page, APPEARANCE_TAB");
   });

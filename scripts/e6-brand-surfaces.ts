@@ -261,19 +261,31 @@ export function brandStepVerdict(step: BrandStepId, reads: readonly StepRead[]):
   return { ok: true, detail: `Shown with the expected text: ${anchors.join(", ")}.` };
 }
 
-/** The two controls the Settings step clicks, each named by its catalog key. */
-export const SETTINGS_OPENER = { role: "button", nameKey: "app.rail.settings" } as const;
-export const APPEARANCE_TAB = { role: "tab", nameKey: "settings.appearance.title" } as const;
+/**
+ * What the brand steps look for outside their screens, all of it fixed markup of the app. A selector is matched on
+ * markup alone. A role or text lookup is not used: to match one, Playwright reads the names or the text of elements
+ * across the page, agent rows and messages among them.
+ */
+/** PageRail.tsx: the rail's button with the gear icon, whose label may also carry a notice. */
+export const SETTINGS_OPENER = "nav.window-rail button.window-rail-button:has(> svg.lucide-settings)";
+/** SettingsModal.tsx: the tab list marks each tab with its value. */
+export const APPEARANCE_TAB = '.settings-page-nav button.settings-modal-nav-item[data-key="appearance"]';
+/** AppLoadingScreen.tsx, the startup splash. */
+export const SPLASH = "main.app-loading";
+export const OPEN_MENU = '[role="menu"]';
 
-/** The part of a Playwright page that a brand click uses. */
-export interface BrandRolePage {
-  getByRole(
-    role: "button" | "tab",
-    options: { name: string; exact: true },
-  ): { count(): Promise<number>; first(): { click(options: { timeout: number }): Promise<unknown> } };
+/** The part of a Playwright page that the brand steps use to click and to wait. */
+export interface BrandCssPage {
+  locator(selector: string): {
+    count(): Promise<number>;
+    first(): {
+      click(options: { timeout: number }): Promise<unknown>;
+      waitFor(options: { state: "detached"; timeout: number }): Promise<unknown>;
+    };
+  };
 }
 
-/** A brand step's own failure. Its message is built here, from fixed words, a selector or catalog key and a count. */
+/** A brand step's own failure. Its message is built here, from fixed words, a selector and a count. */
 class BrandStepFailure extends Error {}
 
 /**
@@ -291,17 +303,30 @@ export async function brandPhase<T>(target: string, run: () => Promise<T>, count
   }
 }
 
-/** The click path of the brand steps. It reads nothing from the page except how many elements its control matched. */
+/** The click path of the brand steps. It reads nothing from the page except how many elements its selector matched. */
 export async function brandClick(
-  page: BrandRolePage,
-  control: typeof SETTINGS_OPENER | typeof APPEARANCE_TAB,
-  t: Translate,
+  page: BrandCssPage,
+  selector: typeof SETTINGS_OPENER | typeof APPEARANCE_TAB,
   timeout: number,
 ): Promise<void> {
-  const matches = page.getByRole(control.role, { name: t(control.nameKey), exact: true });
+  const matches = page.locator(selector);
   await brandPhase(
-    `the click on the ${control.role} named by ${control.nameKey}`,
+    `the click on ${selector}`,
     () => matches.first().click({ timeout }),
+    () => matches.count(),
+  );
+}
+
+/** Waits until nothing matches the selector. */
+export async function brandWaitForGone(
+  page: BrandCssPage,
+  selector: typeof SPLASH | typeof OPEN_MENU,
+  timeout: number,
+): Promise<void> {
+  const matches = page.locator(selector);
+  await brandPhase(
+    `the wait for ${selector} to leave`,
+    () => matches.first().waitFor({ state: "detached", timeout }),
     () => matches.count(),
   );
 }
