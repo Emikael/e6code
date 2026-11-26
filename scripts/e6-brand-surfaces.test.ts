@@ -5,14 +5,19 @@ import { translateFor } from "@openbot/i18n";
 import { describe, expect, it } from "vitest";
 import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import {
+  APPEARANCE_TAB,
   BRAND_SCREEN_IDS,
   type BrandScreenId,
   type BrandStepId,
+  brandClick,
+  brandPhase,
   brandProbeSource,
   brandScreenshot,
   brandStepVerdict,
   decodeScreenRead,
   expectedAnchors,
+  runBrandStep,
+  SETTINGS_OPENER,
 } from "./e6-brand-surfaces";
 
 /**
@@ -27,7 +32,7 @@ interface FixtureElement {
 }
 interface FixtureWindow {
   eval(source: string): unknown;
-  document: { querySelectorAll(selector: string): ArrayLike<FixtureElement> };
+  document: { body: { textContent: string | null }; querySelectorAll(selector: string): ArrayLike<FixtureElement> };
   Element: { prototype: FixtureElement };
   Node: { prototype: object };
 }
@@ -375,5 +380,128 @@ describe("the selectors are the app's own", () => {
     expect(e2e).not.toContain("pageCaptureSource");
     expect(e2e).toContain("brandScreenshot(context.freshProfile");
     expect(e2e).toContain('readBrandScreen(page, "settings-appearance"');
+  });
+});
+
+describe("brand step failures hold no page text (privacy)", () => {
+  const e2e = () => readFileSync(join(import.meta.dirname, "e6-no-upstream-e2e.ts"), "utf8");
+  const fanClub = '<body><div class="agent-row" aria-label="OpenBot Fan Club">OpenBot Fan Club</div></body>';
+
+  /** A reused profile's page on which no control can be clicked, with the error text that browser automation gives. */
+  function unclickable(window: FixtureWindow, asked: unknown[] = []) {
+    return {
+      getByRole(role: string, options: { name: string; exact: true }) {
+        asked.push([role, options]);
+        const matches = () => window.document.querySelectorAll(`button[aria-label="${options.name}"]`);
+        return {
+          count: async () => matches().length,
+          first: () => ({
+            click: async () => {
+              throw new Error(
+                `locator.click: Timeout exceeded. Call log: resolved to ${window.document.body.textContent}`,
+              );
+            },
+          }),
+        };
+      },
+    };
+  }
+
+  it("fails the Settings opener with the step, the control's catalog key and a count, and no page text", async () => {
+    const asked: unknown[] = [];
+    const window = page(fanClub);
+    const result = await runBrandStep("brand-settings", async () => {
+      await brandClick(unclickable(window, asked), SETTINGS_OPENER, english, 1);
+      return { ok: true, detail: "not reached" };
+    });
+    expect(result).toEqual({
+      ok: false,
+      detail:
+        "brand-settings could not run: the click on the button named by app.rail.settings failed (it matched 0 elements).",
+    });
+    expect(asked).toEqual([["button", { name: english("app.rail.settings"), exact: true }]]);
+  });
+
+  it("counts what the opener matched, and says so when even the count fails", async () => {
+    const window = page(
+      fanClub.replace("</body>", `<button aria-label="${english("app.rail.settings")}"></button></body>`),
+    );
+    const opener = unclickable(window);
+    const run = (source: Parameters<typeof brandClick>[0]) =>
+      runBrandStep("brand-settings", async () => {
+        await brandClick(source, SETTINGS_OPENER, english, 1);
+        return { ok: true, detail: "not reached" };
+      });
+    expect((await run(opener)).detail).toContain("(it matched 1 element)");
+    const noCount = {
+      getByRole: (role: "button" | "tab", options: { name: string; exact: true }) => ({
+        ...opener.getByRole(role, options),
+        count: async (): Promise<number> => {
+          throw new Error("OpenBot Fan Club");
+        },
+      }),
+    };
+    expect((await run(noCount)).detail).toBe(
+      "brand-settings could not run: the click on the button named by app.rail.settings failed (it matched an unknown number of elements).",
+    );
+  });
+
+  it("names the Appearance tab by its key when that click fails", async () => {
+    const result = await runBrandStep("brand-settings", async () => {
+      await brandClick(unclickable(page(fanClub)), APPEARANCE_TAB, english, 1);
+      return { ok: true, detail: "not reached" };
+    });
+    expect(result.detail).toBe(
+      "brand-settings could not run: the click on the tab named by settings.appearance.title failed (it matched 0 elements).",
+    );
+  });
+
+  it("names a failed wait by its fixed target and count, never by the error", async () => {
+    const leak = async (): Promise<never> => {
+      throw new Error('locator.waitFor: resolved to <div role="menu">OpenBot Fan Club</div>');
+    };
+    const result = await runBrandStep("brand-sidebar", async () => {
+      await brandPhase('the wait for [role="menu"] to leave', leak, async () => 1);
+      return { ok: true, detail: "not reached" };
+    });
+    expect(result).toEqual({
+      ok: false,
+      detail: 'brand-sidebar could not run: the wait for [role="menu"] to leave failed (it matched 1 element).',
+    });
+    const uncounted = await runBrandStep("brand-sidebar", async () => {
+      await brandPhase("the screen to settle", leak);
+      return { ok: true, detail: "not reached" };
+    });
+    expect(uncounted.detail).toBe("brand-sidebar could not run: the screen to settle failed.");
+  });
+
+  it("keeps the text of any other error out of the report, and passes a verdict through", async () => {
+    const result = await runBrandStep("brand-sidebar", async () => {
+      throw new Error("OpenBot Fan Club");
+    });
+    expect(result).toEqual({
+      ok: false,
+      detail: "brand-sidebar could not run: an unexpected error, whose text is not reported.",
+    });
+    expect(await runBrandStep("brand-sidebar", async () => ({ ok: true, detail: "Shown." }))).toEqual({
+      ok: true,
+      detail: "Shown.",
+    });
+  });
+
+  it("never puts an error's own text in a brand step, nor opens a brand screen with the shared helper", () => {
+    const source = e2e();
+    // A browser automation error quotes the elements it resolved, and the shared click helper reads the page body.
+    expect(source.match(/step\(\s*"brand-[a-z]+",[^;]*errorText[^;]*;/gu) ?? []).toEqual([]);
+    const start = source.indexOf('runBrandStep("brand-sidebar"');
+    const end = source.indexOf('step("brand-settings"');
+    expect(start, "the sidebar step runs inside runBrandStep").toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(source.indexOf('runBrandStep("brand-settings"'));
+    const brandBlock = source.slice(start, end);
+    expect(brandBlock.match(/clickByName|clickLabel|openRailPage|errorText|SCREEN_PROBE|\.click\(/gu) ?? []).toEqual(
+      [],
+    );
+    expect(brandBlock).toContain("brandClick(page, SETTINGS_OPENER");
+    expect(brandBlock).toContain("brandClick(page, APPEARANCE_TAB");
   });
 });

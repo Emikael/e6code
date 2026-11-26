@@ -30,12 +30,17 @@ import {
   waitForInstance,
 } from "./e6-app-driver";
 import {
+  APPEARANCE_TAB,
   BRAND_SCREENS,
   type BrandScreenId,
+  brandClick,
+  brandPhase,
   brandProbeSource,
   brandScreenshot,
   brandStepVerdict,
   decodeScreenRead,
+  runBrandStep,
+  SETTINGS_OPENER,
   type StepRead,
 } from "./e6-brand-surfaces";
 import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
@@ -530,49 +535,60 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     context.freshProfile
       ? `Screenshots: ${shots.join(", ")}.`
       : "Screenshots skipped: this run did not create the profile.";
-  try {
-    await waitForSplashToLeave(page, ui.t);
+  // The brand steps report fixed diagnostics only, also on a reused profile: see runBrandStep.
+  const sidebarStep = await runBrandStep("brand-sidebar", async () => {
+    await brandPhase("the wait for the startup splash (app.loading) to leave", () => waitForSplashToLeave(page, ui.t));
     // The server menu of the step before hides the rest of the window while it is open: wait for it to be gone.
-    await page.getByRole("menu").first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS });
-    await waitForScreenToSettle(page);
-    await photograph("sidebar");
-    const sidebarBrand = brandStepVerdict("brand-sidebar", [await readBrandScreen(page, "sidebar", ui.t)]);
+    const menu = page.getByRole("menu");
+    await brandPhase(
+      'the wait for [role="menu"] to leave',
+      () => menu.first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS }),
+      () => menu.count(),
+    );
+    await brandPhase("the wait for the screen to settle", () => waitForScreenToSettle(page));
+    await brandPhase("the whole-window screenshot", () => photograph("sidebar"));
+    const sidebarBrand = brandStepVerdict("brand-sidebar", [
+      await brandPhase(`the read of ${BRAND_SCREENS.sidebar.root}`, () => readBrandScreen(page, "sidebar", ui.t)),
+    ]);
     const sidebarShot = await brandScreenshot(context.freshProfile, "brand-sidebar", (name) =>
       shot(page, screens, name),
     );
-    step("brand-sidebar", sidebarBrand.ok, `${sidebarBrand.detail} ${await layoutNote(page)} ${sidebarShot}`);
-  } catch (error) {
-    step("brand-sidebar", false, errorText(error));
-  }
-  let brandSettingsRecorded = false;
-  try {
-    const detail = await clickByName(page, ui.t("app.rail.settings"));
+    return { ok: sidebarBrand.ok, detail: `${sidebarBrand.detail} ${await layoutNote(page)} ${sidebarShot}` };
+  });
+  step("brand-sidebar", sidebarStep.ok, sidebarStep.detail);
+  let settingsOpened = false;
+  const settingsStep = await runBrandStep("brand-settings", async () => {
+    await brandClick(page, SETTINGS_OPENER, ui.t, UI_TIMEOUT_MS);
+    settingsOpened = true;
     await sleep(SETTLE_MS);
-    // Its own failure: a brand step that cannot run is reported by its name, and the other tabs are still visited.
-    try {
-      // The General tab first, which is the one that Settings opens on; the interface-size row is on Appearance.
-      const settingsReads = [await readBrandScreen(page, "settings-general", ui.t)];
-      const generalShot = await brandScreenshot(context.freshProfile, "brand-settings", (name) =>
-        shot(page, screens, name),
-      );
-      await page
-        .getByRole("tab", { name: ui.t("settings.appearance.title"), exact: true })
-        .click({ timeout: UI_TIMEOUT_MS });
-      await sleep(SETTLE_MS / 4);
-      settingsReads.push(await readBrandScreen(page, "settings-appearance", ui.t));
-      const appearanceShot = await brandScreenshot(context.freshProfile, "brand-settings-appearance", (name) =>
-        shot(page, screens, name),
-      );
-      const settingsBrand = brandStepVerdict("brand-settings", settingsReads);
-      step(
-        "brand-settings",
-        settingsBrand.ok,
-        `${settingsBrand.detail} ${await layoutNote(page)} ${generalShot} ${appearanceShot}`,
-      );
-    } catch (error) {
-      step("brand-settings", false, errorText(error));
-    }
-    brandSettingsRecorded = true;
+    const root = BRAND_SCREENS["settings-general"].root;
+    // The General tab first, which is the one that Settings opens on; the interface-size row is on Appearance.
+    const settingsReads = [
+      await brandPhase(`the read of ${root} (General)`, () => readBrandScreen(page, "settings-general", ui.t)),
+    ];
+    const generalShot = await brandScreenshot(context.freshProfile, "brand-settings", (name) =>
+      shot(page, screens, name),
+    );
+    await brandClick(page, APPEARANCE_TAB, ui.t, UI_TIMEOUT_MS);
+    await sleep(SETTLE_MS / 4);
+    settingsReads.push(
+      await brandPhase(`the read of ${root} (Appearance)`, () => readBrandScreen(page, "settings-appearance", ui.t)),
+    );
+    const appearanceShot = await brandScreenshot(context.freshProfile, "brand-settings-appearance", (name) =>
+      shot(page, screens, name),
+    );
+    const settingsBrand = brandStepVerdict("brand-settings", settingsReads);
+    return {
+      ok: settingsBrand.ok,
+      detail: `${settingsBrand.detail} ${await layoutNote(page)} ${generalShot} ${appearanceShot}`,
+    };
+  });
+  step("brand-settings", settingsStep.ok, settingsStep.detail);
+  try {
+    const detail = settingsOpened
+      ? `Clicked the "${ui.t("app.rail.settings")}" button.`
+      : await clickByName(page, ui.t("app.rail.settings"));
+    if (!settingsOpened) await sleep(SETTLE_MS);
     await page
       .getByRole("tab", { name: ui.t("settings.tab.general.title"), exact: true })
       .click({ timeout: UI_TIMEOUT_MS });
@@ -587,7 +603,6 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     step("settings", true, `${detail} Language "${ui.lang}". ${shotsNote()}`);
   } catch (error) {
     step("settings", false, `${errorText(error)} Language "${ui.lang}". ${shotsNote()}`);
-    if (!brandSettingsRecorded) step("brand-settings", false, `Settings could not be read: ${errorText(error)}`);
   }
   await checkPaidSurfaces(page, ui, screens, step, context.freshProfile);
   await checkHiddenSurfaces(page, ui, screens, step);

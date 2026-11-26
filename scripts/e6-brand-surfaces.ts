@@ -239,6 +239,62 @@ export function brandStepVerdict(step: BrandStepId, reads: readonly StepRead[]):
   return { ok: true, detail: `Shown with the expected text: ${anchors.join(", ")}.` };
 }
 
+/** The two controls the Settings step clicks, each named by its catalog key. */
+export const SETTINGS_OPENER = { role: "button", nameKey: "app.rail.settings" } as const;
+export const APPEARANCE_TAB = { role: "tab", nameKey: "settings.appearance.title" } as const;
+
+/** The part of a Playwright page that a brand click uses. */
+export interface BrandRolePage {
+  getByRole(
+    role: "button" | "tab",
+    options: { name: string; exact: true },
+  ): { count(): Promise<number>; first(): { click(options: { timeout: number }): Promise<unknown> } };
+}
+
+/** A brand step's own failure. Its message is built here, from fixed words, a selector or catalog key and a count. */
+class BrandStepFailure extends Error {}
+
+/**
+ * Runs one named part of a brand step. What it throws is dropped, because a browser automation error quotes the elements
+ * it resolved, and on a reused profile those hold what a person or an agent wrote.
+ */
+export async function brandPhase<T>(target: string, run: () => Promise<T>, count?: () => Promise<number>): Promise<T> {
+  try {
+    return await run();
+  } catch {
+    if (count === undefined) throw new BrandStepFailure(`${target} failed`);
+    const found = await count().catch(() => null);
+    const matched = found === null ? "an unknown number of elements" : `${found} element${found === 1 ? "" : "s"}`;
+    throw new BrandStepFailure(`${target} failed (it matched ${matched})`);
+  }
+}
+
+/** The click path of the brand steps. It reads nothing from the page except how many elements its control matched. */
+export async function brandClick(
+  page: BrandRolePage,
+  control: typeof SETTINGS_OPENER | typeof APPEARANCE_TAB,
+  t: Translate,
+  timeout: number,
+): Promise<void> {
+  const matches = page.getByRole(control.role, { name: t(control.nameKey), exact: true });
+  await brandPhase(
+    `the click on the ${control.role} named by ${control.nameKey}`,
+    () => matches.first().click({ timeout }),
+    () => matches.count(),
+  );
+}
+
+/** Runs a brand step. Whatever goes wrong inside it, the detail holds the step's name and fixed diagnostics only. */
+export async function runBrandStep(step: BrandStepId, body: () => Promise<StepVerdict>): Promise<StepVerdict> {
+  try {
+    return await body();
+  } catch (error) {
+    const reason =
+      error instanceof BrandStepFailure ? error.message : "an unexpected error, whose text is not reported";
+    return { ok: false, detail: `${step} could not run: ${reason}.` };
+  }
+}
+
 /**
  * A whole-window screenshot holds whatever the profile holds, so one is taken only on a profile that this run created
  * (`--fresh-profile`, or the release gate's own profile). Answers with what to write in the step's detail.
