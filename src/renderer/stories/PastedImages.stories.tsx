@@ -18,7 +18,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import desktopScreenshot from "./assets/remote-desktop-mac-mock.png";
 import { STORY_AGENTS } from "./fixtures";
 
-const logo = new URL("../src/assets/openbot-logo-production.png", import.meta.url).href;
+const logo = new URL("../src/assets/e6-logo-production.png", import.meta.url).href;
 
 function image(id: string, previewUrl: string, name = "image.png"): DraftAttachment {
   return { id, name, size: 151_552, kind: "image", mimeType: "image/png", previewKind: "image", previewUrl };

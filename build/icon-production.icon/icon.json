@@ -2,7 +2,10 @@
   "fill-specializations": [
     {
       "value": {
-        "linear-gradient": ["display-p3:0.86726,0.73451,1.00000,1.00000", "display-p3:0.66522,0.56340,0.76704,1.00000"],
+        "linear-gradient": [
+          "display-p3:0.96793,0.96484,0.95051,1.00000",
+          "display-p3:0.88558,0.88248,0.86459,1.00000"
+        ],
         "orientation": {
           "start": {
             "x": 0.5,
@@ -18,7 +21,10 @@
     {
       "appearance": "dark",
       "value": {
-        "linear-gradient": ["display-p3:0.11699,0.11737,0.11850,1.00000", "display-p3:0.07498,0.07395,0.07647,1.00000"],
+        "linear-gradient": [
+          "display-p3:0.11765,0.11765,0.12122,1.00000",
+          "display-p3:0.07451,0.07451,0.07451,1.00000"
+        ],
         "orientation": {
           "start": {
             "x": 0.5,
@@ -34,9 +40,89 @@
   ],
   "groups": [
     {
+      "name": "Eye",
       "layers": [
         {
           "blend-mode": "normal",
+          "glass": false,
+          "hidden": false,
+          "image-name": "glint.svg",
+          "name": "Glint",
+          "opacity": 1,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "blend-mode": "normal",
+          "glass": false,
+          "hidden": false,
+          "image-name": "pupil.svg",
+          "name": "Pupil",
+          "opacity": 1,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
+          "fill-specializations": [
+            {
+              "value": "automatic"
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.08000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "blend-mode": "normal",
+          "glass": false,
+          "hidden": false,
+          "image-name": "iris.svg",
+          "name": "Iris",
+          "opacity": 1,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
+          "fill-specializations": [
+            {
+              "value": "automatic"
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.62000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "blend-mode": "normal",
+          "glass": false,
+          "hidden": false,
+          "image-name": "sclera.svg",
+          "name": "Sclera",
+          "opacity": 1,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
           "fill-specializations": [
             {
               "value": "automatic"
@@ -44,31 +130,61 @@
             {
               "appearance": "dark",
               "value": {
-                "solid": "extended-gray:1.00000,1.00000"
+                "solid": "display-p3:0.08627,0.08627,0.08627,1.00000"
               }
-            }
-          ],
-          "glass-specializations": [
-            {
-              "value": true
-            },
-            {
-              "appearance": "dark",
-              "value": true
             },
             {
               "appearance": "tinted",
-              "value": true
+              "value": {
+                "solid": "extended-gray:0.08000,1.00000"
+              }
             }
-          ],
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Six",
+      "layers": [
+        {
+          "blend-mode": "normal",
+          "glass": true,
           "hidden": false,
-          "image-name": "eyes.png",
-          "name": "eyes",
+          "image-name": "body.svg",
+          "name": "Six",
           "opacity": 1,
           "position": {
-            "scale": 0.21,
-            "translation-in-points": [0, 0]
-          }
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          },
+          "fill-specializations": [
+            {
+              "value": "automatic"
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.95225,0.94915,0.93126,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
@@ -76,7 +192,7 @@
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
+        "enabled": false,
         "value": 0.5
       }
     }

@@ -23,7 +23,7 @@ export const APP_LOGO_COLORS = [
 export type AppLogoColor = (typeof APP_LOGO_COLORS)[number];
 
 /** The released brand color, `--openbot-logo-production`. */
-export const DEFAULT_APP_LOGO_COLOR: AppLogoColor = "lavender";
+export const DEFAULT_APP_LOGO_COLOR: AppLogoColor = "white";
 
 /**
  * The logo body color of each choice. The main process recolors the app icon with it, and the
@@ -39,7 +39,7 @@ export const APP_LOGO_COLOR_HEX = {
   pink: "#dba3bd",
   beige: "#edcec3",
   gray: "#b4b4b4",
-  white: "#fefdff",
+  white: "#f3f2ed",
 } as const satisfies Record<AppLogoColor, `#${string}`>;
 
 /** The released eye color, `--openbot-logo-eye`. */

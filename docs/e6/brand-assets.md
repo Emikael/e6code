@@ -26,7 +26,7 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 | `wordmark` | OpenBot's wordmark path | **never in the desktop build** (only the parked website imports it) |
 | `tray title` | the old tray SVG's title | **never in the desktop build** (the SVG is in `build/`, which source mode covers) |
 | `icon title` | `<title>OpenBot</title>` | **never in the desktop build** (same) |
-| `body-lilac`, `fishing-still`, `fishing.webm`, `felt-pill-`, `ball-lilac`, `eye-left.webp` | plush asset names | in the renderer |
+| `body-lilac`, `fishing-still`, `fishing.webm`, `felt-pill-`, `felt-x-ball`, `ball-lilac`, `ball-mint`, `ball-pink`, `eye-left.webp` | plush asset names | in the renderer (`felt-x-ball`, `ball-mint` and `ball-pink` joined the Designer's list on 2026-11-26 and were added in 11b) |
 | `openbot-logo-production`, `openbot-logo-dev`, `openbot-logo-preview` | the old renderer logo images | not in the build (only stories, previews and a seed script import them) |
 
 - The three that the desktop build never held, and the three logo images, are proved by synthetic samples in `scripts/e6-brand-assets-check.test.ts`, not by the real build. They stay as guards.
@@ -51,7 +51,15 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Dock and menu bar:** the evidence is the exact image files that the app loads (paths from the app's own functions, hashes matched to the handoff), drawn at Dock and menu-bar size. No screen capture. The real Dock and menu bar stay a manual check for the maintainer at the end of T11.
 - **Page rail logo:** the macOS desktop rail shows no logo, so its screenshot comes from the web client's rail or its story.
 
-## 5. Asset inventory, old against new
+## 5. Stage 11b: static assets, tokens, logo colours and the dev tint
+
+- **Assets:** the app icons (production, dev, preview), the Icon Composer projects, the logo colour icons (lavender replaces white, which is now the default and uses the production icon), the menu bar icon, the DMG background and the three renderer logos are the handoff's files, byte for byte. `scripts/e6-brand-assets-handoff.sha256` lists their 57 hashes and `scripts/e6-brand-assets-handoff.test.ts` holds them and the exact folder contents. `scripts/generate-logo-color-icons.ts` is deleted.
+- **Tokens:** the handoff's six patches, applied unchanged. The three logo tiles that turned dark in the light theme take `--openbot-paper`.
+- **Dev worktree tint** (`src/main/development-worktree-icon.ts`): only tile pixels change. Tested on the rendered dev icon that the Dock gets: every pixel of the eye's circle and of the 6, and every black, white, grey or violet pixel, stays byte for byte, and no amber is left. One run inside Electron, with no window and a throwaway profile, gave the same pixels as the pure function.
+  - **Change from the handoff** (for the Designer): it picks tile pixels by an RGB distance under 48 from the tile gradient. That leaves the tile's bright rim and its soft edge against the 6 amber (25,226 visible pixels failed the no-amber test). The tint picks tile pixels by their amber hue instead (hue 25 to 65 degrees, chroma 24 or more).
+- **Open, for the Designer: the Dock-size icons carry no colour tag.** All 12 `*-macos-safe-area.png` files of the handoff have no `iCCP`, `cICP` or `sRGB` chunk, but their pixels are Display P3 values (the dev tile reads 220, 185, 114 where `#e3b866` is 227, 184, 102). All 12 full-size icons are tagged Display P3. The old OpenBot safe-area icons were tagged sRGB. Untagged values are shown as sRGB, so the Dock colours the app sets itself (dev, preview and the logo colours) come out slightly duller than designed. The files are kept as delivered, because the Dock evidence must match the handoff's hashes.
+
+## 6. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
 

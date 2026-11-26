@@ -127,11 +127,11 @@
   --openbot-text-on-accent: #ffffff;
   --openbot-text-on-status: #07130c;
 
-  --openbot-accent: #007cf7;
-  --openbot-accent-hover: #1f8fff;
-  --openbot-accent-text: #42a0ff;
-  --openbot-accent-soft: rgba(0, 124, 247, 0.16);
-  --openbot-accent-strong: rgba(0, 124, 247, 0.34);
+  --openbot-accent: #655ce4;
+  --openbot-accent-hover: #6a62eb;
+  --openbot-accent-text: #9b8cff;
+  --openbot-accent-soft: rgba(101, 92, 228, 0.16);
+  --openbot-accent-strong: rgba(101, 92, 228, 0.34);
   --openbot-settings-text-muted: rgba(255, 255, 255, 0.59);
   --openbot-provider-codex: var(--openbot-text-primary);
   --openbot-provider-claude: #d97757;
@@ -158,10 +158,12 @@
   --openbot-felt-amber-bottom: rgb(203 104 12);
   --openbot-felt-cream: #f6efe2;
   --openbot-felt-cream-stroke: #efe4d2;
-  --openbot-logo-production: #d6adf2;
+  --openbot-logo-production: #f3f2ed;
   --openbot-logo-eye: #040007;
 
   --openbot-logo-production-eye: var(--openbot-logo-eye);
+  --openbot-logo-sclera: #ffffff;
+  --openbot-logo-iris: #655ce4;
 
   --openbot-logo-dev: #e3b866;
   --openbot-logo-preview: #61c985;

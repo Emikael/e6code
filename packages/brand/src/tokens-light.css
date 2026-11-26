@@ -49,10 +49,10 @@
   --openbot-text-dim-on-light: rgba(255, 255, 255, 0.4);
   --openbot-border-on-light: rgba(255, 255, 255, 0.16);
 
-  --openbot-accent-hover: #006ad4;
-  --openbot-accent-text: #0064c8;
-  --openbot-accent-soft: rgba(0, 124, 247, 0.12);
-  --openbot-accent-strong: rgba(0, 124, 247, 0.26);
+  --openbot-accent-hover: #4c3bd1;
+  --openbot-accent-text: #4a3ad0;
+  --openbot-accent-soft: rgba(101, 92, 228, 0.12);
+  --openbot-accent-strong: rgba(101, 92, 228, 0.26);
 
   --openbot-chart-series-codex: #8e4fc0;
   --openbot-chart-series-grok: #16849b;

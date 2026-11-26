@@ -739,7 +739,7 @@
 
 .ui-button.provider-picker-connect {
   background: var(--openbot-accent);
-  color: var(--openbot-text-primary);
+  color: var(--openbot-text-on-accent);
 }
 
 @media (hover: hover) and (pointer: fine) {

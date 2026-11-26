@@ -925,7 +925,7 @@ html:active-view-transition-type(open)::view-transition-new(*) {
 }
 
 .first-run-launch {
-  --first-run-launch-accent: var(--openbot-logo-production);
+  --first-run-launch-accent: var(--openbot-logo-iris);
   position: absolute;
   z-index: var(--openbot-layer-dialog);
   inset: 0;

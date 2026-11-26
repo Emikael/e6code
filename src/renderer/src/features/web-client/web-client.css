@@ -317,7 +317,7 @@
 }
 
 .web-connect-logo {
-  --app-logo-background: var(--openbot-surface-light);
+  --app-logo-background: var(--openbot-paper);
   width: 64px;
   height: 64px;
   flex: 0 0 auto;

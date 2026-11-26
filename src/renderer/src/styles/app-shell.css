@@ -1026,7 +1026,7 @@ textarea {
 }
 
 .sidebar-server-name > .sidebar-server-name-sleep[data-state="waking"] {
-  color: var(--openbot-accent);
+  color: var(--openbot-accent-text);
   animation: server-sleep-waking 1200ms ease-in-out infinite;
 }
 
