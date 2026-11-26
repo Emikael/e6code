@@ -57,6 +57,7 @@ function manifest(over: Partial<BrandManifest> = {}): BrandManifest {
     excludedRoots: [{ path: "apps/auth-api", reason: "The website.", issue: "ENG-344" }],
     classifiedParents: ["apps", "src"],
     appNameKeys: ["menu.quit"],
+    vaultName: { sentenceKeys: [], labelKeys: [] },
     allowedCatalog: [],
     allowedCode: [],
     pendingCatalog: {},
@@ -703,7 +704,10 @@ describe("glossary rules for the locales that are done", () => {
     leaf(locale, "a.vault", vault),
     leaf(locale, "a.github", github),
   ];
-  const done = manifest({ locales: ["en", "es", "ja"] });
+  /** A manifest that pins the given vault keys, as the real one does for the app's catalog. */
+  const pins = (sentenceKeys: string[], labelKeys: string[] = [], over: Partial<BrandManifest> = {}) =>
+    manifest({ locales: ["en", "es", "ja"], vaultName: { sentenceKeys, labelKeys }, ...over });
+  const done = pins(["a.vault"]);
 
   it("passes when the vault name is in the locale's own marks and GitHub App is kept", () => {
     const leaves = [
@@ -728,7 +732,7 @@ describe("glossary rules for the locales that are done", () => {
         leaf("it", "a.help", "Crea una cassaforte «Condiviso con E6 Code» e usala."),
         leaf("it", "a.label", VAULT),
       ],
-      manifest({ locales: ["en", "it"] }),
+      pins(["a.help"], ["a.label"], { locales: ["en", "it"] }),
     ).failures.join("\n");
     expect(italian).toContain("a.help");
     const spanish = glossaryVerdict(
@@ -737,7 +741,7 @@ describe("glossary rules for the locales that are done", () => {
         leaf("es", "a.help", "Crea una bóveda «Compartido con E6 Code» y úsala."),
         leaf("es", "a.label", VAULT),
       ],
-      done,
+      pins(["a.help"], ["a.label"]),
     ).failures.join("\n");
     expect(spanish).toContain("a.help");
     expect(spanish).not.toContain("a.label");
@@ -745,7 +749,7 @@ describe("glossary rules for the locales that are done", () => {
 
   it("requires a bare-label key to equal the name exactly in a finished locale (no translation, no marks)", () => {
     const english = [leaf("en", "a.label", VAULT)];
-    const itDone = manifest({ locales: ["en", "it"] });
+    const itDone = pins([], ["a.label"], { locales: ["en", "it"] });
     expect(glossaryVerdict([...english, leaf("it", "a.label", VAULT)], itDone).failures).toEqual([]);
     for (const value of ["Condiviso con E6 Code", `«${VAULT}»`, ` ${VAULT}`, `${VAULT}.`])
       expect(glossaryVerdict([...english, leaf("it", "a.label", value)], itDone).failures.join("\n"), value).toContain(
@@ -755,27 +759,26 @@ describe("glossary rules for the locales that are done", () => {
 
   it("fails a value that lacks the vault name when the English value has it, and accepts a bare-name label", () => {
     const english = [leaf("en", "a.help", `Use “${VAULT}”.`), leaf("en", "a.label", VAULT)];
-    const bare = glossaryVerdict([...english, leaf("es", "a.help", "Úsala."), leaf("es", "a.label", VAULT)], done);
+    const both = pins(["a.help"], ["a.label"]);
+    const bare = glossaryVerdict([...english, leaf("es", "a.help", "Úsala."), leaf("es", "a.label", VAULT)], both);
     expect(bare.failures.join("\n")).toContain("a.help");
     const ok = glossaryVerdict(
       [...english, leaf("es", "a.help", `Úsala «${VAULT}».`), leaf("es", "a.label", VAULT)],
-      done,
+      both,
     );
     expect(ok.failures).toEqual([]);
   });
 
   it("lets a value that is only the vault name (a field label) stand without marks", () => {
     const leaves = [leaf("en", "a.label", VAULT), leaf("es", "a.label", VAULT)];
-    expect(glossaryVerdict(leaves, done).failures).toEqual([]);
+    expect(glossaryVerdict(leaves, pins([], ["a.label"])).failures).toEqual([]);
   });
 
   it("accepts spaces or no-break spaces inside French marks", () => {
     const leaves = base("fr", `Créez « ${VAULT} ».`, "La GitHub App n’est pas installée.");
-    expect(glossaryVerdict(leaves, manifest({ locales: ["en", "fr"] })).failures).toEqual([]);
-    expect(
-      glossaryVerdict(base("fr", `Créez «\u00a0${VAULT}\u00a0».`, "La GitHub App"), manifest({ locales: ["en", "fr"] }))
-        .failures,
-    ).toEqual([]);
+    const french = pins(["a.vault"], [], { locales: ["en", "fr"] });
+    expect(glossaryVerdict(leaves, french).failures).toEqual([]);
+    expect(glossaryVerdict(base("fr", `Créez «\u00a0${VAULT}\u00a0».`, "La GitHub App"), french).failures).toEqual([]);
   });
 
   it("fails a translated GitHub App", () => {
@@ -787,8 +790,165 @@ describe("glossary rules for the locales that are done", () => {
   });
 
   it("does not check a locale that still has pending entries", () => {
-    const pending = manifest({ locales: ["en", "es"], pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const pending = pins(["a.vault"], [], { locales: ["en", "es"], pendingCatalog: { es: { "app:x@abc": 1 } } });
     expect(glossaryVerdict(base("es", `Crea “${VAULT}”.`, "aplicación de GitHub"), pending).failures).toEqual([]);
+  });
+});
+
+describe("the vault keys are pinned in the manifest, and English is judged (T10, QA)", () => {
+  const VAULT = "Shared with E6 Code";
+  const quoted = `“${VAULT}”`;
+  const only = manifest({
+    locales: ["en", "es"],
+    vaultName: { sentenceKeys: ["a.help"], labelKeys: ["a.label"] },
+  });
+  const english = (help = `Create a folder named ${quoted}.`, label = VAULT) => [
+    leaf("en", "a.help", help),
+    leaf("en", "a.label", label),
+  ];
+  const failuresOf = (leaves: Parameters<typeof glossaryVerdict>[0], pinned = only) =>
+    glossaryVerdict(leaves, pinned).failures;
+
+  it("passes the pinned English values as they are", () => {
+    expect(failuresOf(english())).toEqual([]);
+    expect(failuresOf(english(`${quoted} is read-only. Keep logins in ${quoted}.`))).toEqual([]);
+  });
+
+  it("fails a pinned English sentence that lost the name, or its English quotes on any mention", () => {
+    for (const help of [
+      "Create a folder named Shared with QA.",
+      "Create a folder named “Shared with QA”.",
+      "Create a folder named “Shared with E6 code”.",
+      "Create a folder for your logins.",
+      `Create a folder named ${VAULT}.`,
+      `Create a folder named "${VAULT}".`,
+      `Create a folder named «${VAULT}».`,
+      `Create a folder named “ ${VAULT} ”.`,
+      `Create ${quoted}, then open ${VAULT}.`,
+    ]) {
+      const failures = failuresOf(english(help));
+      expect(failures, help).toHaveLength(1);
+      expect(failures[0], help).toContain("Catalog of en key a.help:");
+    }
+  });
+
+  it("fails a pinned English label that is not exactly the name", () => {
+    for (const label of ["Shared with QA", "Shared with E6 code", quoted, `${VAULT}.`, ` ${VAULT}`, "Vault name"]) {
+      const failures = failuresOf(english(undefined, label));
+      expect(failures, label).toHaveLength(1);
+      expect(failures[0], label).toContain("Catalog of en key a.label:");
+    }
+  });
+
+  it("fails a pinned key that the English catalog no longer holds", () => {
+    expect(failuresOf([leaf("en", "a.label", VAULT)]).join("\n")).toContain("Catalog of en key a.help:");
+    expect(failuresOf([leaf("en", "a.help", `Use ${quoted}.`)]).join("\n")).toContain("Catalog of en key a.label:");
+    expect(failuresOf([])).toHaveLength(2);
+  });
+
+  it("fails a new English value that holds the vault name and is not pinned, however it is spaced or cased", () => {
+    for (const value of [
+      `Move logins into ${quoted}.`,
+      VAULT,
+      "Open shared with e6 code.",
+      "Open Shared with E6\u00a0Code.",
+      "Open Shared  with E6 Code.",
+      "Open Shared with E6 Co\u200bde.",
+    ]) {
+      const failures = failuresOf([...english(), leaf("en", "a.new", value)]);
+      expect(failures, value).toHaveLength(1);
+      expect(failures[0], value).toContain("Catalog of en key a.new:");
+    }
+    expect(failuresOf([...english(), leaf("en", "a.new", "Shared with your team in E6 Code.")])).toEqual([]);
+  });
+
+  it("judges every family that holds a pinned key", () => {
+    const failures = failuresOf([...english(), leaf("en", "a.help", `Use ${VAULT}.`, "", "mobile")]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("Catalog of en key a.help:");
+  });
+
+  it("still judges a finished locale's pinned keys when the English value no longer names the vault", () => {
+    const failures = failuresOf([
+      ...english("Create a folder named Shared with QA.", "Shared with QA"),
+      leaf("es", "a.help", "Crea una carpeta «Compartido con E6 Code»."),
+      leaf("es", "a.label", "Compartido"),
+    ]).join("\n");
+    for (const key of ["en key a.help", "en key a.label", "es key a.help", "es key a.label"])
+      expect(failures, key).toContain(`Catalog of ${key}:`);
+  });
+
+  it("judges English also while another locale still has pending entries, and echoes no text", () => {
+    const pending = manifest({ ...only, pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const failures = failuresOf(english("Create a folder named Shared with QA."), pending);
+    expect(failures).toHaveLength(1);
+    expect(failures.join("")).not.toContain("Shared with QA");
+  });
+
+  it("refuses a manifest without the pinned set, and a key that is pinned twice", () => {
+    const { vaultName: _removed, ...without } = only;
+    expect(manifestVerdict({ ...without, locales: LOCALES }, LOCALES).failures.join("\n")).toContain("not valid");
+    for (const vaultName of [
+      { sentenceKeys: ["a.help"], labelKeys: ["a.help"] },
+      { sentenceKeys: ["a.help", "a.help"], labelKeys: [] },
+    ])
+      expect(manifestVerdict(manifest({ vaultName }), LOCALES).failures.join("\n")).toContain(
+        "duplicate entry vault-key:a.help",
+      );
+  });
+
+  describe("on the real manifest and English catalog", () => {
+    const real = (): BrandManifest => JSON.parse(readFileSync(join(ROOT, "scripts/e6-brand-manifest.json"), "utf8"));
+    const SENTENCES = [
+      "connector.bitwarden.scope",
+      "connector.bitwarden.scopeHost",
+      "connector.bitwarden.setup",
+      "connector.bitwarden.setupHost",
+      "connector.onePassword.howItWorks",
+      "connector.onePassword.stepVaultDescription",
+      "error.connector.bitwardenFailed",
+      "error.connector.bitwardenFolderMissing",
+      "error.connector.bitwardenHostFailed",
+      "error.connector.protonPassSetupFailed",
+      "mobile.server.connectors.bitwarden.howItWorks",
+    ];
+    const LABELS = [
+      "connector.bitwarden.folderName",
+      "connector.protonPass.vaultName",
+      "mobile.server.connectors.bitwarden.folderName",
+    ];
+
+    it("pins exactly the 11 sentence keys and the 3 label keys, and they pass", () => {
+      expect(real().vaultName).toEqual({ sentenceKeys: SENTENCES, labelKeys: LABELS });
+      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, real()).failures).toEqual([]);
+    });
+
+    it("fails QA's two mutations (a renamed vault, missing English quotes) on each pinned key", () => {
+      const { leaves } = readEffectiveCatalogs(["en"]);
+      const mutations = [
+        ...SENTENCES.flatMap((key) => [
+          { key, from: quoted, to: "Shared with QA" },
+          { key, from: quoted, to: VAULT },
+        ]),
+        ...LABELS.flatMap((key) => [
+          { key, from: VAULT, to: "Shared with QA" },
+          { key, from: VAULT, to: quoted },
+        ]),
+      ];
+      expect(mutations).toHaveLength(28);
+      for (const { key, from, to } of mutations) {
+        const changed = leaves.map((entry) =>
+          entry.key === key ? { ...entry, value: entry.value.replace(from, to) } : entry,
+        );
+        expect(
+          changed.filter((entry, index) => entry.value !== leaves[index]?.value).map((entry) => entry.key),
+          `${key} -> ${to}`,
+        ).toEqual([key]);
+        const failures = glossaryVerdict(changed, real()).failures;
+        expect(failures, `${key} -> ${to}`).toHaveLength(1);
+        expect(failures[0], `${key} -> ${to}`).toContain(`Catalog of en key ${key}:`);
+      }
+    });
   });
 });
 

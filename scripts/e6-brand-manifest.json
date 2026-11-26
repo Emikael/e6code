@@ -253,6 +253,26 @@
     "window.localHostTitle",
     "window.rendererStoppedTitle"
   ],
+  "vaultName": {
+    "sentenceKeys": [
+      "connector.bitwarden.scope",
+      "connector.bitwarden.scopeHost",
+      "connector.bitwarden.setup",
+      "connector.bitwarden.setupHost",
+      "connector.onePassword.howItWorks",
+      "connector.onePassword.stepVaultDescription",
+      "error.connector.bitwardenFailed",
+      "error.connector.bitwardenFolderMissing",
+      "error.connector.bitwardenHostFailed",
+      "error.connector.protonPassSetupFailed",
+      "mobile.server.connectors.bitwarden.howItWorks"
+    ],
+    "labelKeys": [
+      "connector.bitwarden.folderName",
+      "connector.protonPass.vaultName",
+      "mobile.server.connectors.bitwarden.folderName"
+    ]
+  },
   "wordmarks": [
     {
       "file": "packages/ui/src/features/account/AccountLogin.tsx",

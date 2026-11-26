@@ -107,6 +107,11 @@ export const BrandManifestSchema = Schema.Struct({
   excludedCatalogKeys: Schema.optional(Schema.Array(Schema.Struct({ key: Text, reason: Text }))),
   classifiedParents: Schema.Array(Text),
   appNameKeys: Schema.Array(Text),
+  /**
+   * Every catalog key that names the shared vault: in a sentence, or as a label that is only the name. The set is pinned
+   * here and never taken from the English values, which are checked against it.
+   */
+  vaultName: Schema.Struct({ sentenceKeys: Schema.Array(Text), labelKeys: Schema.Array(Text) }),
   /** The screens that draw the wordmark: the text each shows. Onboarding screens show the installed app's name (D1). */
   wordmarks: Schema.optional(
     Schema.Array(Schema.Struct({ file: Text, text: Schema.Literals(["E6 Code", "E6 Code 2"]), reason: Text })),
@@ -171,6 +176,7 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
   for (const root of m.excludedRoots) dup(`excluded:${root.path}`);
   for (const entry of m.excludedCatalogKeys ?? []) dup(`excluded-key:${entry.key}`);
   for (const entry of m.wordmarks ?? []) dup(`wordmark:${entry.file}`);
+  for (const key of [...m.vaultName.sentenceKeys, ...m.vaultName.labelKeys]) dup(`vault-key:${key}`);
   for (const entry of m.allowedCatalog) dup(`catalog:${entry.key}`);
   for (const [list, entries] of [
     ["allowed", m.allowedCode],
@@ -431,22 +437,71 @@ export const LOCALE_QUOTES: Readonly<Record<string, readonly [string, string]>> 
 const GAP = String.raw`[\s\u00a0\u202f]*`;
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
-/** Whether every mention of the vault name is wrapped in the locale's own marks (spaces allowed inside, as in French). */
-function vaultNameQuoted(value: string, quotes: readonly [string, string]): boolean {
+/** English takes curly marks, with nothing between a mark and the name. */
+const ENGLISH_QUOTES: readonly [string, string] = ["“", "”"];
+
+/** Whether every mention of the vault name is wrapped in the marks, with only what `gap` allows inside them. */
+function vaultNameQuoted(value: string, quotes: readonly [string, string], gap: string): boolean {
   const wrapped = new RegExp(
-    `${escapeRegExp(quotes[0])}${GAP}${escapeRegExp(SHARED_VAULT_NAME)}${GAP}${escapeRegExp(quotes[1])}`,
+    `${escapeRegExp(quotes[0])}${gap}${escapeRegExp(SHARED_VAULT_NAME)}${gap}${escapeRegExp(quotes[1])}`,
     "gu",
   );
   const all = value.split(SHARED_VAULT_NAME).length - 1;
   return (value.match(wrapped)?.length ?? 0) === all;
 }
 
+/** Whether a value names the vault in any casing or spacing: wider than the exact name, to find an unpinned mention. */
+const mentionsVaultName = (value: string): boolean =>
+  value
+    .normalize("NFKC")
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/gu, "")
+    .replace(/\s+/gu, " ")
+    .toLowerCase()
+    .includes(SHARED_VAULT_NAME.toLowerCase());
+
 /**
- * Glossary rules for the locales that are done (no pending entry left): the vault name in a sentence is wrapped in the locale's own
- * quotation marks, and "GitHub App" (GitHub's product term) is kept in every message that says it in English.
+ * English is the source of the vault name, so it is checked against the pinned set: each sentence key holds the exact
+ * name in curly quotes at every mention, each label key is exactly the name, every pinned key exists, and no other
+ * value names the vault.
+ */
+function englishVaultFailures(leaves: readonly CatalogLeaf[], manifest: BrandManifest): string[] {
+  const english = leaves.filter((leaf) => leaf.locale === "en");
+  const { sentenceKeys, labelKeys } = manifest.vaultName;
+  const failures: string[] = [];
+  for (const [keys, isLabel] of [
+    [sentenceKeys, false],
+    [labelKeys, true],
+  ] as const)
+    for (const key of keys) {
+      const held = english.filter((leaf) => hitId(leaf) === key);
+      if (held.length === 0)
+        failures.push(`Catalog of en key ${key}: the pinned vault key is not in the English catalog.`);
+      for (const { value } of held) {
+        if (isLabel) {
+          if (value !== SHARED_VAULT_NAME)
+            failures.push(`Catalog of en key ${key}: a pinned label must equal the vault name exactly, with no marks.`);
+        } else if (!value.includes(SHARED_VAULT_NAME))
+          failures.push(`Catalog of en key ${key}: the pinned sentence no longer holds the exact vault name.`);
+        else if (!vaultNameQuoted(value, ENGLISH_QUOTES, ""))
+          failures.push(
+            `Catalog of en key ${key}: the vault name is not wrapped in ${ENGLISH_QUOTES[0]} ${ENGLISH_QUOTES[1]}.`,
+          );
+      }
+    }
+  const pinned = new Set([...sentenceKeys, ...labelKeys]);
+  for (const leaf of english)
+    if (!pinned.has(hitId(leaf)) && mentionsVaultName(leaf.value))
+      failures.push(`Catalog of en key ${hitId(leaf)}: names the vault but is not one of the pinned vault keys.`);
+  return failures;
+}
+
+/**
+ * Glossary rules. The vault name: English is always checked, and in each locale that is done (no pending entry left) a
+ * pinned sentence wraps the name in the locale's own quotation marks and a pinned label equals it. "GitHub App"
+ * (GitHub's product term) is kept in every message of a done locale that says it in English.
  */
 export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandManifest): Verdict {
-  const failures: string[] = [];
+  const failures = englishVaultFailures(leaves, manifest);
   const done = manifest.locales.filter(
     (locale) =>
       locale !== "en" &&
@@ -456,18 +511,8 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
   const githubKeys = new Set(
     leaves.filter((leaf) => leaf.locale === "en" && leaf.value.includes("GitHub App")).map((leaf) => hitId(leaf)),
   );
-  // The keys that name the vault inside a sentence come from the English catalog; a value that is only the name is a label.
-  const vaultKeys = new Set(
-    leaves
-      .filter(
-        (leaf) => leaf.locale === "en" && leaf.value !== SHARED_VAULT_NAME && leaf.value.includes(SHARED_VAULT_NAME),
-      )
-      .map((leaf) => hitId(leaf)),
-  );
-  // A key whose English value is only the name is a label: a finished locale's value equals the name exactly.
-  const labelKeys = new Set(
-    leaves.filter((leaf) => leaf.locale === "en" && leaf.value === SHARED_VAULT_NAME).map((leaf) => hitId(leaf)),
-  );
+  const vaultKeys = new Set(manifest.vaultName.sentenceKeys);
+  const labelKeys = new Set(manifest.vaultName.labelKeys);
   for (const leaf of leaves) {
     if (!done.includes(leaf.locale)) continue;
     const quotes = LOCALE_QUOTES[leaf.locale];
@@ -481,7 +526,7 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
         failures.push(
           `Catalog of ${leaf.locale} key ${id}: the vault name is missing or translated; it is never translated.`,
         );
-      else if (!vaultNameQuoted(leaf.value, quotes))
+      else if (!vaultNameQuoted(leaf.value, quotes, GAP))
         failures.push(
           `Catalog of ${leaf.locale} key ${id}: the vault name is not wrapped in ${quotes[0]} ${quotes[1]}.`,
         );
