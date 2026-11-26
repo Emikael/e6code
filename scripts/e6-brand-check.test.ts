@@ -29,6 +29,8 @@ import {
   removeTokens,
   rootsVerdict,
   textHash,
+  wordmarkTexts,
+  wordmarkVerdict,
 } from "./e6-brand-check";
 
 const LOCALES = ["en", "ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"];
@@ -787,5 +789,54 @@ describe("glossary rules for the locales that are done", () => {
   it("does not check a locale that still has pending entries", () => {
     const pending = manifest({ locales: ["en", "es"], pendingCatalog: { es: { "app:x@abc": 1 } } });
     expect(glossaryVerdict(base("es", `Crea “${VAULT}”.`, "aplicación de GitHub"), pending).failures).toEqual([]);
+  });
+});
+
+describe("the onboarding wordmark is in the app-name set (D1)", () => {
+  const listed = manifest({
+    wordmarks: [
+      { file: "packages/ui/src/a.tsx", text: "E6 Code 2", reason: "Onboarding: the installed app's identity." },
+      { file: "packages/ui/src/b.tsx", text: "E6 Code", reason: "Not onboarding." },
+    ],
+  });
+  const screens = { "packages/ui/src/a.tsx": ["E6 Code 2"], "packages/ui/src/b.tsx": ["E6 Code"] };
+
+  it("reads what each wordmark element renders: a constant of the file, a literal or plain text", () => {
+    const source = `const PRODUCT_NAME = "E6 Code 2";
+const OTHER = "E6 Code";
+export const A = () => <div title={OTHER}><span class="account-login-wordmark">{PRODUCT_NAME}</span>
+  <span class="big account-login-wordmark">{"E6 Code"}</span><b class="account-login-wordmark">E6 Code 2</b>
+  <i class="account-login-wordmark">{props.name}</i><i class="account-login-title">{OTHER}</i></div>;`;
+    expect(wordmarkTexts(source, "a.tsx")).toEqual(["E6 Code 2", "E6 Code", "E6 Code 2", null]);
+    expect(wordmarkTexts('export const B = () => <span class="other">E6 Code</span>;', "b.tsx")).toEqual([]);
+  });
+
+  it("passes when each screen that draws the wordmark is listed once with the text it shows", () => {
+    expect(wordmarkVerdict(screens, listed).failures).toEqual([]);
+  });
+
+  it("fails an onboarding wordmark that says E6 Code, one of two that differs, and one that is not a constant", () => {
+    for (const texts of [["E6 Code"], ["E6 Code 2", "E6 Code"], [null]]) {
+      const failures = wordmarkVerdict({ ...screens, "packages/ui/src/a.tsx": texts }, listed).failures.join("\n");
+      expect(failures, String(texts)).toContain("packages/ui/src/a.tsx");
+    }
+  });
+
+  it("fails a new screen that draws the wordmark without being listed, and a listed file that draws none", () => {
+    expect(
+      wordmarkVerdict({ ...screens, "src/renderer/src/c.tsx": ["E6 Code 2"] }, listed).failures.join("\n"),
+    ).toContain("src/renderer/src/c.tsx");
+    expect(wordmarkVerdict({ "packages/ui/src/a.tsx": ["E6 Code 2"] }, listed).failures.join("\n")).toContain("stale");
+  });
+
+  it("lists every onboarding screen of the app as E6 Code 2", () => {
+    const real: BrandManifest = JSON.parse(readFileSync(join(ROOT, "scripts/e6-brand-manifest.json"), "utf8"));
+    const onboarding = (real.wordmarks ?? []).filter((entry) => entry.text === "E6 Code 2").map((entry) => entry.file);
+    expect([...onboarding].sort()).toEqual([
+      "packages/ui/src/features/account/AccountLogin.tsx",
+      "packages/ui/src/features/account/LanguageWheel.tsx",
+      "packages/ui/src/features/account/LocalProfileStep.tsx",
+      "src/renderer/src/features/onboarding/SetupReadError.tsx",
+    ]);
   });
 });

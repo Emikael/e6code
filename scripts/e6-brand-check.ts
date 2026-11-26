@@ -107,6 +107,10 @@ export const BrandManifestSchema = Schema.Struct({
   excludedCatalogKeys: Schema.optional(Schema.Array(Schema.Struct({ key: Text, reason: Text }))),
   classifiedParents: Schema.Array(Text),
   appNameKeys: Schema.Array(Text),
+  /** The screens that draw the wordmark: the text each shows. Onboarding screens show the installed app's name (D1). */
+  wordmarks: Schema.optional(
+    Schema.Array(Schema.Struct({ file: Text, text: Schema.Literals(["E6 Code", "E6 Code 2"]), reason: Text })),
+  ),
   allowedCatalog: Schema.Array(Schema.Struct({ key: Text, tokens: CountMap, class: ClassName, reason: Text })),
   allowedCode: Schema.Array(Schema.Struct({ ...StringEntryFields, class: ClassName, reason: Text })),
   pendingCatalog: Schema.Record(Schema.String, CountMap),
@@ -166,6 +170,7 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
   for (const root of m.scannedRoots) dup(`root:${root.path}`);
   for (const root of m.excludedRoots) dup(`excluded:${root.path}`);
   for (const entry of m.excludedCatalogKeys ?? []) dup(`excluded-key:${entry.key}`);
+  for (const entry of m.wordmarks ?? []) dup(`wordmark:${entry.file}`);
   for (const entry of m.allowedCatalog) dup(`catalog:${entry.key}`);
   for (const [list, entries] of [
     ["allowed", m.allowedCode],
@@ -699,6 +704,72 @@ export function excludedKeyVerdict(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The wordmark (D1)
+
+const WORDMARK_CLASS = "account-login-wordmark";
+
+/**
+ * What each wordmark element of a source file renders: its plain text, a string literal, or a string constant of the
+ * same file. `null` when it renders anything else, which cannot be checked.
+ */
+export function wordmarkTexts(source: string, file: string): (string | null)[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKindOf(file));
+  const constants = new Map<string, string>();
+  const elements: ts.JsxElement[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer &&
+      ts.isStringLiteral(node.initializer)
+    )
+      constants.set(node.name.text, node.initializer.text);
+    if (ts.isJsxElement(node) && hasWordmarkClass(node)) elements.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return elements.map((element) => {
+    const children = element.children.filter((child) => !(ts.isJsxText(child) && collapse(child.text) === ""));
+    const [child] = children;
+    if (children.length !== 1 || child === undefined) return null;
+    if (ts.isJsxText(child)) return collapse(decodeEntities(child.text));
+    if (!ts.isJsxExpression(child) || child.expression === undefined) return null;
+    if (ts.isStringLiteral(child.expression)) return child.expression.text;
+    return ts.isIdentifier(child.expression) ? (constants.get(child.expression.text) ?? null) : null;
+  });
+}
+
+function hasWordmarkClass(element: ts.JsxElement): boolean {
+  return element.openingElement.attributes.properties.some(
+    (attribute) =>
+      ts.isJsxAttribute(attribute) &&
+      attribute.initializer !== undefined &&
+      ts.isStringLiteral(attribute.initializer) &&
+      attribute.initializer.text.split(/\s+/u).includes(WORDMARK_CLASS),
+  );
+}
+
+/** Every screen that draws the wordmark is listed once, with the one text that each of its wordmarks shows. */
+export function wordmarkVerdict(
+  rendered: Readonly<Record<string, readonly (string | null)[]>>,
+  manifest: BrandManifest,
+): Verdict {
+  const failures: string[] = [];
+  const listed = manifest.wordmarks ?? [];
+  for (const [file, texts] of Object.entries(rendered)) {
+    if (texts.length === 0) continue;
+    const entry = listed.find((candidate) => candidate.file === file);
+    if (entry === undefined) failures.push(`Wordmark ${file}: the screen draws the wordmark but is not listed.`);
+    else if (texts.some((text) => text !== entry.text))
+      failures.push(`Wordmark ${file}: every wordmark of this screen must show "${entry.text}".`);
+  }
+  for (const entry of listed)
+    if ((rendered[entry.file]?.length ?? 0) === 0)
+      failures.push(`Wordmark ${entry.file}: the listed file draws no wordmark (stale entry).`);
+  return { failures };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Roots
 
 const covers = (outer: string, inner: string): boolean => outer === inner || inner.startsWith(`${outer}/`);
@@ -882,6 +953,12 @@ export function runBrandCheck(manifest: BrandManifest): BrandRun {
   for (const file of listReferenceFiles(manifest))
     if (!(file in referenced)) referenced[file] = extractStrings(readFileSync(join(ROOT, file), "utf8"), file);
   failures.push(...excludedKeyVerdict(referenced, manifest).failures);
+  const wordmarks: Record<string, (string | null)[]> = {};
+  for (const file of code) {
+    const source = readFileSync(join(ROOT, file), "utf8");
+    if (source.includes("account-login-wordmark")) wordmarks[file] = wordmarkTexts(source, file);
+  }
+  failures.push(...wordmarkVerdict(wordmarks, manifest).failures);
   const pages: Record<string, string[]> = {};
   for (const file of plain) pages[file] = readPageStrings(file, readFileSync(join(ROOT, file), "utf8"));
   failures.push(...pageVerdict(pages, manifest).failures);

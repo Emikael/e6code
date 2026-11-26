@@ -10,7 +10,7 @@ import type { StepVerdict } from "./e6-paid-surfaces";
  * Each screen has one visible root and a short list of static anchors inside it: elements that hold app copy and
  * nothing a person or an agent wrote. An anchor must be the only match of its selector inside the root, shown (it and
  * every ancestor, and not clipped away as screen-reader-only copy is), with a box inside the window, and its text (or its label) must equal the expected value: the catalog
- * value of the window's language, by key, or the product's wordmark. The comparison happens in the page, and only
+ * value of the window's language, by key, or the installed app's wordmark. The comparison happens in the page, and only
  * booleans and counts leave it. Nothing else on the page is read.
  */
 
@@ -32,7 +32,7 @@ interface Anchor {
   /** The attribute that holds the copy; without it, the element's text. */
   readonly attribute?: "aria-label";
   /** The expected copy: a catalog key, resolved in the window's language, or a fixed wordmark. */
-  readonly expected: { readonly key: AppTextKey } | { readonly wordmark: "E6 Code" | "E6 Code 2" };
+  readonly expected: { readonly key: AppTextKey } | { readonly wordmark: "E6 Code 2" };
   /** Whether this anchor shows the product's name; every step has one that does. */
   readonly carriesName: boolean;
 }
@@ -53,7 +53,7 @@ export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
       {
         id: "language wordmark",
         selector: ".language-wheel-shell .account-login-wordmark",
-        expected: { wordmark: "E6 Code" },
+        expected: { wordmark: "E6 Code 2" },
         carriesName: true,
       },
       {

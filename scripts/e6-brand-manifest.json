@@ -253,6 +253,43 @@
     "window.localHostTitle",
     "window.rendererStoppedTitle"
   ],
+  "wordmarks": [
+    {
+      "file": "packages/ui/src/features/account/AccountLogin.tsx",
+      "text": "E6 Code 2",
+      "reason": "Onboarding: the wordmark is the installed app's identity (D1)."
+    },
+    {
+      "file": "packages/ui/src/features/account/LanguageWheel.tsx",
+      "text": "E6 Code 2",
+      "reason": "Onboarding: the wordmark is the installed app's identity (D1). The web client's language step draws the same component."
+    },
+    {
+      "file": "packages/ui/src/features/account/LocalProfileStep.tsx",
+      "text": "E6 Code 2",
+      "reason": "Onboarding: the wordmark is the installed app's identity (D1)."
+    },
+    {
+      "file": "src/renderer/src/features/onboarding/SetupReadError.tsx",
+      "text": "E6 Code 2",
+      "reason": "Onboarding: the wordmark is the installed app's identity (D1)."
+    },
+    {
+      "file": "packages/ui/src/features/updates/UpdateRequiredScreen.tsx",
+      "text": "E6 Code",
+      "reason": "Not onboarding: the update-required screen shows the product name."
+    },
+    {
+      "file": "src/renderer/src/features/server-setup/ServerSetupScreen.tsx",
+      "text": "E6 Code",
+      "reason": "Not the desktop onboarding: the setup page of a headless server shows the product name."
+    },
+    {
+      "file": "src/renderer/src/features/web-client/WebPhoneAppScreen.tsx",
+      "text": "E6 Code",
+      "reason": "Not onboarding: the web client's phone-app screen shows the product name."
+    }
+  ],
   "allowedCatalog": [
     {
       "key": "error.agent.historyArgumentsInvalid",

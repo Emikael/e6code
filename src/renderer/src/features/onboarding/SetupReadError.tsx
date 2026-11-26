@@ -4,7 +4,7 @@ import { useText } from "@openbot/ui/text";
 import { usePlatform } from "../../platform";
 import { useSetup } from "./onboarding-context";
 
-const PRODUCT_NAME = "E6 Code";
+const PRODUCT_NAME = "E6 Code 2";
 
 export function SetupReadError() {
   const { t } = useText();

@@ -52,7 +52,7 @@ function read(window: FixtureWindow, screen: BrandScreenId, t = english) {
 }
 
 const languageScreen = (t = english) => `<title>E6 Code 2</title><body><main class="account-login-screen">
-  <div class="language-wheel-shell"><header class="account-login-brand-lockup"><span class="account-login-wordmark">E6 Code</span></header>
+  <div class="language-wheel-shell"><header class="account-login-brand-lockup"><span class="account-login-wordmark">E6 Code 2</span></header>
   <h1 class="language-wheel-title">${t("account.language.title")}</h1></div></main></body>`;
 const nameScreen = (
   t = english,
@@ -100,6 +100,20 @@ describe("the three steps on pages that render the catalogs", () => {
       });
       expect(verdict("brand-settings", settingsReads(t)), `${locale} settings`).toMatchObject({ ok: true });
     }
+  });
+
+  it("expects the installed app's name, E6 Code 2, as the wordmark on both onboarding screens (D1)", () => {
+    const wordmarks = (["language", "name"] as const).map(
+      (screen) => expectedAnchors(screen, english).find((anchor) => anchor.id.endsWith("wordmark"))?.expected,
+    );
+    expect(wordmarks).toEqual(["E6 Code 2", "E6 Code 2"]);
+    const old = languageScreen().replace(">E6 Code 2</span>", ">E6 Code</span>");
+    expect(
+      verdict("brand-onboarding", [
+        { screen: "language", read: read(page(old), "language") },
+        { screen: "name", read: read(page(nameScreen()), "name") },
+      ]).ok,
+    ).toBe(false);
   });
 
   it("has a name anchor on every step whose expected text holds E6 Code in all 15 locales", () => {
@@ -324,7 +338,7 @@ describe("the selectors are the app's own", () => {
       "language-wheel-title",
     ])
       expect(wheel).toContain(part);
-    expect(wheel).toContain('const PRODUCT_NAME = "E6 Code";');
+    expect(wheel).toContain('const PRODUCT_NAME = "E6 Code 2";');
     expect(wheel).toContain('t("account.language.title")');
     const name = source("packages/ui/src/features/account/LocalProfileStep.tsx");
     for (const part of ['id="local-profile-title"', "account-login-shell", "account-login-wordmark"])
