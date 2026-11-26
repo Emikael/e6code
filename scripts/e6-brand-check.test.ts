@@ -6,6 +6,7 @@ import { TRANSLATED_LOCALES } from "../packages/i18n/src/locale";
 import {
   APP_NAME_PLACES_FORMS,
   type BrandManifest,
+  CATALOG_FAMILIES,
   type CatalogFamily,
   catalogId,
   catalogVerdict,
@@ -707,15 +708,16 @@ describe("glossary rules for the locales that are done", () => {
   ];
   /** A manifest that pins the given vault keys, as the real one does for the app's catalog. */
   const pins = (sentenceKeys: string[], labelKeys: string[] = [], over: Partial<BrandManifest> = {}) =>
-    manifest({ locales: ["en", "es", "ja"], vaultName: { sentenceKeys, labelKeys }, ...over });
+    manifest({ locales: ["en", "es"], vaultName: { sentenceKeys, labelKeys }, ...over });
   const done = pins(["a.vault"], [], { githubAppKeys: ["a.github"] });
 
   it("passes when the vault name is in the locale's own marks and GitHub App is kept", () => {
+    const two = pins(["a.vault"], [], { locales: ["en", "es", "ja"], githubAppKeys: ["a.github"] });
     const leaves = [
       ...base("es", `Crea una carpeta «${VAULT}».`, "La GitHub App no está instalada."),
       ...base("ja", `「${VAULT}」を作成します。`, "GitHub App はありません。").filter((l) => l.locale === "ja"),
     ];
-    expect(glossaryVerdict(leaves, done).failures).toEqual([]);
+    expect(glossaryVerdict(leaves, two).failures).toEqual([]);
   });
 
   it("fails a vault name with English curly quotes, with no marks, or with the marks of another locale", () => {
@@ -804,9 +806,10 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
   const VAULT = "Shared with E6 Code";
   const quoted = `“${VAULT}”`;
   const only = manifest({
-    locales: ["en", "es"],
+    locales: ["en"],
     vaultName: { sentenceKeys: ["a.help"], labelKeys: ["a.label"] },
   });
+  const withSpanish = manifest({ ...only, locales: ["en", "es"] });
   const english = (help = `Create a folder named ${quoted}.`, label = VAULT) => [
     leaf("en", "a.help", help),
     leaf("en", "a.label", label),
@@ -874,17 +877,20 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
   });
 
   it("still judges a finished locale's pinned keys when the English value no longer names the vault", () => {
-    const failures = failuresOf([
-      ...english("Create a folder named Shared with QA.", "Shared with QA"),
-      leaf("es", "a.help", "Crea una carpeta «Compartido con E6 Code»."),
-      leaf("es", "a.label", "Compartido"),
-    ]).join("\n");
+    const failures = failuresOf(
+      [
+        ...english("Create a folder named Shared with QA.", "Shared with QA"),
+        leaf("es", "a.help", "Crea una carpeta «Compartido con E6 Code»."),
+        leaf("es", "a.label", "Compartido"),
+      ],
+      withSpanish,
+    ).join("\n");
     for (const key of ["en key a.help", "en key a.label", "es key a.help", "es key a.label"])
       expect(failures, key).toContain(`Catalog of ${key}:`);
   });
 
   it("judges English also while another locale still has pending entries, and echoes no text", () => {
-    const pending = manifest({ ...only, pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const pending = manifest({ ...withSpanish, pendingCatalog: { es: { "app:x@abc": 1 } } });
     const failures = failuresOf(english("Create a folder named Shared with QA."), pending);
     expect(failures).toHaveLength(1);
     expect(failures.join("")).not.toContain("Shared with QA");
@@ -923,9 +929,11 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
       "mobile.server.connectors.bitwarden.folderName",
     ];
 
+    const englishOnly = (): BrandManifest => ({ ...real(), locales: ["en"] });
+
     it("pins exactly the 11 sentence keys and the 3 label keys, and they pass", () => {
       expect(real().vaultName).toEqual({ sentenceKeys: SENTENCES, labelKeys: LABELS });
-      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, real()).failures).toEqual([]);
+      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, englishOnly()).failures).toEqual([]);
     });
 
     it("fails QA's two mutations (a renamed vault, missing English quotes) on each pinned key", () => {
@@ -949,7 +957,7 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
           changed.filter((entry, index) => entry.value !== leaves[index]?.value).map((entry) => entry.key),
           `${key} -> ${to}`,
         ).toEqual([key]);
-        const failures = glossaryVerdict(changed, real()).failures;
+        const failures = glossaryVerdict(changed, englishOnly()).failures;
         expect(failures, `${key} -> ${to}`).toHaveLength(1);
         expect(failures[0], `${key} -> ${to}`).toContain(`Catalog of en key ${key}:`);
       }
@@ -958,7 +966,8 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
 });
 
 describe("the GitHub App keys are pinned in the manifest, and English is judged (T10)", () => {
-  const only = manifest({ locales: ["en", "es"], githubAppKeys: ["a.github"] });
+  const only = manifest({ locales: ["en"], githubAppKeys: ["a.github"] });
+  const withSpanish = manifest({ ...only, locales: ["en", "es"] });
   const english = (value = "The GitHub App is not installed.") => [leaf("en", "a.github", value)];
   const failuresOf = (leaves: Parameters<typeof glossaryVerdict>[0], pinned = only) =>
     glossaryVerdict(leaves, pinned).failures;
@@ -1034,16 +1043,19 @@ describe("the GitHub App keys are pinned in the manifest, and English is judged 
   });
 
   it("still judges a finished locale's pinned keys when the English value no longer names the GitHub App", () => {
-    const failures = failuresOf([
-      ...english("The GitHub integration is not installed."),
-      leaf("es", "a.github", "La aplicación de GitHub no está instalada."),
-    ]).join("\n");
+    const failures = failuresOf(
+      [
+        ...english("The GitHub integration is not installed."),
+        leaf("es", "a.github", "La aplicación de GitHub no está instalada."),
+      ],
+      withSpanish,
+    ).join("\n");
     expect(failures).toContain("Catalog of en key a.github:");
     expect(failures).toContain("Catalog of es key a.github:");
   });
 
   it("judges English also while another locale still has pending entries, and echoes no text", () => {
-    const pending = manifest({ ...only, pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const pending = manifest({ ...withSpanish, pendingCatalog: { es: { "app:x@abc": 1 } } });
     const failures = failuresOf(english("The GitHub integration is not installed."), pending);
     expect(failures).toHaveLength(1);
     expect(failures.join("")).not.toContain("integration");
@@ -1071,9 +1083,11 @@ describe("the GitHub App keys are pinned in the manifest, and English is judged 
       "mobile.server.connectors.github.repositoriesFooter",
     ];
 
+    const englishOnly = (): BrandManifest => ({ ...real(), locales: ["en"] });
+
     it("pins exactly the 9 keys, and they pass", () => {
       expect(real().githubAppKeys).toEqual(KEYS);
-      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, real()).failures).toEqual([]);
+      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, englishOnly()).failures).toEqual([]);
     });
 
     it("fails a renamed or translated English name on each pinned key", () => {
@@ -1090,7 +1104,7 @@ describe("the GitHub App keys are pinned in the manifest, and English is judged 
           changed.filter((entry, index) => entry.value !== leaves[index]?.value).map((entry) => entry.key),
           `${key} -> ${to}`,
         ).toEqual([key]);
-        const failures = glossaryVerdict(changed, real()).failures;
+        const failures = glossaryVerdict(changed, englishOnly()).failures;
         expect(failures, `${key} -> ${to}`).toHaveLength(1);
         expect(failures[0], `${key} -> ${to}`).toContain(`Catalog of en key ${key}:`);
       }
@@ -1102,11 +1116,203 @@ describe("the GitHub App keys are pinned in the manifest, and English is judged 
         const changed = leaves.map((entry) =>
           entry.key === key ? { ...entry, value: entry.value.replaceAll("GitHub App", "GitHub integration") } : entry,
         );
-        const failures = glossaryVerdict(changed, real()).failures;
+        const failures = glossaryVerdict(changed, { ...real(), locales: ["en", "es"] }).failures;
         expect(failures, key).toHaveLength(2);
         expect(failures.join("\n"), key).toContain(`Catalog of en key ${key}:`);
         expect(failures.join("\n"), key).toContain(`Catalog of es key ${key}:`);
       }
+    });
+  });
+});
+
+describe("every finished locale serves every pinned key as a single string (T10, Reviewer)", () => {
+  const VAULT = "Shared with E6 Code";
+  const only = manifest({
+    locales: ["en", "es"],
+    vaultName: { sentenceKeys: ["a.help"], labelKeys: ["a.label"] },
+    githubAppKeys: ["a.github"],
+  });
+  const TEXTS: Readonly<Record<string, readonly [string, string]>> = {
+    "a.help": [`Create a folder named “${VAULT}”.`, `Crea una carpeta «${VAULT}».`],
+    "a.label": [VAULT, VAULT],
+    "a.github": ["The GitHub App is not installed.", "La GitHub App no está instalada."],
+  };
+  const KEYS = Object.keys(TEXTS);
+  const complete = () => Object.entries(TEXTS).flatMap(([key, [en, es]]) => [leaf("en", key, en), leaf("es", key, es)]);
+  const failuresOf = (leaves: Parameters<typeof glossaryVerdict>[0], pinned = only) =>
+    glossaryVerdict(leaves, pinned).failures;
+
+  it("passes a finished locale that holds every pinned key as a string", () => {
+    expect(failuresOf(complete())).toEqual([]);
+  });
+
+  it("fails a pinned key that a finished locale does not hold, so the app would show the English text", () => {
+    for (const key of KEYS) {
+      const failures = failuresOf(complete().filter((entry) => entry.locale !== "es" || entry.key !== key));
+      expect(failures, key).toHaveLength(1);
+      expect(failures[0], key).toContain(`Catalog of es key ${key}:`);
+    }
+  });
+
+  it("fails a pinned key held as plural forms, whatever the forms say", () => {
+    for (const key of KEYS) {
+      const failures = failuresOf(
+        complete().flatMap((entry) =>
+          entry.locale === "es" && entry.key === key
+            ? ["one", "other"].map((form) => ({ ...entry, leaf: form }))
+            : [entry],
+        ),
+      );
+      expect(failures, key).toHaveLength(1);
+      expect(failures[0], key).toContain(`Catalog of es key ${key}:`);
+      expect(failures[0], key).toContain("single string");
+    }
+  });
+
+  it("does not ask a locale with pending entries for the pinned keys", () => {
+    const pending = manifest({ ...only, pendingCatalog: { es: { "app:x@abc": 1 } } });
+    expect(
+      failuresOf(
+        complete().filter((entry) => entry.locale === "en"),
+        pending,
+      ),
+    ).toEqual([]);
+  });
+
+  /** What a test catalog serves: the same shape that the app's loaders return. */
+  type Messages = Parameters<typeof flattenMessages>[1];
+
+  /** The app and mobile catalogs both serve `a.help` in English; `spanish` says what each serves in Spanish. */
+  const twoCatalogs = (spanish: { app: Messages; mobile: Messages }) => {
+    const rest = (index: 0 | 1): Messages =>
+      Object.fromEntries(Object.entries(TEXTS).map(([key, pair]) => [key, pair[index]]));
+    const held: CatalogFamily[] = [
+      { name: "app", load: (locale) => (locale === "en" ? rest(0) : { ...rest(1), ...spanish.app }) },
+      {
+        name: "mobile",
+        load: (locale) => (locale === "en" ? { "a.help": TEXTS["a.help"]?.[0] } : spanish.mobile),
+      },
+    ];
+    return failuresOf(readEffectiveCatalogs(["en", "es"], held).leaves);
+  };
+  const spanishHelp = `Crea una carpeta «${VAULT}».`;
+
+  it("asks every catalog that serves a key in English for it, also when two hold the same text", () => {
+    expect(twoCatalogs({ app: {}, mobile: { "a.help": spanishHelp } })).toEqual([]);
+    const missing = twoCatalogs({ app: {}, mobile: {} });
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toContain("Catalog of es key a.help:");
+    expect(missing[0]).toContain("mobile");
+    const plural = twoCatalogs({ app: {}, mobile: { "a.help": { one: spanishHelp, other: spanishHelp } } });
+    expect(plural).toHaveLength(1);
+    expect(plural[0]).toContain("single string");
+  });
+
+  it("fails an English pinned key held as plural forms in one catalog", () => {
+    const english = manifest({ ...only, locales: ["en"] });
+    const failures = failuresOf(
+      [...complete().filter((entry) => entry.locale === "en"), leaf("en", "a.help", "A folder.", "other", "mobile")],
+      english,
+    );
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("Catalog of en key a.help:");
+  });
+
+  describe("on the real manifest and catalogs", () => {
+    const real = (): BrandManifest => JSON.parse(readFileSync(join(ROOT, "scripts/e6-brand-manifest.json"), "utf8"));
+    const pinnedKeys = () => {
+      const { vaultName, githubAppKeys } = real();
+      return [...vaultName.sentenceKeys, ...vaultName.labelKeys, ...githubAppKeys];
+    };
+
+    it("passes in all 15 locales", () => {
+      expect(glossaryVerdict(readEffectiveCatalogs(real().locales).leaves, real()).failures).toEqual([]);
+    });
+
+    /** The app's own catalog loaders, with one locale's keys changed; `undefined` takes a key out. */
+    type Changes = ReadonlyMap<string, Messages[string] | undefined>;
+    const reshaped = (locale: string, changes: Changes): CatalogFamily[] =>
+      CATALOG_FAMILIES.map((family) => ({
+        name: family.name,
+        load: (asked) => {
+          const loaded = family.load(asked);
+          if (asked !== locale || typeof loaded !== "object" || loaded === null) return loaded;
+          return Object.fromEntries(
+            Object.entries(loaded).flatMap(([key, value]) => {
+              if (!changes.has(key)) return [[key, value]];
+              const next = changes.get(key);
+              return next === undefined ? [] : [[key, next]];
+            }),
+          );
+        },
+      }));
+    const shapeFailures = (locale: string, changes: Changes) =>
+      glossaryVerdict(readEffectiveCatalogs(["en", locale], reshaped(locale, changes)).leaves, {
+        ...real(),
+        locales: ["en", locale],
+      }).failures;
+
+    it("fails Reviewer's three shapes through the app's loaders", () => {
+      const forms = { one: "Compartido con E6 Code", other: "Compartido con E6 Code" };
+      const shapes: readonly (readonly [string, Changes])[] = [
+        ["es", new Map([["connector.bitwarden.setup", undefined]])],
+        [
+          "nl",
+          new Map([
+            ["mobile.server.connectors.bitwarden.howItWorks", undefined],
+            ["mobile.server.connectors.bitwarden.folderName", undefined],
+          ]),
+        ],
+        ["es", new Map([["connector.bitwarden.folderName", forms]])],
+      ];
+      for (const [locale, changes] of shapes) {
+        const keys = [...changes.keys()];
+        const failures = shapeFailures(locale, changes);
+        expect(failures, keys.join()).toHaveLength(keys.length);
+        for (const key of keys) expect(failures.join("\n"), key).toContain(`Catalog of ${locale} key ${key}:`);
+      }
+    });
+
+    it("fails every pinned key that any translation drops, makes plural or takes out of one of its catalogs", () => {
+      const { leaves } = readEffectiveCatalogs(real().locales);
+      const keys = pinnedKeys();
+      // Only the pinned keys' entries: the other values matter only to the English search for unpinned mentions.
+      const pinned = new Set(keys);
+      const held = leaves.filter((entry) => pinned.has(entry.key));
+      const english = held.filter((entry) => entry.locale === "en");
+      let cases = 0;
+      let catalogCases = 0;
+      for (const locale of TRANSLATED_LOCALES.filter((candidate) => candidate !== "en")) {
+        const own = [...english, ...held.filter((entry) => entry.locale === locale)];
+        const judged = (changed: typeof own) =>
+          glossaryVerdict(changed, { ...real(), locales: ["en", locale] }).failures;
+        for (const key of keys) {
+          const target = own.find((entry) => entry.locale === locale && entry.key === key);
+          expect(target, `${locale} ${key}`).toBeDefined();
+          if (target === undefined) continue;
+          const swapped = (...next: typeof own) => own.flatMap((entry) => (entry === target ? next : [entry]));
+          const shapes = [swapped(), swapped({ ...target, leaf: "one" }, { ...target, leaf: "other" })];
+          for (const changed of shapes) {
+            const failures = judged(changed);
+            expect(failures, `${locale} ${key}`).toHaveLength(1);
+            expect(failures[0], `${locale} ${key}`).toContain(`Catalog of ${locale} key ${key}:`);
+            cases += 1;
+          }
+          const catalogs = [target.family, ...(target.alsoIn ?? [])];
+          if (catalogs.length === 1) continue;
+          for (const taken of catalogs) {
+            const [family, ...alsoIn] = catalogs.filter((name) => name !== taken);
+            if (family === undefined) continue;
+            const failures = judged(swapped({ ...target, family, alsoIn }));
+            expect(failures, `${locale} ${key} without ${taken}`).toHaveLength(1);
+            expect(failures[0], `${locale} ${key} without ${taken}`).toContain(taken);
+            catalogCases += 1;
+          }
+        }
+      }
+      // 14 translations, 23 keys, 2 shapes; 9 of the keys are served by 3 catalogs each.
+      expect(cases).toBe(14 * 23 * 2);
+      expect(catalogCases).toBe(14 * 9 * 3);
     });
   });
 });

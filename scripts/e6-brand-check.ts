@@ -205,6 +205,8 @@ export interface CatalogLeaf {
   locale: string;
   /** The loader the value comes from; the first one that holds the same text under the same key. */
   family: FamilyName;
+  /** The later loaders that hold the same text under the same key and form. */
+  alsoIn?: FamilyName[];
   key: string;
   /** "" for a string, "one" or "other" for a plural form. */
   leaf: string;
@@ -287,7 +289,7 @@ export function readEffectiveCatalogs(
       problems.push(`Catalog of ${locale}: the app has no such locale.`);
       continue;
     }
-    const seen = new Set<string>();
+    const seen = new Map<string, CatalogLeaf>();
     for (const family of families) {
       const exit = decodeMessageFile(family.load(locale));
       if (exit._tag === "Failure") {
@@ -296,8 +298,12 @@ export function readEffectiveCatalogs(
       }
       for (const leaf of flattenMessages(locale, exit.value, family.name)) {
         const id = `${hitId(leaf)}\u0000${leaf.value}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
+        const first = seen.get(id);
+        if (first) {
+          first.alsoIn = [...(first.alsoIn ?? []), family.name];
+          continue;
+        }
+        seen.set(id, leaf);
         leaves.push(leaf);
       }
     }
@@ -535,9 +541,60 @@ function englishGithubAppFailures(leaves: readonly CatalogLeaf[], manifest: Bran
 }
 
 /**
+ * Every pinned key is a single string, in English and in each finished locale, and a finished locale holds it in every
+ * catalog that serves it in English. A translation that lacks a key shows the English text (`createTranslate`), and
+ * plural forms would show text that the rules for the single string never see.
+ */
+function pinnedShapeFailures(
+  leaves: readonly CatalogLeaf[],
+  manifest: BrandManifest,
+  done: readonly string[],
+): string[] {
+  const pinned = new Set([
+    ...manifest.vaultName.sentenceKeys,
+    ...manifest.vaultName.labelKeys,
+    ...manifest.githubAppKeys,
+  ]);
+  const held = new Map<string, CatalogLeaf[]>();
+  const slot = (locale: string, key: string) => `${locale}\u0000${key}`;
+  for (const leaf of leaves) {
+    if (!pinned.has(leaf.key)) continue;
+    const id = slot(leaf.locale, leaf.key);
+    held.set(id, [...(held.get(id) ?? []), leaf]);
+  }
+  const catalogsOf = (entries: readonly CatalogLeaf[]) =>
+    new Set(entries.flatMap((leaf) => [leaf.family, ...(leaf.alsoIn ?? [])]));
+  const failures: string[] = [];
+  for (const locale of ["en", ...done])
+    for (const key of pinned) {
+      const own = held.get(slot(locale, key)) ?? [];
+      const named = `Catalog of ${locale} key ${key}:`;
+      if (own.some((leaf) => leaf.leaf !== "")) {
+        failures.push(`${named} a pinned key must be a single string, not plural forms.`);
+        continue;
+      }
+      // A key that English itself lacks is reported by the English rules.
+      if (locale === "en") continue;
+      if (own.length === 0) {
+        failures.push(`${named} the pinned key is missing, so the app would show the English text.`);
+        continue;
+      }
+      const served = catalogsOf(own);
+      const english = (held.get(slot("en", key)) ?? []).filter((leaf) => leaf.leaf === "");
+      const lacking = [...catalogsOf(english)].filter((name) => !served.has(name));
+      if (lacking.length > 0)
+        failures.push(
+          `${named} the pinned key is missing from the ${lacking.join(" and ")} catalog, so the app would show the English text there.`,
+        );
+    }
+  return failures;
+}
+
+/**
  * Glossary rules for the vault name and "GitHub App" (GitHub's product term), each by its pinned keys. English is
- * always checked. In each locale that is done (no pending entry left), a pinned vault sentence wraps the name in the
- * locale's own quotation marks, a pinned vault label equals it, and a pinned GitHub App value keeps the term.
+ * always checked. Each locale that is done (no pending entry left) holds every pinned key as a single string: a pinned
+ * vault sentence wraps the name in the locale's own quotation marks, a pinned vault label equals it, and a pinned
+ * GitHub App value keeps the term.
  */
 export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandManifest): Verdict {
   const failures = [...englishVaultFailures(leaves, manifest), ...englishGithubAppFailures(leaves, manifest)];
@@ -547,6 +604,7 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
       Object.keys(manifest.pendingCatalog[locale] ?? {}).length === 0 &&
       !(manifest.pendingAppName[locale]?.length ?? 0),
   );
+  failures.push(...pinnedShapeFailures(leaves, manifest, done));
   const githubKeys = new Set(manifest.githubAppKeys);
   const vaultKeys = new Set(manifest.vaultName.sentenceKeys);
   const labelKeys = new Set(manifest.vaultName.labelKeys);

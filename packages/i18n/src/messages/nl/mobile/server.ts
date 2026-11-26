@@ -648,6 +648,9 @@ export const messages = {
   "mobile.server.connectors.addAgent": "Agent toevoegen",
   "mobile.server.connectors.later": "Later",
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
+  "mobile.server.connectors.bitwarden.howItWorks":
+    "{host} logt in met zijn eigen Bitwarden CLI. Maak in je kluis een map met de naam “Shared with E6 Code” en zet daar alleen de logins in die agents mogen gebruiken. Open in de webkluis Instellingen › Beveiliging › Sleutels en bekijk je API-sleutel.",
+  "mobile.server.connectors.bitwarden.folderName": "Shared with E6 Code",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
     "Elke agent op {host} kan je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
