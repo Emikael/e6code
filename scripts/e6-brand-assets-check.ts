@@ -1,24 +1,29 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { basename, extname, join, relative, resolve, sep } from "node:path";
+import { basename, extname, join, posix, relative, resolve, sep } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Option, Schema } from "effect";
+import { imageHash } from "./e6-image-hash";
 
 /**
  * T11 (BRAND-1, LIC-1): no OpenBot logo, avatar or artwork ships. See docs/e6/brand-assets.md.
  *
- * Source mode (the default, part of `check:assets`) fails when a tracked file in an asset folder holds the contents of
- * a file on the Designer's hash denylist, and when a desktop package depends on Bloub, which a build folder does not
- * show. Build mode (`--built <dir>`) also hashes every file of an electron-vite build and every `data:` URI in its text
- * files, and looks for the shapes and file names of OpenBot art. What is not yet replaced is listed exactly in the
- * pending lists, which only shrink; `--final` fails while a list that the mode reads is not empty.
+ * Source mode (the default, part of `check:assets`) fails when a tracked file in an asset folder holds old art: the
+ * contents of a file on the Designer's hash denylist, its picture in another file, or one of the shapes and names of
+ * OpenBot art. It also fails when a desktop package depends on Bloub, which a build folder does not show. Build mode
+ * (`--built <dir>`) requires every file that the Vite config and the built pages name, and searches the whole build
+ * the same way, `data:` URIs included. What is not yet replaced is listed exactly in the pending lists, which only
+ * shrink; `--final` fails while a list that the mode reads is not empty.
  */
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const DENYLIST_PATH = "scripts/e6-openbot-art-denylist.sha256";
 /** The Designer's file, so that an entry cannot leave it unseen. */
 export const DENYLIST_SHA256 = "b7788af2b7f42053f28236b52f2675ea49e638ef0262dcaa7affee18a31af578";
+/** The picture hashes of the PNG and WebP files of the Designer's list (`--print-pictures 567cb1f8` makes them). */
+export const PICTURES_PATH = "scripts/e6-openbot-art-pictures.sha256";
+export const PICTURES_SHA256 = "128187c0e332f4de96ba218fba5de51a266e40ee0b85bc5678cf929f316b28fc";
 export const ASSETS_MANIFEST_PATH = "scripts/e6-brand-assets-manifest.json";
 
 export const SOURCE_FOLDERS = [
@@ -41,11 +46,21 @@ const text = (id: string, literal: string = id): Signature => ({
   id,
   pattern: new RegExp(literal.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "u"),
 });
-/** A renderer logo's name, except as the name of a CSS custom property: the `--openbot-logo-*` colour tokens stay. */
-const logoName = (name: string): Signature => ({
-  id: `openbot-logo-${name}`,
-  pattern: new RegExp(`(?<!--)openbot-logo-${name}`, "u"),
-});
+const logoName = (name: string): Signature => text(`openbot-logo-${name}`);
+
+/** The colour tokens that stay. They hold the old logo names, and are not file names. */
+const LOGO_TOKEN = "--openbot-logo-(?:production-eye|production|dev|preview)";
+/** Where a text file uses a token as a CSS custom property, and only there. A file name is never read this way. */
+const TOKEN_USES: readonly RegExp[] = [
+  // A declaration.
+  new RegExp(`(?<=^|[{;\\s"'])${LOGO_TOKEN}(?=\\s*:(?!/))`, "gmu"),
+  // A `var()` reference.
+  new RegExp(`(?<=var\\(\\s*)${LOGO_TOKEN}(?=\\s*[,)])`, "gu"),
+  // A string that is the token and nothing else, which is how a script sets or reads the property.
+  new RegExp(`(?<!(?:url\\(|(?:src|href)\\s*=)\\s*)(["'])${LOGO_TOKEN}\\1`, "gu"),
+];
+
+const withoutTokenUses = (content: string): string => TOKEN_USES.reduce((rest, use) => rest.replace(use, " "), content);
 
 /** OpenBot art that ships as code or keeps its file name. */
 export const SIGNATURES: readonly Signature[] = [
@@ -93,13 +108,158 @@ export function parseDenylist(content: string): ReadonlyMap<string, string> {
 
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort();
 
-/** `path (denylist path)` for each file of an asset folder whose contents are denylisted. */
-export function sourceFindings(files: readonly AssetFile[], deny: ReadonlyMap<string, string>): string[] {
+/** Old art by the hash of a file and by the hash of its picture, each with the name a finding gives it. */
+export interface Denylists {
+  readonly files: ReadonlyMap<string, string>;
+  readonly pictures: ReadonlyMap<string, string>;
+}
+
+const DATA_URI =
+  /data:[ \t]*(?:[\w+.-]+\/[\w+.-]+)?((?:[ \t]*;[ \t]*[\w-]+(?:=(?:"[^"\n]*"|[^;,"'`\s)]*))?)*)[ \t]*,/giu;
+const QUOTES = new Set(['"', "'", "`"]);
+const UNQUOTED_END = new Set([" ", "\t", "\n", "\r", "<", ">", ")", ...QUOTES]);
+const SPACE_ESCAPES = new Set(["n", "r", "t", "f", "v"]);
+/** What may follow one URL of a `srcset`: its width or density, and then the other candidates. */
+const SRCSET_REST = /\s+\d+(?:\.\d+)?[wx]\s*(?:,[\s\S]*)?$/u;
+
+/**
+ * The text of a URI as its file spells it, up to the quote or the `url(` that opened it, or else up to the first
+ * character that a bare attribute cannot hold, with the string escapes of a script or style sheet read.
+ */
+function literalBody(source: string, uriStart: number, bodyStart: number): string {
+  const before = source[uriStart - 1] ?? "";
+  const quote = QUOTES.has(before) ? before : null;
+  const ends = quote
+    ? new Set([quote])
+    : /url\(\s*$/iu.test(source.slice(Math.max(0, uriStart - 8), uriStart))
+      ? new Set([")"])
+      : UNQUOTED_END;
+  // A quote that is itself escaped, inside a string, ends the URI where it is escaped again.
+  const escapedQuote = quote !== null && source[uriStart - 2] === "\\";
+  let body = "";
+  for (let at = bodyStart; at < source.length; at += 1) {
+    const character = source[at] ?? "";
+    if (ends.has(character)) break;
+    if (character !== "\\") {
+      body += character;
+      continue;
+    }
+    const next = source[at + 1] ?? "";
+    if (escapedQuote && next === quote) break;
+    const code = /^(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4}))/u.exec(source.slice(at + 1, at + 6));
+    if (code) {
+      body += String.fromCharCode(Number.parseInt(code[1] ?? code[2] ?? "", 16));
+      at += code[0].length;
+      continue;
+    }
+    // A backslash before a line break continues the string.
+    body += SPACE_ESCAPES.has(next) ? " " : next === "\n" ? "" : next;
+    at += 1;
+  }
+  return body;
+}
+
+function percentDecoded(body: string): Buffer {
+  const bytes: Buffer[] = [];
+  for (const [part] of body.matchAll(/%[0-9a-fA-F]{2}|[^%]+|%/gu))
+    bytes.push(/^%[0-9a-fA-F]{2}$/u.test(part) ? Buffer.from(part.slice(1), "hex") : Buffer.from(part));
+  return Buffer.concat(bytes);
+}
+
+/** A base64 body is percent-decoded first, may be wrapped, and may lack its padding. */
+function base64Decoded(body: string): Buffer {
+  const encoded = percentDecoded(body.replace(SRCSET_REST, ""))
+    .toString("latin1")
+    .replace(/[\t\n\f\r ]+/gu, "");
+  return Buffer.from(/^[A-Za-z0-9+/]*={0,2}/u.exec(encoded)?.[0] ?? "", "base64");
+}
+
+/** The decoded contents of every `data:` URI that a text spells out. */
+export function dataUriContents(source: string): Buffer[] {
+  return Array.from(source.matchAll(DATA_URI), (match) => {
+    const body = literalBody(source, match.index, match.index + match[0].length);
+    return /;[ \t]*base64\b/iu.test(match[1] ?? "") ? base64Decoded(body) : percentDecoded(body);
+  });
+}
+
+/** A data URI inside a data URI is read too, this many deep. */
+const URI_DEPTH = 3;
+
+function nestedContents(source: string, depth = URI_DEPTH): Buffer[] {
+  if (depth === 0) return [];
+  return dataUriContents(source).flatMap((inline) => [inline, ...nestedContents(inline.toString("utf8"), depth - 1)]);
+}
+
+/** How a content is old art: as the file that is denylisted, or as another file with its picture. */
+type ArtMatch = { kind: "file" | "picture"; art: string } | { kind: "unreadable" } | null;
+
+function artMatch(bytes: Buffer, deny: Denylists): ArtMatch {
+  const art = deny.files.get(sha256(bytes));
+  if (art !== undefined) return { kind: "file", art };
+  try {
+    const picture = imageHash(bytes);
+    const pictured = picture === null ? undefined : deny.pictures.get(picture);
+    return pictured === undefined ? null : { kind: "picture", art: pictured };
+  } catch {
+    return { kind: "unreadable" };
+  }
+}
+
+interface FileScan {
+  whole: ArtMatch;
+  inline: Exclude<ArtMatch, null>[];
+  /** How often each shape or name is in the file name, the text and the decoded `data:` URIs. */
+  shapes: Map<string, number>;
+}
+
+function scanFile(name: string, bytes: Buffer, isText: boolean, deny: Denylists): FileScan {
+  const shapes = new Map<string, number>();
+  const search = (value: string) => {
+    for (const { id, pattern } of SIGNATURES) {
+      const times = value.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length ?? 0;
+      if (times > 0) shapes.set(id, (shapes.get(id) ?? 0) + times);
+    }
+  };
+  const inline: Exclude<ArtMatch, null>[] = [];
+  search(name);
+  if (isText) {
+    const source = bytes.toString("utf8");
+    search(withoutTokenUses(source));
+    for (const content of nestedContents(source)) {
+      const match = artMatch(content, deny);
+      if (match) inline.push(match);
+      search(withoutTokenUses(content.toString("utf8")));
+    }
+  }
+  return { whole: artMatch(bytes, deny), inline, shapes };
+}
+
+const shapeFindings = (path: string, shapes: FileScan["shapes"]): string[] =>
+  Array.from(shapes, ([id, times]) => `signature ${path} ${id} x${times}`);
+
+const sourceMatch = (path: string, match: Exclude<ArtMatch, null>, inline: boolean): string => {
+  if (match.kind === "unreadable") return `${path} (${inline ? "inline, " : ""}unreadable picture)`;
+  if (match.kind === "file") return `${path} (${inline ? "inline " : ""}${match.art})`;
+  return `${path} (${inline ? "inline, " : ""}same picture as ${match.art})`;
+};
+
+/**
+ * For each file of an asset folder: `path (denylist path)` when it is denylisted, `path (same picture as …)` when its
+ * picture is, the same for its `data:` URIs, and `signature <path> <id> x<count>` for each shape or name in its name
+ * or its text. A file with no NUL byte is text.
+ */
+export function sourceFindings(files: readonly AssetFile[], deny: Denylists): string[] {
   return sorted(
-    files.flatMap(({ path, bytes }) => {
-      const art = inSourceFolder(path) ? deny.get(sha256(bytes)) : undefined;
-      return art === undefined ? [] : [`${path} (${art})`];
-    }),
+    files
+      .filter(({ path }) => inSourceFolder(path))
+      .flatMap(({ path, bytes }) => {
+        const scan = scanFile(basename(path), bytes, !bytes.includes(0), deny);
+        return [
+          ...(scan.whole ? [sourceMatch(path, scan.whole, false)] : []),
+          ...scan.inline.map((match) => sourceMatch(path, match, true)),
+          ...shapeFindings(path, scan.shapes),
+        ];
+      }),
   );
 }
 
@@ -127,75 +287,100 @@ export function packageFindings(files: readonly { path: string; text: string }[]
   );
 }
 
-const DATA_URI = /data:(?:[\w+.-]+\/[\w+.-]+)?((?:;[\w-]+(?:=[^;,"'`\s)]*)?)*),/gu;
-const BASE64_BODY = /[A-Za-z0-9+/]*={0,2}/y;
+const InputSchema = Schema.Record(Schema.String, Schema.String);
+const BuildPartSchema = Schema.Struct({
+  build: Schema.Struct({
+    rollupOptions: Schema.Struct({
+      input: InputSchema,
+      output: Schema.optional(Schema.Struct({ entryFileNames: Schema.optional(Schema.String) })),
+    }),
+  }),
+});
+const decodeBuildConfig = Schema.decodeUnknownSync(
+  Schema.Struct({ main: BuildPartSchema, preload: BuildPartSchema, renderer: BuildPartSchema }),
+);
 
-function percentDecoded(body: string): Buffer {
-  const bytes: Buffer[] = [];
-  for (const [part] of body.matchAll(/%[0-9a-fA-F]{2}|[^%]+|%/gu))
-    bytes.push(/^%[0-9a-fA-F]{2}$/u.test(part) ? Buffer.from(part.slice(1), "hex") : Buffer.from(part));
-  return Buffer.concat(bytes);
-}
-
-/** Where a plain body ends: at the quote that opened the string or the `url(`, which the body may hold escaped. */
-function plainBody(source: string, uriStart: number, bodyStart: number): string {
-  const before = source[uriStart - 1] ?? "";
-  const end = before === '"' || before === "'" || before === "`" ? before : ")";
-  let body = "";
-  for (let at = bodyStart; at < source.length && source[at] !== end; at += 1) {
-    if (source[at] === "\\") at += 1;
-    body += source[at] ?? "";
-  }
-  return body;
-}
-
-/** The decoded contents of every `data:` URI in a text file. */
-export function dataUriContents(source: string): Buffer[] {
-  return Array.from(source.matchAll(DATA_URI), (match) => {
-    const bodyStart = match.index + match[0].length;
-    if (!/;base64\b/u.test(match[1] ?? "")) return percentDecoded(plainBody(source, match.index, bodyStart));
-    BASE64_BODY.lastIndex = bodyStart;
-    return Buffer.from(BASE64_BODY.exec(source)?.[0] ?? "", "base64");
-  });
-}
-
-/** What an electron-vite build must hold, so that a partial or a dev `out/` cannot pass. */
-export function missingBundles(paths: readonly string[]): string[] {
-  const missing = ["main/index.js", "main/start.js", "preload/index.cjs", "renderer/index.html"].filter(
-    (required) => !paths.includes(required),
+/** The files that `electron.vite.config.ts` builds from its entries, as paths in the build folder. */
+export async function configuredEntries(): Promise<string[]> {
+  // Loaded only for build mode: the config pulls in the build's plugins.
+  const { default: configure } = await import("../electron.vite.config");
+  const config = decodeBuildConfig(await configure({ command: "build", mode: "production" }));
+  return sorted(
+    (["main", "preload", "renderer"] as const).flatMap((area) => {
+      const { input, output } = config[area].build.rollupOptions;
+      return Object.entries(input).map(([name, from]) =>
+        area === "renderer"
+          ? `${area}/${basename(from)}`
+          : `${area}/${(output?.entryFileNames ?? "[name].js").replace("[name]", name)}`,
+      );
+    }),
   );
-  if (!paths.some((path) => /^renderer\/assets\/[^/]+\.js$/u.test(path))) missing.push("renderer/assets/*.js");
-  return missing;
+}
+
+const TAG = /<[a-z][^<>]*>/giu;
+const REFERENCE = /\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/giu;
+/** A scheme, a host or a place in the same page: nothing that the build has to hold. */
+const ELSEWHERE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|$)/iu;
+
+/** The files of the build that a page names, as paths in the build folder. */
+function pageReferences(page: string, html: string): string[] {
+  return Array.from(html.matchAll(TAG)).flatMap(([tag]) =>
+    Array.from(tag.matchAll(REFERENCE), (match) => match[1] ?? match[2] ?? match[3] ?? "")
+      .filter((value) => !ELSEWHERE.test(value))
+      .map((value) => {
+        const target = value.replace(/[?#].*$/u, "");
+        return target.startsWith("/") ? posix.join("renderer", target) : posix.join(posix.dirname(page), target);
+      }),
+  );
+}
+
+/** What a build lacks: a configured entry, or a file that one of its pages names. A partial or a dev `out/` fails. */
+export function missingBuildFiles(files: readonly AssetFile[], entries: readonly string[]): string[] {
+  const paths = new Set(files.map((file) => file.path));
+  const missing = entries.filter((entry) => !paths.has(entry));
+  for (const { path, bytes } of files) {
+    if (!path.startsWith("renderer/") || !path.endsWith(".html")) continue;
+    const references = pageReferences(path, bytes.toString("utf8"));
+    if (entries.includes(path) && !references.some((target) => target.endsWith(".js")))
+      missing.push(`${path} (loads no script)`);
+    missing.push(...references.filter((target) => !paths.has(target)).map((target) => `${target} (named by ${path})`));
+  }
+  return sorted(missing);
 }
 
 const TEXT_FILE = new Set([".js", ".cjs", ".mjs", ".css", ".html", ".svg"]);
+/** A chunk or asset name that the build ends with a hash of its contents, which a finding leaves out. */
+const HASHED_NAME = /^((?:renderer\/assets|main\/chunks|preload\/chunks)\/(?:.*\/)?[^/]+)-[\w-]{8}(\.[a-z0-9]+)$/iu;
+
+const stableName = (path: string): string => path.replace(HASHED_NAME, "$1-*$2");
 
 /**
  * `file <denylist path> x<count>` and `inline <denylist path> x<count>` for denylisted contents, as files or in `data:`
- * URIs, and `signature <bundle> <id>` for a shape or name in a file name, a text file or a decoded `data:` URI.
+ * URIs; `image` and `inline-image` for the same picture in other contents; `unreadable <path> x<count>` for a picture
+ * that cannot be read; and `signature <path> <id> x<count>` for a shape or name in a file name, a text file or a
+ * decoded `data:` URI. A path leaves out the build's content hash, so a rebuild keeps the entry.
  */
-export function builtFindings(files: readonly AssetFile[], deny: ReadonlyMap<string, string>): string[] {
-  const found: string[] = [];
-  const contents = new Map<string, number>();
-  const count = (entry: string) => contents.set(entry, (contents.get(entry) ?? 0) + 1);
+export function builtFindings(files: readonly AssetFile[], deny: Denylists): string[] {
+  const counted = new Map<string, number>();
+  const count = (entry: string, times = 1) => counted.set(entry, (counted.get(entry) ?? 0) + times);
   for (const { path, bytes } of files) {
-    const bundle = path.split("/")[0] ?? path;
-    const search = (value: string) => {
-      for (const { id, pattern } of SIGNATURES) if (pattern.test(value)) found.push(`signature ${bundle} ${id}`);
-    };
-    const art = deny.get(sha256(bytes));
-    if (art !== undefined) count(`file ${art}`);
-    search(basename(path));
-    if (!TEXT_FILE.has(extname(path))) continue;
-    const source = bytes.toString("utf8");
-    search(source);
-    for (const inline of dataUriContents(source)) {
-      const inlineArt = deny.get(sha256(inline));
-      if (inlineArt !== undefined) count(`inline ${inlineArt}`);
-      search(inline.toString("utf8"));
-    }
+    const name = stableName(path);
+    const scan = scanFile(basename(path), bytes, TEXT_FILE.has(extname(path)), deny);
+    if (scan.whole)
+      count(
+        scan.whole.kind === "unreadable"
+          ? `unreadable ${name}`
+          : `${scan.whole.kind === "file" ? "file" : "image"} ${scan.whole.art}`,
+      );
+    for (const match of scan.inline)
+      count(
+        match.kind === "unreadable"
+          ? `unreadable ${name}`
+          : `${match.kind === "file" ? "inline" : "inline-image"} ${match.art}`,
+      );
+    for (const [id, times] of scan.shapes) count(`signature ${name} ${id}`, times);
   }
-  return sorted([...found, ...Array.from(contents, ([entry, times]) => `${entry} x${times}`)]);
+  return sorted(Array.from(counted, ([entry, times]) => `${entry} x${times}`));
 }
 
 const AssetsManifestSchema = Schema.Struct({
@@ -261,11 +446,34 @@ export interface AssetRun {
   failures: string[];
 }
 
-export function runAssetCheck(options: { built: string | null; final: boolean }): AssetRun {
-  const denylist = readFileSync(join(ROOT, DENYLIST_PATH));
+/** The picture hash of each PNG and WebP of the Designer's list, read from a revision that still holds them. */
+export function pictureDenylist(revision: string): string {
+  const lines = readFileSync(join(ROOT, DENYLIST_PATH), "utf8").split("\n");
+  return lines
+    .filter((line) => /\.(?:png|webp)$/u.test(line))
+    .map((line) => {
+      const [hash = "", path = ""] = line.split("  ");
+      const shown = spawnSync("git", ["show", `${revision}:${path}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+      if (shown.status !== 0 || sha256(shown.stdout) !== hash)
+        throw new Error(`${revision} does not hold the denylisted ${path}.`);
+      const picture = imageHash(shown.stdout);
+      if (picture === null) throw new Error(`${path} is not a PNG or a WebP.`);
+      return `${picture}  ${path}\n`;
+    })
+    .join("");
+}
+
+export async function runAssetCheck(options: { built: string | null; final: boolean }): Promise<AssetRun> {
   const failures: string[] = [];
-  if (sha256(denylist) !== DENYLIST_SHA256) failures.push(`${DENYLIST_PATH} is not the Designer's file.`);
-  const deny = parseDenylist(denylist.toString("utf8"));
+  const pinned = (path: string, hash: string) => {
+    const bytes = readFileSync(join(ROOT, path));
+    if (sha256(bytes) !== hash) failures.push(`${path} is not the pinned file.`);
+    return parseDenylist(bytes.toString("utf8"));
+  };
+  const deny: Denylists = {
+    files: pinned(DENYLIST_PATH, DENYLIST_SHA256),
+    pictures: pinned(PICTURES_PATH, PICTURES_SHA256),
+  };
   const manifest = readAssetsManifest(JSON.parse(readFileSync(join(ROOT, ASSETS_MANIFEST_PATH), "utf8")));
   const tracked = trackedFiles();
   const source = sourceFindings(
@@ -283,7 +491,7 @@ export function runAssetCheck(options: { built: string | null; final: boolean })
   if (options.built !== null) {
     const directory = resolve(options.built);
     const files = existsSync(directory) ? builtFiles(directory) : [];
-    const missing = missingBundles(files.map((file) => file.path));
+    const missing = missingBuildFiles(files, await configuredEntries());
     if (missing.length > 0)
       failures.push(
         `built: ${options.built} is not a full build (run \`bun run build\`); missing ${missing.join(", ")}.`,
@@ -301,7 +509,12 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const builtAt = argv.indexOf("--built");
   const built = builtAt < 0 ? null : (argv[builtAt + 1] ?? "");
-  const run = runAssetCheck({ built, final: argv.includes("--final") });
+  const picturesAt = argv.indexOf("--print-pictures");
+  if (picturesAt >= 0) {
+    process.stdout.write(pictureDenylist(argv[picturesAt + 1] ?? ""));
+    process.exit(0);
+  }
+  const run = await runAssetCheck({ built, final: argv.includes("--final") });
   // Read-only: a person pastes the lists into the manifest, and the review sees what changed.
   if (argv.includes("--print-pending")) process.stdout.write(`${JSON.stringify(run.found, null, 2)}\n`);
   const counts = `${run.found.source.length} tracked file(s), ${run.found.packages.length} package(s)${

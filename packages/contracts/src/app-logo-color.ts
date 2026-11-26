@@ -22,12 +22,12 @@ export const APP_LOGO_COLORS = [
 
 export type AppLogoColor = (typeof APP_LOGO_COLORS)[number];
 
-/** The released brand color, `--openbot-logo-production`. */
+/** The released brand color, the default of the production logo token. */
 export const DEFAULT_APP_LOGO_COLOR: AppLogoColor = "white";
 
 /**
  * The logo body color of each choice. The main process recolors the app icon with it, and the
- * renderers set `--openbot-logo-production` to it, so the icon and the logos show the same color.
+ * renderers set the production logo token to it, so the icon and the logos show the same color.
  */
 export const APP_LOGO_COLOR_HEX = {
   lavender: "#d6adf2",

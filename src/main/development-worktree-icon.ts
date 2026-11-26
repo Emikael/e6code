@@ -7,7 +7,7 @@ const DEV_TILE_HUE_FROM = 25;
 /** Just past yellow, for the bright rim where red and green are both full. */
 const DEV_TILE_HUE_TO = 65;
 const DEV_TILE_MIN_CHROMA = 24;
-/** The green of `--openbot-logo-dev`: a tile pixel this green takes the tint as it is. */
+/** The green of the dev tile's own color: a tile pixel this green takes the tint as it is. */
 const DEV_TILE_GREEN = 0xb8;
 
 function isDevTile(red: number, green: number, blue: number): boolean {

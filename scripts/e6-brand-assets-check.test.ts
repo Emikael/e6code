@@ -1,14 +1,18 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   assetVerdict,
   builtFindings,
+  configuredEntries,
   DENYLIST_PATH,
   DENYLIST_SHA256,
   dataUriContents,
-  missingBundles,
+  missingBuildFiles,
+  PICTURES_PATH,
+  PICTURES_SHA256,
   packageFindings,
   parseDenylist,
   ROOT,
@@ -17,6 +21,7 @@ import {
   SOURCE_FOLDERS,
   sourceFindings,
 } from "./e6-brand-assets-check";
+import { imageHash } from "./e6-image-hash";
 
 /**
  * T11 (BRAND-1, LIC-1): no OpenBot logo, avatar or artwork ships. The check compares file contents with the Designer's
@@ -26,20 +31,70 @@ import {
 
 const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const art = Buffer.from("an OpenBot picture");
-const deny = new Map([[hashOf(art), "packages/ui/src/assets/plush/ball-lilac.webp"]]);
+const NAME = "packages/ui/src/assets/plush/ball-lilac.webp";
+
+const chunk = (type: string, data: Buffer) => {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const check = Buffer.alloc(4);
+  check.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, check]);
+};
+/** A 1 by 1 red PNG, with whatever metadata and compression it is given. */
+const onePixel = (extra: Buffer[] = [], level = 9) => {
+  const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    ...extra,
+    chunk("IDAT", deflateSync(Buffer.from([0, 255, 0, 0, 255]), { level })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+};
+/** The same file with a text chunk right after its header: the picture is the same, the file is not. */
+const withNote = (png: Buffer) =>
+  Buffer.concat([png.subarray(0, 33), chunk("tEXt", Buffer.from("Comment\0changed")), png.subarray(33)]);
+
+const OLD_PICTURE = "build/old.png";
+const deny = {
+  files: new Map([[hashOf(art), NAME]]),
+  pictures: new Map([[`${imageHash(onePixel())}`, OLD_PICTURE]]),
+};
 const file = (path: string, content: string | Buffer = "x") => ({
   path,
   bytes: typeof content === "string" ? Buffer.from(content) : content,
 });
 
+/** The files that the Vite config builds. */
+const ENTRIES = [
+  "main/agent-database-host.js",
+  "main/index.js",
+  "main/start.js",
+  "main/voice-speech-host.js",
+  "main/voice-transcription-host.js",
+  "preload/browserPage.cjs",
+  "preload/index.cjs",
+  "preload/teamWebrtc.cjs",
+  "renderer/browser-pip-controls.html",
+  "renderer/browser-pip.html",
+  "renderer/browser-window.html",
+  "renderer/helper.html",
+  "renderer/index.html",
+  "renderer/server-setup.html",
+  "renderer/team-webrtc.html",
+];
+const PAGE =
+  '<title>E6 Code 2</title><script type="module" crossorigin src="./assets/index-a1B2_c-4.js"></script>' +
+  '<link rel="stylesheet" crossorigin href="./assets/styles-a1B2_c-4.css"><link rel="icon" href="data:,">';
+
 /** A complete build with nothing of OpenBot's in it. */
 const bundles = () => [
-  file("main/index.js"),
-  file("main/start.js"),
-  file("preload/index.cjs"),
-  file("renderer/index.html", "<title>E6 Code 2</title>"),
-  file("renderer/assets/index-a1.js"),
+  ...ENTRIES.map((path) => file(path, path.endsWith(".html") ? PAGE : "x")),
+  file("renderer/assets/index-a1B2_c-4.js"),
+  file("renderer/assets/styles-a1B2_c-4.css"),
 ];
+const without = (...paths: string[]) => bundles().filter((entry) => !paths.includes(entry.path));
 
 describe("the denylist", () => {
   const text = readFileSync(join(ROOT, DENYLIST_PATH), "utf8");
@@ -57,6 +112,56 @@ describe("the denylist", () => {
     expect(parseDenylist(`${same}  apps/mobile/a.png\n${same}  build/a.png\n`).get(same)).toBe("build/a.png");
     expect(() => parseDenylist(`${same} build/a.png\n`)).toThrow(/line 1/u);
     expect(() => parseDenylist("")).toThrow(/empty/u);
+  });
+});
+
+describe("the picture denylist", () => {
+  const designer = readFileSync(join(ROOT, DENYLIST_PATH), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => ({ hash: line.slice(0, 64), path: line.slice(66) }));
+  const text = readFileSync(join(ROOT, PICTURES_PATH), "utf8");
+  const pictures = text
+    .trim()
+    .split("\n")
+    .map((line) => ({ hash: line.slice(0, 64), path: line.slice(66) }));
+
+  it("is unchanged, and has one entry for each PNG and WebP of the Designer's file: 72", () => {
+    expect(hashOf(Buffer.from(text))).toBe(PICTURES_SHA256);
+    expect(pictures.map((entry) => entry.path)).toEqual(
+      designer.map((entry) => entry.path).filter((path) => /\.(?:png|webp)$/u.test(path)),
+    );
+    expect(pictures).toHaveLength(72);
+    expect(pictures.every((entry) => /^[0-9a-f]{64}$/u.test(entry.hash))).toBe(true);
+  });
+
+  /** The parked apps and the Linux hosting files still hold old art; its picture hashes are proved on the files. */
+  const kept = designer.filter(
+    (entry) => /^(?:apps|scripts\/hosting)\//u.test(entry.path) && entry.path.endsWith(".png"),
+  );
+
+  it("matches the old PNGs that are still in the repository", () => {
+    expect(kept.length).toBeGreaterThan(5);
+    for (const { hash, path } of kept) {
+      const bytes = readFileSync(join(ROOT, path));
+      expect(hashOf(bytes), path).toBe(hash);
+      expect(imageHash(bytes), path).toBe(pictures.find((entry) => entry.path === path)?.hash);
+    }
+  });
+
+  it("finds a real old picture with one added text chunk and a neutral name", () => {
+    const changed = withNote(readFileSync(join(ROOT, "scripts/hosting/desktop/openbot-logo.png")));
+    const lists = {
+      files: parseDenylist(readFileSync(join(ROOT, DENYLIST_PATH), "utf8")),
+      pictures: parseDenylist(text),
+    };
+    expect(lists.files.has(hashOf(changed))).toBe(false);
+    expect(sourceFindings([file("build/neutral.png", changed)], lists)).toEqual([
+      expect.stringMatching(/^build\/neutral\.png \(same picture as /u),
+    ]);
+    expect(builtFindings([...bundles(), file("renderer/assets/neutral.png", changed)], lists)).toEqual([
+      expect.stringMatching(/^image .* x1$/u),
+    ]);
   });
 });
 
@@ -78,6 +183,20 @@ describe("the tracked files", () => {
     expect(shipped.length - unchecked.length).toBeGreaterThan(10);
     expect([...new Set(unchecked)].sort()).toEqual([".openbot-build/voice/runtime", "scripts/hosting"]);
     expect(builder.slice(0, builder.indexOf("\nlinux:"))).not.toContain("from: scripts/hosting");
+  });
+
+  it("finds the shapes and titles in a text file of every covered folder, changed or renamed", () => {
+    const old = "<svg xmlns='http://www.w3.org/2000/svg'><title>OpenBot</title><path d='M0 0'/></svg>";
+    for (const folder of SOURCE_FOLDERS)
+      expect(sourceFindings([file(`${folder}changed.svg`, old)], deny), folder).toEqual([
+        `signature ${folder}changed.svg icon title x1`,
+      ]);
+    expect(sourceFindings([file("resources/a/felt-x-ball.json", '{ "d": "43.55 93.61 64.69 81.41" }')], deny)).toEqual([
+      "signature resources/a/felt-x-ball.json eye points x1",
+      "signature resources/a/felt-x-ball.json felt-x-ball x1",
+    ]);
+    // The bytes of a picture or another binary file are not text.
+    expect(sourceFindings([file("build/a.bin", "\u0000felt-x-ball")], deny)).toEqual([]);
   });
 
   it("finds denylisted contents in every covered folder, under any file name", () => {
@@ -127,15 +246,48 @@ describe("the desktop packages", () => {
   });
 });
 
-describe("a build", () => {
-  it("is refused unless it holds the main, preload and renderer bundles", () => {
-    expect(missingBundles(bundles().map((entry) => entry.path))).toEqual([]);
-    expect(missingBundles([])).toHaveLength(5);
-    // A dev run writes the main and preload bundles into `out/`, and no renderer.
-    const dev = ["main/index.js", "main/start.js", "preload/index.cjs"];
-    expect(missingBundles(dev)).toEqual(["renderer/index.html", "renderer/assets/*.js"]);
+describe("a complete build", () => {
+  it("holds exactly the entries that the Vite config names", async () => {
+    expect(await configuredEntries()).toEqual(ENTRIES);
+    expect(missingBuildFiles(bundles(), ENTRIES)).toEqual([]);
   });
 
+  it("is refused without any one of those entries", () => {
+    for (const entry of ENTRIES) expect(missingBuildFiles(without(entry), ENTRIES), entry).toContain(entry);
+    // A dev run writes the main and preload bundles into `out/`, and no renderer.
+    const dev = bundles().filter((entry) => !entry.path.startsWith("renderer/"));
+    expect(missingBuildFiles(dev, ENTRIES)).toEqual(ENTRIES.filter((entry) => entry.startsWith("renderer/")));
+  });
+
+  it("is refused when a file that a page names is missing, whatever other scripts are there", () => {
+    const partial = [...without("renderer/assets/index-a1B2_c-4.js"), file("renderer/assets/other-a1B2_c-4.js")];
+    expect(missingBuildFiles(partial, ENTRIES)).toEqual(
+      ENTRIES.filter((entry) => entry.endsWith(".html")).map(
+        (page) => `renderer/assets/index-a1B2_c-4.js (named by ${page})`,
+      ),
+    );
+  });
+
+  it("reads every relative src and href of a page, however it is written, and leaves the others", () => {
+    const page = `<script src='assets/a.js?v=1'></script><img src=/assets/b.png#x><link
+      href = "../renderer/assets/c.css"><a href="https://e6code.example/x">x</a><a href="#top">t</a>
+      <img src="data:image/gif;base64,R0lGOD"><a href="//host/y">y</a><a href="mailto:a@b.example">m</a>
+      <img data-src="assets/not-a-reference.png">`;
+    const built = [...without("renderer/helper.html"), file("renderer/helper.html", page)];
+    expect(missingBuildFiles(built, ENTRIES)).toEqual(
+      ["renderer/assets/a.js", "renderer/assets/b.png", "renderer/assets/c.css"].map(
+        (target) => `${target} (named by renderer/helper.html)`,
+      ),
+    );
+  });
+
+  it("is refused when a configured page loads no script", () => {
+    const built = [...without("renderer/index.html"), file("renderer/index.html", "<title>E6 Code 2</title>")];
+    expect(missingBuildFiles(built, ENTRIES)).toEqual(["renderer/index.html (loads no script)"]);
+  });
+});
+
+describe("a build", () => {
   it("passes when nothing of OpenBot's is in it", () => {
     expect(builtFindings(bundles(), deny)).toEqual([]);
   });
@@ -184,7 +336,116 @@ describe("a build", () => {
     const script = `const icon = "data:image/svg+xml,${encoded}";`;
     expect(dataUriContents(script).map(String)).toEqual([svg]);
     expect(builtFindings([...bundles(), file("renderer/assets/b.js", script)], deny)).toEqual([
-      "signature renderer icon title",
+      "signature renderer/assets/b.js icon title x1",
+    ]);
+  });
+
+  it("decodes every literal form of a data URI before it compares the contents", () => {
+    const old = Buffer.from("an OpenBot picture\u0000\u00ff and more of it");
+    const names = { files: new Map([[hashOf(old), NAME]]), pictures: new Map<string, string>() };
+    const base64 = old.toString("base64");
+    const bare = base64.replace(/=+$/u, "");
+    const escapedSymbols = base64.replace(/[+/=]/gu, (symbol) => `%${symbol.charCodeAt(0).toString(16)}`);
+    const everyByte = (bytes: Buffer) => [...bytes].map((byte) => `%${byte.toString(16).padStart(2, "0")}`).join("");
+    const forms: Readonly<Record<string, string>> = {
+      plain: `"data:image/webp;base64,${base64}"`,
+      "no padding": `"data:image/webp;base64,${bare}"`,
+      "escaped symbols": `"data:image/webp;base64,${escapedSymbols}"`,
+      "every character escaped": `"data:image/webp;base64,${everyByte(Buffer.from(base64))}"`,
+      "bytes escaped, no base64": `"data:image/webp,${everyByte(old)}"`,
+      "upper case": `"DATA:IMAGE/WEBP;BASE64,${base64}"`,
+      parameters: `"data:image/webp;name=a.webp; charset=utf-8; base64,${base64}"`,
+      "no type": `"data:;base64,${base64}"`,
+      "wrapped over lines": `<img src="data:image/webp;base64,${base64.slice(0, 20)}\n   ${base64.slice(20)}">`,
+      "line breaks written as escapes": `"data:image/webp;base64,${base64.slice(0, 20)}\\n${base64.slice(20)}"`,
+      "an escaped slash": `"data:image/webp;base64,${base64.replaceAll("/", "\\/")}"`,
+      "an escaped quote around it": `"<img src=\\"data:image/webp;base64,${bare}\\" alt=x>"`,
+      "unquoted in url()": `.a{background:url(data:image/webp;base64,${base64})}`,
+      "unquoted attribute": `<img src=data:image/webp;base64,${bare} alt=x>`,
+      "a srcset": `<img srcset="data:image/webp;base64,${bare} 2x, other.png 1x">`,
+    };
+    for (const [form, text] of Object.entries(forms))
+      expect(builtFindings([...bundles(), file("renderer/assets/a.js", text)], names), form).toEqual([
+        `inline ${NAME} x1`,
+      ]);
+  });
+
+  it("decodes a data URI that is inside another one", () => {
+    const inner = `data:image/webp;base64,${art.toString("base64")}`;
+    const outer = `<svg xmlns='http://www.w3.org/2000/svg'><image href='${inner}'/></svg>`;
+    const script = `const a = "data:image/svg+xml;base64,${Buffer.from(outer).toString("base64")}";`;
+    expect(builtFindings([...bundles(), file("renderer/assets/a.js", script)], deny)).toEqual([`inline ${NAME} x1`]);
+  });
+
+  it("finds old art by its picture, when only the metadata or the compression changed", () => {
+    const note = withNote(onePixel());
+    const stored = onePixel([], 0);
+    const uri = `data:image/png;base64,${note.toString("base64")}`;
+    expect(
+      builtFindings(
+        [
+          ...bundles(),
+          file("renderer/assets/neutral.png", note),
+          file("renderer/assets/other.bin", stored),
+          file("renderer/assets/a.js", `const a = "${uri}";`),
+        ],
+        deny,
+      ),
+    ).toEqual([`image ${OLD_PICTURE} x2`, `inline-image ${OLD_PICTURE} x1`]);
+    expect(sourceFindings([file("build/neutral.png", note)], deny)).toEqual([
+      `build/neutral.png (same picture as ${OLD_PICTURE})`,
+    ]);
+    expect(sourceFindings([file("resources/a.svg", `<svg><image href="${uri}"/></svg>`)], deny)).toEqual([
+      `resources/a.svg (inline, same picture as ${OLD_PICTURE})`,
+    ]);
+  });
+
+  it("names a file that is denylisted as it is only once", () => {
+    const both = { files: new Map([[hashOf(onePixel()), NAME]]), pictures: deny.pictures };
+    expect(builtFindings([...bundles(), file("renderer/assets/a.png", onePixel())], both)).toEqual([`file ${NAME} x1`]);
+  });
+
+  it("fails a picture that it cannot read, as a file or inline", () => {
+    const cut = onePixel().subarray(0, 40);
+    const built = [
+      ...bundles(),
+      file("renderer/assets/cut-a1B2_c-4.png", cut),
+      file("renderer/assets/a.js", `"data:image/png;base64,${cut.toString("base64")}"`),
+    ];
+    expect(builtFindings(built, deny)).toEqual([
+      "unreadable renderer/assets/a.js x1",
+      "unreadable renderer/assets/cut-*.png x1",
+    ]);
+    expect(sourceFindings([file("build/cut.png", cut)], deny)).toEqual(["build/cut.png (unreadable picture)"]);
+  });
+
+  it("counts each shape per file, so another file or another use does not hide behind a listed one", () => {
+    const shape = '"felt-x-ball"';
+    const found = (...files: ReturnType<typeof file>[]) => builtFindings([...bundles(), ...files], deny);
+    const listed = found(file("renderer/assets/index-AAAAaaaa.js", shape));
+    expect(listed).toEqual(["signature renderer/assets/index-*.js felt-x-ball x1"]);
+    // A rebuild renames the chunk, and the entry stays.
+    expect(found(file("renderer/assets/index-Zz_-9999.js", shape))).toEqual(listed);
+    for (const [change, more] of Object.entries({
+      "a second file": [file("renderer/assets/index-AAAAaaaa.js", shape), file("renderer/assets/second.js", shape)],
+      "a second chunk of the same name": [
+        file("renderer/assets/index-AAAAaaaa.js", shape),
+        file("renderer/assets/index-BBBBbbbb.js", shape),
+      ],
+      "a second use": [file("renderer/assets/index-AAAAaaaa.js", `${shape} + ${shape}`)],
+    }))
+      expect(assetVerdict("built", found(...more), listed, false), change).not.toEqual([]);
+  });
+
+  it("keeps the parts of a name that are not a build's hash", () => {
+    expect(
+      builtFindings(
+        [...bundles(), file("renderer/felt-x-ball-controls.html", ""), file("main/chunks/felt-x-ball-a1B2_c-4.js")],
+        deny,
+      ),
+    ).toEqual([
+      "signature main/chunks/felt-x-ball-*.js felt-x-ball x1",
+      "signature renderer/felt-x-ball-controls.html felt-x-ball x1",
     ]);
   });
 
@@ -232,22 +493,58 @@ describe("a build", () => {
     for (const [id, sample] of Object.entries(samples))
       for (const area of ["main", "preload", "renderer"])
         expect(builtFindings([...bundles(), file(`${area}/extra.js`, sample)], deny), `${area} ${id}`).toContain(
-          `signature ${area} ${id}`,
+          `signature ${area}/extra.js ${id} x1`,
         );
   });
 
-  it("exempts only the kept colour tokens from the old logo names", () => {
-    const css =
-      ":root { --openbot-logo-production: #d6adf2; --openbot-logo-production-eye: #040007; --openbot-logo-dev: #e3b866; --openbot-logo-preview: #61c985 } .a { fill: var(--openbot-logo-dev) }";
-    expect(builtFindings([...bundles(), file("renderer/assets/a.css", css)], deny)).toEqual([]);
-    for (const other of ['"openbot-logo-production"', ".openbot-logo-dev {}", "-openbot-logo-preview"])
+  it("exempts a kept colour token only where it is a CSS custom property", () => {
+    const uses = [
+      ":root { --openbot-logo-production: #d6adf2; --openbot-logo-production-eye : #040007 }",
+      ":root{--openbot-logo-dev:#e3b866;--openbot-logo-preview:#61c985}",
+      ".a { fill: var(--openbot-logo-dev); color: var( --openbot-logo-preview , #000) }",
+      '<div style="--openbot-logo-production: red">',
+      'root.style.setProperty("--openbot-logo-production", color);',
+      "root.style.removeProperty('--openbot-logo-production-eye');",
+      'const colors = { logo: token("--openbot-logo-production") };',
+    ];
+    for (const use of uses)
+      expect(builtFindings([...bundles(), file("renderer/assets/a.css", use)], deny), use).toEqual([]);
+  });
+
+  it("finds the old logo names everywhere else, also behind two hyphens", () => {
+    const others = [
+      ".a { background: url(--openbot-logo-production.png) }",
+      ".a { background: url(--openbot-logo-production) }",
+      '.a { background: url("--openbot-logo-dev") }',
+      '<img src="--openbot-logo-preview">',
+      'new URL("--openbot-logo-production.png", base)',
+      'new URL("./--openbot-logo-dev", base)',
+      '"assets/--openbot-logo-dev:2x"',
+      "see --openbot-logo-production here",
+      "// the `--openbot-logo-dev` token",
+      "--openbot-logo-production-macos-safe-area",
+      '"--openbot-logo-dev-Ab1_-2xy.png"',
+      "var(--openbot-logo-dev.png)",
+      '"openbot-logo-production"',
+      ".openbot-logo-dev {}",
+      "-openbot-logo-preview: red",
+      "---openbot-logo-preview: red",
+    ];
+    for (const other of others)
       expect(builtFindings([...bundles(), file("renderer/assets/a.css", other)], deny), other).toHaveLength(1);
   });
 
-  it("finds an art file name on a file whose contents changed", () => {
-    expect(builtFindings([...bundles(), file("renderer/assets/felt-pill-lilac-Q1.webp", "recoloured")], deny)).toEqual([
-      "signature renderer felt-pill-",
+  it("never exempts a file name", () => {
+    expect(builtFindings([...bundles(), file("renderer/assets/--openbot-logo-production.png", "x")], deny)).toEqual([
+      "signature renderer/assets/--openbot-logo-production.png openbot-logo-production x1",
     ]);
+    expect(builtFindings([...bundles(), file("renderer/assets/--openbot-logo-dev", "x")], deny)).toHaveLength(1);
+  });
+
+  it("finds an art file name on a file whose contents changed", () => {
+    expect(
+      builtFindings([...bundles(), file("renderer/assets/felt-pill-lilac-a1B2_c-4.webp", "recoloured")], deny),
+    ).toEqual(["signature renderer/assets/felt-pill-lilac-*.webp felt-pill- x1"]);
   });
 });
 
