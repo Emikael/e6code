@@ -85,7 +85,7 @@ const ENTRIES = [
   "renderer/team-webrtc.html",
 ];
 const PAGE =
-  '<title>E6 Code 2</title><script type="module" crossorigin src="./assets/index-a1B2_c-4.js"></script>' +
+  '<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>E6 Code 2</title><script type="module" crossorigin src="./assets/index-a1B2_c-4.js"></script>' +
   '<link rel="stylesheet" crossorigin href="./assets/styles-a1B2_c-4.css"><link rel="icon" href="data:,">';
 
 /** A complete build with nothing of OpenBot's in it. */
@@ -368,6 +368,84 @@ describe("a build", () => {
       expect(builtFindings([...bundles(), file("renderer/assets/a.js", text)], names), form).toEqual([
         `inline ${NAME} x1`,
       ]);
+  });
+
+  it("reads the character references of a page or a drawing, as a browser does", () => {
+    const base64 = art.toString("base64");
+    const rest = base64.slice(1);
+    const first = base64.charCodeAt(0);
+    const forms: Readonly<Record<string, string>> = {
+      "a numeric reference": `<img src="data:image/webp;base64,&#${first};${rest}">`,
+      "a hex reference with no semicolon": `<img src="data:image/webp;base64,&#x${first.toString(16)}${rest}">`,
+      "named references in the scheme": `<img src="data&colon;image&sol;webp&semi;base64&comma;${base64}">`,
+      "a reference in the scheme's name": `<img src="&#100;ata:image/webp;base64,${base64}">`,
+      "a line break inside the scheme": `<img src="da&#10;ta:image/webp;base64,${base64}">`,
+      "an unquoted value, wrapped by a reference": `<img src=data:image/webp;base64,${base64.slice(0, 8)}&#32;${base64.slice(8)}>`,
+      "a style attribute": `<div style="background:url(&quot;data&colon;image/webp;base64,${base64}&quot;)">`,
+      "a style element in a drawing": `<svg><style>a{background:url(data&#58;image/webp;base64,${base64})}</style></svg>`,
+      "a drawing's reference": `<svg xmlns="http://www.w3.org/2000/svg"><image href="&#100;ata:image/webp;base64,${base64}"/></svg>`,
+      "inside a template": `<template><img src="&#100;ata:image/webp;base64,${base64}"></template>`,
+      "a srcset": `<img srcset="x.png 1x, data:image/webp;base64,&#${first};${rest} 2x">`,
+    };
+    for (const [form, markup] of Object.entries(forms)) {
+      expect(builtFindings([...bundles(), file("renderer/assets/a.html", markup)], deny), form).toEqual([
+        `inline ${NAME} x1`,
+      ]);
+      expect(sourceFindings([file("resources/a.svg", markup)], deny), form).toEqual([
+        `resources/a.svg (inline ${NAME})`,
+      ]);
+    }
+  });
+
+  it("reads them also in a drawing that a data URI holds", () => {
+    const drawing = `<svg><image href="&#100;ata:image/webp;base64,${art.toString("base64")}"/></svg>`;
+    const script = `const a = "data:image/svg+xml;base64,${Buffer.from(drawing).toString("base64")}";`;
+    expect(builtFindings([...bundles(), file("renderer/assets/a.js", script)], deny)).toEqual([`inline ${NAME} x1`]);
+  });
+
+  it("finds a shape or a title that is written with character references", () => {
+    expect(
+      builtFindings([...bundles(), file("renderer/assets/a.svg", "<svg><title>Open&#66;ot</title></svg>")], deny),
+    ).toEqual(["signature renderer/assets/a.svg icon title x1"]);
+    expect(
+      builtFindings(
+        [...bundles(), file("renderer/assets/a.svg", '<svg><path d="43.55 93.61 64.69&#32;81.41"/></svg>')],
+        deny,
+      ),
+    ).toEqual(["signature renderer/assets/a.svg eye points x1"]);
+  });
+
+  it("counts once what the text and the parsed page both hold, and each further use", () => {
+    const uri = `data:image/webp;base64,${art.toString("base64")}`;
+    const referenced = uri.replace("data:", "&#100;ata:");
+    const page = (body: string) => builtFindings([...bundles(), file("renderer/assets/a.html", body)], deny);
+    expect(page(`<img src="${uri}" alt="felt-x-ball">`)).toEqual([
+      `inline ${NAME} x1`,
+      "signature renderer/assets/a.html felt-x-ball x1",
+    ]);
+    expect(page(`<img src="${uri}"><img src="${referenced}">`)).toEqual([`inline ${NAME} x2`]);
+    // Two literal uses, one of them a comment before the page, and a third that only the parsed page shows.
+    expect(page('<!-- felt-x-ball --><p title="felt-x-ball">felt&#45;x-ball</p>')).toEqual([
+      "signature renderer/assets/a.html felt-x-ball x3",
+    ]);
+    expect(page(`<!-- ${uri} --><img src="${referenced}">`)).toEqual([`inline ${NAME} x2`]);
+  });
+
+  it("fails an animated picture, as a file or inline", () => {
+    const animated = onePixel([chunk("acTL", Buffer.from([0, 0, 0, 2, 0, 0, 0, 0]))]);
+    expect(sourceFindings([file("build/neutral.png", animated)], deny)).toEqual([
+      "build/neutral.png (unreadable picture)",
+    ]);
+    expect(
+      builtFindings(
+        [
+          ...bundles(),
+          file("renderer/assets/neutral.png", animated),
+          file("renderer/assets/a.js", `"data:image/png;base64,${animated.toString("base64")}"`),
+        ],
+        deny,
+      ),
+    ).toEqual(["unreadable renderer/assets/a.js x1", "unreadable renderer/assets/neutral.png x1"]);
   });
 
   it("decodes a data URI that is inside another one", () => {

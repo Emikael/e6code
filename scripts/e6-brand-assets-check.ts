@@ -4,6 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, extname, join, posix, relative, resolve, sep } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Option, Schema } from "effect";
+import { JSDOM, type ParsedNode } from "jsdom";
 import { imageHash } from "./e6-image-hash";
 
 /**
@@ -174,20 +175,116 @@ function base64Decoded(body: string): Buffer {
   return Buffer.from(/^[A-Za-z0-9+/]*={0,2}/u.exec(encoded)?.[0] ?? "", "base64");
 }
 
+const decodedBody = (parameters: string, body: string): Buffer =>
+  /;[ \t]*base64\b/iu.test(parameters) ? base64Decoded(body) : percentDecoded(body);
+
 /** The decoded contents of every `data:` URI that a text spells out. */
 export function dataUriContents(source: string): Buffer[] {
-  return Array.from(source.matchAll(DATA_URI), (match) => {
-    const body = literalBody(source, match.index, match.index + match[0].length);
-    return /;[ \t]*base64\b/iu.test(match[1] ?? "") ? base64Decoded(body) : percentDecoded(body);
-  });
+  return Array.from(source.matchAll(DATA_URI), (match) =>
+    decodedBody(match[1] ?? "", literalBody(source, match.index, match.index + match[0].length)),
+  );
 }
+
+const URI_START = new RegExp(`^${DATA_URI.source}`, "iu");
+
+/**
+ * The `data:` URIs of an attribute value. A value that is one URI is read whole, with the tabs and line breaks left
+ * out, as a browser reads a URL; a `srcset`, a style or any other value is searched.
+ */
+function attributeContents(name: string, value: string): Buffer[] {
+  const url = value.replace(/[\t\n\r]+/gu, "").trim();
+  const start = name.endsWith("srcset") ? null : URI_START.exec(url);
+  return start ? [decodedBody(start[1] ?? "", url.slice(start[0].length))] : dataUriContents(value);
+}
+
+const ELEMENT = 1;
+const TEXT = 3;
+const COMMENT = 8;
+
+/** A page or drawing as a browser reads it, with its character references read: its URIs, and itself written again. */
+function parsedMarkup(source: string): { contents: Buffer[]; written: string } {
+  const page = new JSDOM(source);
+  const contents: Buffer[] = [];
+  const visit = (node: ParsedNode) => {
+    if (node.nodeType === ELEMENT)
+      for (const { name, value } of Array.from(node.attributes ?? [])) contents.push(...attributeContents(name, value));
+    else if (node.nodeType === TEXT || node.nodeType === COMMENT)
+      contents.push(...dataUriContents(node.nodeValue ?? ""));
+    for (const child of Array.from(node.childNodes)) visit(child);
+    // Only a template's `content` is a part of the page: a `meta` has a `content` too, which is a string.
+    if (node.localName === "template" && node.content) visit(node.content);
+  };
+  visit(page.window.document);
+  // Written again from every part of the document, so that a comment outside the page's root is kept too.
+  const written = Array.from(page.window.document.childNodes, (node) =>
+    node.nodeType === COMMENT ? `<!--${node.nodeValue}-->` : (node.outerHTML ?? ""),
+  ).join("");
+  page.window.close();
+  return { contents, written };
+}
+
+const MARKUP_FILE = /\.(?:html?|xhtml|svg|xml)$/iu;
+const MARKUP_TEXT = /^\uFEFF?\s*</u;
+
+function shapeCounts(content: string): Map<string, number> {
+  const searched = withoutTokenUses(content);
+  const counts = new Map<string, number>();
+  for (const { id, pattern } of SIGNATURES) {
+    const times = searched.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length ?? 0;
+    if (times > 0) counts.set(id, times);
+  }
+  return counts;
+}
+
+/** What one text holds: the contents of its `data:` URIs, and how often it holds each shape or name. */
+interface Reading {
+  contents: Buffer[];
+  shapes: Map<string, number>;
+}
+
+/**
+ * One text as it is written and, for a page or drawing, also as a browser reads it. What both readings hold is counted
+ * once, and the reading that holds more of a content or a shape gives its count.
+ */
+function readText(source: string, isMarkup: boolean): Reading {
+  const spelled = { contents: dataUriContents(source), shapes: shapeCounts(source) };
+  if (!isMarkup) return spelled;
+  const parsed = parsedMarkup(source);
+  const byHash = (list: Buffer[]) => {
+    const copies = new Map<string, Buffer[]>();
+    for (const content of list) {
+      const hash = sha256(content);
+      copies.set(hash, [...(copies.get(hash) ?? []), content]);
+    }
+    return copies;
+  };
+  const contents = byHash(spelled.contents);
+  for (const [hash, copies] of byHash(parsed.contents))
+    if (copies.length > (contents.get(hash)?.length ?? 0)) contents.set(hash, copies);
+  const shapes = new Map(spelled.shapes);
+  for (const [id, times] of shapeCounts(parsed.written)) shapes.set(id, Math.max(times, shapes.get(id) ?? 0));
+  return { contents: [...contents.values()].flat(), shapes };
+}
+
+const addCounts = (into: Map<string, number>, counts: ReadonlyMap<string, number>) => {
+  for (const [id, times] of counts) into.set(id, (into.get(id) ?? 0) + times);
+};
 
 /** A data URI inside a data URI is read too, this many deep. */
 const URI_DEPTH = 3;
 
-function nestedContents(source: string, depth = URI_DEPTH): Buffer[] {
-  if (depth === 0) return [];
-  return dataUriContents(source).flatMap((inline) => [inline, ...nestedContents(inline.toString("utf8"), depth - 1)]);
+/** A text and what its `data:` URIs hold, read the same way. */
+function readDeep(source: string, isMarkup: boolean, depth = URI_DEPTH): Reading {
+  const top = readText(source, isMarkup);
+  const found: Reading = { contents: [], shapes: new Map(top.shapes) };
+  if (depth === 0) return found;
+  for (const content of top.contents) {
+    const text = content.toString("utf8");
+    const nested = readDeep(text, MARKUP_TEXT.test(text), depth - 1);
+    found.contents.push(content, ...nested.contents);
+    addCounts(found.shapes, nested.shapes);
+  }
+  return found;
 }
 
 /** How a content is old art: as the file that is denylisted, or as another file with its picture. */
@@ -213,24 +310,15 @@ interface FileScan {
 }
 
 function scanFile(name: string, bytes: Buffer, isText: boolean, deny: Denylists): FileScan {
+  // A file name is never read as a use of a colour token.
   const shapes = new Map<string, number>();
-  const search = (value: string) => {
-    for (const { id, pattern } of SIGNATURES) {
-      const times = value.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length ?? 0;
-      if (times > 0) shapes.set(id, (shapes.get(id) ?? 0) + times);
-    }
-  };
-  const inline: Exclude<ArtMatch, null>[] = [];
-  search(name);
-  if (isText) {
-    const source = bytes.toString("utf8");
-    search(withoutTokenUses(source));
-    for (const content of nestedContents(source)) {
-      const match = artMatch(content, deny);
-      if (match) inline.push(match);
-      search(withoutTokenUses(content.toString("utf8")));
-    }
+  for (const { id, pattern } of SIGNATURES) {
+    const times = name.match(new RegExp(pattern.source, `${pattern.flags}g`))?.length ?? 0;
+    if (times > 0) shapes.set(id, times);
   }
+  const text = isText ? readDeep(bytes.toString("utf8"), MARKUP_FILE.test(name)) : null;
+  if (text) addCounts(shapes, text.shapes);
+  const inline = (text?.contents ?? []).flatMap((content) => artMatch(content, deny) ?? []);
   return { whole: artMatch(bytes, deny), inline, shapes };
 }
 

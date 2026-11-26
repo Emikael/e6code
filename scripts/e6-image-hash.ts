@@ -5,7 +5,8 @@ import { inflateSync } from "node:zlib";
  * A hash of a picture rather than of its file, for the brand asset check (T11, ENG-345). A PNG is hashed by its size
  * and decoded RGBA pixels (16-bit samples by their high byte), so another encoding or other metadata gives the same
  * hash. A WebP cannot be decoded without a new dependency, so only its compressed picture data is hashed: that holds
- * through a change of metadata, not through another encoding.
+ * through a change of metadata, not through another encoding. An animated PNG is refused as unreadable, since the hash
+ * would see its first frame only.
  */
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -56,6 +57,7 @@ function predicted(filter: number, left: number, up: number, upLeft: number): nu
 
 function decodePng(file: Buffer): { width: number; height: number; rgba: Buffer } {
   const chunks = pngChunks(file);
+  if (chunks.has("acTL")) unreadable("an animated PNG is not supported");
   const header = chunks.get("IHDR");
   if (header?.length !== 13) unreadable("no PNG header");
   const width = header.readUInt32BE(0);

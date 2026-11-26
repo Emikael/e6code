@@ -140,6 +140,32 @@ describe("a PNG's picture hash", () => {
     expect(new Set([plain, other, tall].map(imageHash)).size).toBe(3);
   });
 
+  it("refuses an animated PNG, whose other frames the hash would not see", () => {
+    const control = (sequence: number) => {
+      const data = Buffer.alloc(26);
+      data.writeUInt32BE(sequence, 0);
+      data.writeUInt32BE(2, 4);
+      data.writeUInt32BE(2, 8);
+      return chunk("fcTL", data);
+    };
+    const second = deflateSync(Buffer.from(PIXELS.flat()));
+    // A blank first frame, and the picture as the second one.
+    const blank = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const still = png({
+      rows: [blank, blank],
+      extra: [chunk("acTL", Buffer.from([0, 0, 0, 2, 0, 0, 0, 0])), control(0)],
+    });
+    const animated = Buffer.concat([
+      still.subarray(0, still.length - 12),
+      control(1),
+      chunk("fdAT", Buffer.concat([Buffer.from([0, 0, 0, 2]), second])),
+      still.subarray(still.length - 12),
+    ]);
+    expect(() => imageHash(animated)).toThrow(/cannot be read: an animated PNG/u);
+    // One frame, or the animation chunk alone, is refused the same way.
+    expect(() => imageHash(still)).toThrow(/animated/u);
+  });
+
   it("refuses a PNG that it cannot read, so that none passes unread", () => {
     const unreadable = {
       interlaced: png({ rows: PIXELS, interlace: 1 }),
