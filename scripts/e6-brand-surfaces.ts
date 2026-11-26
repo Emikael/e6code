@@ -1,145 +1,253 @@
 import type { AppTextKey } from "@openbot/i18n";
-import { appTranslation } from "../packages/i18n/src/app-catalogs";
+import { Option, Schema } from "effect";
 import type { StepVerdict } from "./e6-paid-surfaces";
 
 /**
- * T10 (BRAND-1, 10f): what the window shows of the product name on three screens: the first-run onboarding, the main
- * window with its sidebar and rail, and Settings. Each screen is read in the page and only counts and key names leave
- * it, never text: the number of elements read, the number that show an old form of the name (the same forms as the
- * brand check), and which of the catalog's name-bearing keys are on screen. A screen passes when something was read, no
- * old form is shown, and at least one of its expected name keys is shown, in whatever language the window is in.
+ * T10 (BRAND-1, 10f): the live proof that the running app renders the new catalogs, on three steps: the first-run
+ * onboarding, the main window with its sidebar, and Settings. That no old name is left anywhere is proved by the static
+ * check (`e6-brand-check.ts --final`), which reads every catalog and code string; these steps do not search the page.
+ *
+ * Each screen has one visible root and a short list of static anchors inside it: elements that hold app copy and
+ * nothing a person or an agent wrote. An anchor must be the only match of its selector inside the root, shown (it and
+ * every ancestor, and not clipped away as screen-reader-only copy is), with a box inside the window, and its text (or its label) must equal the expected value: the catalog
+ * value of the window's language, by key, or the product's wordmark. The comparison happens in the page, and only
+ * booleans and counts leave it. Nothing else on the page is read.
  */
 
 export type Translate = (key: AppTextKey) => string;
-export type BrandScreenId = "onboarding" | "sidebar" | "settings";
+export const BRAND_SCREEN_IDS = ["language", "name", "sidebar", "settings-general", "settings-appearance"] as const;
+export type BrandScreenId = (typeof BRAND_SCREEN_IDS)[number];
+export type BrandStepId = "brand-onboarding" | "brand-sidebar" | "brand-settings";
 
-export interface BrandScreen {
-  readonly id: BrandScreenId;
-  /** Catalog keys whose text carries the name; at least one must be on screen. */
-  readonly expectedKeys: readonly AppTextKey[];
+const STEP_SCREENS: Readonly<Record<BrandStepId, readonly BrandScreenId[]>> = {
+  "brand-onboarding": ["language", "name"],
+  "brand-sidebar": ["sidebar"],
+  "brand-settings": ["settings-general", "settings-appearance"],
+};
+
+interface Anchor {
+  /** What a failure names: the anchor, never what the page shows. */
+  readonly id: string;
+  readonly selector: string;
+  /** The attribute that holds the copy; without it, the element's text. */
+  readonly attribute?: "aria-label";
+  /** The expected copy: a catalog key, resolved in the window's language, or a fixed wordmark. */
+  readonly expected: { readonly key: AppTextKey } | { readonly wordmark: "E6 Code" | "E6 Code 2" };
+  /** Whether this anchor shows the product's name; every step has one that does. */
+  readonly carriesName: boolean;
 }
 
-/**
- * The expected keys of each screen, pinned from live runs (English fresh profile). Every key holds "E6 Code" in all 15
- * locales and has no placeholder, so the exact text can be looked up on the page in any language.
- */
-export const BRAND_SCREENS: Readonly<Record<BrandScreenId, BrandScreen>> = {
-  // The logo's and the window's name ("E6 Code 2"), found on the language, name and workspace screens of a fresh profile.
-  onboarding: { id: "onboarding", expectedKeys: ["menu.trayTooltip"] },
-  // The main window: the name in the search field's label, and the window's name.
-  sidebar: { id: "sidebar", expectedKeys: ["conversation.globalSearch.title", "menu.trayTooltip"] },
-  // Settings, General tab: the tab's description and the interface size description.
-  settings: {
-    id: "settings",
-    expectedKeys: ["settings.tab.general.description", "settings.interfaceSize.description"],
+interface Screen {
+  /** The one element that must be there and shown; every anchor is looked up inside it. */
+  readonly root: string;
+  readonly anchors: readonly Anchor[];
+  /** The window's title: the main window shows the app's own name nowhere inside the page. */
+  readonly windowTitle?: "E6 Code 2";
+}
+
+export const BRAND_SCREENS: Readonly<Record<BrandScreenId, Screen>> = {
+  // LanguageWheel.tsx
+  language: {
+    root: "main.account-login-screen",
+    anchors: [
+      {
+        id: "language wordmark",
+        selector: ".language-wheel-shell .account-login-wordmark",
+        expected: { wordmark: "E6 Code" },
+        carriesName: true,
+      },
+      {
+        id: "language title",
+        selector: "h1.language-wheel-title",
+        expected: { key: "account.language.title" },
+        carriesName: false,
+      },
+    ],
+  },
+  // LocalProfileStep.tsx
+  name: {
+    root: "main.account-login-screen",
+    anchors: [
+      {
+        id: "name-step wordmark",
+        selector: ".account-login-shell .account-login-wordmark",
+        expected: { wordmark: "E6 Code 2" },
+        carriesName: true,
+      },
+      {
+        id: "name-step title",
+        selector: "h1#local-profile-title",
+        expected: { key: "onboarding.profile.title" },
+        carriesName: false,
+      },
+    ],
+  },
+  // SidebarFrame.tsx and SidebarSearch.tsx; the title comes from index.html
+  sidebar: {
+    root: "aside#agent-sidebar",
+    anchors: [
+      {
+        id: "search label",
+        selector: "button.sidebar-search-trigger",
+        attribute: "aria-label",
+        expected: { key: "conversation.globalSearch.title" },
+        carriesName: true,
+      },
+    ],
+    windowTitle: "E6 Code 2",
+  },
+  // SettingsDialogShell.tsx: the General tab, which Settings opens on. The app clips the tab's description line for
+  // screen readers only, so the visible copy that is checked here is the page heading.
+  "settings-general": {
+    root: "section.settings-modal.settings-modal-page",
+    anchors: [
+      {
+        id: "General heading",
+        selector: "h2.settings-page-heading",
+        expected: { key: "settings.tab.general.title" },
+        carriesName: false,
+      },
+    ],
+  },
+  // SettingsGeneralTab.tsx, AppearanceRows: the interface-size row is on the Appearance tab
+  "settings-appearance": {
+    root: "section.settings-modal.settings-modal-page",
+    anchors: [
+      {
+        id: "interface-size description",
+        selector: '[data-tab="appearance"] [data-settings-row="settings.interfaceSize.title"] .ui-item-description',
+        expected: { key: "settings.interfaceSize.description" },
+        carriesName: true,
+      },
+    ],
   },
 };
 
-const NAME = "E6 Code";
-const PLACEHOLDER = /\{\w+\}/u;
-
-/** The catalog keys whose English text holds the name and no placeholder (a text that can be matched exactly). */
-export function nameBearingKeys(t: Translate): AppTextKey[] {
-  const english = appTranslation("en") ?? {};
-  const keys: AppTextKey[] = [];
-  for (const key of Object.keys(english)) {
-    if (!isAppTextKey(key)) continue;
-    const text = t(key);
-    if (text.includes(NAME) && !PLACEHOLDER.test(text)) keys.push(key);
-  }
-  return keys;
+/** The anchors of a screen with the copy each must show in the window's language. */
+export function expectedAnchors(screen: BrandScreenId, t: Translate) {
+  return BRAND_SCREENS[screen].anchors.map((anchor) => ({
+    id: anchor.id,
+    selector: anchor.selector,
+    attribute: anchor.attribute ?? null,
+    expected: "key" in anchor.expected ? t(anchor.expected.key) : anchor.expected.wordmark,
+    carriesName: anchor.carriesName,
+  }));
 }
-
-function isAppTextKey(key: string): key is AppTextKey {
-  return Object.hasOwn(appTranslation("en") ?? {}, key);
-}
-
-/** The same forms as `e6-brand-check.ts`, as a regular expression source for the page (after NFKC). */
-const SEP = String.raw`[\s_\p{Pd}­​-‍⁠]`;
-export const OLD_NAME_SOURCE = [
-  "[Oo][Pp][Ee][Nn][Bb][Oo][Tt]",
-  `[Oo][Pp][Ee][Nn]${SEP}+[Bb][Oo][Tt](?!\\p{L})`,
-  `Open${SEP}+Bot`,
-  `OPEN${SEP}+BOT`,
-].join("|");
 
 /**
- * Elements that hold what a person wrote or what an agent said, never app copy: they are not read. A message, a
- * composer, an agent's name and a conversation title can all hold any word.
+ * The expression that runs in the page for one screen. It touches the root, the anchors and their ancestors' styles;
+ * it reads the text or label of an anchor and of nothing else, and answers with booleans and counts.
  */
-export const USER_CONTENT_SELECTOR = [
-  "[data-message-id]",
-  "[contenteditable]",
-  "textarea",
-  "input",
-  ".markdown",
-  ".agent-name",
-  "[data-user-content]",
-].join(", ");
-
-/** The expression that runs in the page for one screen: counts and key names only. */
-export function pageCaptureSource(pairs: readonly (readonly [AppTextKey | string, string])[]): string {
+export function brandProbeSource(screen: BrandScreenId, t: Translate): string {
+  const spec = {
+    root: BRAND_SCREENS[screen].root,
+    windowTitle: BRAND_SCREENS[screen].windowTitle ?? null,
+    anchors: expectedAnchors(screen, t),
+  };
   return `(() => {
-    const pairs = ${JSON.stringify(pairs)};
-    const old = new RegExp(${JSON.stringify(OLD_NAME_SOURCE)}, "iu");
-    const skip = ${JSON.stringify(USER_CONTENT_SELECTOR)};
-    const clean = (text) => text.replace(/\\s+/gu, " ").trim();
-    const shown = new Set();
-    let readElements = 0;
-    let oldNameElements = 0;
-    const take = (value) => {
-      if (typeof value !== "string") return;
-      const text = clean(value);
-      if (text === "") return;
-      shown.add(text);
-      if (old.test(text.normalize("NFKC"))) oldNameElements += 1;
+    const spec = ${JSON.stringify(spec)};
+    const clean = (text) => String(text ?? "").replace(/\\s+/gu, " ").trim();
+    const shown = (element) => {
+      for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (node.hasAttribute("hidden") || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return false;
+        if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+        if (style.opacity !== "" && Number(style.opacity) === 0) return false;
+        // Copy for screen readers only is clipped away or squeezed into one pixel: it is not shown.
+        if (/^inset\\((50|100)%/u.test(style.getPropertyValue("clip-path"))) return false;
+        if (/^rect\\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\\)$/u.test(style.getPropertyValue("clip"))) return false;
+      }
+      const box = element.getBoundingClientRect();
+      return box.width > 1 && box.height > 1 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
     };
-    take(document.title);
-    for (const element of document.body.querySelectorAll("*")) {
-      if (element.closest(skip)) continue;
-      readElements += 1;
-      for (const node of element.childNodes) if (node.nodeType === 3) take(node.textContent);
-      for (const name of ["aria-label", "title", "alt", "placeholder"]) take(element.getAttribute(name));
-    }
-    const foundKeys = pairs.filter(([, text]) => shown.has(clean(text))).map(([key]) => key);
-    return { readElements, oldNameElements, foundKeys };
+    const roots = document.querySelectorAll(spec.root);
+    const root = roots.length === 1 ? roots[0] : null;
+    const anchors = spec.anchors.map((anchor) => {
+      const found = root === null ? [] : root.querySelectorAll(anchor.selector);
+      if (found.length !== 1 || clean(anchor.expected) === "") return { id: anchor.id, count: found.length, shown: false, matches: false };
+      const element = found[0];
+      if (!shown(element)) return { id: anchor.id, count: 1, shown: false, matches: false };
+      const value = anchor.attribute === null ? element.textContent : element.getAttribute(anchor.attribute);
+      return { id: anchor.id, count: 1, shown: true, matches: clean(value) === clean(anchor.expected) };
+    });
+    return {
+      rootCount: roots.length,
+      rootVisible: root !== null && shown(root),
+      anchors,
+      windowTitle: spec.windowTitle === null ? null : document.title === spec.windowTitle,
+    };
   })()`;
 }
 
-export interface BrandCapture {
-  readonly readElements: number;
-  readonly oldNameElements: number;
-  readonly foundKeys: readonly string[];
+const ScreenReadSchema = Schema.Struct({
+  rootCount: Schema.Number,
+  rootVisible: Schema.Boolean,
+  anchors: Schema.Array(
+    Schema.Struct({ id: Schema.String, count: Schema.Number, shown: Schema.Boolean, matches: Schema.Boolean }),
+  ),
+  windowTitle: Schema.NullOr(Schema.Boolean),
+});
+export type ScreenRead = typeof ScreenReadSchema.Type;
+
+const decodeRead = Schema.decodeUnknownOption(ScreenReadSchema);
+
+/** What the page answered, or `null` when it is not a screen read. */
+export function decodeScreenRead(value: unknown): ScreenRead | null {
+  return Option.getOrNull(decodeRead(value));
 }
 
-export function brandScreenVerdict(id: BrandScreenId, capture: BrandCapture | null): StepVerdict {
-  const screen = BRAND_SCREENS[id];
-  if (capture === null) return { ok: false, detail: `The ${id} screen could not be read.` };
-  if (capture.readElements === 0) return { ok: false, detail: `The ${id} screen was empty: nothing was read.` };
-  if (capture.oldNameElements > 0)
-    return {
-      ok: false,
-      detail: `The ${id} screen shows an old form of the name in ${capture.oldNameElements} elements (of ${capture.readElements} read).`,
-    };
-  const expected = screen.expectedKeys.filter((key) => capture.foundKeys.includes(key));
-  if (expected.length === 0)
-    return {
-      ok: false,
-      detail: `The ${id} screen shows none of its expected name keys: ${screen.expectedKeys.join(", ")} (read ${capture.readElements} elements; name keys found: ${capture.foundKeys.join(", ") || "none"}).`,
-    };
-  return {
-    ok: true,
-    detail: `The ${id} screen shows ${expected.join(", ")}, and no old form of the name (read ${capture.readElements} elements).`,
-  };
+export interface StepRead {
+  readonly screen: BrandScreenId;
+  readonly read: ScreenRead | null;
 }
 
-/** Several reads of one screen (its steps) as one: the sums, and every key found; one unreadable read makes it unreadable. */
-export function mergeCaptures(captures: readonly (BrandCapture | null)[]): BrandCapture | null {
-  if (captures.length === 0 || captures.some((capture) => capture === null)) return null;
-  const read = captures.flatMap((capture) => (capture === null ? [] : [capture]));
-  return {
-    readElements: read.reduce((sum, capture) => sum + capture.readElements, 0),
-    oldNameElements: read.reduce((sum, capture) => sum + capture.oldNameElements, 0),
-    foundKeys: [...new Set(read.flatMap((capture) => capture.foundKeys))],
-  };
+const wanted = (expected: Anchor["expected"]): string =>
+  "key" in expected ? `the catalog value of ${expected.key}` : `the wordmark "${expected.wordmark}"`;
+
+/** What is wrong with one screen; nothing when its root, every anchor and (where it has one) the title are right. */
+function screenFailures({ screen, read }: StepRead): string[] {
+  if (read === null) return [`the ${screen} screen could not be read`];
+  if (read.rootCount !== 1) return [`the ${screen} screen root was found ${read.rootCount} times, not once`];
+  if (!read.rootVisible) return [`the ${screen} screen root is not visible`];
+  const failures: string[] = [];
+  for (const anchor of BRAND_SCREENS[screen].anchors) {
+    const answer = read.anchors.find((candidate) => candidate.id === anchor.id);
+    if (answer === undefined || answer.count !== 1)
+      failures.push(`the ${anchor.id} was found ${answer?.count ?? 0} times in its root, not once`);
+    else if (!answer.shown) failures.push(`the ${anchor.id} is hidden or has no box in the window`);
+    else if (!answer.matches) failures.push(`the ${anchor.id} does not show ${wanted(anchor.expected)}`);
+  }
+  const title = BRAND_SCREENS[screen].windowTitle;
+  if (title !== undefined && read.windowTitle !== true) failures.push(`the window title is not "${title}"`);
+  return failures;
+}
+
+/** A step passes when each of its screens was read once and is right; no read, a missing one or an empty one fails. */
+export function brandStepVerdict(step: BrandStepId, reads: readonly StepRead[]): StepVerdict {
+  const expected = STEP_SCREENS[step];
+  const failures: string[] = [];
+  for (const screen of expected) {
+    const count = reads.filter((read) => read.screen === screen).length;
+    if (count !== 1) failures.push(`the ${screen} screen was read ${count} times, not once`);
+  }
+  for (const read of reads) {
+    if (expected.includes(read.screen)) failures.push(...screenFailures(read));
+    else failures.push(`the ${read.screen} screen does not belong to this step`);
+  }
+  if (failures.length > 0) return { ok: false, detail: `${failures.join("; ")}.` };
+  const anchors = expected.flatMap((screen) => BRAND_SCREENS[screen].anchors.map((anchor) => anchor.id));
+  return { ok: true, detail: `Shown with the expected text: ${anchors.join(", ")}.` };
+}
+
+/**
+ * A whole-window screenshot holds whatever the profile holds, so one is taken only on a profile that this run created
+ * (`--fresh-profile`, or the release gate's own profile). Answers with what to write in the step's detail.
+ */
+export async function brandScreenshot(
+  freshProfile: boolean,
+  name: string,
+  take: (name: string) => Promise<string>,
+): Promise<string> {
+  if (!freshProfile) return "Screenshot skipped: this run did not create the profile.";
+  return `Screenshot: ${await take(name)}.`;
 }

@@ -30,11 +30,13 @@ import {
   waitForInstance,
 } from "./e6-app-driver";
 import {
-  type BrandCapture,
-  brandScreenVerdict,
-  mergeCaptures,
-  nameBearingKeys,
-  pageCaptureSource,
+  BRAND_SCREENS,
+  type BrandScreenId,
+  brandProbeSource,
+  brandScreenshot,
+  brandStepVerdict,
+  decodeScreenRead,
+  type StepRead,
 } from "./e6-brand-surfaces";
 import { type FreshProfile, freshProfileNames, removeFreshProfile, reserveFreshProfile } from "./e6-fresh-profile";
 import {
@@ -182,29 +184,20 @@ async function layoutNote(page: Page): Promise<string> {
   return `Direction ${String(layout.dir)}, sideways overflow: ${layout.overflow === true ? "YES" : "no"}.`;
 }
 
-/**
- * T10 (10f): reads one screen for the product name. Only counts and key names leave the page (never text), and
- * what a person or an agent wrote is not read. `null` when the page could not be read.
- */
-async function captureBrand(page: Page, t: ReturnType<typeof translateFor>): Promise<BrandCapture | null> {
-  try {
-    const pairs = nameBearingKeys(t).map((key) => [key, t(key)] as const);
-    const answer = await bridge(page, pageCaptureSource(pairs));
-    if (!answer.ok) return null;
-    const value = answer.value;
-    if (typeof value !== "object" || value === null) return null;
-    if (!isDynamicRecord(value)) return null;
-    const { readElements, oldNameElements, foundKeys } = value;
-    if (typeof readElements !== "number" || typeof oldNameElements !== "number" || !Array.isArray(foundKeys))
-      return null;
-    return {
-      readElements,
-      oldNameElements,
-      foundKeys: foundKeys.filter((key): key is string => typeof key === "string"),
-    };
-  } catch {
-    return null;
+/** T10 (10f): checks the anchors of one screen in the page; `null` when the page could not answer. */
+async function readBrandScreen(
+  page: Page,
+  screen: BrandScreenId,
+  t: ReturnType<typeof translateFor>,
+): Promise<StepRead> {
+  // An anchor below the fold is scrolled to, as a person would; one that is missing is left to the check to report.
+  for (const anchor of BRAND_SCREENS[screen].anchors) {
+    const element = page.locator(`${BRAND_SCREENS[screen].root} ${anchor.selector}`);
+    if ((await element.count()) === 1)
+      await element.scrollIntoViewIfNeeded({ timeout: UI_TIMEOUT_MS }).catch(() => undefined);
   }
+  const answer = await bridge(page, brandProbeSource(screen, t));
+  return { screen, read: answer.ok ? decodeScreenRead(answer.value) : null };
 }
 
 // The startup splash covers the window until it has played out; wait for it to leave the page.
@@ -323,7 +316,7 @@ async function walkFreshOnboarding(
   page: Page,
   screens: string,
   realFirstRun: boolean,
-  brand: (BrandCapture | null)[],
+  brand: StepRead[],
 ): Promise<{ ok: boolean; detail: string }> {
   const seen: string[] = [];
   try {
@@ -340,7 +333,7 @@ async function walkFreshOnboarding(
     await continueButton.waitFor({ state: "visible", timeout: START_TIMEOUT_MS });
     await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-1-language");
-    brand.push(await captureBrand(page, first.t));
+    brand.push(await readBrandScreen(page, "language", first.t));
     await continueButton.click({ timeout: UI_TIMEOUT_MS });
     seen.push("language");
     const ui = await uiTranslator(page);
@@ -348,7 +341,7 @@ async function walkFreshOnboarding(
     await field.waitFor({ timeout: UI_TIMEOUT_MS });
     await waitForScreenToSettle(page);
     await shot(page, screens, "onboarding-2-name");
-    brand.push(await captureBrand(page, ui.t));
+    brand.push(await readBrandScreen(page, "name", ui.t));
     await field.fill("E6 Test");
     await page
       .getByRole("button", { name: ui.t("onboarding.profile.continue"), exact: true })
@@ -388,7 +381,6 @@ async function walkFreshOnboarding(
     }
     seen.push("workspace");
     await shot(page, screens, "onboarding-4-workspace");
-    brand.push(await captureBrand(page, ui.t));
     const note = !firstRunSeen
       ? ""
       : realFirstRun
@@ -475,11 +467,19 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   if (fresh) {
     const screens = join(runDirectory, "screens");
     mkdirSync(screens, { mode: 0o700, recursive: true });
-    const brandReads: (BrandCapture | null)[] = [];
+    const brandReads: StepRead[] = [];
     const walk = await walkFreshOnboarding(page, screens, options.realFirstRun, brandReads);
     step("fresh-onboarding", walk.ok, walk.detail);
-    const onboardingBrand = brandScreenVerdict("onboarding", mergeCaptures(brandReads));
-    step("brand-onboarding", onboardingBrand.ok, `${onboardingBrand.detail} ${await layoutNote(page)}`);
+    // This branch runs only on a profile that the run created; its two screens were photographed during the walk.
+    const onboardingBrand = brandStepVerdict("brand-onboarding", brandReads);
+    const photographed = brandReads.map((read) =>
+      read.screen === "name" ? "onboarding-2-name" : "onboarding-1-language",
+    );
+    step(
+      "brand-onboarding",
+      onboardingBrand.ok,
+      `${onboardingBrand.detail} ${await layoutNote(page)} Screenshots: ${photographed.join(", ") || "none taken"}.`,
+    );
     if (!walk.ok) throw new Error(walk.detail);
   }
   const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
@@ -522,38 +522,72 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   mkdirSync(screens, { mode: 0o700, recursive: true });
   const shots: string[] = [];
   await checkServerMenu(page, ui, screens, step, []);
+  // Whole-window screenshots hold whatever the profile holds: only on a profile that this run created.
+  const photograph = async (name: string) => {
+    if (context.freshProfile) shots.push(await shot(page, screens, name));
+  };
+  const shotsNote = () =>
+    context.freshProfile
+      ? `Screenshots: ${shots.join(", ")}.`
+      : "Screenshots skipped: this run did not create the profile.";
   try {
-    shots.push(await shot(page, screens, "sidebar"));
-    const sidebarBrand = brandScreenVerdict("sidebar", await captureBrand(page, ui.t));
-    step(
-      "brand-sidebar",
-      sidebarBrand.ok,
-      `${sidebarBrand.detail} ${await layoutNote(page)} Screenshot: ${shots.at(-1)}.`,
+    await waitForSplashToLeave(page, ui.t);
+    // The server menu of the step before hides the rest of the window while it is open: wait for it to be gone.
+    await page.getByRole("menu").first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS });
+    await waitForScreenToSettle(page);
+    await photograph("sidebar");
+    const sidebarBrand = brandStepVerdict("brand-sidebar", [await readBrandScreen(page, "sidebar", ui.t)]);
+    const sidebarShot = await brandScreenshot(context.freshProfile, "brand-sidebar", (name) =>
+      shot(page, screens, name),
     );
+    step("brand-sidebar", sidebarBrand.ok, `${sidebarBrand.detail} ${await layoutNote(page)} ${sidebarShot}`);
   } catch (error) {
     step("brand-sidebar", false, errorText(error));
   }
+  let brandSettingsRecorded = false;
   try {
     const detail = await clickByName(page, ui.t("app.rail.settings"));
     await sleep(SETTLE_MS);
-    shots.push(await shot(page, screens, "settings"));
-    const settingsReads = [await captureBrand(page, ui.t)];
+    // Its own failure: a brand step that cannot run is reported by its name, and the other tabs are still visited.
+    try {
+      // The General tab first, which is the one that Settings opens on; the interface-size row is on Appearance.
+      const settingsReads = [await readBrandScreen(page, "settings-general", ui.t)];
+      const generalShot = await brandScreenshot(context.freshProfile, "brand-settings", (name) =>
+        shot(page, screens, name),
+      );
+      await page
+        .getByRole("tab", { name: ui.t("settings.appearance.title"), exact: true })
+        .click({ timeout: UI_TIMEOUT_MS });
+      await sleep(SETTLE_MS / 4);
+      settingsReads.push(await readBrandScreen(page, "settings-appearance", ui.t));
+      const appearanceShot = await brandScreenshot(context.freshProfile, "brand-settings-appearance", (name) =>
+        shot(page, screens, name),
+      );
+      const settingsBrand = brandStepVerdict("brand-settings", settingsReads);
+      step(
+        "brand-settings",
+        settingsBrand.ok,
+        `${settingsBrand.detail} ${await layoutNote(page)} ${generalShot} ${appearanceShot}`,
+      );
+    } catch (error) {
+      step("brand-settings", false, errorText(error));
+    }
+    brandSettingsRecorded = true;
+    await page
+      .getByRole("tab", { name: ui.t("settings.tab.general.title"), exact: true })
+      .click({ timeout: UI_TIMEOUT_MS });
+    await sleep(SETTLE_MS / 4);
+    await photograph("settings");
     await clickLabel(page, ui.t("settings.tab.profile.title"));
     await sleep(SETTLE_MS / 4);
-    shots.push(await shot(page, screens, "settings-profile"));
+    await photograph("settings-profile");
     await clickLabel(page, ui.t("settings.tab.updates.title"));
     await sleep(SETTLE_MS / 4);
-    shots.push(await shot(page, screens, "settings-updates"));
-    settingsReads.push(await captureBrand(page, ui.t));
-    const settingsBrand = brandScreenVerdict("settings", mergeCaptures(settingsReads));
-    step(
-      "brand-settings",
-      settingsBrand.ok,
-      `${settingsBrand.detail} ${await layoutNote(page)} Screenshots: ${shots.slice(-3).join(", ")}.`,
-    );
-    step("settings", true, `${detail} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
+    await photograph("settings-updates");
+    step("settings", true, `${detail} Language "${ui.lang}". ${shotsNote()}`);
   } catch (error) {
-    step("settings", false, `${errorText(error)} Language "${ui.lang}". Screenshots: ${shots.join(", ")}.`);
+    step("settings", false, `${errorText(error)} Language "${ui.lang}". ${shotsNote()}`);
+    if (!brandSettingsRecorded) step("brand-settings", false, `Settings could not be read: ${errorText(error)}`);
   }
   await checkPaidSurfaces(page, ui, screens, step, context.freshProfile);
   await checkHiddenSurfaces(page, ui, screens, step);

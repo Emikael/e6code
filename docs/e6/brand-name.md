@@ -262,7 +262,29 @@ Final precision round (Reviewer at `78ce16b6`): any Unicode dash (`\p{Pd}`) and 
 - **10d** (es, fr, it, pt, ru, ja, zh, pl): for the 1,207 values whose English change is the plain replacement, the name was replaced by script ("E6 Code", "E6 Code 2" in the app-name places); the 82 values whose English wording changed (without the 45 website-only `sitePage` values) were re-translated by hand from the new English text with the glossary terms. Polish: the five declined forms (`OpenBota`, `OpenBotem`, `OpenBotowi`) were reworded ("aplikacji E6 Code", "z tą aplikacją E6 Code"), as the name is not declined.
 - **10e** (ar, he, nl, de, tr, ko), one commit per locale after one commit for the scripted renames: German hyphen compounds (`E6-Code-Version`, `E6-Code-App`, suspended `E6-Code- und Browser-Werkzeuge`), Dutch `E6 Code-app`, Turkish suffixes by harmony (`'da`, `'dan`, `'daki`; `'u`, `'un`, `'a` stay), Korean josa for a vowel ending (`가`, `를`, `는`, `로`, `와`, `라는`), Arabic and Hebrew unchanged in grammar. The four German window and notification texts name "E6 Code 2" with "von" so the app-name check reads the exact name.
 - **Result:** every locale has an empty ledger; `bun scripts/e6-brand-check.ts --final` passes. The glossary check (vault-name marks and exact literal, bare labels equal the name, "GitHub App" kept) applies to every finished locale, so now to all 14. `scripts/e6-no-openbot-links.test.ts` lists all 15 locales as renamed (the website-only `sitePage` files stay exempt outside English).
-- **Not done:** native-speaker review of the six 10e locales and of ja, zh, ru, pl (Reviewer reads one locale per group); 10f (screenshots, the `brand-*` e2e steps and the gate, which waits for the Manager's go); the macOS screenshot check of Arabic and Hebrew bidirectional order.
+- **Not done:** native-speaker review of the six 10e locales and of ja, zh, ru, pl (Reviewer reads one locale per group); 10f's live runs, screenshots and gate (the steps are in section 10f; the runs wait for the Manager's go); the macOS screenshot check of Arabic and Hebrew bidirectional order.
+
+## 10f. The live brand steps
+
+Two proofs, with different jobs. **Completeness** is the static check: `bun scripts/e6-brand-check.ts --final` reads every catalog and code string. **Rendering** is three read-only steps of `scripts/e6-no-upstream-e2e.ts`, which show that the running app uses the new catalogs (`scripts/e6-brand-surfaces.ts`). They do not search the page.
+
+Each screen has one root that must be there once and be visible, and static anchors inside it. An anchor must be the only match of its selector in the root, shown (also every ancestor: no `display:none`, `visibility:hidden`, zero opacity, `hidden`, `inert`, `aria-hidden`, or clipping that leaves copy for screen readers only), with a box larger than one pixel inside the window (it is scrolled to first), and must equal the expected copy. The comparison runs in the page; only booleans and counts leave it.
+
+| step | screen (root) | anchors and expected copy |
+|---|---|---|
+| `brand-onboarding` (fresh profile only) | language (`main.account-login-screen`) | wordmark "E6 Code"; title `account.language.title` |
+| | name step (`main.account-login-screen`) | wordmark "E6 Code 2"; title `onboarding.profile.title` |
+| `brand-sidebar` | main window (`aside#agent-sidebar`) | search button's label `conversation.globalSearch.title`; window title "E6 Code 2" |
+| `brand-settings` | General tab (`section.settings-modal-page`) | page heading `settings.tab.general.title` |
+| | Appearance tab (same root) | `settings.interfaceSize.description` |
+
+- The main window shows the app's own name in no element of the page, so its "name chrome" is the window title; the title alone passes nothing, because the root and the search label must be there too. The interface-size row is on the Appearance tab, and it is the step's name anchor: the General tab's description line (`settings.tab.general.description`) is clipped for screen readers only (`.settings-page-description`), so no person sees it, and no other visible General copy shows the name; the General anchor is therefore the visible heading.
+- The steps never read an agent row, a message, an input or a thread title.
+- Whole-window screenshots (the brand ones and those of the `settings` step) are taken only on a profile that the run created (`--fresh-profile`, or the release gate's own profile); otherwise the step says that it skipped them.
+- A step fails on a missing, hidden or doubled root or anchor, on an unreadable or empty read, on a missing screen of a two-screen step, and on any other text.
+- Unit tests: `scripts/e6-brand-surfaces.test.ts` (synthetic pages, all 15 locales, and the selectors checked against the component sources) and `brand-anchors.test.tsx` (the real onboarding components).
+- Open decision: the onboarding wordmark says "E6 Code" on the language screen (set by the 10c code strings) and "E6 Code 2" on the name step; the anchors expect each as it is today, and `brand-onboarding` follows whatever D1 decides.
+- Not covered by the fresh-profile screenshot rule: the older whole-window screenshots of the `server-menu`, `paid-*`, `hidden-*` and Marketplace steps are still taken on any profile.
 
 ## 11. Glossary and copy decisions for the translations (10d, 10e)
 
