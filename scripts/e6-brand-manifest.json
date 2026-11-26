@@ -273,6 +273,17 @@
       "mobile.server.connectors.bitwarden.folderName"
     ]
   },
+  "githubAppKeys": [
+    "connector.github.noRepositories",
+    "connector.github.repositoriesDescription",
+    "error.connector.githubClientUnknown",
+    "error.connector.githubDeviceFlowDisabled",
+    "error.connector.githubUnavailable",
+    "error.workflow.githubNoAccess",
+    "error.workflow.githubNoWrite",
+    "mobile.server.connectors.github.noRepositories",
+    "mobile.server.connectors.github.repositoriesFooter"
+  ],
   "wordmarks": [
     {
       "file": "packages/ui/src/features/account/AccountLogin.tsx",

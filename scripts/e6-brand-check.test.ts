@@ -58,6 +58,7 @@ function manifest(over: Partial<BrandManifest> = {}): BrandManifest {
     classifiedParents: ["apps", "src"],
     appNameKeys: ["menu.quit"],
     vaultName: { sentenceKeys: [], labelKeys: [] },
+    githubAppKeys: [],
     allowedCatalog: [],
     allowedCode: [],
     pendingCatalog: {},
@@ -707,7 +708,7 @@ describe("glossary rules for the locales that are done", () => {
   /** A manifest that pins the given vault keys, as the real one does for the app's catalog. */
   const pins = (sentenceKeys: string[], labelKeys: string[] = [], over: Partial<BrandManifest> = {}) =>
     manifest({ locales: ["en", "es", "ja"], vaultName: { sentenceKeys, labelKeys }, ...over });
-  const done = pins(["a.vault"]);
+  const done = pins(["a.vault"], [], { githubAppKeys: ["a.github"] });
 
   it("passes when the vault name is in the locale's own marks and GitHub App is kept", () => {
     const leaves = [
@@ -776,7 +777,7 @@ describe("glossary rules for the locales that are done", () => {
 
   it("accepts spaces or no-break spaces inside French marks", () => {
     const leaves = base("fr", `Créez « ${VAULT} ».`, "La GitHub App n’est pas installée.");
-    const french = pins(["a.vault"], [], { locales: ["en", "fr"] });
+    const french = pins(["a.vault"], [], { locales: ["en", "fr"], githubAppKeys: ["a.github"] });
     expect(glossaryVerdict(leaves, french).failures).toEqual([]);
     expect(glossaryVerdict(base("fr", `Créez «\u00a0${VAULT}\u00a0».`, "La GitHub App"), french).failures).toEqual([]);
   });
@@ -790,7 +791,11 @@ describe("glossary rules for the locales that are done", () => {
   });
 
   it("does not check a locale that still has pending entries", () => {
-    const pending = pins(["a.vault"], [], { locales: ["en", "es"], pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const pending = pins(["a.vault"], [], {
+      locales: ["en", "es"],
+      pendingCatalog: { es: { "app:x@abc": 1 } },
+      githubAppKeys: ["a.github"],
+    });
     expect(glossaryVerdict(base("es", `Crea “${VAULT}”.`, "aplicación de GitHub"), pending).failures).toEqual([]);
   });
 });
@@ -947,6 +952,160 @@ describe("the vault keys are pinned in the manifest, and English is judged (T10,
         const failures = glossaryVerdict(changed, real()).failures;
         expect(failures, `${key} -> ${to}`).toHaveLength(1);
         expect(failures[0], `${key} -> ${to}`).toContain(`Catalog of en key ${key}:`);
+      }
+    });
+  });
+});
+
+describe("the GitHub App keys are pinned in the manifest, and English is judged (T10)", () => {
+  const only = manifest({ locales: ["en", "es"], githubAppKeys: ["a.github"] });
+  const english = (value = "The GitHub App is not installed.") => [leaf("en", "a.github", value)];
+  const failuresOf = (leaves: Parameters<typeof glossaryVerdict>[0], pinned = only) =>
+    glossaryVerdict(leaves, pinned).failures;
+
+  it("passes a pinned English value that holds the exact name", () => {
+    for (const value of [
+      "The GitHub App is not installed.",
+      "Open the GitHub App's settings.",
+      "Install the GitHub App",
+      "“GitHub App”",
+    ])
+      expect(failuresOf(english(value)), value).toEqual([]);
+  });
+
+  it("fails a pinned English value that renamed, translated or respelled the name", () => {
+    for (const value of [
+      "The GitHub integration is not installed.",
+      "The GitHub Application is not installed.",
+      "The GitHub Apps are not installed.",
+      "The GitHub app is not installed.",
+      "The GitHub-App is not installed.",
+      "The GitHubApp is not installed.",
+      "The GitHub  App is not installed.",
+      "The GitHub\u00a0App is not installed.",
+      "La aplicación de GitHub no está instalada.",
+      "The connector is not installed.",
+    ]) {
+      const failures = failuresOf(english(value));
+      expect(failures, value).toHaveLength(1);
+      expect(failures[0], value).toContain("Catalog of en key a.github:");
+    }
+  });
+
+  it("fails a pinned key that the English catalog no longer holds", () => {
+    const failures = failuresOf([]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("Catalog of en key a.github:");
+  });
+
+  it("fails a new English value that names the GitHub App and is not pinned, however it is spaced or cased", () => {
+    for (const value of [
+      "Install the GitHub App.",
+      "install the github app.",
+      "Install the GitHub-App.",
+      "Install the GitHub\u2013App.",
+      "Install the GitHub\u00a0App.",
+      "Install the GitHubApp.",
+      "Install the Git\u200bHub App.",
+      "Your GitHub apps are listed here.",
+      "Install the GitHub application.",
+      "GitHub App을 설치하세요.",
+    ]) {
+      const failures = failuresOf([...english(), leaf("en", "a.new", value)]);
+      expect(failures, value).toHaveLength(1);
+      expect(failures[0], value).toContain("Catalog of en key a.new:");
+    }
+  });
+
+  it("does not take other words about GitHub for the name", () => {
+    for (const value of [
+      "GitHub appears to be offline.",
+      "GitHub approval is needed.",
+      "Open GitHub to apply the change.",
+      "Choose GitHub repositories for the app.",
+    ])
+      expect(failuresOf([...english(), leaf("en", "a.new", value)]), value).toEqual([]);
+  });
+
+  it("judges every family that holds a pinned key", () => {
+    const failures = failuresOf([...english(), leaf("en", "a.github", "The GitHub integration.", "", "mobile")]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("Catalog of en key a.github:");
+  });
+
+  it("still judges a finished locale's pinned keys when the English value no longer names the GitHub App", () => {
+    const failures = failuresOf([
+      ...english("The GitHub integration is not installed."),
+      leaf("es", "a.github", "La aplicación de GitHub no está instalada."),
+    ]).join("\n");
+    expect(failures).toContain("Catalog of en key a.github:");
+    expect(failures).toContain("Catalog of es key a.github:");
+  });
+
+  it("judges English also while another locale still has pending entries, and echoes no text", () => {
+    const pending = manifest({ ...only, pendingCatalog: { es: { "app:x@abc": 1 } } });
+    const failures = failuresOf(english("The GitHub integration is not installed."), pending);
+    expect(failures).toHaveLength(1);
+    expect(failures.join("")).not.toContain("integration");
+  });
+
+  it("refuses a manifest without the pinned set, and a key that is pinned twice", () => {
+    const { githubAppKeys: _removed, ...without } = only;
+    expect(manifestVerdict({ ...without, locales: LOCALES }, LOCALES).failures.join("\n")).toContain("not valid");
+    expect(
+      manifestVerdict(manifest({ githubAppKeys: ["a.github", "a.github"] }), LOCALES).failures.join("\n"),
+    ).toContain("duplicate entry github-app-key:a.github");
+  });
+
+  describe("on the real manifest and catalogs", () => {
+    const real = (): BrandManifest => JSON.parse(readFileSync(join(ROOT, "scripts/e6-brand-manifest.json"), "utf8"));
+    const KEYS = [
+      "connector.github.noRepositories",
+      "connector.github.repositoriesDescription",
+      "error.connector.githubClientUnknown",
+      "error.connector.githubDeviceFlowDisabled",
+      "error.connector.githubUnavailable",
+      "error.workflow.githubNoAccess",
+      "error.workflow.githubNoWrite",
+      "mobile.server.connectors.github.noRepositories",
+      "mobile.server.connectors.github.repositoriesFooter",
+    ];
+
+    it("pins exactly the 9 keys, and they pass", () => {
+      expect(real().githubAppKeys).toEqual(KEYS);
+      expect(glossaryVerdict(readEffectiveCatalogs(["en"]).leaves, real()).failures).toEqual([]);
+    });
+
+    it("fails a renamed or translated English name on each pinned key", () => {
+      const { leaves } = readEffectiveCatalogs(["en"]);
+      const mutations = KEYS.flatMap((key) =>
+        ["GitHub integration", "GitHub Application", "aplicación de GitHub"].map((to) => ({ key, to })),
+      );
+      expect(mutations).toHaveLength(27);
+      for (const { key, to } of mutations) {
+        const changed = leaves.map((entry) =>
+          entry.key === key ? { ...entry, value: entry.value.replaceAll("GitHub App", to) } : entry,
+        );
+        expect(
+          changed.filter((entry, index) => entry.value !== leaves[index]?.value).map((entry) => entry.key),
+          `${key} -> ${to}`,
+        ).toEqual([key]);
+        const failures = glossaryVerdict(changed, real()).failures;
+        expect(failures, `${key} -> ${to}`).toHaveLength(1);
+        expect(failures[0], `${key} -> ${to}`).toContain(`Catalog of en key ${key}:`);
+      }
+    });
+
+    it("fails a finished locale that translated the name on each pinned key, also with English renamed", () => {
+      const { leaves } = readEffectiveCatalogs(["en", "es"]);
+      for (const key of KEYS) {
+        const changed = leaves.map((entry) =>
+          entry.key === key ? { ...entry, value: entry.value.replaceAll("GitHub App", "GitHub integration") } : entry,
+        );
+        const failures = glossaryVerdict(changed, real()).failures;
+        expect(failures, key).toHaveLength(2);
+        expect(failures.join("\n"), key).toContain(`Catalog of en key ${key}:`);
+        expect(failures.join("\n"), key).toContain(`Catalog of es key ${key}:`);
       }
     });
   });

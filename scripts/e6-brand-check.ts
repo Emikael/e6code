@@ -112,6 +112,8 @@ export const BrandManifestSchema = Schema.Struct({
    * here and never taken from the English values, which are checked against it.
    */
   vaultName: Schema.Struct({ sentenceKeys: Schema.Array(Text), labelKeys: Schema.Array(Text) }),
+  /** Every catalog key that names the GitHub App, pinned for the same reason. */
+  githubAppKeys: Schema.Array(Text),
   /** The screens that draw the wordmark: the text each shows. Onboarding screens show the installed app's name (D1). */
   wordmarks: Schema.optional(
     Schema.Array(Schema.Struct({ file: Text, text: Schema.Literals(["E6 Code", "E6 Code 2"]), reason: Text })),
@@ -177,6 +179,7 @@ export function manifestVerdict(raw: unknown, locales: readonly string[]): Verdi
   for (const entry of m.excludedCatalogKeys ?? []) dup(`excluded-key:${entry.key}`);
   for (const entry of m.wordmarks ?? []) dup(`wordmark:${entry.file}`);
   for (const key of [...m.vaultName.sentenceKeys, ...m.vaultName.labelKeys]) dup(`vault-key:${key}`);
+  for (const key of m.githubAppKeys) dup(`github-app-key:${key}`);
   for (const entry of m.allowedCatalog) dup(`catalog:${entry.key}`);
   for (const [list, entries] of [
     ["allowed", m.allowedCode],
@@ -450,14 +453,29 @@ function vaultNameQuoted(value: string, quotes: readonly [string, string], gap: 
   return (value.match(wrapped)?.length ?? 0) === all;
 }
 
-/** Whether a value names the vault in any casing or spacing: wider than the exact name, to find an unpinned mention. */
-const mentionsVaultName = (value: string): boolean =>
+/** A value without the differences that do not show: compatibility forms, invisible characters and casing. */
+const plainForm = (value: string): string =>
   value
     .normalize("NFKC")
     .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/gu, "")
-    .replace(/\s+/gu, " ")
-    .toLowerCase()
-    .includes(SHARED_VAULT_NAME.toLowerCase());
+    .toLowerCase();
+
+/** Whether a value names the vault in any casing or spacing: wider than the exact name, to find an unpinned mention. */
+const mentionsVaultName = (value: string): boolean =>
+  plainForm(value).replace(/\s+/gu, " ").includes(SHARED_VAULT_NAME.toLowerCase());
+
+/** GitHub's product term, kept in every language. */
+const GITHUB_APP_NAME = "GitHub App";
+
+/** The exact term in English: no letter joined to it, so "GitHub Application" or "GitHub Apps" is not the term. */
+const EXACT_GITHUB_APP = new RegExp(`(?<![A-Za-z])${GITHUB_APP_NAME}(?![A-Za-z])`, "u");
+
+/**
+ * Whether a value names the GitHub App in any casing, spacing or joining (a space, a dash or nothing), also as "apps" or
+ * "application"; a longer word such as "appears" or "apply" is not the name. It finds an unpinned mention.
+ */
+const mentionsGithubApp = (value: string): boolean =>
+  /github[\s\p{Pd}_]*app(?:s|lications?)?(?![a-z])/u.test(plainForm(value));
 
 /**
  * English is the source of the vault name, so it is checked against the pinned set: each sentence key holds the exact
@@ -495,22 +513,41 @@ function englishVaultFailures(leaves: readonly CatalogLeaf[], manifest: BrandMan
   return failures;
 }
 
+/** English is checked against the pinned GitHub App keys in the same way as the vault name. */
+function englishGithubAppFailures(leaves: readonly CatalogLeaf[], manifest: BrandManifest): string[] {
+  const english = leaves.filter((leaf) => leaf.locale === "en");
+  const failures: string[] = [];
+  for (const key of manifest.githubAppKeys) {
+    const held = english.filter((leaf) => hitId(leaf) === key);
+    if (held.length === 0)
+      failures.push(`Catalog of en key ${key}: the pinned GitHub App key is not in the English catalog.`);
+    for (const { value } of held)
+      if (!EXACT_GITHUB_APP.test(value))
+        failures.push(`Catalog of en key ${key}: the pinned value no longer holds the exact term "GitHub App".`);
+  }
+  const pinned = new Set(manifest.githubAppKeys);
+  for (const leaf of english)
+    if (!pinned.has(hitId(leaf)) && mentionsGithubApp(leaf.value))
+      failures.push(
+        `Catalog of en key ${hitId(leaf)}: names the GitHub App but is not one of the pinned GitHub App keys.`,
+      );
+  return failures;
+}
+
 /**
- * Glossary rules. The vault name: English is always checked, and in each locale that is done (no pending entry left) a
- * pinned sentence wraps the name in the locale's own quotation marks and a pinned label equals it. "GitHub App"
- * (GitHub's product term) is kept in every message of a done locale that says it in English.
+ * Glossary rules for the vault name and "GitHub App" (GitHub's product term), each by its pinned keys. English is
+ * always checked. In each locale that is done (no pending entry left), a pinned vault sentence wraps the name in the
+ * locale's own quotation marks, a pinned vault label equals it, and a pinned GitHub App value keeps the term.
  */
 export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandManifest): Verdict {
-  const failures = englishVaultFailures(leaves, manifest);
+  const failures = [...englishVaultFailures(leaves, manifest), ...englishGithubAppFailures(leaves, manifest)];
   const done = manifest.locales.filter(
     (locale) =>
       locale !== "en" &&
       Object.keys(manifest.pendingCatalog[locale] ?? {}).length === 0 &&
       !(manifest.pendingAppName[locale]?.length ?? 0),
   );
-  const githubKeys = new Set(
-    leaves.filter((leaf) => leaf.locale === "en" && leaf.value.includes("GitHub App")).map((leaf) => hitId(leaf)),
-  );
+  const githubKeys = new Set(manifest.githubAppKeys);
   const vaultKeys = new Set(manifest.vaultName.sentenceKeys);
   const labelKeys = new Set(manifest.vaultName.labelKeys);
   for (const leaf of leaves) {
@@ -531,7 +568,7 @@ export function glossaryVerdict(leaves: readonly CatalogLeaf[], manifest: BrandM
           `Catalog of ${leaf.locale} key ${id}: the vault name is not wrapped in ${quotes[0]} ${quotes[1]}.`,
         );
     }
-    if (githubKeys.has(id) && !leaf.value.includes("GitHub App"))
+    if (githubKeys.has(id) && !leaf.value.includes(GITHUB_APP_NAME))
       failures.push(`Catalog of ${leaf.locale} key ${id}: "GitHub App" is translated; the glossary keeps it.`);
   }
   return { failures };
