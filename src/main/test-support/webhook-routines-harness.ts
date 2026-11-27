@@ -24,8 +24,8 @@ const AGENT: AgentSummary = {
   notifications: true,
   model: "gpt-5.6-luna",
   reasoningEffort: "medium",
-  threadId: "openbot-thread-chief",
-  workspacePath: "/tmp/openbot-chief",
+  threadId: "thread-chief",
+  workspacePath: "/tmp/chief",
   preview: "",
   updatedAt: "2026-11-01T10:00:00.000Z",
   avatarSeed: "chief",
@@ -39,7 +39,7 @@ const AGENT: AgentSummary = {
  * of "" into the key "", which is what makes an empty stored secret worth testing.
  */
 export async function openWebhookRoutines() {
-  const root = await mkdtemp(join(tmpdir(), "openbot-webhook-routines-"));
+  const root = await mkdtemp(join(tmpdir(), "webhook-routines-"));
   const database = new OpenBotDatabase(root);
   await runCauseEffect(database.initialize());
   database.replaceAgents("webhook-routines-agent", [AGENT], "agents.imported");
