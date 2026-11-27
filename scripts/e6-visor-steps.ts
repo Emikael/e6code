@@ -25,6 +25,7 @@ import {
   type VisorScreenshot,
   type VisorStepId,
   type VisorTarget,
+  whyCapturesStop,
 } from "./e6-visor-surfaces";
 import { PROVIDER_TOAST, PROVIDER_TOAST_CLOSE } from "./e6-visor-toast";
 
@@ -49,6 +50,8 @@ export interface VisorRun {
   step: (name: string, ok: boolean, detail: string) => void;
   /** Takes the whole window into the run's screen folder. */
   screenshot: (name: string) => Promise<string>;
+  /** Makes every later screenshot of the run fail, once the window may not be as the run left it. */
+  stopCaptures: (reason: string) => void;
   /** Waits until no animation with an end is running. */
   settle: () => Promise<void>;
   /** The names of the screenshots taken so far, for the last step. */
@@ -97,6 +100,8 @@ async function measure(
   const answer = await bridge(run.page, framingProbeSource({ root, target }));
   const read = answer.ok ? decodeFramingRead(answer.value) : null;
   run.measurements.places.push({ place, read });
+  const stop = whyCapturesStop(place, read);
+  if (stop !== null) run.stopCaptures(stop);
   return { ...framingVerdict(place, read, expected), heads: read?.avatars.map((avatar) => avatar.head) ?? [] };
 }
 
@@ -158,12 +163,17 @@ async function watchMotion(run: VisorRun): Promise<MotionRead | null> {
  */
 async function closeAgentSettings(run: VisorRun): Promise<void> {
   if ((await run.page.locator(SETTINGS_AVATAR).count()) === 0) return;
-  await closeUpdateOffers(run);
-  await run.page
-    .getByRole("button", { name: run.t("conversation.sidePanel.close"), exact: true })
-    .first()
-    .click({ timeout: UI_TIMEOUT_MS });
-  await run.page.locator(SETTINGS_AVATAR).first().waitFor({ state: "hidden", timeout: UI_TIMEOUT_MS });
+  try {
+    await closeUpdateOffers(run);
+    await run.page
+      .getByRole("button", { name: run.t("conversation.sidePanel.close"), exact: true })
+      .first()
+      .click({ timeout: UI_TIMEOUT_MS });
+    await run.page.locator(SETTINGS_AVATAR).first().waitFor({ state: "hidden", timeout: UI_TIMEOUT_MS });
+  } catch (error) {
+    run.stopCaptures("agent settings could not be closed");
+    throw error;
+  }
 }
 
 /**

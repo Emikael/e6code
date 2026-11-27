@@ -22,6 +22,7 @@ import {
   VISOR_SCREENSHOTS,
   VISOR_SELECTORS,
   type VisorTarget,
+  whyCapturesStop,
 } from "./e6-visor-surfaces";
 
 /**
@@ -423,6 +424,102 @@ describe("how an avatar fills its box", () => {
       framingProbeSource({ root: "aside#agent-sidebar", target: VISOR_SELECTORS.live }),
     );
     expect(JSON.stringify(raw)).not.toMatch(/Alice|private|visor|agent/iu);
+  });
+});
+
+describe("the lists that the framing check scrolls", () => {
+  // An avatar at the edge of a list that sits in another: the inner list moves first, and showing it moves the outer.
+  const nested = () => {
+    const list = (id: string, box: Box, scrolledTo: number, inner: string) =>
+      `<span id="${id}" style="overflow-x: hidden; overflow-y: auto" ${at(box)} data-holds="${box.width} 400" data-scroll="0 ${scrolledTo}">${inner}</span>`;
+    const beside = { x: 300, y: 100, width: 40, height: 40 };
+    const inner = list("inner", { x: 80, y: 60, width: 80, height: 70 }, 0, live(centred(1.2)));
+    const outer = list("outer", { x: 80, y: 80, width: 80, height: 100 }, 60, inner);
+    // A good avatar stands beside them, so that the place has enough without the one at the edges.
+    return page(sidebar(`${outer}${live(centred(1.2, beside), undefined, beside)}`));
+  };
+  const stand = (window: FixtureWindow) =>
+    window.eval(`["inner", "outer"].map((id) => id + " " + document.getElementById(id).scrollTop).join(", ")`);
+  const AS_FOUND = "inner 0, outer 60";
+  /** Replaces one list's `scrollTo`; `call` counts its calls, and `real` is the one it replaces. */
+  const tamper = (window: FixtureWindow, id: string, body: string) =>
+    window.eval(`{ const list = document.getElementById("${id}"); const real = list.scrollTo.bind(list); let call = 0;
+      list.scrollTo = (to) => { call += 1; ${body} }; }`);
+  /** What the probe answers, or `null` when it throws, so that where the lists stand is looked at either way. */
+  const attempt = (window: FixtureWindow) => {
+    try {
+      return read(window);
+    } catch {
+      return null;
+    }
+  };
+  const judged = (answer: ReturnType<typeof read>) => framingVerdict("the list", answer, { scale: 1.2, atLeast: 1 });
+
+  it("are both scrolled to show the avatar, and both put back", () => {
+    const window = nested();
+    window.eval(`window.moved = []; for (const id of ["inner", "outer"]) {
+      const list = document.getElementById(id); const real = list.scrollTo.bind(list);
+      list.scrollTo = (to) => { real(to); window.moved.push(id + " " + list.scrollTop); }; }`);
+    const answer = attempt(window);
+    expect(window.eval("window.moved.join(', ')")).toMatch(/^inner \d+, outer \d+, /u);
+    expect(answer).toMatchObject({ scrolled: 1, errors: 0, unrestored: 0 });
+    expect(judged(answer).ok).toBe(true);
+    expect(stand(window)).toBe(AS_FOUND);
+  });
+
+  it("are all put back, and the step fails, when scrolling the outer one throws after the inner one moved", () => {
+    const failures = {
+      "before it moves": 'throw new Error("injected")',
+      "after it moves": 'real(to); if (call === 1) throw new Error("injected")',
+    };
+    for (const [when, body] of Object.entries(failures)) {
+      const window = nested();
+      tamper(window, "outer", body);
+      const answer = attempt(window);
+      expect(stand(window), when).toBe(AS_FOUND);
+      expect(answer, when).toMatchObject({ errors: 1, unrestored: 0 });
+      expect(judged(answer).ok, when).toBe(false);
+      expect(judged(answer).detail, when).toContain("threw");
+      // Where everything is back, later pictures show what the run says they show.
+      expect(whyCapturesStop("the list", answer), when).toBeNull();
+    }
+  });
+
+  it("fail the step and stop later pictures when one will not go back, with the others still put back", () => {
+    const failures = {
+      "ignores the way back": "if (call === 1) real(to)",
+      "throws on the way back": 'if (call > 1) throw new Error("injected"); real(to)',
+    };
+    for (const [how, body] of Object.entries(failures)) {
+      const window = nested();
+      // The inner list is the first to be put back, so the outer one must not wait on it.
+      tamper(window, "inner", body);
+      const answer = attempt(window);
+      expect(stand(window), how).toMatch(/^inner [1-9]\d*, outer 60$/u);
+      expect(answer, how).toMatchObject({ unrestored: 1 });
+      expect(judged(answer).ok, how).toBe(false);
+      expect(judged(answer).detail, how).toContain("not put back");
+      expect(whyCapturesStop("the list", answer), how).toContain("the list");
+    }
+  });
+
+  it("stop later pictures when a place could not be read, since nothing says that its lists are back", () => {
+    expect(whyCapturesStop("the list", null)).toContain("could not be read");
+    expect(whyCapturesStop("the list", read(page(sidebar(live(centred(1.2))))))).toBeNull();
+  });
+
+  // A source check, not a behaviour test: the run's one screenshot call stands behind the stop.
+  it("have every screenshot of the run behind the stop, which the framing and settings steps can set", () => {
+    const run = source("scripts/e6-no-upstream-e2e.ts");
+    const steps = source("scripts/e6-visor-steps.ts");
+    expect(run).toMatch(
+      /async function shot\([\s\S]{0,300}?stoppedCaptures\.get\(page\)[\s\S]{0,200}?throw new Error[\s\S]{0,200}?await page\.screenshot\(/u,
+    );
+    expect(run.match(/\.screenshot\(\{/gu)).toHaveLength(1);
+    expect(steps).not.toMatch(/page\.screenshot\(/u);
+    expect(run).toContain("stopCaptures: (reason) => stoppedCaptures.set(page, reason)");
+    expect(steps).toContain("whyCapturesStop(place, read)");
+    expect(steps).toContain('run.stopCaptures("agent settings could not be closed")');
   });
 });
 

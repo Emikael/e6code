@@ -122,7 +122,9 @@ const SHOWN_PART = `
 /**
  * The expression that measures every target inside one root that a person can see. Where a list that scrolls cuts what
  * a target draws (the head and what it wears, or the photo), the list is scrolled to show it, the target is judged
- * there, and the list is put back, all before the page gets to run again. For each target it reports the box's width,
+ * there, and the list is put back, all before the page gets to run again. Where every list stands is written down
+ * before the first scroll, so that an error on the way still puts all of them back; the probe counts an error, and a
+ * list that is not back, and then judges no more. For each target it reports the box's width,
  * the picture's size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what
  * is drawn, and the head's width. Nothing else leaves the page: no text, no name.
  */
@@ -152,10 +154,17 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       const width = union(outline);
       return { p, drawn: union([...outline, ...worn]), head: width.right - width.left };
     };
-    // Scrolls each list that cuts the drawing until the drawing is at its middle, or as far as the list goes. A box
-    // that only hides what runs over it is never scrolled: what it cuts stays cut. Returns where each moved list stood.
-    const intoView = (box, drawn) => {
+    // How far everything above the box is scrolled now.
+    const offsetsAbove = (box) => {
       const stood = [];
+      for (let list = box.parentElement; list; list = list.parentElement)
+        stood.push({ list, left: list.scrollLeft, top: list.scrollTop });
+      return stood;
+    };
+    const isMoved = (was) => was.list.scrollLeft !== was.left || was.list.scrollTop !== was.top;
+    // Scrolls each list that cuts the drawing until the drawing is at its middle, or as far as the list goes. A box
+    // that only hides what runs over it is never scrolled: what it cuts stays cut.
+    const intoView = (box, drawn) => {
       let { left, top, right, bottom } = drawn;
       for (let list = box.parentElement; list && list !== document.documentElement; list = list.parentElement) {
         const style = getComputedStyle(list);
@@ -163,32 +172,40 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         const across = scrolls(style.overflowX) && (left < r.left - 0.25 || right > r.right + 0.25);
         const down = scrolls(style.overflowY) && (top < r.top - 0.25 || bottom > r.bottom + 0.25);
         if (!across && !down) continue;
-        const was = { list, left: list.scrollLeft, top: list.scrollTop };
+        const from = { left: list.scrollLeft, top: list.scrollTop };
         // At once, whatever the list's own scrolling is: a smooth one would still be on its way when measured.
         list.scrollTo({
-          left: across ? was.left + (left + right - r.left - r.right) / 2 : was.left,
-          top: down ? was.top + (top + bottom - r.top - r.bottom) / 2 : was.top,
+          left: across ? from.left + (left + right - r.left - r.right) / 2 : from.left,
+          top: down ? from.top + (top + bottom - r.top - r.bottom) / 2 : from.top,
           behavior: "instant",
         });
-        const x = list.scrollLeft - was.left;
-        const y = list.scrollTop - was.top;
-        if (x === 0 && y === 0) continue;
-        stood.push(was);
+        const x = list.scrollLeft - from.left;
+        const y = list.scrollTop - from.top;
         // What the list holds has moved the other way.
         left -= x;
         right -= x;
         top -= y;
         bottom -= y;
       }
-      return stood;
     };
+    // Puts each moved list back on its own, so that one that fails does not leave another moved. Returns how many do
+    // not stand where they stood, whatever the reason.
     const putBack = (stood) => {
-      for (const was of stood.reverse()) was.list.scrollTo({ left: was.left, top: was.top, behavior: "instant" });
+      for (const was of stood) {
+        try {
+          if (isMoved(was)) was.list.scrollTo({ left: was.left, top: was.top, behavior: "instant" });
+        } catch {
+          // The count below says that it stayed moved.
+        }
+      }
+      return stood.filter(isMoved).length;
     };
     const root = document.querySelector(spec.root);
     const avatars = [];
     let scrolled = 0;
     let covered = 0;
+    let errors = 0;
+    let unrestored = 0;
     // One that shows no part where the list stands is not in the picture, and is not counted.
     for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
       const part = onScreenPart(box);
@@ -199,37 +216,40 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       }
       const asPictured = drawingOf(box);
       if (!asPictured) continue;
-      const stood = intoView(box, asPictured.drawn);
+      const stood = offsetsAbove(box);
       try {
-        if (stood.length > 0) {
-          const there = onScreenPart(box);
-          if (there && isCovered(box, there)) {
-            covered += 1;
-            continue;
+        intoView(box, asPictured.drawn);
+        const brought = stood.some(isMoved);
+        const there = brought ? onScreenPart(box) : null;
+        if (there && isCovered(box, there)) covered += 1;
+        else {
+          // One that still cannot be seen whole is measured as it is, and is cut.
+          const { p, drawn, head } = brought ? drawingOf(box) : asPictured;
+          const b = box.getBoundingClientRect();
+          // Against the window and every ancestor that clips, also one whose edge the avatar's own box crosses.
+          let cut = 0;
+          const against = (r) => {
+            cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
+          };
+          against(windowEdges());
+          for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
+            const style = getComputedStyle(up);
+            if (clips(style)) against(inner(up, style));
           }
-          scrolled += 1;
+          avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2),
+            scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
+            shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
+          if (brought) scrolled += 1;
         }
-        // One that still cannot be seen whole is measured as it is, and is cut.
-        const { p, drawn, head } = stood.length > 0 ? drawingOf(box) : asPictured;
-        const b = box.getBoundingClientRect();
-        // Against the window and every ancestor that clips, also one whose edge the avatar's own box crosses.
-        let cut = 0;
-        const against = (r) => {
-          cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
-        };
-        against(windowEdges());
-        for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
-          const style = getComputedStyle(up);
-          if (clips(style)) against(inner(up, style));
-        }
-        avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2),
-          scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
-          shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
+      } catch {
+        errors += 1;
       } finally {
-        putBack(stood);
+        unrestored += putBack(stood);
       }
+      // After an error, or with a list still moved, nothing more is scrolled or judged.
+      if (errors > 0 || unrestored > 0) break;
     }
-    return { avatars, scrolled, covered };
+    return { avatars, scrolled, covered, errors, unrestored };
   })()`;
 }
 
@@ -238,6 +258,10 @@ const FramingSchema = Schema.Struct({
   scrolled: Schema.Number,
   /** How many are on screen with something else over them, which the picture of the place then shows instead. */
   covered: Schema.Number,
+  /** Whether scrolling or measuring one threw, which ends the probe. */
+  errors: Schema.Number,
+  /** How many scrolled elements did not go back to where they stood. */
+  unrestored: Schema.Number,
   avatars: Schema.Array(
     Schema.Struct({
       box: Schema.Number,
@@ -261,13 +285,25 @@ const SCALE_SLACK = 0.02;
 const SHIFT_SLACK = 0.5;
 const CUT_SLACK = 0.25;
 
+/**
+ * Why the run must take no more screenshots after a place was measured, or `null`. A list that stayed moved, or that
+ * nothing says is back, would make a later picture show something else than the run says it shows.
+ */
+export function whyCapturesStop(place: string, read: FramingRead | null): string | null {
+  if (read === null) return `${place} could not be read, so nothing says that its lists are back where they stood`;
+  return read.unrestored > 0 ? `${place} left ${read.unrestored} lists moved` : null;
+}
+
 export function framingVerdict(
   place: string,
   read: FramingRead | null,
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, scrolled, covered } = read;
+  const { avatars, scrolled, covered, errors, unrestored } = read;
+  if (unrestored > 0) return { ok: false, detail: `${place}: lists not put back where they stood: ${unrestored}.` };
+  if (errors > 0)
+    return { ok: false, detail: `${place}: the check threw while it measured; every list is back where it stood.` };
   const after = scrolled > 0 ? `, ${scrolled} judged after scrolling into view` : "";
   if (covered > 0)
     return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${after}.` };

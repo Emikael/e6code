@@ -158,7 +158,12 @@ async function uiTranslator(page: Page): Promise<{ t: ReturnType<typeof translat
   return { t: translateFor(locale ?? "en"), lang };
 }
 
+/** The windows that may no longer be as the run left them, each with why. No more pictures are taken of them. */
+const stoppedCaptures = new WeakMap<Page, string>();
+
 async function shot(page: Page, directory: string, name: string): Promise<string> {
+  const stopped = stoppedCaptures.get(page);
+  if (stopped !== undefined) throw new Error(`No screenshot ${name}: ${stopped}.`);
   const path = join(directory, `${name}.png`);
   await page.screenshot({ path });
   return path;
@@ -411,6 +416,7 @@ async function startVisorRun(page: Page, step: VisorRun["step"], screens: string
     t: (await uiTranslator(page)).t,
     step,
     screenshot: (name) => shot(page, screens, name),
+    stopCaptures: (reason) => stoppedCaptures.set(page, reason),
     settle: () => waitForScreenToSettle(page),
     taken: [],
     measurements: { places: [], motion: null },
