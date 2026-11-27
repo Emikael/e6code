@@ -103,7 +103,7 @@ function enginePage(html: string) {
       const get = original.get;
       Object.defineProperty(prototype, property, {
         configurable: true,
-        set: original.set,
+        ...(original.set ? { set: original.set } : {}),
         get() {
           reads.push(property);
           return get.call(this);

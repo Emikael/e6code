@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCauseEffect } from "./effect-boundary";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
+import { asClientTransport } from "./test-support/mcp-client-transport";
 
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
 const CRM_TOOLS = ["crm_find", "crm_customer", "crm_payments", "crm_propose"];
@@ -45,9 +46,11 @@ describe("the local MCP bridge and the tools that a hidden feature takes away", 
     const authorization = server.headers.find((header) => header.name === "Authorization")?.value ?? "";
     const client = new Client({ name: "hidden-features-test", version: "1.0.0" });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL(server.url), {
-        requestInit: { headers: { Authorization: authorization } },
-      }),
+      asClientTransport(
+        new StreamableHTTPClientTransport(new URL(server.url), {
+          requestInit: { headers: { Authorization: authorization } },
+        }),
+      ),
     );
     closers.push(async () => {
       await client.close();
@@ -97,11 +100,13 @@ describe("the local MCP bridge and the tools that a hidden feature takes away", 
     if (!server) throw new Error("The session has no server.");
     const client = new Client({ name: "hidden-features-test", version: "1.0.0" });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL(server.url), {
-        requestInit: {
-          headers: { Authorization: server.headers.find((header) => header.name === "Authorization")?.value ?? "" },
-        },
-      }),
+      asClientTransport(
+        new StreamableHTTPClientTransport(new URL(server.url), {
+          requestInit: {
+            headers: { Authorization: server.headers.find((header) => header.name === "Authorization")?.value ?? "" },
+          },
+        }),
+      ),
     );
     const names = (await client.listTools()).tools.map((entry) => entry.name);
     await client.close();

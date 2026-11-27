@@ -75,7 +75,8 @@ describe("HostEventsService.saveRoutine while central services are off", () => {
 
   it("refuses to create a webhook routine before writing anything", async () => {
     const { host, save } = service(null);
-    expect(await refusal(host.saveRoutine({ ...input(false), id: undefined }))).toMatch(REFUSED);
+    const { id: _existing, ...created } = input(false);
+    expect(await refusal(host.saveRoutine(created))).toMatch(REFUSED);
     expect(save).not.toHaveBeenCalled();
   });
 

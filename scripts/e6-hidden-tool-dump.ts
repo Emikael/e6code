@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Effect } from "effect";
+import { asClientTransport } from "../src/backend/test-support/mcp-client-transport";
 
 /**
  * T14 (HIDE-1): what an agent can see and call of the tools that are hidden. The proof runs the real tool catalog,
@@ -148,11 +149,13 @@ export async function runHiddenToolProof(provider: "claude" | "codex" = "claude"
   if (!server) throw new Error("The local MCP bridge gave no server.");
   const client = new Client({ name: "hidden-tool-proof", version: "1.0.0" });
   await client.connect(
-    new StreamableHTTPClientTransport(new URL(server.url), {
-      requestInit: {
-        headers: { Authorization: server.headers.find((header) => header.name === "Authorization")?.value ?? "" },
-      },
-    }),
+    asClientTransport(
+      new StreamableHTTPClientTransport(new URL(server.url), {
+        requestInit: {
+          headers: { Authorization: server.headers.find((header) => header.name === "Authorization")?.value ?? "" },
+        },
+      }),
+    ),
   );
   const listed = (await client.listTools()).tools.map((tool) => tool.name);
   await client.close();

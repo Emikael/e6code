@@ -20,13 +20,16 @@ const hostedSites = {
   onOpenSite: () => undefined,
 };
 
+/** The settings take no `undefined` table: with none given, they are given no table at all. */
+const tableOf = (hiddenFeatures: HiddenFeatures | undefined) => (hiddenFeatures ? { hiddenFeatures } : {});
+
 async function sectionTitles(
   hiddenFeatures: HiddenFeatures | undefined,
   centralServicesUnavailable: boolean,
 ): Promise<string[]> {
   render(() => (
     <ServerSettingsStory
-      settings={{ ...serverSettingsArgs(), hostedSites, hiddenFeatures, centralServicesUnavailable }}
+      settings={{ ...serverSettingsArgs(), hostedSites, ...tableOf(hiddenFeatures), centralServicesUnavailable }}
     />
   ));
   await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(0));
@@ -117,7 +120,7 @@ describe("the Server Settings sections with a hosted-sites capability", () => {
           settings={{
             ...serverSettingsArgs(),
             crm: Object.create(crm),
-            hiddenFeatures,
+            ...tableOf(hiddenFeatures),
             centralServicesUnavailable: false,
           }}
         />
@@ -192,7 +195,7 @@ describe("the Vault line of Server Settings", () => {
         settings={{
           ...serverSettingsArgs(),
           vault: { store, apiKeys: false, twoStep: false, link, hiddenFeatures: vaultTable },
-          hiddenFeatures: modalTable,
+          ...tableOf(modalTable),
           centralServicesUnavailable: true,
           initialSection: "vault",
         }}
