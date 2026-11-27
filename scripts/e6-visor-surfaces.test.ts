@@ -167,6 +167,11 @@ function page(html: string): FixtureWindow {
       return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
     };
   }`);
+  // jsdom loads no image: one has loaded, 256 wide, unless it says `data-natural="0"` (broken) or `data-loading`.
+  window.eval(`Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true,
+      get() { return Number(this.getAttribute("data-natural") ?? 256) } });
+    Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true,
+      get() { return !this.hasAttribute("data-loading") } })`);
   // What lies on top at a point: the last element written there, since a child and a later sibling paint over.
   window.eval(`document.elementFromPoint = (x, y) => Array.from(document.querySelectorAll("[data-box]")).filter((e) => {
     const r = e.getBoundingClientRect();
@@ -424,6 +429,109 @@ describe("how an avatar fills its box", () => {
       framingProbeSource({ root: "aside#agent-sidebar", target: VISOR_SELECTORS.live }),
     );
     expect(JSON.stringify(raw)).not.toMatch(/Alice|private|visor|agent/iu);
+  });
+});
+
+describe("an avatar with nothing drawn in it", () => {
+  const beside = { x: 300, y: 100, width: 40, height: 40 };
+  const picture = centred(1.2);
+  const VISOR = "agent-avatar agent-avatar-visor";
+  const STILL = "reference-chip-icon composer-mention-avatar";
+  const PHOTO = "agent-avatar agent-avatar-custom";
+  const avatarBox = (className: string, inner: string, where = BOX) =>
+    `<span class="${className}" ${at(where)}>${inner}</span>`;
+  const svg = (inner: string, style = "") => `<svg style="${style}" ${at(picture)}>${inner}</svg>`;
+  const head = (style = "") => `<g class="visor-head" style="${style}"><path ${at(BOX)}></path></g>`;
+  const photo = (attributes = "", where = BOX) => `<img ${attributes} ${at(where)}>`;
+  const judge = (answer: ReturnType<typeof read>, scale = 1.2) =>
+    framingVerdict("the place", answer, { scale, atLeast: 1 });
+
+  /** One blank box beside a good avatar of the same kind, so that the place has enough without it. */
+  const fails = (cases: Record<string, string>, target: VisorTarget, good: string, scale: number) => {
+    expect(judge(read(page(sidebar(good)), target), scale).ok, "the good one alone").toBe(true);
+    for (const [name, blank] of Object.entries(cases)) {
+      const answer = read(page(sidebar(`${blank}${good}`)), target);
+      expect(answer, name).toMatchObject({ blank: 1, covered: 0 });
+      expect(answer?.avatars, name).toHaveLength(1);
+      const verdict = judge(answer, scale);
+      expect(verdict.ok, name).toBe(false);
+      expect(verdict.detail, name).toContain("neither a photo nor a Visor head: 1");
+    }
+  };
+
+  it("fails its step: a drawn avatar", () => {
+    fails(
+      {
+        "nothing in the box": avatarBox(VISOR, ""),
+        "a picture with no head": avatarBox(VISOR, svg("")),
+        "a head that draws no shape": avatarBox(VISOR, svg('<g class="visor-head"><path></path></g>')),
+        "a head that is not laid out": avatarBox(VISOR, svg(head("display: none"))),
+        "a picture that is not painted": avatarBox(VISOR, svg(head(), "visibility: hidden")),
+        "a picture that is see-through": avatarBox(VISOR, svg(head(), "opacity: 0")),
+      },
+      VISOR_SELECTORS.live,
+      live(centred(1.2, beside), undefined, beside),
+      1.2,
+    );
+  });
+
+  it("fails its step: a composer mention", () => {
+    const good = avatarBox(
+      STILL,
+      `<svg ${at(centred(1.2, beside))}><g class="visor-head"><path ${at(beside)}></path></g></svg>`,
+      beside,
+    );
+    fails(
+      { "an empty box": avatarBox(STILL, ""), "an empty picture": avatarBox(STILL, svg("")) },
+      VISOR_SELECTORS.still,
+      good,
+      1.2,
+    );
+  });
+
+  it("fails its step: a photo", () => {
+    fails(
+      {
+        "no image": avatarBox(PHOTO, ""),
+        "a broken image": avatarBox(PHOTO, photo('data-natural="0"')),
+        "an image that has not loaded": avatarBox(PHOTO, photo("data-loading")),
+        "an image with no size": avatarBox(PHOTO, "<img>"),
+        "an image that is see-through": avatarBox(PHOTO, photo('style="opacity: 0"')),
+      },
+      VISOR_SELECTORS.photo,
+      avatarBox(PHOTO, photo("", beside), beside),
+      1,
+    );
+  });
+
+  it("is not a mention that shows a photo, which this step leaves to the photo's own", () => {
+    expect(read(page(sidebar(avatarBox(STILL, photo()))), VISOR_SELECTORS.still)).toMatchObject({
+      blank: 0,
+      avatars: [],
+    });
+  });
+
+  it("is only a box that is on screen, and is counted once when something covers it", () => {
+    const empty = avatarBox(VISOR, "");
+    const wrapped = (style: string, where = BOX) => `<span style="${style}" ${at(where)}>${empty}</span>`;
+    const away = [
+      wrapped("display: none"),
+      wrapped("visibility: hidden"),
+      wrapped("opacity: 0"),
+      wrapped("overflow: hidden", beside),
+      avatarBox(VISOR, "", { ...BOX, width: 0 }),
+    ];
+    for (const html of away) expect(read(page(sidebar(html))), html).toMatchObject({ blank: 0, covered: 0 });
+    const popUp = `<div ${at({ x: 60, y: 60, width: 120, height: 120 })}></div>`;
+    expect(read(page(sidebar(`${empty}${popUp}`)))).toMatchObject({ blank: 0, covered: 1 });
+  });
+
+  // A source check, not a behaviour test: the picture of the photo is taken only once the photo has loaded.
+  it("is not photographed while a photo still loads", () => {
+    expect(source("scripts/e6-visor-steps.ts")).toMatch(
+      /await waitForPhoto\(run, [^\n]*\);\s+await photograph\(run, "visor-photo"\);/u,
+    );
+    expect(source("scripts/e6-visor-steps.ts")).toContain("naturalWidth > 0");
   });
 });
 

@@ -89,6 +89,19 @@ async function waitFor(run: VisorRun, selector: string, timeout = UI_TIMEOUT_MS)
   await run.page.locator(selector).first().waitFor({ state: "visible", timeout });
 }
 
+/** Waits until the image has loaded: until then its box shows nothing, which a picture of the place would show too. */
+async function waitForPhoto(run: VisorRun, selector: string): Promise<void> {
+  const deadline = Date.now() + UI_TIMEOUT_MS;
+  const loaded = `(() => { const image = document.querySelector(${JSON.stringify(selector)});
+    return Boolean(image?.complete && image.naturalWidth > 0); })()`;
+  for (;;) {
+    const answer = await bridge(run.page, loaded);
+    if (answer.ok && answer.value === true) return;
+    if (Date.now() > deadline) throw new Error("The photo did not load.");
+    await sleep(100);
+  }
+}
+
 /** Measures one place, keeps the numbers, and judges them. */
 async function measure(
   run: VisorRun,
@@ -372,6 +385,7 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       const set = await bridge(page, photoExpression(probeId, true));
       if (!set.ok) throw new Error(`The photo could not be set: ${set.text}`);
       await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.photo.selector} img`);
+      await waitForPhoto(run, `${SIDEBAR} ${VISOR_SELECTORS.photo.selector} img`);
       await photograph(run, "visor-photo");
       return await measure(run, "The photo avatar", SIDEBAR, VISOR_SELECTORS.photo, { scale: 1, atLeast: 1 });
     } finally {

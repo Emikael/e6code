@@ -120,7 +120,8 @@ const SHOWN_PART = `
     };`;
 
 /**
- * The expression that measures every target inside one root that a person can see. Where a list that scrolls cuts what
+ * The expression that measures every target inside one root that a person can see. A box that is on screen and shows
+ * neither a photo nor a Visor head is counted as blank. Where a list that scrolls cuts what
  * a target draws (the head and what it wears, or the photo), the list is scrolled to show it, the target is judged
  * there, and the list is put back, all before the page gets to run again. Where every list stands is written down
  * before the first scroll, so that an error on the way still puts all of them back; the probe counts an error, and a
@@ -136,16 +137,32 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
     const scrolls = (value) => value === "auto" || value === "scroll";
     const union = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
       right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
+    // Whether an element in a box is painted: it has a size, and nothing from it up to the box hides it.
+    const painted = (element, box) => {
+      const r = element.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(element).visibility === "hidden") return false;
+      for (let up = element; up && up !== box; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.display === "none" || (style.opacity !== "" && Number(style.opacity) === 0)) return false;
+      }
+      return true;
+    };
+    // What a box can show a person: a photo that has loaded, or a Visor head with a shape that is drawn.
+    const photoIn = (box) => Array.from(box.querySelectorAll("img"))
+      .find((image) => image.complete && image.naturalWidth > 0 && painted(image, box)) ?? null;
+    const headIn = (box) => Array.from(box.querySelectorAll(".visor-head"))
+      .find((head) => Array.from(head.children).some((shape) => painted(shape, box))) ?? null;
     // What the target draws where it stands now: its picture, and the part of it that a clip would cut.
     const drawingOf = (box) => {
-      const picture = box.querySelector(spec.target.kind === "photo" ? "img" : "svg");
-      if (!picture) return null;
-      const p = picture.getBoundingClientRect();
-      if (spec.target.kind === "photo")
+      if (spec.target.kind === "photo") {
+        const photo = photoIn(box);
+        if (!photo) return null;
+        const p = photo.getBoundingClientRect();
         return { p, drawn: { left: p.left, top: p.top, right: p.right, bottom: p.bottom }, head: p.width };
-      const shown = Array.from(picture.querySelectorAll(".visor-head")).find(
-        (candidate) => Array.from(candidate.children).some((child) => child.getBoundingClientRect().width > 0));
+      }
+      const shown = headIn(box);
       if (!shown) return null;
+      const p = shown.closest("svg").getBoundingClientRect();
       const siblings = Array.from(shown.parentElement.children);
       const outline = Array.from(shown.children, (child) => child.getBoundingClientRect()).filter((r) => r.width > 0);
       const worn = siblings.slice(0, siblings.indexOf(shown)).filter((e) => e.localName !== "defs")
@@ -204,6 +221,7 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
     const avatars = [];
     let scrolled = 0;
     let covered = 0;
+    let blank = 0;
     let errors = 0;
     let unrestored = 0;
     // One that shows no part where the list stands is not in the picture, and is not counted.
@@ -215,7 +233,11 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         continue;
       }
       const asPictured = drawingOf(box);
-      if (!asPictured) continue;
+      if (!asPictured) {
+        // A box that shows neither is a broken avatar. One that shows the other of the two is not what this step judges.
+        if (!photoIn(box) && !headIn(box)) blank += 1;
+        continue;
+      }
       const stood = offsetsAbove(box);
       try {
         intoView(box, asPictured.drawn);
@@ -249,7 +271,7 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       // After an error, or with a list still moved, nothing more is scrolled or judged.
       if (errors > 0 || unrestored > 0) break;
     }
-    return { avatars, scrolled, covered, errors, unrestored };
+    return { avatars, scrolled, covered, blank, errors, unrestored };
   })()`;
 }
 
@@ -258,6 +280,8 @@ const FramingSchema = Schema.Struct({
   scrolled: Schema.Number,
   /** How many are on screen with something else over them, which the picture of the place then shows instead. */
   covered: Schema.Number,
+  /** How many boxes are on screen with neither a photo that has loaded nor a Visor head that is drawn. */
+  blank: Schema.Number,
   /** Whether scrolling or measuring one threw, which ends the probe. */
   errors: Schema.Number,
   /** How many scrolled elements did not go back to where they stood. */
@@ -300,11 +324,16 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, scrolled, covered, errors, unrestored } = read;
+  const { avatars, scrolled, covered, blank, errors, unrestored } = read;
   if (unrestored > 0) return { ok: false, detail: `${place}: lists not put back where they stood: ${unrestored}.` };
   if (errors > 0)
     return { ok: false, detail: `${place}: the check threw while it measured; every list is back where it stood.` };
   const after = scrolled > 0 ? `, ${scrolled} judged after scrolling into view` : "";
+  if (blank > 0)
+    return {
+      ok: false,
+      detail: `${place}: boxes on screen that show neither a photo nor a Visor head: ${blank}; ${avatars.length} drawn.`,
+    };
   if (covered > 0)
     return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${after}.` };
   if (avatars.length < expected.atLeast)
