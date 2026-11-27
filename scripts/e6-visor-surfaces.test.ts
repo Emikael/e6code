@@ -292,6 +292,32 @@ describe("how an avatar fills its box", () => {
     expect(framingVerdict("the list", low, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
   });
 
+  // The Reviewer's case: one fault must not excuse another. The list's edge lies below the avatar's box, and something
+  // else cuts 6 px off its right side; beside it stands one avatar with nothing wrong.
+  it("fails a 6 px sideways cut on an avatar at a list's lower edge, also with a good avatar beside it", () => {
+    const beside = { x: 300, y: 100, width: 40, height: 40 };
+    const good = live(centred(1.2, beside), undefined, beside);
+    // The avatar's drawing ends at 140, and each of these ends at 134.
+    const narrow = (inner: string) =>
+      `<span style="overflow: hidden" ${at({ x: 80, y: 40, width: 54, height: 200 })}>${inner}</span>`;
+    const scrolling = (width: number) => (inner: string) =>
+      `<span style="overflow-x: hidden; overflow-y: auto" ${at({ x: 80, y: 60, width, height: 70 })} data-holds="${width} 400">${inner}</span>`;
+    const cases = {
+      "a cut inside the list": live(centred(1.2), (inner) => scrolling(80)(narrow(inner))),
+      "a cut around the list": live(centred(1.2), (inner) => narrow(scrolling(80)(inner))),
+      "the list's own side that does not scroll": live(centred(1.2), scrolling(54)),
+    };
+    for (const [name, atTheEdge] of Object.entries(cases)) {
+      const window = page(sidebar(`${atTheEdge}${good}`));
+      const answer = read(window);
+      const verdict = framingVerdict("the list", answer, { scale: 1.2, atLeast: 1 });
+      expect(verdict.ok, name).toBe(false);
+      expect(verdict.detail, name).toContain("cut 1.");
+      expect(answer, name).toMatchObject({ scrolled: 1, covered: 0, avatars: [{ cut: 6 }, { cut: 0 }] });
+      expect(offsets(window), name).toBe("0 0");
+    }
+  });
+
   it("fails an avatar that is covered where scrolling brought it, and puts the list back", () => {
     const [, clip, way, holds] = folds[0];
     // Over where the avatar's middle lands, and clear of the part that showed before.
