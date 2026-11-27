@@ -98,4 +98,6 @@ export const messages = {
   "error.import.transferSharedKept": "공유 폴더의 파일 {number}개는 이미 여기에 있어서 그대로 두었어요.",
   "error.import.transferPartSkipped":
     "파일의 일부를 가져오지 못했어요. 나머지 부분은 이 서버에 있으니 파일을 다시 가져오지 마세요.",
+  "error.import.transferRoutineWebhookUnavailable":
+    '{name}: 루틴 "{routine}"은(는) webhook으로 시작하지만 이 빌드에서는 webhook을 사용할 수 없어 실행되지 않습니다. 일시중지하거나 삭제할 수는 있습니다.',
 } as const satisfies PartialTranslation<typeof source>;

@@ -101,4 +101,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} arquivos da pasta Shared já estão aqui, então são mantidos como estão.",
   "error.import.transferPartSkipped":
     "Algumas partes do arquivo não puderam ser importadas. As outras partes estão neste servidor, então não importe o arquivo de novo.",
+  "error.import.transferRoutineWebhookUnavailable":
+    '{name}: a rotina "{routine}" começa a partir de um webhook, que não está disponível nesta versão, então ela não é executada. Você ainda pode pausá-la ou excluí-la.',
 } as const satisfies PartialTranslation<typeof source>;

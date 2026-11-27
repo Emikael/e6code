@@ -13,6 +13,14 @@ import { databaseRows, optionalStringColumn, requiredStringColumn } from "./data
 import type { OpenBotDatabase } from "./openbot-database";
 import { ROUTINE_TABLES } from "./routine-tables";
 
+/**
+ * The stored secret of a webhook routine that was kept without one (see HostEventsService.restoreWebhookRoutine). Its
+ * route is never registered, accepts no delivery and has nothing at the relay to revoke. A real secret is never empty.
+ */
+export const NO_SIGNING_SECRET = "";
+
+export const hasSigningSecret = (route: { secretCiphertext: string }) => route.secretCiphertext !== NO_SIGNING_SECRET;
+
 const RECEIPT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type WebhookRouteOwner = EventRoutineOwner | { kind: "workflow"; id: string };
@@ -195,7 +203,7 @@ export function revokeRoutineWebhooks(
   const { webhookTable } = ROUTINE_TABLES[ownerKind];
   const revoke = db.prepare(
     `INSERT OR IGNORE INTO projection_webhook_route_revocations (route_id, created_at)
-     SELECT route_id, ? FROM ${webhookTable} WHERE routine_id = ?`,
+     SELECT route_id, ? FROM ${webhookTable} WHERE routine_id = ? AND secret_ciphertext <> '${NO_SIGNING_SECRET}'`,
   );
   const remove = db.prepare(`DELETE FROM ${webhookTable} WHERE routine_id = ?`);
   for (const routineId of routineIds) {

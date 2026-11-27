@@ -97,4 +97,6 @@ export const messages = {
     "共有フォルダー内の {number} 個のファイルはすでにここにあるため、そのまま保持されます。",
   "error.import.transferPartSkipped":
     "ファイルの一部をインポートできませんでした。ほかの部分はこのサーバーにあるため、ファイルを再度インポートしないでください。",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: ルーティン「{routine}」は Webhook で始まりますが、このビルドでは Webhook を使えないため実行されません。一時停止や削除はできます。",
 } as const satisfies PartialTranslation<typeof source>;

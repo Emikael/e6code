@@ -1534,8 +1534,10 @@ Fields added after version 1 shipped are optional, so an older app ignores them:
   imported members only, as the importing person (`channelActor`, or the member). A channel step that
   fails deletes that channel.
 - `agents[].webhookRoutines`, `channels[].webhookRoutines`: routines that a webhook starts, with their
-  event type and filters. The import saves each one through `HostEventsService`, which gives it a new
-  address and secret, and a warning tells the user to give them to the sender.
+  event type and filters. The import keeps each one through `HostEventsService.restoreWebhookRoutine`.
+  With online services on, it gets a new address and secret, and a warning tells the user to give them
+  to the sender. In this build they are off ([decision 9](../e6/no-central-api.md)): the routine is kept
+  with no secret and no address, does not run, and a warning says so.
 - `settings.workflows` (`src/main/instance-transfer-workflows.ts`): each workflow's graph, with an
   agent step and a channel output named by key. A messaging connection is left empty and the
   workflow is marked `relink`; a webhook trigger needs a new address, which the user makes in the

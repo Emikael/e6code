@@ -94,4 +94,6 @@ export const messages = {
     "Paylaşılan klasördeki {number} dosya zaten burada, bu yüzden oldukları gibi korunuyor.",
   "error.import.transferPartSkipped":
     "Dosyanın bazı bölümleri içe aktarılamadı. Diğer bölümler bu sunucuda, bu yüzden dosyayı yeniden içe aktarmayın.",
+  "error.import.transferRoutineWebhookUnavailable":
+    '{name}: "{routine}" rutini bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden çalışmaz. Yine de duraklatabilir veya silebilirsiniz.',
 } as const satisfies PartialTranslation<typeof source>;

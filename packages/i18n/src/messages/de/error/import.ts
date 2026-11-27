@@ -102,4 +102,6 @@ export const messages = {
     "{number} Dateien im gemeinsamen Ordner sind hier schon vorhanden und bleiben unverändert.",
   "error.import.transferPartSkipped":
     "Einige Teile der Datei konnten nicht importiert werden. Die anderen Teile sind auf diesem Server, also importiere die Datei nicht noch einmal.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: Die Routine „{routine}“ startet über einen Webhook, der in diesem Build nicht verfügbar ist, und läuft deshalb nicht. Du kannst sie weiterhin pausieren oder löschen.",
 } as const satisfies PartialTranslation<typeof source>;

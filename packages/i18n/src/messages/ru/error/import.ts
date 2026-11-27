@@ -99,4 +99,6 @@ export const messages = {
     "Файлы в общей папке ({number}) уже есть здесь, поэтому они оставлены без изменений.",
   "error.import.transferPartSkipped":
     "Некоторые части файла не удалось импортировать. Остальные части уже на этом сервере, поэтому не импортируйте файл повторно.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: регулярная задача «{routine}» запускается через webhook, который недоступен в этой сборке, поэтому она не выполняется. Её всё ещё можно приостановить или удалить.",
 } as const satisfies PartialTranslation<typeof source>;

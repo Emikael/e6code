@@ -111,4 +111,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} bestanden in de map Shared staan hier al, dus ze blijven zoals ze zijn.",
   "error.import.transferPartSkipped":
     "Sommige delen van het bestand konden niet worden geïmporteerd. De andere delen staan op deze server, dus importeer het bestand niet opnieuw.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: routine “{routine}” start met een webhook, die in deze versie niet beschikbaar is, dus hij wordt niet uitgevoerd. Je kunt hem nog wel pauzeren of verwijderen.",
 } as const satisfies PartialTranslation<typeof source>;

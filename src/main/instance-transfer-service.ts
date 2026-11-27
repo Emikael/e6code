@@ -68,12 +68,7 @@ import {
   type UpdateAgentInput,
   type UpdateHostIdentityInput,
 } from "@openbot/contracts/ipc";
-import {
-  type EventRoutine,
-  type EventRoutineOwner,
-  isEventRoutineTriggerInput,
-  type SaveEventRoutineInput,
-} from "@openbot/contracts/ipc-events";
+import { type EventRoutine, type EventRoutineOwner, isEventRoutineTriggerInput } from "@openbot/contracts/ipc-events";
 import { isDynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -103,6 +98,7 @@ import {
 import type { AgentImportSkills, ChannelActor } from "./agent-import-service";
 import { validTimezone } from "./agent-marketplace-service";
 import { type ArchiveOperationError, archiveCall, archiveFailure, archiveSync } from "./archive-effects";
+import type { RestoreWebhookRoutineInput } from "./host-events-service";
 import { InstanceTransferChunks } from "./instance-transfer-chunks";
 import {
   decodeChannelFiles,
@@ -280,7 +276,10 @@ export interface InstanceTransferOptions {
   ownerMemberId?: () => string | null;
   webhookRoutines?: {
     list(owner: EventRoutineOwner): Effect.Effect<EventRoutine[], unknown>;
-    save(input: SaveEventRoutineInput): Effect.Effect<{ routine: Pick<EventRoutine, "id"> }, unknown>;
+    /** Keeps a routine that the file brings; `inert` says that it was kept as a webhook that cannot run. */
+    restore(
+      input: RestoreWebhookRoutineInput,
+    ): Effect.Effect<{ routine: Pick<EventRoutine, "id">; inert: boolean }, unknown>;
   };
   appVersion: string;
   uploadDirectory?: string;
@@ -1482,7 +1481,7 @@ export class InstanceTransferService {
       const routine = decodeWebhookRoutine(value);
       if (!routine) continue;
       const saved = yield* Effect.result(
-        port.save({
+        port.restore({
           owner,
           name: routine.name,
           instruction: routine.instruction,
@@ -1505,7 +1504,10 @@ export class InstanceTransferService {
         continue;
       }
       routineIds.set(routine.key, saved.success.routine.id);
-      warnings.push(sourceText("error.import.transferRoutineWebhook", { name: ownerName, routine: routine.name }));
+      const warning = saved.success.inert
+        ? "error.import.transferRoutineWebhookUnavailable"
+        : "error.import.transferRoutineWebhook";
+      warnings.push(sourceText(warning, { name: ownerName, routine: routine.name }));
     }
   });
 

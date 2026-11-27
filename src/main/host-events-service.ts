@@ -36,7 +36,7 @@ import type { AgentApiKeys } from "../backend/agent-api-keys";
 import { causeHelpers } from "../backend/effect-boundary";
 import type { RoutineRecords } from "../backend/routine-records";
 import type { OwnedRoutineRecord, RoutineRecordInput, WebhookReceiveResult } from "../backend/routine-store";
-import type { WebhookRouteOwner } from "../backend/webhook-route-store";
+import { hasSigningSecret, NO_SIGNING_SECRET, type WebhookRouteOwner } from "../backend/webhook-route-store";
 import { WEBHOOK_EVENT_TYPE_MAX_LENGTH } from "../backend/webhook-trigger";
 import type { WorkflowWebhookDelivery, WorkflowWebhookResult } from "../backend/workflows/workflows";
 import {
@@ -143,6 +143,25 @@ function eventRoutine(owner: EventRoutineOwner, record: OwnedRoutineRecord): Eve
         : { kind: "webhook", url: trigger.url, eventType: trigger.eventType, filters: trigger.filters },
   };
 }
+
+/** What a routine save stores besides its owner and its trigger. */
+function routineFields(input: Omit<SaveEventRoutineInput, "id" | "owner" | "trigger">) {
+  return {
+    name: input.name,
+    instruction: input.instruction,
+    active: input.active,
+    timezone: input.timezone,
+    ...(input.limitPolicy === undefined ? {} : { limitPolicy: input.limitPolicy }),
+    ...(input.missedPolicy === undefined ? {} : { missedPolicy: input.missedPolicy }),
+    ...(input.runIn === undefined ? {} : { runIn: input.runIn }),
+  };
+}
+
+type RoutineFields = ReturnType<typeof routineFields>;
+
+export type RestoreWebhookRoutineInput = Omit<SaveEventRoutineInput, "id" | "trigger"> & {
+  trigger: Extract<SaveEventRoutineInput["trigger"], { kind: "webhook" }>;
+};
 
 function newWebhookSecret(): string {
   return `whsec_${randomBytes(32).toString("base64")}`;
@@ -304,6 +323,54 @@ export class HostEventsService implements HostEventsApi {
     return { routine: eventRoutine(input.owner, current), secret };
   }).bind(this);
 
+  /**
+   * Keeps a webhook routine that an instance transfer brings, and is only for that. Decision 9: a recovery path keeps a
+   * stored webhook, inert and unavailable; only a new or reconfigured one is refused. While online services are off, the
+   * routine is stored with no signing secret, so it never gets an address and accepts no delivery. It takes no id, so it
+   * cannot change or resume a stored routine. With them on, it is saved as a new one, with a secret and an address.
+   */
+  readonly restoreWebhookRoutine = Effect.fn("HostEvents.restoreWebhookRoutine")(function* (
+    this: HostEventsService,
+    input: RestoreWebhookRoutineInput,
+  ) {
+    const { owner, trigger } = input;
+    const fields = routineFields(input);
+    if (webhookSecretRefusal() === null)
+      return { ...(yield* this.saveRoutine({ owner, trigger, ...fields })), inert: false };
+    const saved = yield* this.#storeWithoutSecret(owner, fields, trigger);
+    return { routine: eventRoutine(owner, saved), secret: null, inert: true };
+  }).bind(this);
+
+  readonly #storeWithoutSecret = Effect.fn("HostEvents.storeWithoutSecret")(
+    function* (
+      this: HostEventsService,
+      owner: EventRoutineOwner,
+      fields: RoutineFields,
+      trigger: RestoreWebhookRoutineInput["trigger"],
+    ) {
+      yield* this.#requireOwner(owner);
+      yield* this.#requireRouteRoom();
+      return yield* eventStep(() =>
+        this.#options.routines.save(owner, undefined, {
+          ...fields,
+          trigger: {
+            kind: "webhook",
+            eventType: trigger.eventType,
+            filters: trigger.filters,
+            secretCiphertext: NO_SIGNING_SECRET,
+          },
+        }),
+      );
+    },
+    (operation) => this.#writes.withPermit(operation),
+  );
+
+  readonly #requireRouteRoom = Effect.fn("HostEvents.requireRouteRoom")(function* (this: HostEventsService) {
+    if ((yield* eventStep(() => this.#options.routines.routes.list())).length >= WEBHOOK_ROUTES_LIMIT) {
+      return yield* eventFailure(sourceText("error.backend.webhookRouteLimit", { limit: WEBHOOK_ROUTES_LIMIT }));
+    }
+  });
+
   readonly deleteRoutine = Effect.fn("HostEvents.deleteRoutine")(
     function* (this: HostEventsService, input: EventRoutineRef) {
       yield* toHostEventsFailure(this.#options.routines.delete(input.owner, input.id));
@@ -447,6 +514,7 @@ export class HostEventsService implements HostEventsApi {
     if (routine.trigger.kind !== "webhook")
       return yield* eventFailure(sourceText("error.backend.webhookSettingsInvalid"));
     const route = yield* this.#requireRoute(input);
+    if (!hasSigningSecret(route)) return yield* eventFailure(sourceText("error.backend.webhookUnavailable"));
     const secret = yield* eventStep(() => {
       const value = this.#options.cipher.decrypt(Buffer.from(route.secretCiphertext, "base64"));
       registerSecretValue(value);
@@ -508,7 +576,7 @@ export class HostEventsService implements HostEventsApi {
           yield* eventStep(() => routes.clearRevocation(routeId));
         }
       }
-      const current = yield* eventStep(() => routes.list());
+      const current = (yield* eventStep(() => routes.list())).filter(hasSigningSecret);
       const updatedOwners = new Map<string, WebhookRouteOwner>();
       let hostChecked = false;
       for (const route of current) {
@@ -608,7 +676,7 @@ export class HostEventsService implements HostEventsApi {
     if (this.#options.accountPrincipal() === null) return refused(503, "signed_out");
     if (input.body.byteLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) return refused(413, "too_large");
     const route = yield* eventStep(() => this.#options.routines.routes.find(input.routeId));
-    if (!route) return refused(404, "unknown_route");
+    if (!route || !hasSigningSecret(route)) return refused(404, "unknown_route");
     const ownerKind = route.owner.kind;
     const secret = yield* Effect.result(
       eventStep(() => {
@@ -664,25 +732,14 @@ export class HostEventsService implements HostEventsApi {
       } else {
         let secretCiphertext: string | null = null;
         if (existing?.trigger.kind !== "webhook") {
-          if ((yield* eventStep(() => routines.routes.list())).length >= WEBHOOK_ROUTES_LIMIT) {
-            return yield* eventFailure(sourceText("error.backend.webhookRouteLimit", { limit: WEBHOOK_ROUTES_LIMIT }));
-          }
+          yield* this.#requireRouteRoom();
           secret = newWebhookSecret();
           secretCiphertext = yield* this.#encrypt(secret);
         }
         recordTrigger = { kind: "webhook", eventType: trigger.eventType, filters: trigger.filters, secretCiphertext };
       }
       const saved = yield* eventStep(() =>
-        routines.save(owner, input.id, {
-          name: input.name,
-          instruction: input.instruction,
-          active: input.active,
-          timezone: input.timezone,
-          trigger: recordTrigger,
-          ...(input.limitPolicy === undefined ? {} : { limitPolicy: input.limitPolicy }),
-          ...(input.missedPolicy === undefined ? {} : { missedPolicy: input.missedPolicy }),
-          ...(input.runIn === undefined ? {} : { runIn: input.runIn }),
-        }),
+        routines.save(owner, input.id, { ...routineFields(input), trigger: recordTrigger }),
       );
       if (existing && (existing.trigger.kind === "webhook") !== (trigger.kind === "webhook"))
         yield* this.#dropAgentKey({ owner, id: existing.id });

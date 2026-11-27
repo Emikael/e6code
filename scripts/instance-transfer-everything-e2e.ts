@@ -23,6 +23,8 @@ import {
   type UpdateHostIdentityInput,
   WORKFLOW_UNLINKED_CONNECTION,
 } from "@openbot/contracts/ipc";
+import type { EventRoutine, EventRoutineOwner, SaveEventRoutineInput } from "@openbot/contracts/ipc-events";
+import { sourceText } from "@openbot/i18n/source";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -52,6 +54,7 @@ const { WorkflowStore } = await import("../src/backend/workflows/workflow-store"
 const { workflowScheduleDueAt } = await import("../src/backend/workflows/workflow-triggers");
 const { telegramTriggerMatches } = await import("../src/backend/workflows/telegram-matching");
 const { HostEventsService } = await import("../src/main/host-events-service");
+const { signWebhookBody } = await import("../src/main/webhook-security");
 
 const HISTORY_MARK = "the blue notebook is on the second shelf";
 
@@ -160,6 +163,30 @@ function pass(name: string, condition: boolean, detail?: string) {
   assert.ok(condition, detail ? `${name}: ${detail}` : name);
 }
 
+/**
+ * Stores a webhook routine as a computer that had webhooks did, with its secret and its address. This build refuses to
+ * make one (T7, ENG-351, 9b9cbad5), and a transfer must still keep the ones that exist.
+ */
+async function storedWebhookRoutine(
+  server: ReturnType<typeof profile>,
+  input: Pick<SaveEventRoutineInput, "owner" | "name" | "instruction" | "active" | "timezone"> & {
+    trigger: { kind: "webhook"; eventType: string; filters: [] };
+  },
+) {
+  const { owner, trigger, ...fields } = input;
+  const secretCiphertext = Buffer.from(`sealed:${Buffer.from("stored-secret").toString("base64")}`).toString("base64");
+  const record = server.agents.routineRecords.save(owner, undefined, {
+    ...fields,
+    trigger: { ...trigger, secretCiphertext },
+  });
+  assert.ok(record.trigger.kind === "webhook");
+  const { routeId } = record.trigger;
+  server.agents.routineRecords.routes.setUrl(routeId, `https://signal.example.test/v1/webhooks/${routeId}`);
+  const routine = (await runCauseEffect(server.events.listRoutines({ owner }))).find((item) => item.id === record.id);
+  assert.ok(routine);
+  return { routine };
+}
+
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -198,20 +225,31 @@ function profile(name: string) {
   });
   const library = new LocalSkillLibrary(join(userData, "local-skills"), () => agents.listAgents());
   const workflows = new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") });
+  /** Each secret that the events service seals, and each thing that it asks the relay to do. */
+  const webhookRequests: string[] = [];
   const events = new HostEventsService({
     routines: agents.routineRecords,
     cipher: {
-      encrypt: (value) => Buffer.from(`sealed:${Buffer.from(value).toString("base64")}`),
+      encrypt: (value) => {
+        webhookRequests.push("seal a secret");
+        return Buffer.from(`sealed:${Buffer.from(value).toString("base64")}`);
+      },
       decrypt: (value) => Buffer.from(value.toString().slice("sealed:".length), "base64").toString(),
     },
     relay: {
       connected: () => true,
-      setEnabled: () => {},
+      setEnabled: (enabled) => {
+        if (enabled) webhookRequests.push("turn the relay on");
+      },
       setAccountActive: () => {},
       refresh: () => {},
-      ensureHost: () => Effect.void,
-      registerRoute: (routeId) => Effect.succeed(`https://signal.example.test/v1/webhooks/${routeId}`),
-      revokeRoute: () => Effect.void,
+      ensureHost: () => Effect.sync(() => void webhookRequests.push("register the host")),
+      registerRoute: (routeId) =>
+        Effect.sync(() => {
+          webhookRequests.push(`register ${routeId}`);
+          return `https://signal.example.test/v1/webhooks/${routeId}`;
+        }),
+      revokeRoute: (routeId) => Effect.sync(() => void webhookRequests.push(`revoke ${routeId}`)),
     },
     accountPrincipal: () => "account-1",
   });
@@ -290,7 +328,7 @@ function profile(name: string) {
     channelActor: () => ({ id: "local", name: "You" }),
     webhookRoutines: {
       list: (owner) => events.listRoutines({ owner }),
-      save: (input) => events.saveRoutine(input),
+      restore: (input) => events.restoreWebhookRoutine(input),
     },
     preferences: {
       notificationLevel: (agentId) => levels.get(agentId) ?? null,
@@ -388,6 +426,7 @@ function profile(name: string) {
     approvals,
     workflows,
     events,
+    webhookRequests,
     positions,
     serverPreferences,
     identity,
@@ -453,16 +492,14 @@ try {
     });
     await runCauseEffect(source.agents.setAgentHidden({ agentId: agent.id, hidden: true }));
   }
-  await runCauseEffect(
-    source.events.saveRoutine({
-      owner: { kind: "agent", id: archivist.id },
-      name: "Backup alarm",
-      instruction: "Check the backup.",
-      active: true,
-      timezone: "UTC",
-      trigger: { kind: "webhook", eventType: "backup.failed", filters: [] },
-    }),
-  );
+  await storedWebhookRoutine(source, {
+    owner: { kind: "agent", id: archivist.id },
+    name: "Backup alarm",
+    instruction: "Check the backup.",
+    active: true,
+    timezone: "UTC",
+    trigger: { kind: "webhook", eventType: "backup.failed", filters: [] },
+  });
   source.pins.add(writer.id);
   source.levels.set(writer.id, "needs-me");
   source.approvals.set(editor.id, false);
@@ -548,6 +585,14 @@ try {
     timezone: "UTC",
     schedule: { kind: "daily", time: "17:00" },
   });
+  const deskAlert = await storedWebhookRoutine(source, {
+    owner: { kind: "channel", id: channel.id },
+    name: "Desk alert",
+    instruction: "Tell the desk.",
+    active: true,
+    timezone: "UTC",
+    trigger: { kind: "webhook", eventType: "desk.alert", filters: [] },
+  });
 
   const layoutPath = join(root, "front-page-layout.txt");
   const layoutBytes = new TextEncoder().encode("Lead story left, weather right.\n");
@@ -572,16 +617,14 @@ try {
     return messages.some((entry) => entry.author.kind === "agent" && entry.message.status === "completed") && messages;
   });
 
-  const hooked = await runCauseEffect(
-    source.events.saveRoutine({
-      owner: { kind: "agent", id: writer.id },
-      name: "Breaking news",
-      instruction: "Write a short item.",
-      active: true,
-      timezone: "UTC",
-      trigger: { kind: "webhook", eventType: "news.breaking", filters: [] },
-    }),
-  );
+  const hooked = await storedWebhookRoutine(source, {
+    owner: { kind: "agent", id: writer.id },
+    name: "Breaking news",
+    instruction: "Write a short item.",
+    active: true,
+    timezone: "UTC",
+    trigger: { kind: "webhook", eventType: "news.breaking", filters: [] },
+  });
   source.positions.set(writer.id, [
     { nodeKey: `routine:${routine.id}`, x: 120, y: 40 },
     { nodeKey: `routine:${hooked.routine.id}`, x: 320, y: 40 },
@@ -987,15 +1030,23 @@ try {
     await runCauseEffect(target.events.listRoutines({ owner: { kind: "agent", id: newWriter.id } }))
   ).find((item) => item.name === "Breaking news");
   pass(
-    "the webhook routine moves with its event type and a new address",
+    "the webhook routine moves with its event type, and without an address",
     newHooked?.trigger.kind === "webhook" &&
       newHooked.trigger.eventType === "news.breaking" &&
       hooked.routine.trigger.kind === "webhook" &&
-      newHooked.trigger.url !== hooked.routine.trigger.url,
+      hooked.routine.trigger.url !== null &&
+      newHooked.trigger.url === null,
   );
   pass(
-    "the user is told about the new webhook address",
-    result.warnings.some((warning) => warning.includes("Breaking news") && warning.includes("webhook")),
+    "the user is told that the webhook routine does not run",
+    result.warnings.some((warning) => warning.includes("Breaking news") && warning.includes("webhook")) &&
+      result.warnings.includes(
+        sourceText("error.import.transferRoutineWebhookUnavailable", { name: "Writer", routine: "Breaking news" }),
+      ) &&
+      !result.warnings.includes(
+        sourceText("error.import.transferRoutineWebhook", { name: "Writer", routine: "Breaking news" }),
+      ),
+    JSON.stringify(result.warnings),
   );
   const newRoutineId = target.agents.listRoutines(newWriter.id).find((item) => item.name === routine.name)?.id;
   pass(
@@ -1112,6 +1163,93 @@ try {
     newSummary !== undefined && newSummary.unreadCount === 0,
     JSON.stringify(newSummary),
   );
+
+  const deskOwner = { kind: "channel", id: newChannel.id } as const;
+  const newDeskAlert = (await runCauseEffect(target.events.listRoutines({ owner: deskOwner }))).find(
+    (item) => item.name === "Desk alert",
+  );
+  pass(
+    "the user is told that the channel's webhook routine does not run",
+    result.warnings.includes(
+      sourceText("error.import.transferRoutineWebhookUnavailable", { name: newChannel.name, routine: "Desk alert" }),
+    ),
+    JSON.stringify(result.warnings),
+  );
+  const copies = [
+    { owner: { kind: "agent", id: newWriter.id } as const, from: hooked.routine, to: newHooked },
+    { owner: deskOwner, from: deskAlert.routine, to: newDeskAlert },
+  ];
+  const settingsOf = (routine: EventRoutine) =>
+    JSON.stringify([
+      routine.name,
+      routine.instruction,
+      routine.active,
+      routine.timezone,
+      routine.trigger.kind,
+      routine.trigger.kind === "webhook" && [routine.trigger.eventType, routine.trigger.filters],
+      routine.limitPolicy,
+      routine.missedPolicy,
+      routine.runIn,
+    ]);
+  const storedSecret = (owner: EventRoutineOwner, routineId: string) =>
+    target.database.connection
+      .prepare(
+        `SELECT secret_ciphertext FROM ${
+          owner.kind === "agent" ? "projection_routine_webhooks" : "projection_channel_routine_webhooks"
+        } WHERE routine_id = ?`,
+      )
+      .get(routineId)?.secret_ciphertext;
+  const routeOf = (owner: EventRoutineOwner, routineId: string) => {
+    const record = target.agents.routineRecords.get(owner, routineId);
+    assert.ok(record?.trigger.kind === "webhook");
+    return record.trigger.routeId;
+  };
+  for (const { owner, from, to } of copies) {
+    assert.ok(to, `The ${owner.kind} has no copy of ${from.name}.`);
+    pass(
+      `the ${owner.kind}'s webhook routine keeps its instruction and every setting`,
+      settingsOf(to) === settingsOf(from),
+      JSON.stringify({ from: settingsOf(from), to: settingsOf(to) }),
+    );
+    pass(
+      `the ${owner.kind}'s copy is inert: it has no secret and no address`,
+      storedSecret(owner, to.id) === "" && to.trigger.kind === "webhook" && to.trigger.url === null,
+    );
+  }
+  pass(
+    "the import sealed no secret and asked nothing of the relay",
+    target.webhookRequests.length === 0,
+    JSON.stringify(target.webhookRequests),
+  );
+  await runCauseEffect(target.events.syncRoutes({ all: true }));
+  pass(
+    "a later route sync registers no copy",
+    target.webhookRequests.length === 0 &&
+      (await runCauseEffect(target.events.listRoutines({ owner: copies[0]?.owner ?? deskOwner }))).every(
+        (item) => item.trigger.kind !== "webhook" || item.trigger.url === null,
+      ),
+    JSON.stringify(target.webhookRequests),
+  );
+  for (const { owner, to } of copies) {
+    assert.ok(to);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const body = new TextEncoder().encode(JSON.stringify({ type: "news.breaking", data: {} }));
+    const forged = await runCauseEffect(
+      target.events.receive({
+        routeId: routeOf(owner, to.id),
+        deliveryId: "forged-delivery",
+        timestamp,
+        signature: signWebhookBody("", timestamp, "forged-delivery", body),
+        body,
+      }),
+    );
+    const runs = await runCauseEffect(target.events.listRoutineRuns({ owner, routineId: to.id }));
+    pass(
+      `a delivery to the ${owner.kind}'s copy, signed with the empty key, starts no run`,
+      forged.status === 404 && runs.length === 0,
+      JSON.stringify({ forged, runs: runs.length }),
+    );
+  }
 
   const newWorkflow = target.workflows.listWithGraphs().find((item) => item.summary.title === "Paper pipeline");
   pass("the workflow moves", newWorkflow !== undefined);
@@ -1344,6 +1482,49 @@ try {
       (destination.positions.get(copiedWriter.id)?.length ?? 0) > 0,
     );
     pass(`${label} copy: no shared skill is added`, (await runCauseEffect(destination.library.list())).length === 0);
+  }
+
+  const unavailable = sourceText("error.backend.webhookUnavailable");
+  const refusalOf = (attempt: Effect.Effect<unknown, { readonly cause: unknown }>) =>
+    Effect.runPromise(Effect.flip(attempt)).then(({ cause }) =>
+      cause instanceof Error ? cause.message : String(cause),
+    );
+  for (const { owner, to } of copies) {
+    assert.ok(to && to.trigger.kind === "webhook");
+    const { eventType, filters } = to.trigger;
+    const edit = (active: boolean) =>
+      target.events.saveRoutine({
+        owner,
+        id: to.id,
+        name: to.name,
+        instruction: to.instruction,
+        active,
+        timezone: to.timezone,
+        trigger: { kind: "webhook", eventType, filters },
+      });
+    const paused = await runCauseEffect(edit(false));
+    pass(
+      `the ${owner.kind}'s copy can be paused, and stays without an address`,
+      !paused.routine.active &&
+        paused.routine.trigger.kind === "webhook" &&
+        paused.routine.trigger.url === null &&
+        storedSecret(owner, to.id) === "",
+    );
+    const resumed = await refusalOf(edit(true));
+    const rotated = await refusalOf(target.events.rotateSecret({ owner, id: to.id }));
+    pass(
+      `the ${owner.kind}'s copy cannot be resumed or given a secret`,
+      resumed === unavailable && rotated === unavailable && storedSecret(owner, to.id) === "",
+      JSON.stringify({ resumed, rotated }),
+    );
+    await runCauseEffect(target.events.deleteRoutine({ owner, id: to.id }));
+    await runCauseEffect(target.events.syncRoutes({ all: true }));
+    pass(
+      `the ${owner.kind}'s copy can be deleted, with nothing asked of the relay`,
+      !(await runCauseEffect(target.events.listRoutines({ owner }))).some((item) => item.id === to.id) &&
+        target.webhookRequests.length === 0,
+      JSON.stringify(target.webhookRequests),
+    );
   }
 
   report.passed = true;

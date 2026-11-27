@@ -100,4 +100,6 @@ export const messages = {
     "{number} archivos de la carpeta compartida ya están aquí, así que se conservan tal como están.",
   "error.import.transferPartSkipped":
     "Algunas partes del archivo no se pudieron importar. Las demás partes están en este servidor, así que no vuelvas a importar el archivo.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: la rutina «{routine}» se inicia con un webhook, que no está disponible en esta versión, así que no se ejecuta. Aún puedes pausarla o eliminarla.",
 } as const satisfies PartialTranslation<typeof source>;

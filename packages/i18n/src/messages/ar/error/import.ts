@@ -105,4 +105,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} من الملفات في المجلد المشترك موجودة هنا بالفعل، لذا تبقى كما هي.",
   "error.import.transferPartSkipped":
     "تعذّر استيراد بعض أجزاء الملف. الأجزاء الأخرى موجودة على هذا الخادم، لذا لا تستورد الملف مرة أخرى.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: تبدأ المهمة الدورية «{routine}» من webhook وهو غير متاح في هذا الإصدار، لذلك لا تعمل. ما زال بإمكانك إيقافها مؤقتًا أو حذفها.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2996,7 +2996,7 @@ export async function createApplicationServices({
     channelActor: () => host.channelActor(),
     webhookRoutines: {
       list: (owner) => events.listRoutines({ owner }),
-      save: (input) => events.saveRoutine(input),
+      restore: (input) => events.restoreWebhookRoutine(input),
     },
     preferences: {
       notificationLevel: (agentId) => agentNotificationLevels.levels(OWNER_NOTIFICATION_KEY).get(agentId) ?? null,

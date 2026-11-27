@@ -101,4 +101,6 @@ export const messages = {
     "Liczba plików z folderu współdzielonego, które już tu są: {number}. Zostają bez zmian.",
   "error.import.transferPartSkipped":
     "Nie udało się zaimportować części pliku. Pozostałe części są na tym serwerze, więc nie importuj pliku ponownie.",
+  "error.import.transferRoutineWebhookUnavailable":
+    "{name}: rutyna „{routine}” uruchamia się z webhooka, który nie jest dostępny w tej wersji, więc nie działa. Nadal możesz ją wstrzymać lub usunąć.",
 } as const satisfies PartialTranslation<typeof source>;
