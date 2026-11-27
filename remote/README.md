@@ -321,4 +321,4 @@ container's effective limit after a configuration change and Signal restart.
 See [the issue #325 deployment procedure](../docs/remote-session-deployment.md) for the production evidence,
 a Signal-only update, rollback commands, and the required desktop/mobile checks.
 
-To run Signal with your own account service, see [Self-hosted remote access](../docs/self-hosting.md).
+To run Signal with your own account service, see `docs/self-hosting.md` ([parked](../docs/e6/hidden-features.md#parked-documents)).

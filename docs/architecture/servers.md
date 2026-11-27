@@ -1849,8 +1849,8 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
   Stripe, not only D1, so a license paid before its webhook, or a paid order before its split, stops
   the new page with `license_exists`. A second open license can still come from the
   Stripe Dashboard; `sync` logs a warning, and a person refunds it.
-- Refunds are by email only; the app and the Worker have no refund action. A customer emails
-  licenses@openbot.run within 24 hours of the first payment for a refund less a €3 / $3.60 /
+- Refunds are by email only; the app and the Worker have no refund action. A customer asks by email
+  within 24 hours of the first payment for a refund less a €3 / $3.60 /
   13.20 zł fee, once per account. There are no refunds for later changes.
 - When the owner of a full license creates an invite, the members section asks to add 1 user and
   shows the extra price, then adds the user and creates the invite. A 1-user license changes to Team
@@ -1989,7 +1989,7 @@ A self-hosted server uses the same Linux build, scripts and units on the owner's
 `/opt/OpenBot/hosted/mode` set to `self`. It has no claim: main starts in server mode
 (`src/main/server-mode.ts`, `OPENBOT_SERVER=1`), and the `openbot` terminal command signs it in over
 a Unix socket in the 0700 runtime directory of the service user. Main publishes the host after each
-sign-in. See [self-hosted servers](../self-hosted-server.md).
+sign-in. See `docs/self-hosted-server.md` ([parked](../../docs/e6/hidden-features.md#parked-documents)).
 
 ### Remote release checks
 
@@ -2001,7 +2001,7 @@ The host checks that the manifest contains a compatible asset and returns only v
 and installation method. Feed errors return a safe status and can be retried.
 The method is `self-update` when the host's updater can install, also in a container of
 `docker/instances`, whose host pulls the image on request
-([Updates from the app](../docker.md#updates-from-the-app)). Other containers report `container`.
+(Updates from the app in `docs/docker.md` ([parked](../../docs/e6/hidden-features.md#parked-documents))). Other containers report `container`.
 
 `HostReleaseService` owns release discovery. `RequestedUpdate` still owns idle restarts and
 `UpdateService` still owns app updates. Desktop and web use the new capability when available;

@@ -982,3 +982,32 @@ KEY FACTS FOR THE PLAN
 3. Admin Team API `reveal` returns raw card numbers/security codes (`route-vault.ts:115-116`); a hide must filter on the host, not just in the client.
 4. `cards` is required in the stored schema (`vault-store.ts:69`); removing it from the schema could make existing files "unreadable" or drop stored cards at next write (Effect Schema ignores excess keys by default; runtime behavior unverified). Hide, do not remove, the storage field.
 5. `tool-guidance.ts:51-52` carry checkout/card text in the core guidance of every browser tool, not only the vault block (`:68`).
+
+## Parked documents
+
+T12 (ENG-346) removed these pages because their subject is not in this build. Git keeps them:
+`git show bfe96ba0:<path>` shows a page as E6 imported it from OpenBot. After the import E6 changed
+only `docs/RELEASING.md`: `git log -p bfe96ba0.. -- docs/RELEASING.md` shows those changes. When a
+page returns, check it against the E6 build before you restore it: it names OpenBot's services,
+images and repository.
+
+| Page | What it described | Returns in |
+| --- | --- | --- |
+| `docs/docker.md` | OpenBot's server images and containers | Servers phase |
+| `docs/self-hosting.md` | Remote access with your own account service and relay | Servers phase |
+| `docs/self-hosted-server.md` | The Linux server install | Servers phase |
+| `docs/umbrel.md` | The Umbrel app | Servers phase |
+| `docs/aws-ecs.md` | A server on AWS ECS | Servers phase |
+| `docs/status-webhooks.md` | Webhooks of OpenBot's status page | Servers phase |
+| `docs/RELEASING.md` | OpenBot's release pipeline | Release phase: E10 writes E6's |
+
+`docs/RELEASING.md` also held steps that E6 still needs when it writes its own: how to pin each
+provider tool, Bun and the Computer Use driver, the post-update notes and their translations, and the
+preflight checklist. The rules for release notes moved to
+[changelog.d/README.md](../../changelog.d/README.md).
+
+Some scripts, workflows, install and container files and the parked website still name these pages or
+link to OpenBot's copies of them.
+
+Left for E10: `src/renderer/src/features/updates/whats-new-releases.json` and its translations still
+hold OpenBot's release notes. No screen mounts that dialog, so T12 did not change them.

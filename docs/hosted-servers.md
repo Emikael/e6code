@@ -16,7 +16,7 @@ without focus does not keep the server on: it stops 15 to 30 minutes after the l
 cron interval below). The desktop and the web client then show the server as asleep, and the next key
 press or click wakes it.
 
-To run the same build on your own computer, see [self-hosted servers](self-hosted-server.md). It
+To run the same build on your own computer, see self-hosted servers (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)). It
 uses the scripts and units of this page with `mode` set to `self`.
 
 The Worker enables hosted servers only when it has the boat and Stripe secrets and
@@ -103,7 +103,7 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
 4. **First boot.** OpenBot starts with `OPENBOT_HOSTED_SERVER=1`. It redeems the claim at
    `POST /v2/hosting/claims/redeem`, signs in as the owner, keeps the host ID, and publishes the
    host. `registerHost` refuses the host ID for any other account. This claim is not the operator's
-   [server claim](self-hosted-server.md#sign-in-with-a-server-claim) of a self-hosted server.
+   server claim (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)) of a self-hosted server.
 5. **In use.** OpenBot checks each minute whether the server is in use: an agent works, a remote
    desktop view is open, a file moves, or a remote client is connected (an open Team API event
    stream) and sent a user action, a typing event or a focus ping in the last 5 minutes. A key press or pointer
@@ -449,7 +449,7 @@ servers, their webhooks and the cron continue.
    `small` $0.018, `default` $0.036 and `large` $0.072 each hour (see
    [boat pricing](https://docs.boat.dev/pricing)). `GET /limits` shows the balance in `default`
    seconds.
-2. **Template.** Configure the [hosted release job](RELEASING.md#hosted-server-snapshots).
+2. **Template.** Configure the hosted release job (`docs/RELEASING.md`, [parked](e6/hidden-features.md#parked-documents)).
    Each stable desktop release builds and selects a production snapshot. Existing servers keep
    their data and use their own [update process](#updates).
 3. **Webhooks and secrets.** Put the live Stripe key and the Worker boat key in the shell, so they
@@ -547,7 +547,7 @@ The builder stops before creating an eleventh snapshot. This is our automation l
 [boat permits additional paid snapshots](https://docs.boat.dev/api/reference/snapshots/list-named-snapshots).
 Before each production build, the release job removes `openbot-server-production-` snapshots of
 older releases and keeps the 3 newest releases, including the new one
-([details](RELEASING.md#hosted-server-snapshots)). It never removes other names. Before removing a
+(details (`docs/RELEASING.md`, [parked](e6/hidden-features.md#parked-documents))). It never removes other names. Before removing a
 test snapshot by hand, check both Workers and pending server creation records
 (`provider_template`); a pending retry still needs its original snapshot. Servers already made
 from a removed snapshot keep running.
@@ -574,7 +574,7 @@ only when `/etc/systemd/system/openbot-update-request.path` is there at its star
 hosts older than this release, the panel checks the release (`host-release-v1`) and shows the
 host-managed update path. A container has no request units. A container of `docker/instances` uses
 the same `HostedUpdateAdapter` with folders that the host mounts in `/var/lib/openbot-update`; see
-[Updates from the app](docker.md#updates-from-the-app).
+Updates from the app (`docs/docker.md`, [parked](e6/hidden-features.md#parked-documents)).
 
 The Linux build contains `scripts/hosting/` (without the TypeScript files) in `resources/hosting`.
 On a server, root runs `openbot-hosted-update`:
@@ -694,7 +694,7 @@ to 2 minutes for that session. OpenBot shows its own windows on a 1280x800 Xvfb 
 `OPENBOT_AGENT_DISPLAY`, so an agent's screenshot and remote desktop do not show the OpenBot window
 (see [Computer Use and remote desktop](architecture/computer-use.md#agent-display-on-a-server)). With
 no desktop session, the server starts two Xvfb displays and Openbox on the agent display, as a
-[self-hosted server](self-hosted-server.md#how-it-works) does. The keyring files are in
+self-hosted server (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)) does. The keyring files are in
 `/srv/openbot-hosted/keyrings`:
 
 - not in `~/.local/share/keyrings`: the boat image has a locked `default` keyring there, and a
@@ -761,7 +761,7 @@ their start, that quit, or that are not `openbot`.
 One systemd unit holds OpenBot, its browser tabs and every agent process: one `claude` process for
 each thread, one set of MCP servers for each ACP session, and one set for each loaded Codex thread.
 A Starter server has 4 GB. The guards are on a hosted server, a
-[self-hosted server](self-hosted-server.md#memory) and a [container](docker.md#memory); the desktop
+self-hosted server (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)) and a container (`docs/docker.md`, [parked](e6/hidden-features.md#parked-documents)); the desktop
 app does not change.
 
 The unit (`openbot.service`):
@@ -997,9 +997,9 @@ the pool, and in a boat sandbox when the pool has none
 ([A new server on a pool machine](#a-new-server-on-a-pool-machine)). An operator can move one hosted
 server at a time from boat to a VPS; [Move a server from boat](#move-a-server-from-boat) has the
 record and the steps.
-For a server that never was on boat, the VPS is a [self-hosted server](self-hosted-server.md) that
+For a server that never was on boat, the VPS is a self-hosted server (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)) that
 an operator sets up for the customer. The customer is the owner: the server signs in with a
-[server claim](self-hosted-server.md#sign-in-with-a-server-claim) for the customer's email, never
+server claim (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents)) for the customer's email, never
 with the account of an operator. One command does all the steps below.
 
 Before you start, you need:
@@ -1048,7 +1048,7 @@ The steps of the command:
 
 1. Order a VPS with Ubuntu 24.04 or 26.04. The order takes no SSH key and no user data. The root password
    comes from `GET /publicCloud/v1/vps/{id}/credentials`.
-2. Install OpenBot with `install-server.sh` and a [server claim](self-hosted-server.md#sign-in-with-a-server-claim)
+2. Install OpenBot with `install-server.sh` and a server claim (`docs/self-hosted-server.md`, [parked](e6/hidden-features.md#parked-documents))
    for the customer's email.
 3. Run `scripts/hosting/leaseweb-bootstrap.sh` as root, with the public keys of the operators. Each
    release also has it in `/opt/OpenBot/app/resources/hosting`.

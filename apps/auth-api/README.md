@@ -269,7 +269,8 @@ all three, and GitHub Actions reads them from the `cloudflare-production` Enviro
 change one, change it in both places and deploy the Worker.
 
 `SERVER_CLAIMS_ADMIN_TOKEN` lets an operator sign a new server in for a user without an email code: see
-[server claims](../../docs/self-hosted-server.md#sign-in-with-a-server-claim). Without it, the endpoint answers 401.
+server claims in
+`docs/self-hosted-server.md` ([parked](../../docs/e6/hidden-features.md#parked-documents)). Without it, the endpoint answers 401.
 The encrypted `.env.production` has it, so `scripts/hosting/leaseweb-pool.ts custom` can sign a custom
 server in for its owner. GitHub Actions reads it from the `cloudflare-production` Environment. When you
 change it, change it in both places and deploy the Worker.
@@ -412,7 +413,7 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   zone. The test and preview Workers keep the zone empty, so they never change production DNS.
 
 To deploy your own copy of this Worker with your own Signal, see
-[Self-hosted remote access](../../docs/self-hosting.md).
+`docs/self-hosting.md` ([parked](../../docs/e6/hidden-features.md#parked-documents)).
 
 ### Live Activity and notification relay
 

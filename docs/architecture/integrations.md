@@ -620,7 +620,7 @@ first sign-in can download `bw` and sync the vault for longer than the 15-second
 client reads `status` every 2 seconds until the state changes. The host stores the record only after
 it unlocks the vault and finds the folder `Shared with OpenBot`, and unlocks again from it after a
 restart. The host must reach the server address over HTTPS; the instance firewall of
-[several instances on one host](../docker.md#several-instances-on-one-host) blocks private
+several instances on one host (`docs/docker.md` ([parked](../../docs/e6/hidden-features.md#parked-documents))) blocks private
 addresses. A host older than this capability hides Bitwarden.
 
 The phone uses the same routes in Marketplace › Apps › Bitwarden

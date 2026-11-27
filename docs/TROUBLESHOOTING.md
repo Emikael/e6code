@@ -234,12 +234,12 @@ it writes anything. Your data is intact.
 
 Do not follow the reset steps below, and do not move the folder. When in-app updates and automatic
 downloads are on, OpenBot installs the latest version and opens again. Otherwise, or when the
-update fails, install the latest version from [openbot.run/download](https://openbot.run/download).
+update fails, install the latest version.
 
 When the latest version is the one that did not open several times in a row, OpenBot does not install
 it again. It says that the latest OpenBot did not open, and it keeps your data as it is. Install a
 version newer than the one it names when one is available on the
-[releases page](https://github.com/nightly-labs/openbot/releases), and report the problem with the
+releases page, `<E6 repository URL>/releases`, and report the problem with the
 details below.
 
 Then remove the older copy. On Windows, look for a second OpenBot in Settings → Apps, and pin the
@@ -268,58 +268,7 @@ device disconnects. With the setting on, the entry is named `Electron`.
 
 To see when a Mac slept, run `pmset -g log | grep -E " Sleep | Wake "`. `logs/main/main.log` (see
 [Report a problem](#report-a-problem)) has a `Keeping this computer awake.` line when OpenBot
-starts to keep it awake. For routines that run when no computer of yours is on, use a
-[hosted server](hosted-servers.md) or a [self-hosted server](self-hosted-server.md).
-
-## A company firewall or proxy blocks OpenBot
-
-Sign-in shows "A firewall or proxy on this network blocked OpenBot from reaching `<host>`" when a
-network filter, such as Fortinet, answers in place of the OpenBot service. This occurs when the
-filter shows a block page, or when it inspects TLS with a root certificate that the computer does
-not trust.
-
-OpenBot trusts the root certificates in the operating system store, as a browser does. If the
-company installs its inspection certificate on the computer, OpenBot accepts it. Agent CLIs that
-OpenBot starts, such as Codex and Claude, check certificates by their own rules. Do not turn off
-certificate checks to work around a block.
-
-Ask the network administrator to allow these hosts over HTTPS (TCP 443) and WebSocket:
-
-| Host | Use |
-| --- | --- |
-| `api.openbot.run` | Accounts, sign-in, teams, and hosted servers |
-| `signal.openbot.run` | Connection setup for teams and remote servers |
-| `openbot.run` | Public site and images in invitation emails |
-| `*.openbot.run` | Hosted servers and sites, and `analytics.openbot.run` |
-| `github.com`, `*.githubusercontent.com` | App updates |
-
-Teams and remote servers also send WebRTC traffic to the other device or to the TURN relay that
-Signal names, on the UDP and TCP ports that it names. A filter that blocks WebRTC makes these
-connections slow or stops them. Conversations stay on the computer; the [privacy policy](../PRIVACY.md) lists what each
-host receives.
-
-If the filter puts `openbot.run` in a blocked category, the administrator can ask the vendor to
-review it. For Fortinet, use the FortiGuard web filter lookup.
-
-## A server connects slowly through a VPN or proxy app
-
-A proxy app, such as Clash, Mihomo, Shadowrocket, or Surge, can send OpenBot traffic through a
-remote proxy. Many proxies do not carry UDP. Then the connection to a joined server uses a slower
-path, it fails more frequently, and it must reconnect more often when you open the app again.
-
-Send OpenBot traffic directly, not through the proxy. Add this rule above the other rules of the
-proxy app:
-
-```text
-DOMAIN-SUFFIX,openbot.run,DIRECT
-```
-
-If the app uses fake-IP DNS, also add `+.openbot.run` to the fake-IP filter (`fake-ip-filter` in a
-Clash or Mihomo configuration). Then the connection uses the real addresses of the OpenBot hosts.
-
-This rule covers sign-in, Signal, and the TURN relays. It does not cover a direct path to the
-server, because that path uses an address, not a name. When the direct path fails, OpenBot uses a
-TURN relay.
+starts to keep it awake.
 
 ## Reset OpenBot
 
@@ -349,14 +298,14 @@ are independent and are not removed with OpenBot.
 
 ## Report a problem
 
-Use the [bug report form](https://github.com/nightly-labs/openbot/issues/new?template=bug_report.yml)
+Use the bug report form, `<E6 repository URL>/issues/new?template=bug_report.yml`,
 for reproducible bugs. It asks for the platform, the OpenBot version (Settings → Updates on the
 desktop), the operating system and hardware, the provider and its CLI version, the steps, and the
 expected and actual results. When a provider row shows an error, select **Copy diagnostics** in its
 menu and paste the result into the form.
 
-For a problem in the iPhone or Android app, use the
-[mobile app bug report form](https://github.com/nightly-labs/openbot/issues/new?template=mobile_bug_report.yml).
+For a problem in the iPhone or Android app, use the mobile app bug report form,
+`<E6 repository URL>/issues/new?template=mobile_bug_report.yml`.
 It asks for the full app version line from Settings → About. Settings → Support → **Save log file**
 makes a log that you can attach. Attach it for a connection or network problem: we will most
 probably close such a report without it.
