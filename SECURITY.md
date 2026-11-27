@@ -1,46 +1,45 @@
-# Security Policy
+# Security policy
 
-## Supported versions
+## Report a vulnerability
 
-OpenBot ships a new release almost every day. Security fixes are made on `main` and included in the
-next release. No older release line is guaranteed to receive backports.
+Do not open a public issue.
 
-| Version | Supported |
-| --- | --- |
-| `main` / latest release | Yes |
-| Older releases | No guaranteed backports |
+Report the problem privately on GitHub:
 
-## Reporting a vulnerability
-
-Do not open a public issue. Use GitHub's **Security → Report a vulnerability** flow to submit a private
-security advisory. If private vulnerability reporting is unavailable, contact the maintainer through
-[their GitHub profile](https://github.com/NorbertBodziony) without publishing technical details.
+1. Open `<E6 repository URL>/security/advisories/new`. Or, on the repository page, select **Security**, then **Report a vulnerability**.
+2. Describe the problem. Only you and the maintainers can see the report.
 
 Include:
 
-- the affected version or commit;
-- impact and realistic attack scenario;
-- minimal reproduction steps or a proof of concept;
-- whether sensitive data may already have been exposed;
-- suggested remediation, if known.
+- the version or the commit that you tested
+- what an attacker can do, and how
+- the steps to reproduce it, or a proof of concept
+- whether data was possibly exposed
+- a fix, if you know one
 
-Remove unrelated credentials, tokens, personal data, conversations, and private files. You should
-receive an acknowledgement within seven days. Please allow a reasonable remediation window before
-public disclosure.
+Remove credentials, tokens, personal data, conversations and private files that the report does not need.
 
-## Current security model
+Give the maintainers a reasonable time to fix the problem before you publish it.
 
-OpenBot is local-first but not sandboxed from the host on behalf of the user. Agents currently run with
-`danger-full-access` and `approvalPolicy: never`; they may access local files, execute commands, use
-the network, and control the embedded browser. This documented behavior alone is not a vulnerability.
+## Supported versions
 
-Security boundaries that should hold include:
+There is no released version of E6 Code 2 yet. Fixes go to the `<default branch>` branch.
 
-- remote pages cannot access Node.js, the preload bridge, managed attachments, or privileged IPC;
-- IPC calls are accepted only from the trusted application renderer;
-- managed attachment IDs cannot escape their canonical storage roots;
-- Codex and Claude credentials remain owned by their CLIs and are not copied into OpenBot storage;
-- diagnostics do not expose tokens or raw sensitive stderr;
-- a browser tab is scoped to its owning agent/thread in the application UI.
+## Security model
 
-Reports showing a bypass of those boundaries are welcome.
+E6 Code 2 runs on your computer, and it is not a sandbox. A new agent has full access by default: it can read and change files, run commands, use the network and control the embedded browser. You can limit an agent to its workspace. This behaviour alone is not a vulnerability.
+
+These boundaries must hold. Please report a way around one of them:
+
+- A web page in the embedded browser cannot reach Node.js, the preload bridge, managed attachments or privileged IPC.
+- The app accepts IPC calls only from its own windows.
+- A managed attachment cannot leave its storage folder.
+- Logs, diagnostics and exports do not show secrets.
+- The servers that the app starts on your computer listen only on `127.0.0.1`.
+- The app sends no request to an OpenBot service, and it does not read the folders of an installed OpenBot app.
+- The app refuses a hidden tool, also when an agent calls it by its name.
+
+## Not in scope
+
+- What an AI provider does with the data that an agent sends to it. See [PRIVACY.md](PRIVACY.md).
+- Problems in a provider tool, an MCP server or a website. Report them to their vendor.

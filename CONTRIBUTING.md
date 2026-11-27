@@ -1,199 +1,110 @@
-# Contributing to OpenBot
+# Contributing to E6 Code 2
 
-Thanks for helping improve OpenBot. Pull requests with clear verification are the easiest to
-review.
+Thank you for helping. A pull request that is small and shows how you checked it is the easiest to review.
 
-## What you can send
+There is no contributor licence agreement. You do not sign anything to contribute. See [Licence of contributions](#licence-of-contributions).
 
-These rules apply to people outside the `nightly-labs` organization. Organization members and
-users with write access to this repository skip them. So do their agents, which act as
-`openbotgit[bot]` through the OpenBot GitHub App.
+## Before you start
 
-You can open a pull request without an issue for:
+- For a bug fix, a translation or a documentation change, you can open a pull request at once.
+- For a new feature, a change to how a feature works or looks, a new dependency, or a change to migrations, IPC contracts, security boundaries or CI, open an issue first. Wait for a maintainer to agree before you write code.
+- Search the existing issues first.
+- Report a security problem as [SECURITY.md](SECURITY.md) says, never in a public issue.
+- Read [AGENTS.md](AGENTS.md). It has the rules for code in this repository, for people and for AI coding agents.
 
-- Bug fixes.
-- Small improvements, alignments, and clean-ups that do not change how a feature works.
-- Translations and documentation.
-- A new provider, MCP app, or connector. Follow
-  [Integrations](docs/architecture/integrations.md) ("Add a provider", "Add an application",
-  "Add a connector").
+## Set up
 
-These need an issue with the `approved` label before you write code:
-
-- New features.
-- Changes to how an existing feature works or looks.
-- Large refactors, new dependencies, and changes to migrations, IPC contracts, the Team API,
-  security boundaries, or CI.
-
-To propose one, open a [feature request](https://github.com/nightly-labs/openbot/issues/new?template=feature_request.yml)
-and wait. A maintainer adds `approved` when the change fits OpenBot. Then link the issue in your
-pull request with `Closes #<number>`.
-
-The `Contribution policy` workflow applies these labels:
-
-| Label | Meaning |
-| --- | --- |
-| `external` | The author is outside the organization. The workflow adds it. |
-| `needs-approved-issue` | A maintainer decided that the pull request needs an approved issue. The `Contribution policy` check fails until the pull request closes an issue with the `approved` label. If it does not do this in 7 days, the workflow closes the pull request. |
-| `approved` | A maintainer accepts the issue. Pull requests that close it pass the check. |
-| `policy-exempt` | A maintainer turned off the check for this pull request. |
-
-A maintainer who reopens a closed pull request starts a new 7-day period.
-
-## Before opening an issue
-
-- Use an issue form. The workflow closes an issue from outside the organization that does not
-  come from a form or that has an empty required answer.
-- Search existing issues first.
-- Use Discussions for questions and for ideas that are not yet a specific request.
-- Use the security process in `SECURITY.md` for vulnerabilities.
-- Remove credentials, private file paths, conversation contents, and personal data from diagnostics.
-- For a bug, give the platform, the OpenBot version, the operating system, the provider and its CLI
-  version, the exact steps, and the expected and actual results. The bug form asks for each one.
-
-## Development setup
+Follow [Build and run from source](README.md#build-and-run-from-source):
 
 ```bash
-git clone https://github.com/nightly-labs/openbot.git
-cd openbot
+git clone <E6 repository URL> e6code2
+cd e6code2
 bun install --frozen-lockfile
-bun run check
 bun run dev
 ```
 
-Coding agents skip `bun run check`: see [AGENTS.md, Checks](AGENTS.md#checks).
+Use Bun 1.4.2 and Node.js 24. Biome is the only lint and format tool. Do not add another linter, Prettier, a second state library or a UI kit without an agreed issue.
 
-The supported toolchain is pinned in `package.json`. Use stable Bun 1.4.2, TypeScript 7, Vite 7, and the
-existing Biome configuration. Biome is the only lint and format tool. Do not add a second linter,
-Prettier, a second state library, or a UI kit without first discussing the architectural cost.
-The Biome configuration also loads the repository-owned GritQL rules in
-`tools/biome/anti-slop/rules`. Fix these findings at the domain boundary. Do not suppress a rule or
-replace a concrete contract with a broad dictionary type.
+## Branches
 
-Biome's `suspicious/noImportCycles` rejects circular imports across the whole repository, so runtime
-imports point in one direction. When two modules need each other, move the shared piece into a third
-module both can import — as `features/conversation/conversation-controller-context.tsx` does for the
-conversation controller, and `features/team/team-typing.ts` for the one IPC call two differently
-scoped owners both need.
-Type-only imports (`import type`) are erased by the compiler and stay allowed in both directions.
+- Create your branch from `<default branch>`.
+- Give the branch a short name that says what it changes, in lower case with `-` between words. For example: `fix-composer-paste`.
+- Keep one change in one branch.
+
+## Commits
+
+- **Sign every commit.** Use an SSH or a GPG key, so that GitHub shows the commit as "Verified". To sign with SSH:
+
+  ```bash
+  git config gpg.format ssh
+  git config user.signingkey ~/.ssh/id_ed25519.pub
+  git config commit.gpgsign true
+  ```
+
+  Add the same key to your GitHub account as a signing key.
+- Write commit messages in plain, simple English. [AGENTS.md](AGENTS.md#communication) asks for ASD-STE100 Simplified Technical English.
+- Start the subject with the type of change, as the history does: `feat`, `fix`, `docs`, `test`, `style` or `chore`. For example: `fix(composer): keep the draft when a paste fails`.
+- Do not bypass the pre-commit hook with `--no-verify`.
+- Do not commit generated output (`out`, `dist`, coverage), browser profiles, Electron user data, `.env` files, credentials, real conversations or user files.
+
+## Checks
+
+Run only the checks for what you changed, one at a time. The full checks are slow and heavy, and they are for CI.
+
+| What you changed | Command |
+| --- | --- |
+| Any code | `bun run test:changed` runs the tests that import a file that you changed. |
+| A named source file | `bun run test:related -- <source file>` |
+| One test file | `bun run test:desktop -- <test file>` |
+| `src/main`, `src/backend`, `src/preload` or `scripts` | `bun run typecheck:node` |
+| `src/renderer` or `packages/ui` | `bun run typecheck:renderer` |
+| One package | the `typecheck` script of that package |
+| Any file | `biome check --write --max-diagnostics=none <paths>` (use `bunx biome` if `biome` is not on your path) |
+| Interface text or a translation | `bun run i18n:check` |
+| A product name in text or code | `bun run check:brand` |
+| An image, icon or logo | `bun run check:assets` |
+
+Do not run `bun run format`: it rewrites the whole repository. Instead of `bun run typecheck`, which checks all projects at the same time, check only the project that you changed. `bun run check` runs all the checks of the repository.
+
+The pre-commit hook runs `check:staged`, `check:ui` and a type check of the projects that your staged files belong to. `bun install` installs the hook.
+
+How to write tests is in [AGENTS.md, Tests](AGENTS.md#tests).
 
 ## Pull requests
 
-1. Make sure that the change is one you can send: see [What you can send](#what-you-can-send).
-2. Create a branch from `main`.
-3. Test behavior changes and reproduced bugs as [AGENTS.md, Tests](AGENTS.md#tests) describes.
-4. Run `bun run check`. Coding agents do not: see [AGENTS.md, Checks](AGENTS.md#checks).
-5. Describe user-visible changes, risks, and manual verification in the pull request. Link the
-   issue that the pull request closes.
+1. Make sure that the change can be sent: see [Before you start](#before-you-start).
+2. Write release notes in a new file `changelog.d/<branch name>.md`, not in `CHANGELOG.md`. See [`changelog.d/README.md`](changelog.d/README.md). A pull request with no change that a user can see gets the `no-changelog` label.
+3. Fill in the pull request template. Say what changed for the user, how you checked it, and the risks. Link the issue that the pull request closes.
+4. For a change that you can see, add screenshots from before and after to the pull request. Do not commit them.
 
-Do not commit generated `out`, `dist`, coverage, local browser profiles, Electron `userData`, CLI
-state, `.env` files, credentials, real conversations, or user attachments.
+## Rules that protect users
 
-## Writing guides
+Do not weaken these. A change near one of them needs a short threat note in the pull request.
 
-Public guides live in `apps/auth-api/src/content/guides/`. To add one:
+- **User data.** Migrations cannot be undone. Keep all user data, and support every released database schema.
+- **The trust boundary.** Keep Electron sandboxing, context isolation, the navigation policy, IPC sender validation and their tests. Keep the page preload of the browser tabs without IPC.
+- **Files.** Keep the checks on attachment paths, types, sizes and quotas.
+- **Secrets.** Remove secrets from every log, export and send path, also from diagnostics.
+- **No OpenBot services.** The app must not send a request to an OpenBot service, or read the folders of an installed OpenBot app.
+- **The E6 checks.** The checks for the name, the brand assets, the links, the hidden features and the paid terms use exact lists. Change a list only when its subject really changes, and say why in the pull request. Never loosen a check to make it pass.
 
-1. Write the body as a TSX component in that directory, using the article slug for the file name.
-2. Add the article metadata to `apps/auth-api/src/lib/guides.ts` and the body to
-   `apps/auth-api/src/content/guides/index.ts`.
-3. Run `bun run api:images` and commit the generated files in `apps/auth-api/content-art`.
-4. Open the guide in a local preview and check the guide index, article page, feed and social card.
+## Interface text and translations
 
-Write for someone who has OpenBot open and is trying to complete a task. Use short paragraphs, plain English and the
-exact names of buttons, settings and files. Keep product claims tied to the current app. Use `ArticleImage` only
-when the picture adds information that the text does not.
-
-Use `OPENBOT_LINKS` for external links and include useful `alt` text for every image. Do not paste bare URLs into a
-guide.
-
-### Answering the NorbiAI review
-
-Every push to a branch in this repository runs the automated reviewer, and it blocks the merge on
-an unresolved P0 or P1 finding. A pull request from a fork is the exception: GitHub gives a fork's
-push run a read-only token, so it could not publish a review even if it produced one. Ask a
-maintainer to comment `/norbiai review`. The comment runs this repository's own copy of the
-workflow, where the token can publish, and it can be repeated after a push. A draft gets no review
-on push either; the same comment asks for one. Two ways past a finding:
-
-1. Fix it and push. The next review classifies the finding `[RESOLVED]`.
-2. Show it is wrong. Comment the concrete reason — the guard it misses, the line that already
-   handles it — and include `/norbiai review` anywhere in the same comment. The reviewer rechecks
-   that finding against your argument and marks it `[WITHDRAWN]`, which stops blocking and stays
-   recorded under `## Withdrawn Findings` so a later push does not raise it again.
-
-A rebuttal needs something checkable in it. "Intended", "out of scope", or a promise to fix it
-later leaves the finding `[REMAINS]`, and the reviewer says which part it could not verify. Only
-comments from someone who can merge the pull request are read — organization membership on its own
-is not enough, and on a fork that means the recheck has to be asked for by a maintainer rather than
-by you — and only those written after the review being answered, plus the comment that asked for
-the recheck whatever its timestamp says. That one is passed to the reviewer whole; the older
-responses share a size budget and are dropped from the oldest end.
-
-### The reviewer
-
-Every review runs on `claude-opus-5-5` at `high` reasoning effort, on Claude Code with the Claude
-login on the runner mac. This is set in
-[`.github/workflows/norbiai-review.yml`](.github/workflows/norbiai-review.yml). A pull request, a
-review request or the changed files cannot choose another model or effort. A slow review on a very
-large diff can reach the job's time limit: split the pull request.
-
-A review after a push reads only the commits since the last successful review, and rechecks the
-earlier findings against the full current code. A rebuttal on an unchanged commit reads no new code.
-The first review, a review after a rebase or a merge of the base branch, and a review asked for with
-a `/norbiai full review` comment read the whole pull request. Use that comment when a change since
-the last review needs the whole pull request read again.
-
-Claude Code can only read: it gets the Read, Grep and Glob tools and the `git diff`, `git show`,
-`git log` and `git ls-files` commands. It does not load the pull request's own settings, hooks,
-`CLAUDE.md` or MCP servers.
-
-## Security-sensitive changes
-
-Preserve the following boundaries, and their tests where they exist:
-
-- Electron sandboxing, context isolation, navigation policy, and IPC sender validation.
-- Attachment realpath, MIME, size, quota, and managed-protocol checks.
-- Queue serialization, idempotency, crash reconciliation, and atomic persistence.
-- The browser tabs' page preload (`src/preload/browser-page.ts`): it only changes page values in the
-  page world. It has no IPC and exposes no world, so a page gets no `window.openbot` and no path to
-  main. `scripts/verify-preload-bundle.ts` checks this.
-- Secret redaction and agent child-process cleanup.
-
-Full agent access is intentional today, but new privileges or network surfaces still require an
-explicit threat-model note in the pull request.
-
-## Translations
-
-English is the source text. A French or Japanese catalog can be partial: a key it does not have
-shows in English. To add a key, a translation or a language, follow [docs/i18n.md](docs/i18n.md) and
-run `bun run i18n:check`.
+Text that a user reads comes from the catalog keys in `packages/i18n`. Do not write text directly in code. English is the source text. Use the terms of the glossary in [`docs/e6/brand-name.md`](docs/e6/brand-name.md#glossary-from-the-designers-copy-review-binding-for-10d-and-10e), for example "E6 Code" in sentences. To add a key, a translation or a language, follow [docs/i18n.md](docs/i18n.md).
 
 ## Dependencies
 
-Prefer the platform and existing dependencies. A new runtime dependency should remove more
-complexity than it adds, have a compatible open-source license, and be justified in the pull request.
+- Use the platform and the existing dependencies first. A new dependency must remove more work than it adds. Give the reason in the pull request.
+- A new dependency must have a licence that is compatible with the PolyForm Noncommercial License 1.0.0.
+- Bun does not install a version that is less than 3 days old (`minimumReleaseAge` in `bunfig.toml`).
+- Only the packages in `trustedDependencies` in `package.json` can run install scripts. To add one, give the reason in the pull request.
 
-Bun does not resolve a version that is less than 3 days old (`minimumReleaseAge` in `bunfig.toml`),
-and Dependabot waits the same time. Only the packages in `trustedDependencies` in `package.json` can
-run install scripts. If a new dependency needs its install script, add it to that list and give the
-reason in the pull request. `bun pm untrusted` shows the blocked scripts.
+## Licence of contributions
 
-## Licensing
+E6 Code 2 is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). When you send a pull request, you agree that your contribution is licensed under the same terms as the files that it changes.
 
-Each author of a pull request must sign the
-[OpenBot Contributor License Agreement](CLA.md). You keep the copyright in your contributions and
-give Synthetify Labs sp. z o.o. a copyright and patent license to use them. Organization members,
-users with write access to this repository and bots do not sign.
+Send only your own work. If a part is not yours, name its source and its licence. Do not send copied UI assets, closed-source code, private plugin binaries, or material with an unclear licence.
 
-To sign, download the agreement as a PDF from [openbot.run/cla](https://openbot.run/cla). Fill it
-in, sign it, and send it to licenses@openbot.run with your GitHub login and the link to your pull
-request. A coding agent never signs or sends the agreement for you. You sign one time. When you
-must sign, the `CLA` workflow adds a comment to your pull request and sets the `CLA` status to
-failed. A maintainer records your signature with `bun scripts/cla.ts record <login> <pull request>`,
-which adds it to the `cla-signatures` branch and sets the status again. If you signed the OpenBot
-Contributor Assignment Agreement 1.0, you do not sign again. The rules are in `scripts/cla.ts`. Each
-commit author email must be linked to a GitHub account, so that the workflow can find who must sign.
+## Conduct
 
-A contribution must be your original work, or you must identify the source and the license of the
-material that you did not write. Do not submit copied UI assets, proprietary code, private plugin
-binaries, or material whose license is unclear.
+Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).

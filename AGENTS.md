@@ -41,7 +41,7 @@ and state which default you set aside. Do not argue by citing this file.
   that are not saved. Decided by the developer on 2026-11-22.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
+Read [CONTRIBUTING.md](CONTRIBUTING.md#rules-that-protect-users) when a change touches the trust
 boundary or a security test, and [architecture change rules](docs/architecture/change-rules.md#change-rules) when
 adding a module or moving ownership between workspaces.
 
@@ -291,7 +291,7 @@ owner, through a server claim; never sign the server in to an operator account.
 - Reuse a running dev instance. `bun run dev` opens a profile tied to this worktree; `--shared`
   opens the shared `E6 Code 2 Dev` profile. Use the ports the stack reports rather than a fixed port.
 
-See [README.md — Commands](README.md#commands) for the flags these commands take, and
+See
 [docs/architecture/change-rules.md](docs/architecture/change-rules.md#change-rules) for why the registry works this way, when a dev command
 does not behave as expected.
 

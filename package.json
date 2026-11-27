@@ -4,17 +4,7 @@
   "desktopName": "e6code2.desktop",
   "version": "0.76.1",
   "description": "E6 Code 2: a local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
-  "author": {
-    "name": "Emikael Silveira"
-  },
   "license": "PolyForm-Noncommercial-1.0.0",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/nightly-labs/openbot.git"
-  },
-  "bugs": {
-    "url": "https://github.com/nightly-labs/openbot/issues"
-  },
   "homepage": "https://e6code.com",
   "keywords": [
     "ai-agents",

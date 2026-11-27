@@ -1,23 +1,28 @@
 # Support
 
-OpenBot is an early source-available project maintained on a best-effort basis.
+You get help for E6 Code 2 on GitHub, in the issues of this repository.
 
-- Use the GitHub issue forms for reproducible bugs and focused feature requests. We close issues
-  that do not come from a form or that do not answer the required fields. See
-  [Report a problem](docs/TROUBLESHOOTING.md#report-a-problem) for the data that a bug report needs.
-- Use GitHub Discussions for setup questions, ideas, and general help.
-- Use the private process in `SECURITY.md` for vulnerabilities.
+- **A bug.** Open an issue with the bug form: `<E6 repository URL>/issues/new/choose`. Search the existing issues first.
+- **An idea or a feature request.** Open an issue with the feature form.
+- **A question.** Open an issue and say that it is a question.
+- **A security problem.** Do not open an issue. Follow [SECURITY.md](SECURITY.md).
 
-If you installed a release, first confirm that `codex --version` or `claude --version` works in
-Terminal. Run `codex login` or `claude auth login`. Restart OpenBot after signing in. See
-[Troubleshooting](docs/TROUBLESHOOTING.md) for safe reset and uninstall steps.
+E6 Code 2 is a fork of OpenBot. Report problems with E6 Code 2 here, not to OpenBot.
 
-If you are developing from source, run:
+## Before you report a bug
 
-```bash
-bun run codex:doctor
-bun run check
-```
+1. Check that your provider tool works in a terminal, for example `codex --version` or `claude --version`.
+2. Check that you are signed in to your provider in that tool, for example with `codex login` or `claude auth login`. Then restart E6 Code 2.
+3. If you build from source, run `bun run codex:doctor` for Codex.
 
-Share only the relevant, redacted output. Never post credentials, private files, conversation
-contents, `~/.codex`, `~/.claude`, Electron `userData`, or full unreviewed stderr in public.
+## What to put in a bug report
+
+- the E6 Code 2 commit that you use (`git rev-parse --short HEAD`)
+- your operating system and its version
+- the provider, and the version of its tool
+- the exact steps
+- what you expected, and what happened
+
+## What not to post
+
+Do not post credentials, private files, conversations, the folders `~/.codex` or `~/.claude`, the data folder of the app, or logs that you did not read first. Share only the part of a log that shows the problem, and remove secrets and personal data from it.

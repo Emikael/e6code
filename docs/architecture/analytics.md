@@ -54,7 +54,8 @@ owns the shape, the parser and the 90-day age). The web client sends it with `em
 `AccountAttribution` (`src/server/account-attribution.ts`) checks it again, keeps the first value
 for each account in D1 `account_attribution`, and sends `account_attributed`. `BillingSales` copies
 it to the `payment_succeeded` and `revenue` ledger events. The flow and its limits are in
-[ANALYTICS.md](../../ANALYTICS.md#first-touch-attribution).
+`ANALYTICS.md`
+(removed from E6 Code 2; `git show bfe96ba0:ANALYTICS.md`).
 
 The OpenPanel Growth dashboard uses a session funnel from `landing_viewed` to
 `landing_download_clicked`. A download click is not a completed download or installation.
