@@ -62,14 +62,14 @@ describe("the server appearance picker", () => {
     expect(pressed).toHaveLength(1);
   });
 
-  it("saves the colour on the one shape, and clears the record for automatic", () => {
+  it("changes the colour only: the saved shape stays, also for automatic", () => {
     const { choices, onChange } = picker({ shape: "triangle", color: "#34479c" });
     const [auto, first] = choices;
     if (!auto || !first) throw new Error("No choices.");
     fireEvent.click(first);
-    expect(onChange).toHaveBeenLastCalledWith({ shape: "squircle", color: expect.stringMatching(/^#[0-9a-f]{6}$/u) });
+    expect(onChange).toHaveBeenLastCalledWith({ shape: "triangle", color: expect.stringMatching(/^#[0-9a-f]{6}$/u) });
     fireEvent.click(auto);
-    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(onChange).toHaveBeenLastCalledWith({ shape: "triangle", color: null });
   });
 
   it("marks automatic for a saved shape with no colour", () => {

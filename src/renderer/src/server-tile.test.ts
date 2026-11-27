@@ -5,7 +5,11 @@ import {
   serverTileInk,
   serverTileLook,
 } from "@openbot/brand/server-tile";
-import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import {
+  SERVER_APPEARANCE_SHAPES,
+  type ServerAppearance,
+  serverAppearanceOrNull,
+} from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -114,8 +118,24 @@ describe("the tile's monogram", () => {
 });
 
 describe("what the picker saves", () => {
-  it("is the colour on the one saved shape, and nothing at all for automatic", () => {
-    expect(serverAppearanceChoice("#34479c")).toEqual({ shape: "squircle", color: "#34479c" });
-    expect(serverAppearanceChoice(null)).toBeNull();
+  it("changes the colour only, so a saved shape stays, also for the automatic colour", () => {
+    for (const shape of SERVER_APPEARANCE_SHAPES) {
+      const saved: ServerAppearance = { shape, color: "#34479c" };
+      expect(serverAppearanceChoice("#e0d235", saved), shape).toEqual({ shape, color: "#e0d235" });
+      // What the protocol reads back from the automatic choice still has the shape; nothing saved means squircle.
+      expect(serverAppearanceOrNull(serverAppearanceChoice(null, saved))?.shape ?? "squircle", shape).toBe(shape);
+    }
+    expect(serverAppearanceChoice(null, { shape: "triangle", color: "#34479c" })).toEqual({
+      shape: "triangle",
+      color: null,
+    });
+  });
+
+  it("takes the squircle where no shape was saved, and saves nothing for an automatic squircle", () => {
+    for (const none of [null, undefined]) {
+      expect(serverAppearanceChoice("#34479c", none)).toEqual({ shape: "squircle", color: "#34479c" });
+      expect(serverAppearanceChoice(null, none)).toBeNull();
+    }
+    expect(serverAppearanceChoice(null, { shape: "squircle", color: "#34479c" })).toBeNull();
   });
 });

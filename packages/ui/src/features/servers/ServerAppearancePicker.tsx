@@ -17,11 +17,11 @@ export interface ServerAppearancePickerProps {
   onChange: (appearance: ServerAppearance | null) => void;
 }
 
-/** A server's tile has one shape, so the picker chooses its colour only. */
+/** A server's tile has one shape, so the picker chooses its colour only and leaves the saved shape as it is. */
 export function ServerAppearancePicker(props: ServerAppearancePickerProps) {
   const { t } = useText();
   const color = (): ServerAppearance["color"] => props.appearance?.color ?? null;
-  const choose = (next: ServerAppearance["color"]) => props.onChange(serverAppearanceChoice(next));
+  const choose = (next: ServerAppearance["color"]) => props.onChange(serverAppearanceChoice(next, props.appearance));
   return (
     <>
       <div class="avatar-editor-heading">

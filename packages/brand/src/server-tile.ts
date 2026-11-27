@@ -1,4 +1,4 @@
-import { isServerAppearanceColor, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 
 /**
  * The flat server tile (T11, the Designer's reference). A server's saved colour fills it, with the white or black
@@ -59,7 +59,15 @@ export function serverMonogram(name: string | null | undefined, locale?: string)
   return null;
 }
 
-/** What the picker saves: there is one shape, so the automatic colour clears the record. */
-export function serverAppearanceChoice(color: ServerAppearance["color"]): ServerAppearance | null {
-  return color === null || !isServerAppearanceColor(color) ? null : { shape: "squircle", color };
+/**
+ * What the picker saves. It chooses a colour only, so a saved shape stays, also with the automatic colour: the tile
+ * does not show it, but another app may. A server with no saved shape takes the squircle, and an automatic squircle is
+ * the same as nothing saved.
+ */
+export function serverAppearanceChoice(
+  color: ServerAppearance["color"],
+  saved: ServerAppearance | null | undefined,
+): ServerAppearance | null {
+  const shape = saved?.shape ?? "squircle";
+  return color === null && shape === "squircle" ? null : { shape, color };
 }
