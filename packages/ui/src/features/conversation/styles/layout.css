@@ -86,8 +86,6 @@
 }
 
 .direct-conversation-person .person-avatar {
-  --agent-avatar-optical-offset: calc(30px * -0.14);
-
   width: 30px;
   height: 30px;
   border-radius: var(--openbot-radius-md);

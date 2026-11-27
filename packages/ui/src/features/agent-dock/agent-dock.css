@@ -220,8 +220,6 @@
 }
 
 .agent-dock-seat-button .agent-avatar {
-  --agent-avatar-optical-offset: calc(40px * -0.14);
-
   width: 40px;
   height: 40px;
 }
@@ -340,8 +338,6 @@
 }
 
 .agent-dock-chat-avatar.agent-avatar {
-  --agent-avatar-optical-offset: calc(34px * -0.14);
-
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
@@ -781,8 +777,6 @@
 }
 
 .agent-dock-result .agent-avatar {
-  --agent-avatar-optical-offset: calc(32px * -0.14);
-
   flex: none;
   width: 32px;
   height: 32px;
@@ -869,8 +863,6 @@
 .agent-dock-seat-button .channel-avatar-cluster .agent-avatar,
 .agent-dock-chat-channel .channel-avatar-cluster .agent-avatar,
 .agent-dock-menu-channel .channel-avatar-cluster .agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--channel-avatar-face) * -0.14);
-
   width: var(--channel-avatar-face);
   height: var(--channel-avatar-face);
 }

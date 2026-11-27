@@ -480,7 +480,6 @@
 }
 
 .integrations-agent-face > * {
-  --agent-avatar-optical-offset: calc(var(--integrations-agent-face-size) * -0.14);
   width: 100%;
   height: 100%;
 }

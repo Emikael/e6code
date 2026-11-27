@@ -1276,8 +1276,6 @@
 }
 
 .library-path-avatar.agent-avatar {
-  --agent-avatar-optical-offset: calc(18px * -0.14);
-
   width: 18px;
   height: 18px;
 }
@@ -1426,8 +1424,6 @@ html:not(.library-dragging) .library-row[data-actions]:is(:hover, :focus-within)
 }
 
 .library-row-avatar.agent-avatar {
-  --agent-avatar-optical-offset: calc(20px * -0.14);
-
   width: 20px;
   height: 20px;
 }
@@ -1515,8 +1511,6 @@ html:not(.library-dragging) .library-row:is(:hover, :focus-within):has(.library-
 }
 
 .library-row-owner.agent-avatar {
-  --agent-avatar-optical-offset: calc(18px * -0.14);
-
   width: 18px;
   height: 18px;
   margin: 3px;
@@ -1925,8 +1919,6 @@ html.library-dragging .library-row :is(.library-row-actions, .library-row-toggle
 }
 
 .library-folder-card-owner.agent-avatar {
-  --agent-avatar-optical-offset: calc(20px * -0.14);
-
   width: 20px;
   height: 20px;
   flex: none;

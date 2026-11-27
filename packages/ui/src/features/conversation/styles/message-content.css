@@ -1716,6 +1716,15 @@
   vertical-align: top;
 }
 
+/* A mention's avatar is not a grid, so margins centre its 120%, and what rises past the icon box shows. */
+.reference-chip.message-reference-chip .agent-avatar > svg {
+  margin: -10%;
+}
+
+.reference-chip.message-reference-chip .reference-chip-icon:has(> .agent-avatar) {
+  overflow: visible;
+}
+
 .reference-chip.message-reference-chip .reference-chip-icon > svg.lucide {
   margin-top: var(--openbot-space-0-5);
 }

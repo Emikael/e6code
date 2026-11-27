@@ -31,8 +31,6 @@
   height: var(--channel-avatar-size);
 }
 .channel-avatar-cluster .agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--channel-avatar-face) * -0.14);
-
   width: var(--channel-avatar-face);
   height: var(--channel-avatar-face);
   background: none;

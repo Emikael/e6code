@@ -83,8 +83,6 @@
 
 .channel-member .agent-avatar,
 .channel-member-menu .agent-avatar {
-  --agent-avatar-optical-offset: -3.25px;
-
   width: var(--openbot-space-6);
   height: var(--openbot-space-6);
 }
@@ -354,8 +352,6 @@
   --channel-avatar-size: 20px;
 }
 .channel-title .agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   width: 18px;
   height: 18px;
 }

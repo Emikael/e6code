@@ -4,13 +4,6 @@
   container-type: inline-size;
 }
 
-/* The still picture fills its box, as the handoff's golden pictures do. */
-.agent-avatar.agent-avatar-visor > svg {
-  width: 100%;
-  height: 100%;
-  translate: none;
-}
-
 .visor-small {
   display: none;
 }

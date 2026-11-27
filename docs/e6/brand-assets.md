@@ -106,7 +106,14 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
   - in context: in nine places the picture fills its box with no shift, and a 16 px chip shows the small layer set;
   - Evidence: `11e-renderer-check/`.
 
-## 9. Asset inventory, old against new
+## 9. Stage 11f, first part: how the avatar sits in its box
+
+- **Size** (Designer, spec §4 "Framing in the avatar box"): the picture is 120% of the avatar box with no shift. The old art's zoom and its 37 `--agent-avatar-optical-offset` settings are gone.
+- **Centring needed more than the spec's rule.** A grid row sized by its content grew with the 120% picture, so the picture came out 120% wide by 144% tall and the head hung a tenth of the box too low. The old shift had hidden this. The avatar box and the marketplace tile now have one cell of their own size; a drawn person avatar keeps its grid; a message mention, which is not a grid, centres with margins and no longer clips what rises past its icon box.
+- **Not changed:** a mention in the composer is the still picture at 100% of its icon box, so it is smaller than the same mention once sent. The workflow presence circle keeps its own 100% rule.
+- **Measured, not committed** (hidden Electron window, real stylesheet): sidebar, conversation, Dynamic Island and agent settings stories, and a page with the mention chip and marketplace places drawn with a pill head and an antenna. Every avatar there is 120%, square, centred, and no ancestor cuts its head or accessory. Evidence: `11f-framing-check/`. The real window is for 11g (QA 14b).
+
+## 10. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
 

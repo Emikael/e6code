@@ -308,8 +308,6 @@
 }
 
 .global-search-avatar.agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--openbot-icon-lg) * -0.14);
-
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
   flex: 0 0 auto;
@@ -917,8 +915,6 @@ textarea {
   }
 
   .app-frame-edge .direct-conversation-person .person-avatar {
-    --agent-avatar-optical-offset: calc(26px * -0.14);
-
     width: 26px;
     height: 26px;
   }
@@ -2194,13 +2190,14 @@ textarea {
 
 .person-avatar > img,
 .person-avatar > .person-avatar-generated {
-  display: block;
   width: 100%;
   height: 100%;
   border-radius: inherit;
 }
 
+/* Only the picture: a drawn avatar keeps its own grid, which centres it. */
 .person-avatar > img {
+  display: block;
   object-fit: cover;
 }
 
@@ -2423,6 +2420,9 @@ textarea {
 
 .agent-avatar {
   display: grid;
+  /* One cell of the box's own size: left to size itself, the row grows with the picture, and its 120% of that row
+     hangs the head a tenth of the box too low. */
+  grid-template: 100% / 100%;
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
@@ -2433,12 +2433,13 @@ textarea {
   overflow: visible;
 }
 
+/* The Visor's view box holds the head and what it wears: 120% makes the heads fill the box as wide as the old ones,
+   and what rises past the edge must show. */
 .agent-avatar > svg {
   display: block;
-  width: 128%;
-  height: 128%;
+  width: 120%;
+  height: 120%;
   overflow: visible;
-  translate: var(--agent-avatar-optical-offset-x, 0) var(--agent-avatar-optical-offset, 0);
   pointer-events: none;
 }
 
@@ -2489,8 +2490,6 @@ textarea {
 }
 
 .agent-row .agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--agent-row-avatar-size) * -0.14);
-
   width: var(--agent-row-avatar-size);
   height: var(--agent-row-avatar-size);
 }
@@ -2723,8 +2722,6 @@ textarea {
 }
 
 .avatar-face-choice .agent-avatar {
-  --agent-avatar-optical-offset: calc(30px * -0.14);
-
   width: 30px;
   height: 30px;
 }
@@ -2734,8 +2731,6 @@ textarea {
 }
 
 .avatar-eyes-grid .agent-avatar {
-  --agent-avatar-optical-offset: calc(38px * -0.14);
-
   width: 38px;
   height: 38px;
 }
@@ -2777,8 +2772,6 @@ textarea {
 }
 
 .conversation-title .agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   width: 18px;
   height: 18px;
 }

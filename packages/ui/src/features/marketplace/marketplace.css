@@ -245,6 +245,8 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 .marketplace-avatar {
   --marketplace-avatar-size: 20px;
   display: inline-grid;
+  /* A row of its own size would grow with an avatar's 120% picture, and the box would stop being square. */
+  grid-template: 100% / 100%;
   flex: none;
   width: var(--marketplace-avatar-size);
   height: var(--marketplace-avatar-size);
@@ -263,7 +265,6 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 }
 
 .marketplace-avatar > .agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--marketplace-avatar-size) * -0.14);
   width: 100%;
   height: 100%;
 }

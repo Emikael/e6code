@@ -21,7 +21,6 @@
 }
 
 .agent-settings-avatar .agent-avatar {
-  --agent-avatar-optical-offset: calc(62px * -0.14);
   width: 62px;
   height: 62px;
 }

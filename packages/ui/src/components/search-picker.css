@@ -1,6 +1,4 @@
 .search-picker-avatar.agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   width: 18px;
   height: 18px;
   flex: 0 0 auto;

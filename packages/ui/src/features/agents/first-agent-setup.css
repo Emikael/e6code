@@ -22,8 +22,6 @@
 }
 
 .first-agent-header-identity .agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   width: 18px;
   height: 18px;
 }
@@ -146,8 +144,6 @@
 }
 
 .first-agent-face-choice .agent-avatar {
-  --agent-avatar-optical-offset: -3.25px;
-
   width: 24px;
   height: 24px;
 }

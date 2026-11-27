@@ -55,8 +55,6 @@
 }
 
 .message-author-avatar .agent-avatar {
-  --agent-avatar-optical-offset: -4px;
-
   width: var(--message-author-face-size);
   height: var(--message-author-face-size);
 }
@@ -707,8 +705,6 @@
 }
 
 .agent-activity-avatar {
-  --agent-avatar-optical-offset: calc(32px * -0.14);
-
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
@@ -1222,8 +1218,6 @@ button.chat-action-target:active,
 }
 
 .chat-action-agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   position: relative;
   width: var(--openbot-chat-marker-avatar);
   height: var(--openbot-chat-marker-avatar);

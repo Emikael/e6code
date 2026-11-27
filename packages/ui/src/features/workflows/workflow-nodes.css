@@ -252,8 +252,6 @@
 }
 
 .wfn-avatar.agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   flex: none;
   width: 16px;
   height: 16px;
@@ -1052,8 +1050,6 @@ fieldset.wfn-picker-group {
 }
 
 .wfn-picker-tile > .agent-avatar {
-  --agent-avatar-optical-offset: calc(var(--openbot-control-sm) * -0.14);
-
   width: var(--openbot-control-sm);
   height: var(--openbot-control-sm);
 }

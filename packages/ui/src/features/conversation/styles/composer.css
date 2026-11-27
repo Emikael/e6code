@@ -973,8 +973,6 @@
 }
 
 .mention-picker-option .agent-avatar {
-  --agent-avatar-optical-offset: -2px;
-
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   margin-inline: -1px;
