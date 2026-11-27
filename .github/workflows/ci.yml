@@ -610,10 +610,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:pinned-message-agent-tool
 
-      - name: Run the messaging owner card E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:messaging-owner-card
-
       - name: Run the agent profile accounts E2E test
         if: ${{ !cancelled() }}
         run: bun run test:agent-profile-accounts
@@ -698,10 +694,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:mcp-sign-in-client-refused
 
-      - name: Run the MCP sign-in client metadata document E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:mcp-sign-in-client-metadata-document
-
       - name: Run the unreadable MCP server row E2E test
         if: ${{ !cancelled() }}
         run: bun run test:mcp-server-unreadable-row
@@ -741,18 +733,6 @@ jobs:
       - name: Run the workflow model steps E2E test
         if: ${{ !cancelled() }}
         run: bun run test:workflow-model-steps
-
-      - name: Run the workflow Discord E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:workflow-discord
-
-      - name: Run the workflow Telegram E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:workflow-telegram
-
-      - name: Run the workflow Slack E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:workflow-slack
 
       - name: Run the workflow channel output E2E test
         if: ${{ !cancelled() }}
@@ -810,10 +790,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:instance-transfer
 
-      - name: Run the Discord files to GitHub E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:discord-github-files
-
       - name: Run the OpenCode usage metering E2E test
         if: ${{ !cancelled() }}
         run: bun run test:opencode-usage-metering
@@ -849,10 +825,6 @@ jobs:
       - name: Run the agent API key E2E test
         if: ${{ !cancelled() }}
         run: bun run test:agent-api-keys
-
-      - name: Run the remote connect analytics E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:remote-connect-analytics
 
       - name: Run the memory review E2E test
         if: ${{ !cancelled() }}

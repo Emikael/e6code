@@ -156,6 +156,21 @@ Reviewer found no vault file export, browser-native Vault autofill or generic Te
 - QA round (final): the tool proof requires each expected refusal (namespace, tool, route, arguments) exactly once among the observed ones, built from the file's own literals, and names a missing, a duplicated and an unexpected record. While cards are hidden the Vault shows card-free copy, as new keys in all 15 locales (`vault.items.descriptionNoCards`, `vault.items.scopedDescriptionNoCards`, `vault.emptyNoCards`, `server.settings.vaultDescriptionNoCards`); the old keys stay in the catalog and show again when the entry is flipped. `hidden-vault-tabs` also reads two things only, the intro under "Saved items" and the static empty-state copy, each through its own `data-vault-copy` marker (`VAULT_COPY_SELECTORS`), never an item row and never the no-match row, which shows the user's own search, so a user's labels, usernames and notes are never read, and a diagnostic names the element and the word class, never the text. The Server Settings modal resolves the table once (its own, else the one its Vault options carry, else the build's) and gives that one value to its sections, the Vault line, the CRM switch and the Vault panel, so flipping one table flips them together.
 - Not changed by 14g: `vault.resetDescription` is reworded in English and translated in every other locale: the five that already translated it, and the nine that used the English text got their own translation (no English fallback, not in `packages/i18n/untranslated.json`).
 
+## E2E steps that left CI (ENG-375)
+
+The subject of each of these tests is something this build refuses, so its step is out of `.github/workflows/ci.yml`. The script and its `package.json` entry stay, so the step can go back when the feature does. The last column is the check that runs in CI instead and proves the refusal.
+
+| Step | What it tests | Refused since | Check that proves the refusal |
+| --- | --- | --- | --- |
+| `test:workflow-discord` | A Discord workflow trigger and the reply and reaction outputs | T14 14e (ENG-347, `c9d5ceac`), chat bridges | `src/backend/workflows/workflows-chat-bridge-guard.test.ts` (the service refuses to create or add the step) and `workflow-bridge-policy.test.ts` (the rule) |
+| `test:workflow-telegram` | The same for Telegram | the same | the same two |
+| `test:workflow-slack` | The same for Slack | the same | the same two |
+| `test:discord-github-files` | The files of a Discord mention, copied to a branch for a GitHub issue | the same | the same two: the Discord trigger that gives the files cannot be created or added |
+| `test:messaging-owner-card` | `send_feedback` from a Discord thread and from the owner's chat, with its approval card and the phone report | T7 (ENG-351, `8f370fcb`), no online services; its Discord part is also hidden by T14 14e | `src/backend/agent/openbot-tool-router-central.test.ts` (`send_feedback` is refused by name and through `tool_call`, before any dependency) and `src/backend/central-tools.test.ts` (it is not offered) |
+| `test:remote-connect-analytics` | The analytics events for remote connection attempts | T8 (ENG-352, `228a8812`): no analytics client is built, and there is no switch | `src/main/analytics-inert.test.ts` (the host builds no client, even with a client factory and told it is enabled) |
+
+If `test:remote-connect-analytics` goes back, first give its waits a time limit: without events it never ends.
+
 ## 1. CRM
 
 Read-only inventory via `git grep` / Read. Line numbers verified in the working tree. Paths are repo-relative.
