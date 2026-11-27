@@ -18,6 +18,22 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/update-host-takeover
 const CURRENT = "1.0.0";
 const TENANT_RELEASE = "1.1.0";
 const HOST_RELEASE = "1.2.0";
+const WAIT_MS = 10_000;
+
+/** Waits for what the service must do, and fails with its name when the service does not do it. */
+async function within<T>(wait: Promise<T>, what: string): Promise<T> {
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      wait,
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(new Error(`No ${what} within ${WAIT_MS} ms.`)), WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+  }
+}
 
 type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void; reject: (reason: Error) => void };
 
@@ -79,7 +95,7 @@ class ProbeUpdater implements UpdateAdapter {
   }
 
   async nextCheck(): Promise<Deferred<UpdateCheckOutcome | null>> {
-    await this.#checkStarted.promise;
+    await within(this.#checkStarted.promise, "update check");
     this.#checkStarted = Promise.withResolvers();
     const check = this.checks.at(-1);
     assert.ok(check);
@@ -87,7 +103,7 @@ class ProbeUpdater implements UpdateAdapter {
   }
 
   async nextDownload(): Promise<{ token: Token; ended: Promise<void> }> {
-    await this.#downloadStarted.promise;
+    await within(this.#downloadStarted.promise, "update download");
     this.#downloadStarted = Promise.withResolvers();
     const download = this.downloads.at(-1);
     assert.ok(download);
@@ -103,6 +119,8 @@ function newService(updater: ProbeUpdater): UpdateService {
   const service = new UpdateService(updater, {
     currentVersion: CURRENT,
     enabled: true,
+    // T6 (ENG-349) turns updates off in this build. The takeover is shipped code, so this service has them.
+    updatesAvailable: true,
     autoDownload: true,
     beforeInstall: async () => undefined,
     platform: "darwin",
@@ -147,7 +165,7 @@ const record = (name: string, status: UpdateStatus) => steps.push({ name, status
 
   service.setManagedByHost(true);
   assert.equal(download.token.cancelled, true, "the takeover cancels the download of the tenant");
-  await download.ended;
+  await within(download.ended, "end of the cancelled download");
   assert.deepEqual(view(service.getStatus()), {
     phase: "idle",
     availableVersion: null,
