@@ -147,11 +147,24 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       }
       return true;
     };
+    // Whether a computed paint leaves a mark: a colour or a paint server, and a colour that is not wholly see-through.
+    // Anything else, \`none\` and a value that is not known here included, leaves none.
+    const marks = (paint, opacity) => /^(?:rgba?|color|lab|lch|oklab|oklch|url)\\(/.test(paint)
+      && !/^(?:rgba\\((?:[^,]*,){3}|(?!url).*\\/)\\s*0(?:\\.0+)?%?\\s*\\)$/.test(paint)
+      && !(opacity !== "" && Number(opacity) <= 0);
+    // Whether a shape can put anything down, with its fill or with a stroke. The app gives each head's shape a stroke
+    // that is transparent until a place colours it, so a stroke's colour is judged, not only that it has one.
+    const inked = (shape) => {
+      const style = getComputedStyle(shape);
+      return marks(style.fill, style.fillOpacity)
+        || (marks(style.stroke, style.strokeOpacity) && Number.parseFloat(style.strokeWidth) > 0);
+    };
     // What a box can show a person: a photo that has loaded, or a Visor head with a shape that is drawn.
     const photoIn = (box) => Array.from(box.querySelectorAll("img"))
       .find((image) => image.complete && image.naturalWidth > 0 && painted(image, box)) ?? null;
     const headIn = (box) => Array.from(box.querySelectorAll(".visor-head"))
-      .find((head) => Array.from(head.children).some((shape) => painted(shape, box))) ?? null;
+      .find((head) => Array.from(head.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line"))
+        .some((shape) => painted(shape, box) && inked(shape))) ?? null;
     // What the target draws where it stands now: its picture, and the part of it that a clip would cut.
     const drawingOf = (box) => {
       if (spec.target.kind === "photo") {

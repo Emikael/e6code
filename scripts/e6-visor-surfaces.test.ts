@@ -475,6 +475,51 @@ describe("an avatar with nothing drawn in it", () => {
     );
   });
 
+  // jsdom computes paint from an element's own style, not from `fill="…"`, so these pages write it there.
+  const painted = (paint: string, shapePaint = "") =>
+    avatarBox(VISOR, svg(`<g class="visor-head" style="${paint}"><path style="${shapePaint}" ${at(BOX)}></path></g>`));
+  /** What the app's stylesheet gives every head's shape: a ring that is transparent until a place colours it. */
+  const NO_RING = "stroke: transparent; stroke-width: 3px";
+
+  it("fails its step: a head whose shapes put nothing down, whatever their size", () => {
+    fails(
+      {
+        "no fill and no stroke": painted("fill: none; stroke: none"),
+        "no fill, and the app's transparent ring": painted(`fill: none; ${NO_RING}`),
+        "a transparent fill": painted(`fill: transparent; stroke: none`),
+        "a fill with no alpha": painted("fill: rgba(10, 20, 30, 0); stroke: none"),
+        "a fill that is see-through": painted(`fill: #ff8800; fill-opacity: 0; ${NO_RING}`),
+        "a stroke with no width": painted("fill: none; stroke: #ff8800; stroke-width: 0"),
+        "a stroke that is see-through": painted("fill: none; stroke: #ff8800; stroke-width: 3px; stroke-opacity: 0"),
+        "a shape that takes its own fill away": painted("fill: #ff8800; stroke: none", "fill: none"),
+        "shapes in a group, none of them painted": avatarBox(
+          VISOR,
+          svg(`<g class="visor-head" style="fill: none; stroke: none"><g><path ${at(BOX)}></path></g></g>`),
+        ),
+      },
+      VISOR_SELECTORS.live,
+      live(centred(1.2, beside), undefined, beside),
+      1.2,
+    );
+  });
+
+  it("is not a head with a fill, or with a stroke that shows", () => {
+    const heads = {
+      "the app's head: filled, with the transparent ring": painted(`fill: #ff8800; ${NO_RING}`),
+      "a stroke alone": painted("fill: none; stroke: #ff8800; stroke-width: 3px"),
+      "a fill that is partly see-through": painted("fill: rgba(10, 20, 30, 0.4); stroke: none"),
+      "a paint taken from the picture": painted("fill: url(#shade); stroke: none"),
+      "one painted shape among empty ones": avatarBox(
+        VISOR,
+        svg(
+          `<g class="visor-head" style="fill: none; stroke: none"><path ${at(BOX)}></path><path style="fill: #ff8800" ${at(BOX)}></path></g>`,
+        ),
+      ),
+    };
+    for (const [name, html] of Object.entries(heads))
+      expect(read(page(sidebar(html))), name).toMatchObject({ blank: 0, avatars: [{ head: 40 }] });
+  });
+
   it("fails its step: a composer mention", () => {
     const good = avatarBox(
       STILL,
