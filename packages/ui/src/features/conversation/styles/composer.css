@@ -781,6 +781,18 @@
   color: var(--openbot-text-muted);
 }
 
+/* The still avatar of a mention takes the size it has once sent: 120% of its icon box. The selectors name the chip's
+   icon class too, to outrank its own clipping and 100% rules; a photo keeps both. */
+.reference-chip-icon.composer-mention-avatar:has(> svg) {
+  overflow: visible;
+}
+
+.reference-chip-icon.composer-mention-avatar > svg {
+  width: 120%;
+  height: 120%;
+  margin: -10%;
+}
+
 .composer-file-reference {
   height: 24px;
   cursor: pointer;

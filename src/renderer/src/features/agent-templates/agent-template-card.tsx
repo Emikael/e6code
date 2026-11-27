@@ -10,6 +10,8 @@ import { loadImage, loadSvg, withAlpha } from "../../avatar-canvas";
 const { width: WIDTH, height: HEIGHT } = AGENT_TEMPLATE_CARD;
 const HERO = { x: 40, y: 40, size: 550, radius: 40 };
 const AVATAR_SIZE = 300;
+/** The avatar's view box keeps room for what it wears, so it is drawn at 120% of a photo's circle, as in the app. */
+const DRAWN_AVATAR_SIZE = AVATAR_SIZE * 1.2;
 const COLUMN = { x: 650, width: 490 };
 export const FONT = '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
@@ -102,9 +104,10 @@ async function drawAvatar(context: CanvasRenderingContext2D, preview: AgentTempl
     context.restore();
     return;
   }
-  const svg = createStaticAvatarSvg(preview.avatarSeed, preview.avatarHue, null, AVATAR_SIZE);
-  const image = await loadSvg(svg, AVATAR_SIZE);
-  context.drawImage(image, cx - AVATAR_SIZE / 2, cy - AVATAR_SIZE / 2, AVATAR_SIZE, AVATAR_SIZE);
+  const svg = createStaticAvatarSvg(preview.avatarSeed, preview.avatarHue, null, DRAWN_AVATAR_SIZE);
+  const image = await loadSvg(svg, DRAWN_AVATAR_SIZE);
+  const corner = DRAWN_AVATAR_SIZE / 2;
+  context.drawImage(image, cx - corner, cy - corner, DRAWN_AVATAR_SIZE, DRAWN_AVATAR_SIZE);
 }
 
 async function drawColumn(

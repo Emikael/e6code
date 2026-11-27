@@ -114,7 +114,8 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 
 - **Size** (Designer, spec §4 "Framing in the avatar box"): the picture is 120% of the avatar box with no shift. The old art's zoom and its 37 `--agent-avatar-optical-offset` settings are gone.
 - **Centring needed more than the spec's rule.** A grid row sized by its content grew with the 120% picture, so the picture came out 120% wide by 144% tall and the head hung a tenth of the box too low. The old shift had hidden this. The avatar box and the marketplace tile now have one cell of their own size; a drawn person avatar keeps its grid; a message mention, which is not a grid, centres with margins and no longer clips what rises past its icon box.
-- **Not changed:** a mention in the composer is the still picture at 100% of its icon box, so it is smaller than the same mention once sent. The workflow presence circle keeps its own 100% rule.
+- **Still pictures** (Designer, spec §4 "Still pictures"; a later commit of this stage): a composer mention takes 120% of its icon box, as the same mention does once sent; a photo keeps 100%. The agent template card draws the Visor at 360 px, centred in its hero. The marketplace share card stays at 100% of its 540 px slot. Measured: both mentions draw a 13 px head, nothing is cut, and the composer's height is unchanged.
+- **Not changed:** the workflow presence circle keeps its own 100% rule.
 - **Measured, not committed** (hidden Electron window, real stylesheet): sidebar, conversation, Dynamic Island and agent settings stories, and a page with the mention chip and marketplace places drawn with a pill head and an antenna. Every avatar there is 120%, square, centred, and no ancestor cuts its head or accessory. Evidence: `11f-framing-check/`. The real window is for 11g (QA 14b).
 
 ## 10. Stage 11f, second part: Bloub leaves the desktop app
