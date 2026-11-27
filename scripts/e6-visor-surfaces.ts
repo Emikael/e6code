@@ -93,13 +93,11 @@ const SHOWN_PART = `
     };
     const windowEdges = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     // The part of a box that is on screen: none for one with no size, hidden, or wholly outside the window or an
-    // ancestor that clips. With \`of\`, the part of that rectangle, such as what the box draws past its own edges, that
-    // the same hiding and clipping leave.
-    const onScreenPart = (box, of) => {
+    // ancestor that clips.
+    const onScreenPart = (box) => {
       const b = box.getBoundingClientRect();
       if (b.width === 0 || b.height === 0) return null;
-      const from = of ?? b;
-      let part = { left: from.left, top: from.top, right: from.right, bottom: from.bottom };
+      let part = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
       const keep = (r) => {
         part = { left: Math.max(part.left, r.left), top: Math.max(part.top, r.top),
           right: Math.min(part.right, r.right), bottom: Math.min(part.bottom, r.bottom) };
@@ -333,10 +331,6 @@ export function framingProbeSource(spec: {
         if (!photoIn(box) && !headIn(box)) blank += 1;
         continue;
       }
-      // The fades that take any of what shows of the avatar where it stands, which is what the picture holds: the
-      // part of its box on screen, and the part of what it draws past that box. Judged before any list is scrolled.
-      const showing = [part, onScreenPart(box, asPictured.drawn)].filter(Boolean);
-      const inBand = shapes.fades.filter((fade) => showing.some((rect) => reaches(rect, fade, false)));
       const stood = offsetsAbove(box);
       try {
         intoView(box, asPictured.drawn);
@@ -362,10 +356,11 @@ export function framingProbeSource(spec: {
             scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
             shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
           if (brought) scrolled += 1;
-          // And, where it is judged after scrolling, the same of it there, with all of what it draws.
+          // The faded bands too are held against it where it is judged: the part of its box on screen there, and all
+          // of what it draws.
           const judged = [brought ? there : part, drawn].filter(Boolean);
-          const reaching = shapes.fades.filter((fade) => inBand.includes(fade)
-            || judged.some((rect) => reaches(rect, fade, movedLists.includes(fade.element))));
+          const reaching = shapes.fades.filter((fade) =>
+            judged.some((rect) => reaches(rect, fade, movedLists.includes(fade.element))));
           if (reaching.length > 0) {
             faded += 1;
             reaching.forEach((fade) => nameMask(fade.element));

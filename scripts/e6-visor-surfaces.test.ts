@@ -825,13 +825,23 @@ describe("the settings panel's scroll fade above an avatar", () => {
   const scroller = (mask: string, box: Box, more: string) => (inner: string) =>
     `<span class="${classesFor(mask)}" style="overflow-y: auto" ${masks(mask)} ${at(box)} ${more}>${inner}</span>`;
 
-  it("fails an avatar that stands in a faded band, even where it is also cut and scrolls clear of it", () => {
-    // Scrolled so that the scroller's top edge, at 100, cuts the antenna. Brought to the middle, it would be clear.
+  // Band overlap is judged at the avatar's judged position, as a cut is (Manager).
+  it("passes a cut avatar in a faded band that is clear of both bands where it is judged, after scrolling", () => {
+    // Scrolled so that the scroller's top edge, at 100, cuts the antenna. It is brought toward the middle, 100 px down.
     const held = scroller(
       fades().both,
       { x: 0, y: 100, width: 600, height: 400 },
       'data-holds="600 600" data-scroll="0 100"',
     );
+    const answer = read(page(sidebar(live(centred(1.2), held))));
+    expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 0, underFade: 1, unrestored: 0, maskedBy: [] });
+    expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(true);
+  });
+
+  it("fails a cut avatar that is still in a faded band where it is judged, after scrolling", () => {
+    // The faded bottom edge, at 130, cuts it. The list can scroll 22 px only: its box then ends at 118, clear of the
+    // edge but 6 px into the band, which starts at 112.
+    const held = scroller(fades().bottom, { x: 0, y: 30, width: 600, height: 100 }, 'data-holds="600 122"');
     const answer = read(page(sidebar(live(centred(1.2), held))));
     expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 1, underFade: 0, unrestored: 0 });
   });
@@ -846,16 +856,6 @@ describe("the settings panel's scroll fade above an avatar", () => {
     );
     const answer = read(page(sidebar(live(centred(1.2), held))));
     expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 1, unrestored: 0 });
-  });
-
-  it("judges what shows: what an inner list hides is not in the band, though the drawing would reach it", () => {
-    // The inner list ends at 170, above the band from 182; the hidden rest of the drawing runs to 188.
-    const box = { x: 100, y: 150, width: 40, height: 40 };
-    const inner = (held: string) =>
-      `<span style="overflow-y: auto" ${at({ x: 0, y: 100, width: 600, height: 70 })} data-holds="600 200">${held}</span>`;
-    const outer = scroller(fades().bottom, { x: 0, y: 0, width: 600, height: 200 }, "");
-    const answer = read(page(sidebar(live(centred(1.2, box), (held) => outer(inner(held)), box))));
-    expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 0, underFade: 1, unrestored: 0 });
   });
 
   /**
