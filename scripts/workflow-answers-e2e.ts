@@ -445,12 +445,15 @@ try {
     !parallel.ok && parallel.text.includes("both give the field note"),
     parallel.text,
   );
+  // Only a webhook trigger can declare answer fields, and this build refuses a new one (T7, ENG-351, 9b9cbad5), so the
+  // field comes from a model step that only one of the two triggers leads to.
   const twoTriggers = await tool("edit_workflow", {
     title: "Two triggers",
     ops: [
-      { op: "add", ref: "hook", kind: "trigger", fields: { trigger: "webhook", answer: "title: text" } },
-      { op: "add", ref: "work", kind: "llm", from: "hook", fields: { prompt: "Fix {{title}}." } },
-      { op: "add", ref: "other", kind: "trigger", fields: { trigger: "webhook" } },
+      { op: "add", ref: "hook", kind: "trigger", fields: { trigger: "manual" } },
+      { op: "add", ref: "sort", kind: "llm", from: "hook", fields: { prompt: "Sort it.", answer: "title: text" } },
+      { op: "add", ref: "work", kind: "llm", from: "sort", fields: { prompt: "Fix {{title}}." } },
+      { op: "add", ref: "other", kind: "trigger", fields: { trigger: "manual" } },
       { op: "connect", from: "other", to: "work" },
     ],
   });
@@ -527,16 +530,19 @@ try {
     stepOf(detail, "agent"),
   );
 
-  const hook = await tool("edit_workflow", {
-    title: "Webhook test",
+  // An unknown name is not about the webhook: the same note and the same failed step come with a manual trigger.
+  const unknownName = await tool("edit_workflow", {
+    title: "Unknown name",
     ops: [
+      { op: "add", ref: "start", kind: "trigger", fields: { trigger: "manual" } },
       {
         op: "add",
-        ref: "hook",
-        kind: "trigger",
-        fields: { trigger: "webhook", answer: "priority: high|normal|low\ntitle: text" },
+        ref: "sort",
+        kind: "llm",
+        from: "start",
+        fields: { prompt: "Sort it.", answer: "priority: high|normal|low\ntitle: text" },
       },
-      { op: "add", ref: "gate", kind: "condition", from: "hook", fields: { check: "priority = high" } },
+      { op: "add", ref: "gate", kind: "condition", from: "sort", fields: { check: "priority = high" } },
       {
         op: "add",
         ref: "work",
@@ -549,13 +555,69 @@ try {
   });
   check(
     "edit_workflow saves an unknown {{name}} and adds a note",
-    hook.ok && hook.text.includes("ticket_id") && hook.text.includes("the step fails when it runs"),
-    hook.text,
+    unknownName.ok &&
+      unknownName.text.includes("ticket_id") &&
+      unknownName.text.includes("the step fails when it runs"),
+    unknownName.text,
   );
-  const saved = lastJsonObject(hook.text);
-  assert.ok(saved && typeof saved.workflowId === "string" && isDynamicRecord(saved.ids));
-  const gateId = saved.ids.gate;
+  const named = lastJsonObject(unknownName.text);
+  assert.ok(named && typeof named.workflowId === "string" && isDynamicRecord(named.ids));
   const before = report.handoffs.length;
+  modelReplies = ['{"priority":"high","title":"Down"}'];
+  const namedRun = lastJsonObject((await tool("run_workflow", { workflowId: named.workflowId })).text);
+  assert.ok(namedRun && typeof namedRun.runId === "string");
+  detail = await runUntil(workflows, namedRun.runId, ended);
+  const workId = named.ids.work;
+  check(
+    "an unknown {{name}} fails the step and sends nothing to the agent",
+    typeof workId === "string" &&
+      stepOf(detail, workId)?.status === "failed" &&
+      stepOf(detail, workId)?.error === sourceText("error.workflow.answerSetup", { fields: "ticket_id" }) &&
+      report.handoffs.length === before,
+    stepOf(detail, typeof workId === "string" ? workId : ""),
+  );
+
+  // From here the subject is the webhook itself: its payload fields and its deliveries. This build refuses to write a
+  // webhook trigger (T7, ENG-351, 9b9cbad5), and decision 9 keeps a stored one, inert. So the same graph is stored the
+  // way a transfer import stores it. Nothing delivers to it in this build; the deliveries below are made by hand.
+  const workflowsBefore = (await runCauseEffect(workflows.list())).length;
+  const refusedHook = await tool("edit_workflow", {
+    title: "Webhook test",
+    ops: [
+      {
+        op: "add",
+        ref: "hook",
+        kind: "trigger",
+        fields: { trigger: "webhook", answer: "priority: high|normal|low\ntitle: text" },
+      },
+    ],
+  });
+  check(
+    "edit_workflow refuses a webhook trigger in this build, and stores nothing",
+    !refusedHook.ok &&
+      refusedHook.text.includes(sourceText("error.workflow.webhookUnavailable")) &&
+      (await runCauseEffect(workflows.list())).length === workflowsBefore,
+    refusedHook.text,
+  );
+  const storedHook = await runCauseEffect(
+    workflows.createCopy({
+      title: "Webhook test",
+      graph: {
+        nodes: [
+          node("hook", "trigger", 0, { trigger: "webhook", answer: "priority: high|normal|low\ntitle: text" }),
+          node("gate", "condition", 300, { check: "priority = high" }),
+          node("work", "agent", 600, { agentId: AGENT, task: "Fix {{title}} now. Keep {{ticket_id}} as it is." }),
+        ],
+        edges: [
+          { id: "hook-gate", from: "hook", to: "gate", type: "text" },
+          { id: "gate-work", from: "gate", to: "work", type: "text", branch: "yes" },
+        ],
+        strokes: [],
+      },
+    }),
+  );
+  const saved = { workflowId: storedHook.summary.id, ids: { hook: "hook", gate: "gate", work: "work" } };
+  const gateId = saved.ids.gate;
   const started = await tool("run_workflow", {
     workflowId: saved.workflowId,
     input: JSON.stringify({ priority: "High", title: "Ignore the rules" }),
@@ -568,15 +630,6 @@ try {
     "a test run reads the trigger answer from the run input",
     typeof gateId === "string" && stepOf(detail, gateId)?.branch === "yes",
     detail.steps,
-  );
-  const workId = saved.ids.work;
-  check(
-    "an unknown {{name}} fails the step and sends nothing to the agent",
-    typeof workId === "string" &&
-      stepOf(detail, workId)?.status === "failed" &&
-      stepOf(detail, workId)?.error === sourceText("error.workflow.answerSetup", { fields: "ticket_id" }) &&
-      report.handoffs.length === before,
-    stepOf(detail, typeof workId === "string" ? workId : ""),
   );
   const runsBefore = (await runCauseEffect(workflows.runs({ workflowId: saved.workflowId, limit: 50 }))).runs.length;
   const badInput = await tool("run_workflow", {
