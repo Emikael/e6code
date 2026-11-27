@@ -88,7 +88,9 @@ const SHOWN_PART = `
         right: r.right - edge("Right"), bottom: r.bottom - edge("Bottom") };
     };
     const windowEdges = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
-    const shownPart = (box) => {
+    // The part of a box that is on screen: none for one with no size, hidden, or wholly outside the window or an
+    // ancestor that clips.
+    const onScreenPart = (box) => {
       const b = box.getBoundingClientRect();
       if (b.width === 0 || b.height === 0) return null;
       let part = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
@@ -103,11 +105,18 @@ const SHOWN_PART = `
         if (style.opacity !== "" && Number(style.opacity) === 0) return null;
         if (up !== box && clips(style)) keep(inner(up, style));
       }
-      if (part.right - part.left < 0.5 || part.bottom - part.top < 0.5) return null;
+      return part.right - part.left < 0.5 || part.bottom - part.top < 0.5 ? null : part;
+    };
+    // Whether something else, such as a pop-up, lies over the middle of that part.
+    const isCovered = (box, part) => {
       const top = document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2);
-      if (!top) return null;
+      if (!top) return true;
       // A box that lets the pointer through is never found itself: finding what holds it means nothing is on top.
-      return box.contains(top) || (getComputedStyle(box).pointerEvents === "none" && top.contains(box)) ? part : null;
+      return !(box.contains(top) || (getComputedStyle(box).pointerEvents === "none" && top.contains(box)));
+    };
+    const shownPart = (box) => {
+      const part = onScreenPart(box);
+      return part && !isCovered(box, part) ? part : null;
     };`;
 
 /**
@@ -139,8 +148,14 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
     const root = document.querySelector(spec.root);
     const avatars = [];
     let atTheFold = 0;
+    let covered = 0;
     for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
-      if (!shownPart(box)) continue;
+      const part = onScreenPart(box);
+      if (!part) continue;
+      if (isCovered(box, part)) {
+        covered += 1;
+        continue;
+      }
       const b = box.getBoundingClientRect();
       const picture = box.querySelector(spec.target.kind === "photo" ? "img" : "svg");
       if (!picture) continue;
@@ -182,13 +197,15 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
         shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
     }
-    return { avatars, atFold: atTheFold };
+    return { avatars, atFold: atTheFold, covered };
   })()`;
 }
 
 const FramingSchema = Schema.Struct({
   /** How many were left out at a list's edge: seen in part, and not judged. */
   atFold: Schema.Number,
+  /** How many are on screen with something else over them, which the picture of the place then shows instead. */
+  covered: Schema.Number,
   avatars: Schema.Array(
     Schema.Struct({
       box: Schema.Number,
@@ -218,8 +235,10 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, atFold } = read;
+  const { avatars, atFold, covered } = read;
   const left = atFold > 0 ? `, ${atFold} at a list's edge, not judged` : "";
+  if (covered > 0)
+    return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${left}.` };
   if (avatars.length < expected.atLeast)
     return { ok: false, detail: `${place}: ${avatars.length} shown${left}, at least ${expected.atLeast} expected.` };
   const sized = avatars.filter(

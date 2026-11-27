@@ -157,15 +157,15 @@ function page(html: string): FixtureWindow {
 
 const at = ({ x, y, width, height }: Box) => `data-box="${x} ${y} ${width} ${height}"`;
 const BOX = { x: 100, y: 100, width: 40, height: 40 };
-const centred = (scale: number): Box => {
-  const width = BOX.width * scale;
-  return { x: BOX.x + (BOX.width - width) / 2, y: BOX.y + (BOX.height - width) / 2, width, height: width };
+const centred = (scale: number, box = BOX): Box => {
+  const width = box.width * scale;
+  return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - width) / 2, width, height: width };
 };
 /** One live avatar: a head that fills 82% of the picture and an antenna that rises past the box. */
-const live = (picture: Box, wrap = (inner: string) => inner) => {
+const live = (picture: Box, wrap = (inner: string) => inner, box = BOX) => {
   const head = { x: picture.x + 4, y: picture.y + 6, width: picture.width - 8, height: picture.height - 12 };
   const antenna = { x: picture.x + 20, y: picture.y + 2, width: 4, height: 8 };
-  return wrap(`<span class="agent-avatar agent-avatar-visor" ${at(BOX)}><svg class="visor-avatar-svg" ${at(picture)}>
+  return wrap(`<span class="agent-avatar agent-avatar-visor" ${at(box)}><svg class="visor-avatar-svg" ${at(picture)}>
     <g class="visor-regular"><g><rect ${at(antenna)}></rect></g><g class="visor-head"><path ${at(head)}></path></g></g>
     <g class="visor-small" style="display: none"><g></g><g class="visor-head"><path></path></g></g></svg></span>`);
 };
@@ -277,6 +277,30 @@ describe("how an avatar fills its box", () => {
       expect(shown(wrapped(style)), style).toBe(0);
     // Under something else, such as a pop-up.
     expect(shown(`${live(centred(1.2))}<div ${at({ x: 60, y: 60, width: 200, height: 120 })}></div>`)).toBe(0);
+  });
+
+  it("fails a place where any avatar is covered, also with enough others shown", () => {
+    const aside = { x: 300, y: 100, width: 40, height: 40 };
+    const two = `${live(centred(1.2))}${live(centred(1.2, aside), undefined, aside)}`;
+    const clear = read(page(sidebar(two)));
+    expect(clear).toMatchObject({ covered: 0 });
+    expect(framingVerdict("the sidebar", clear, { scale: 1.2, atLeast: 1 }).ok).toBe(true);
+    const under = read(page(sidebar(`${two}<div ${at({ x: 60, y: 60, width: 120, height: 120 })}></div>`)));
+    expect(under?.avatars).toHaveLength(1);
+    expect(under?.covered).toBe(1);
+    const verdict = framingVerdict("the sidebar", under, { scale: 1.2, atLeast: 1 });
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("1 covered");
+  });
+
+  it("does not call an avatar covered that is only hidden or clipped away", () => {
+    const wrapped = (style: string, clip = BOX) =>
+      live(centred(1.2), (inner) => `<span style="${style}" ${at(clip)}>${inner}</span>`);
+    expect(read(page(sidebar(wrapped("overflow: hidden", { x: 300, y: 100, width: 40, height: 40 }))))?.covered).toBe(
+      0,
+    );
+    for (const style of ["display: none", "visibility: hidden", "opacity: 0"])
+      expect(read(page(sidebar(wrapped(style))))?.covered, style).toBe(0);
   });
 
   it("counts an avatar that lets the pointer through to its own ancestor", () => {
