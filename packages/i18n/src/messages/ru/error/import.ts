@@ -101,4 +101,6 @@ export const messages = {
     "Некоторые части файла не удалось импортировать. Остальные части уже на этом сервере, поэтому не импортируйте файл повторно.",
   "error.import.transferRoutineWebhookUnavailable":
     "{name}: регулярная задача «{routine}» запускается через webhook, который недоступен в этой сборке, поэтому она не выполняется. Её всё ещё можно приостановить или удалить.",
+  "error.import.transferWorkflowWebhook":
+    "{name}: триггер webhook сохранён, но webhook недоступен в этой сборке, поэтому этот триггер не срабатывает.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -96,4 +96,6 @@ export const messages = {
     "Dosyanın bazı bölümleri içe aktarılamadı. Diğer bölümler bu sunucuda, bu yüzden dosyayı yeniden içe aktarmayın.",
   "error.import.transferRoutineWebhookUnavailable":
     '{name}: "{routine}" rutini bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden çalışmaz. Yine de duraklatabilir veya silebilirsiniz.',
+  "error.import.transferWorkflowWebhook":
+    "{name}: webhook tetikleyicisi korunur, ancak webhook bu sürümde kullanılamadığı için bu tetikleyici çalışmaz.",
 } as const satisfies PartialTranslation<typeof source>;

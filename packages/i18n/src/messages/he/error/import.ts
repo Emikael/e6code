@@ -100,4 +100,6 @@ export const messages = {
     "לא ניתן היה לייבא חלקים מהקובץ. החלקים האחרים נמצאים בשרת הזה, לכן אל תייבאו את הקובץ שוב.",
   "error.import.transferRoutineWebhookUnavailable":
     '{name}: השגרה "{routine}" מתחילה מ-webhook, שאינו זמין בגרסה הזו, ולכן היא לא רצה. אפשר עדיין להשהות אותה או למחוק אותה.',
+  "error.import.transferWorkflowWebhook":
+    "{name}: טריגר ה-webhook נשמר, אבל webhook אינו זמין בגרסה הזו, ולכן הטריגר הזה לא רץ.",
 } as const satisfies PartialTranslation<typeof source>;

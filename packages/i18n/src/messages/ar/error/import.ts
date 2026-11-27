@@ -107,4 +107,6 @@ export const messages = {
     "تعذّر استيراد بعض أجزاء الملف. الأجزاء الأخرى موجودة على هذا الخادم، لذا لا تستورد الملف مرة أخرى.",
   "error.import.transferRoutineWebhookUnavailable":
     "{name}: تبدأ المهمة الدورية «{routine}» من webhook وهو غير متاح في هذا الإصدار، لذلك لا تعمل. ما زال بإمكانك إيقافها مؤقتًا أو حذفها.",
+  "error.import.transferWorkflowWebhook":
+    "{name}: يُحتفَظ بمشغّل webhook، لكن webhook غير متاح في هذا الإصدار، لذلك لا يعمل هذا المشغّل.",
 } as const satisfies PartialTranslation<typeof source>;

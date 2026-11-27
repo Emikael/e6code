@@ -1338,9 +1338,12 @@ try {
     JSON.stringify(result.warnings),
   );
   pass(
-    "the user is told to make the webhook address and choose the connection again",
-    result.warnings.some((warning) => warning.startsWith("Paper pipeline:") && warning.includes("webhook")) &&
-      result.warnings.some((warning) => warning.startsWith("Paper pipeline:") && warning.includes("connection")),
+    "the user is told that the webhook trigger is kept and does not run, and to choose the connection again",
+    // Spelled out, not read from the catalog, so that the catalog cannot ask for an address or a secret unnoticed.
+    result.warnings.includes(
+      "Paper pipeline: its webhook trigger is kept, but webhooks are not available in this build, so that trigger does not run.",
+    ) && result.warnings.some((warning) => warning.startsWith("Paper pipeline:") && warning.includes("connection")),
+    JSON.stringify(result.warnings),
   );
 
   const page = await runCauseEffect(target.agents.readConversationPageFor(newWriter.id, "local"));

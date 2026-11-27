@@ -113,7 +113,7 @@ export const messages = defineMessages("error.import", {
   "error.import.transferRoutineWebhookUnavailable":
     "{name}: the routine “{routine}” starts from a webhook, which is not available in this build, so it does not run. You can still pause or delete it.",
   "error.import.transferWorkflowWebhook":
-    "{name}: the workflow needs a new webhook address. Open it, make the address again, and give it to the sender.",
+    "{name}: its webhook trigger is kept, but webhooks are not available in this build, so that trigger does not run.",
   "error.import.transferWorkflowConnection":
     "{name}: choose the Slack, Discord, or Telegram connection of the workflow again after you connect it here.",
   "error.import.transferWorkflowNewer":

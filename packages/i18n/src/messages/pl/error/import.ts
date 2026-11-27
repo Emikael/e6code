@@ -103,4 +103,6 @@ export const messages = {
     "Nie udało się zaimportować części pliku. Pozostałe części są na tym serwerze, więc nie importuj pliku ponownie.",
   "error.import.transferRoutineWebhookUnavailable":
     "{name}: rutyna „{routine}” uruchamia się z webhooka, który nie jest dostępny w tej wersji, więc nie działa. Nadal możesz ją wstrzymać lub usunąć.",
+  "error.import.transferWorkflowWebhook":
+    "{name}: wyzwalacz webhook został zachowany, ale webhooki nie są dostępne w tej wersji, więc ten wyzwalacz nie działa.",
 } as const satisfies PartialTranslation<typeof source>;

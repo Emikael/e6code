@@ -93,4 +93,6 @@ export const messages = {
   "error.import.transferPartSkipped": "文件的部分内容无法导入。其他部分已在此服务器上，请不要再次导入该文件。",
   "error.import.transferRoutineWebhookUnavailable":
     "{name}：自动化任务“{routine}”由 webhook 启动，而此版本不提供 webhook，因此不会运行。你仍然可以暂停或删除它。",
+  "error.import.transferWorkflowWebhook":
+    "{name}：已保留 webhook 触发器，但此版本不提供 webhook，因此该触发器不会运行。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -113,4 +113,6 @@ export const messages = {
     "Sommige delen van het bestand konden niet worden geïmporteerd. De andere delen staan op deze server, dus importeer het bestand niet opnieuw.",
   "error.import.transferRoutineWebhookUnavailable":
     "{name}: routine “{routine}” start met een webhook, die in deze versie niet beschikbaar is, dus hij wordt niet uitgevoerd. Je kunt hem nog wel pauzeren of verwijderen.",
+  "error.import.transferWorkflowWebhook":
+    "{name}: de webhook-trigger blijft behouden, maar webhooks zijn niet beschikbaar in deze versie, dus die trigger wordt niet uitgevoerd.",
 } as const satisfies PartialTranslation<typeof source>;
