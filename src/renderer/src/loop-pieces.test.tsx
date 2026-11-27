@@ -6,8 +6,9 @@ import { flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * T11 (11c): the pieces that replace the plush art. The loader keeps its announcement, the server picture is a flat
- * tile with the saved colour, and the picker chooses only that colour.
+ * T11 (11c): the pieces that replace the plush art. The loader keeps its announcement, the server tile shows the
+ * name's monogram (its colour and ink are tested as data in server-tile.test.ts), and the picker chooses only the
+ * colour.
  */
 
 describe("the loader", () => {
@@ -20,25 +21,10 @@ describe("the loader", () => {
 });
 
 describe("the server tile", () => {
-  const look = (tile: HTMLElement) => [
-    tile.getAttribute("data-ink"),
-    tile.style.getPropertyValue("--server-tile-color"),
-  ];
-
-  it("shows the name's monogram, uncolored without a saved colour", () => {
-    expect(look(render(() => <ServerTile name="studio" />).getByText("S"))).toEqual([null, ""]);
-  });
-
-  it("shows no letter for a name without a letter or digit", () => {
+  it("shows the name's monogram, and no letter for a name without a letter or digit", () => {
+    expect(render(() => <ServerTile name="studio" />).getByText("S")).toBeTruthy();
     for (const name of [undefined, "🚀"])
       expect(render(() => <ServerTile name={name} />).container.textContent, String(name)).toBe("");
-  });
-
-  it("fills with the saved colour and picks the readable ink, whatever shape was saved", () => {
-    const navy = render(() => <ServerTile name="navy" appearance={{ shape: "hexagone", color: "#34479c" }} />);
-    expect(look(navy.getByText("N"))).toEqual(["light", "#34479c"]);
-    const yellow = render(() => <ServerTile name="yellow" appearance={{ shape: "squircle", color: "#e0d235" }} />);
-    expect(look(yellow.getByText("Y"))).toEqual(["dark", "#e0d235"]);
   });
 });
 
