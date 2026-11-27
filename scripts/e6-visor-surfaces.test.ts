@@ -9,6 +9,7 @@ import {
   decodeNeutralPoint,
   framingProbeSource,
   framingVerdict,
+  headAndTail,
   motionPinSource,
   motionReadSource,
   motionStartSource,
@@ -56,6 +57,16 @@ describe("the required Visor steps", () => {
     expect(run).toContain("runVisorSteps(");
     const steps = source("scripts/e6-visor-steps.ts");
     for (const name of VISOR_REQUIRED_STEPS) expect(steps, name).toContain(`"${name}"`);
+  });
+
+  it("keep the start and the end of a long error, where a click says what stood in its way", () => {
+    const long = `click: Timeout 20000ms exceeded. ${"waiting ".repeat(200)}<div> intercepts pointer events`;
+    const kept = headAndTail(long);
+    expect(kept.length).toBeLessThanOrEqual(360);
+    expect(kept.startsWith("click: Timeout 20000ms exceeded.")).toBe(true);
+    expect(kept.endsWith("<div> intercepts pointer events")).toBe(true);
+    expect(headAndTail("short")).toBe("short");
+    expect(source("scripts/e6-visor-steps.ts")).toContain("headAndTail(errorText(error))");
   });
 
   it("name every screenshot, and fail the run when one was not taken", () => {
@@ -133,6 +144,14 @@ function page(html: string): FixtureWindow {
     const r = e.getBoundingClientRect();
     return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
   }).at(-1) ?? null`);
+  // How far an element is scrolled, written as `data-scroll="left top"`, and how much it holds, as
+  // `data-holds="width height"`; what it shows is its box. An element that says neither has nothing to scroll to.
+  window.eval(`for (const [property, attribute, index, size] of [["scrollLeft", "data-scroll", 0], ["scrollTop", "data-scroll", 1],
+    ["scrollWidth", "data-holds", 0, 2], ["scrollHeight", "data-holds", 1, 3], ["clientWidth", "data-box", 2], ["clientHeight", "data-box", 3]])
+    Object.defineProperty(Element.prototype, property, { configurable: true, get() {
+      const written = this.getAttribute(attribute) ?? (size === undefined ? "" : (this.getAttribute("data-box") ?? "").split(" ").slice(2).join(" "));
+      return Number(written.split(" ")[index] ?? 0) || 0;
+    } })`);
   return window;
 }
 
@@ -194,6 +213,38 @@ describe("how an avatar fills its box", () => {
     const answer = inside({ x: 104, y: 80, width: 80, height: 80 });
     expect(answer?.avatars[0]?.cut).toBe(4);
     expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  /** A list around the avatar's box, which runs from 100 to 140 each way. */
+  const list = (clip: Box, overflow: "down" | "across" | "never", holds: string, scrolled = "0 0") => {
+    // jsdom does not split the `overflow` shorthand into its two sides.
+    const [x, y] = { down: ["hidden", "auto"], across: ["auto", "hidden"], never: ["hidden", "hidden"] }[overflow];
+    const wrap = (inner: string) =>
+      `<span style="overflow-x: ${x}; overflow-y: ${y}" ${at(clip)} data-holds="${holds}" data-scroll="${scrolled}">${inner}</span>`;
+    return read(page(sidebar(live(centred(1.2), wrap))));
+  };
+
+  it("leaves out an avatar at the fold of a list that scrolls on to the rest of it", () => {
+    // Past the bottom with more below, past the top once scrolled down, and past the right with more to the right.
+    expect(list({ x: 80, y: 80, width: 80, height: 40 }, "down", "80 400")?.avatars).toEqual([]);
+    expect(list({ x: 80, y: 120, width: 80, height: 80 }, "down", "80 400", "0 60")?.avatars).toEqual([]);
+    expect(list({ x: 80, y: 80, width: 40, height: 80 }, "across", "400 80")?.avatars).toEqual([]);
+  });
+
+  it("fails it where there is nothing more to scroll to that way, or the list scrolls only the other way", () => {
+    const cut = (answer: ReturnType<typeof read>) => answer?.avatars[0]?.cut ?? 0;
+    // The end of the list, its start, an edge across the way it scrolls, and a box that never scrolls.
+    expect(cut(list({ x: 80, y: 80, width: 80, height: 40 }, "down", "80 400", "0 360"))).toBeGreaterThan(1);
+    expect(cut(list({ x: 80, y: 120, width: 80, height: 80 }, "down", "80 400"))).toBeGreaterThan(1);
+    expect(cut(list({ x: 80, y: 80, width: 40, height: 80 }, "down", "400 400"))).toBeGreaterThan(1);
+    expect(cut(list({ x: 80, y: 80, width: 80, height: 40 }, "never", "80 400"))).toBeGreaterThan(1);
+  });
+
+  it("fails a drawing that a list cuts while the avatar's own box is inside it", () => {
+    // The antenna rises 2 px past the box, which sits at the top of a list that scrolls on below.
+    const answer = list({ x: 80, y: 100, width: 80, height: 80 }, "down", "80 400");
+    expect(answer?.avatars[0]?.cut).toBe(2);
+    expect(framingVerdict("the list", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
   });
 
   it("cuts at the inside of a clipping ancestor's border", () => {

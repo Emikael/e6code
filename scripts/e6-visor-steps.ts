@@ -9,6 +9,7 @@ import {
   type FramingRead,
   framingProbeSource,
   framingVerdict,
+  headAndTail,
   MOTION_WATCH_MS,
   type MotionRead,
   type MotionReads,
@@ -105,7 +106,7 @@ async function visorStep(run: VisorRun, name: VisorStepId, body: () => Promise<S
     const verdict = await body();
     run.step(name, verdict.ok, verdict.detail);
   } catch (error) {
-    run.step(name, false, errorText(error));
+    run.step(name, false, headAndTail(errorText(error)));
   }
 }
 

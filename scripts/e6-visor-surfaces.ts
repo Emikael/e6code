@@ -35,6 +35,11 @@ export const VISOR_SCREENSHOTS = [
 ] as const;
 export type VisorScreenshot = (typeof VISOR_SCREENSHOTS)[number];
 
+/** The report keeps 400 characters of a step's detail, and what a click ran into is at the end of its error. */
+export function headAndTail(text: string): string {
+  return text.length <= 360 ? text : `${text.slice(0, 120)} … ${text.slice(-237)}`;
+}
+
 /** A run is not evidence while one screenshot is missing, whatever its other steps say. */
 export function screenshotVerdict(taken: readonly string[]): StepVerdict {
   const missing = VISOR_SCREENSHOTS.filter((name) => !taken.includes(name));
@@ -106,7 +111,8 @@ const SHOWN_PART = `
     };`;
 
 /**
- * The expression that measures every target inside one root that a person can see. For each it reports the box's width, the picture's
+ * The expression that measures every target inside one root that a person can see, apart from one at the fold of a list:
+ * its own box crosses an edge past which the list still scrolls. For each it reports the box's width, the picture's
  * size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what is drawn (the
  * head and what it wears, or the photo), and the head's width. Nothing else leaves the page: no text, no name.
  */
@@ -115,6 +121,19 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
     const spec = ${JSON.stringify(spec)};
     const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
     ${SHOWN_PART}
+    const scrolls = (value) => value === "auto" || value === "scroll";
+    // Whether the box crosses an edge of this list, which still scrolls that way: scrolling shows the rest of it.
+    const atFold = (box, list, style) => {
+      const b = box.getBoundingClientRect();
+      const r = inner(list, style);
+      const down = scrolls(style.overflowY) &&
+        ((b.bottom > r.bottom + 0.5 && list.scrollTop + list.clientHeight < list.scrollHeight - 0.5) ||
+          (b.top < r.top - 0.5 && list.scrollTop > 0.5));
+      const across = scrolls(style.overflowX) &&
+        ((b.right > r.right + 0.5 && list.scrollLeft + list.clientWidth < list.scrollWidth - 0.5) ||
+          (b.left < r.left - 0.5 && list.scrollLeft > 0.5));
+      return down || across;
+    };
     const union = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
       right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
     const root = document.querySelector(spec.root);
@@ -146,10 +165,15 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
       };
       against(windowEdges());
+      let folded = false;
       for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
         const style = getComputedStyle(up);
-        if (clips(style)) against(inner(up, style));
+        if (!clips(style)) continue;
+        if (up !== box && atFold(box, up, style)) folded = true;
+        against(inner(up, style));
       }
+      // Partly scrolled out of a list is where the list stands, not how the avatar is framed: it is not judged.
+      if (folded) continue;
       avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2), scaleY: round(p.height / b.height, 2),
         shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
         shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
