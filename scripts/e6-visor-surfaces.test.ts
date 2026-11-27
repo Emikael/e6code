@@ -116,42 +116,51 @@ interface Box {
   width: number;
   height: number;
 }
-interface FixtureElement {
-  getAttribute(name: string): string | null;
-}
-interface FixtureRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
 interface FixtureWindow {
   eval(code: string): unknown;
-  Element: { prototype: FixtureElement & { getBoundingClientRect(): FixtureRect } };
 }
 type FixtureDom = new (html: string, options: { runScripts: "outside-only" }) => { window: FixtureWindow };
 const { JSDOM }: { JSDOM: FixtureDom } = createRequire(import.meta.url)("jsdom");
 
-/** A page whose layout is written on its elements as `data-box="x y width height"`; jsdom has none of its own. */
+/**
+ * A page whose layout is written on its elements, since jsdom has none of its own: `data-box="x y width height"` is
+ * where an element is before anything is scrolled from where the page was written, `data-holds="width height"` is how
+ * much it holds, and `data-scroll="left top"` is how far it is scrolled. Scrolling an element moves what is inside it,
+ * and stops at the ends of what it holds, as a browser does.
+ */
 function page(html: string): FixtureWindow {
   const { window } = new JSDOM(html, { runScripts: "outside-only" });
-  window.Element.prototype.getBoundingClientRect = function box(this: FixtureElement) {
-    const [x = 0, y = 0, width = 0, height = 0] = (this.getAttribute("data-box") ?? "").split(" ").map(Number);
-    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
-  };
+  window.eval(`{
+    const numbers = (element, name) => (element.getAttribute(name) ?? "").split(" ").map(Number);
+    const written = (element, name, index) => numbers(element, name)[index] || 0;
+    for (const [property, size, index] of [["clientWidth", 2, 0], ["clientHeight", 3, 1]]) {
+      const holds = property === "clientWidth" ? "scrollWidth" : "scrollHeight";
+      const offset = property === "clientWidth" ? "scrollLeft" : "scrollTop";
+      Object.defineProperty(Element.prototype, property, { configurable: true, get() { return written(this, "data-box", size) } });
+      Object.defineProperty(Element.prototype, holds, { configurable: true,
+        get() { return written(this, "data-holds", index) || written(this, "data-box", size) } });
+      Object.defineProperty(Element.prototype, offset, { configurable: true,
+        get() { return this.movedTo?.[index] ?? written(this, "data-scroll", index) },
+        set(to) {
+          this.movedTo ??= [written(this, "data-scroll", 0), written(this, "data-scroll", 1)];
+          this.movedTo[index] = Math.min(Math.max(to, 0), Math.max(this[holds] - this[property], 0));
+        } });
+    }
+    Element.prototype.scrollTo = function ({ left, top }) { this.scrollLeft = left; this.scrollTop = top };
+    Element.prototype.getBoundingClientRect = function () {
+      let [x = 0, y = 0, width = 0, height = 0] = numbers(this, "data-box");
+      for (let up = this.parentElement; up; up = up.parentElement) {
+        x -= up.scrollLeft - written(up, "data-scroll", 0);
+        y -= up.scrollTop - written(up, "data-scroll", 1);
+      }
+      return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
+    };
+  }`);
   // What lies on top at a point: the last element written there, since a child and a later sibling paint over.
   window.eval(`document.elementFromPoint = (x, y) => Array.from(document.querySelectorAll("[data-box]")).filter((e) => {
     const r = e.getBoundingClientRect();
     return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
   }).at(-1) ?? null`);
-  // How far an element is scrolled, written as `data-scroll="left top"`, and how much it holds, as
-  // `data-holds="width height"`; what it shows is its box. An element that says neither has nothing to scroll to.
-  window.eval(`for (const [property, attribute, index, size] of [["scrollLeft", "data-scroll", 0], ["scrollTop", "data-scroll", 1],
-    ["scrollWidth", "data-holds", 0, 2], ["scrollHeight", "data-holds", 1, 3], ["clientWidth", "data-box", 2], ["clientHeight", "data-box", 3]])
-    Object.defineProperty(Element.prototype, property, { configurable: true, get() {
-      const written = this.getAttribute(attribute) ?? (size === undefined ? "" : (this.getAttribute("data-box") ?? "").split(" ").slice(2).join(" "));
-      return Number(written.split(" ")[index] ?? 0) || 0;
-    } })`);
   return window;
 }
 
@@ -216,33 +225,77 @@ describe("how an avatar fills its box", () => {
   });
 
   /** A list around the avatar's box, which runs from 100 to 140 each way. */
-  const list = (clip: Box, overflow: "down" | "across" | "never", holds: string, scrolled = "0 0") => {
+  const listPage = (
+    clip: Box,
+    overflow: "down" | "across" | "never",
+    holds: string,
+    scrolled = "0 0",
+    { within = (inner: string) => inner, after = "" } = {},
+  ) => {
     // jsdom does not split the `overflow` shorthand into its two sides.
     const [x, y] = { down: ["hidden", "auto"], across: ["auto", "hidden"], never: ["hidden", "hidden"] }[overflow];
     const wrap = (inner: string) =>
-      `<span style="overflow-x: ${x}; overflow-y: ${y}" ${at(clip)} data-holds="${holds}" data-scroll="${scrolled}">${inner}</span>`;
-    return read(page(sidebar(live(centred(1.2), wrap))));
+      `<span style="overflow-x: ${x}; overflow-y: ${y}" ${at(clip)} data-holds="${holds}" data-scroll="${scrolled}">${within(inner)}</span>`;
+    const window = page(sidebar(`${live(centred(1.2), wrap)}${after}`));
+    return { window, answer: read(window) };
   };
+  const list = (...args: Parameters<typeof listPage>) => listPage(...args).answer;
+  const offsets = (window: FixtureWindow) =>
+    window.eval(`{ const l = document.querySelector("[data-holds]"); [l.scrollLeft, l.scrollTop].join(" ") }`);
 
-  it("leaves out an avatar at the fold of a list that scrolls on to the rest of it", () => {
-    // Past the bottom with more below, past the top once scrolled down, and past the right with more to the right.
-    expect(list({ x: 80, y: 80, width: 80, height: 40 }, "down", "80 400")?.avatars).toEqual([]);
-    expect(list({ x: 80, y: 120, width: 80, height: 80 }, "down", "80 400", "0 60")?.avatars).toEqual([]);
-    expect(list({ x: 80, y: 80, width: 40, height: 80 }, "across", "400 80")?.avatars).toEqual([]);
+  // A list that is high enough for the drawing, which crosses one of its edges where the list stands.
+  const folds = [
+    ["past the bottom", { x: 80, y: 60, width: 80, height: 70 }, "down", "80 400", "0 0"],
+    ["past the top", { x: 80, y: 110, width: 80, height: 80 }, "down", "80 400", "0 60"],
+    ["past the right", { x: 60, y: 80, width: 70, height: 80 }, "across", "400 80", "0 0"],
+  ] as const;
+
+  it("scrolls an avatar at the edge of a list into view, judges it there and puts the list back", () => {
+    for (const [name, clip, way, holds, scrolled] of folds) {
+      const { window, answer } = listPage(clip, way, holds, scrolled);
+      expect(answer, name).toMatchObject({ scrolled: 1, covered: 0, avatars: [{ cut: 0 }] });
+      expect(framingVerdict("the list", answer, { scale: 1.2, atLeast: 1 }).ok, name).toBe(true);
+      expect(offsets(window), name).toBe(scrolled);
+    }
   });
 
-  it("counts what it left out at a list's edge, and says so in the step's detail", () => {
-    const left = list({ x: 80, y: 80, width: 80, height: 40 }, "down", "80 400");
-    expect(left?.atFold).toBe(1);
-    expect(framingVerdict("the list", left, { scale: 1.2, atLeast: 0 }).detail).toContain(
-      "1 at a list's edge, not judged",
-    );
-    expect(framingVerdict("the list", left, { scale: 1.2, atLeast: 1 }).detail).toContain(
-      "1 at a list's edge, not judged",
+  it("says in the step's detail how many it judged after scrolling them into view", () => {
+    const [, clip, way, holds] = folds[0];
+    const moved = list(clip, way, holds);
+    expect(framingVerdict("the list", moved, { scale: 1.2, atLeast: 1 }).detail).toContain(
+      "1 judged after scrolling into view",
     );
     const whole = read(page(sidebar(live(centred(1.2)))));
-    expect(whole?.atFold).toBe(0);
-    expect(framingVerdict("the list", whole, { scale: 1.2, atLeast: 1 }).detail).not.toContain("list's edge");
+    expect(whole?.scrolled).toBe(0);
+    expect(framingVerdict("the sidebar", whole, { scale: 1.2, atLeast: 1 }).detail).not.toContain("scrolling");
+  });
+
+  it("fails an avatar at a list's edge that something else cuts, or that the list cannot show whole", () => {
+    const [, clip, way, holds] = folds[0];
+    const halved = (inner: string) =>
+      `<span style="overflow: hidden" ${at({ x: 100, y: 80, width: 20, height: 80 })}>${inner}</span>`;
+    const nearer = list(clip, way, holds, "0 0", { within: halved });
+    expect(nearer).toMatchObject({ scrolled: 1, avatars: [{ cut: 20 }] });
+    expect(framingVerdict("the list", nearer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+    const low = list({ x: 80, y: 80, width: 80, height: 30 }, "down", "80 400");
+    expect(low?.avatars[0]?.cut).toBeGreaterThan(1);
+    expect(framingVerdict("the list", low, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  it("fails an avatar that is covered where scrolling brought it, and puts the list back", () => {
+    const [, clip, way, holds] = folds[0];
+    // Over where the avatar's middle lands, and clear of the part that showed before.
+    const popUp = `<div ${at({ x: 90, y: 85, width: 60, height: 20 })}></div>`;
+    const { window, answer } = listPage(clip, way, holds, "0 0", { after: popUp });
+    expect(answer).toMatchObject({ covered: 1, avatars: [] });
+    expect(framingVerdict("the list", answer, { scale: 1.2, atLeast: 0 }).ok).toBe(false);
+    expect(offsets(window)).toBe("0 0");
+  });
+
+  it("does not count one that is scrolled out of the list as a whole", () => {
+    const { window, answer } = listPage({ x: 80, y: 200, width: 80, height: 80 }, "down", "80 400");
+    expect(answer).toMatchObject({ scrolled: 0, covered: 0, avatars: [] });
+    expect(offsets(window)).toBe("0 0");
   });
 
   it("fails it where there is nothing more to scroll to that way, or the list scrolls only the other way", () => {

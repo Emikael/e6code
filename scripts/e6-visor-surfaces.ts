@@ -120,10 +120,11 @@ const SHOWN_PART = `
     };`;
 
 /**
- * The expression that measures every target inside one root that a person can see, apart from one at the fold of a list:
- * its own box crosses an edge past which the list still scrolls. For each it reports the box's width, the picture's
- * size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what is drawn (the
- * head and what it wears, or the photo), and the head's width. Nothing else leaves the page: no text, no name.
+ * The expression that measures every target inside one root that a person can see. Where a list that scrolls cuts what
+ * a target draws (the head and what it wears, or the photo), the list is scrolled to show it, the target is judged
+ * there, and the list is put back, all before the page gets to run again. For each target it reports the box's width,
+ * the picture's size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what
+ * is drawn, and the head's width. Nothing else leaves the page: no text, no name.
  */
 export function framingProbeSource(spec: { root: string; target: VisorTarget }): string {
   return `(() => {
@@ -131,24 +132,64 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
     const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
     ${SHOWN_PART}
     const scrolls = (value) => value === "auto" || value === "scroll";
-    // Whether the box crosses an edge of this list, which still scrolls that way: scrolling shows the rest of it.
-    const atFold = (box, list, style) => {
-      const b = box.getBoundingClientRect();
-      const r = inner(list, style);
-      const down = scrolls(style.overflowY) &&
-        ((b.bottom > r.bottom + 0.5 && list.scrollTop + list.clientHeight < list.scrollHeight - 0.5) ||
-          (b.top < r.top - 0.5 && list.scrollTop > 0.5));
-      const across = scrolls(style.overflowX) &&
-        ((b.right > r.right + 0.5 && list.scrollLeft + list.clientWidth < list.scrollWidth - 0.5) ||
-          (b.left < r.left - 0.5 && list.scrollLeft > 0.5));
-      return down || across;
-    };
     const union = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
       right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
+    // What the target draws where it stands now: its picture, and the part of it that a clip would cut.
+    const drawingOf = (box) => {
+      const picture = box.querySelector(spec.target.kind === "photo" ? "img" : "svg");
+      if (!picture) return null;
+      const p = picture.getBoundingClientRect();
+      if (spec.target.kind === "photo")
+        return { p, drawn: { left: p.left, top: p.top, right: p.right, bottom: p.bottom }, head: p.width };
+      const shown = Array.from(picture.querySelectorAll(".visor-head")).find(
+        (candidate) => Array.from(candidate.children).some((child) => child.getBoundingClientRect().width > 0));
+      if (!shown) return null;
+      const siblings = Array.from(shown.parentElement.children);
+      const outline = Array.from(shown.children, (child) => child.getBoundingClientRect()).filter((r) => r.width > 0);
+      const worn = siblings.slice(0, siblings.indexOf(shown)).filter((e) => e.localName !== "defs")
+        .map((e) => (e.localName === "g" ? Array.from(e.children) : [e]))
+        .flat().map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+      const width = union(outline);
+      return { p, drawn: union([...outline, ...worn]), head: width.right - width.left };
+    };
+    // Scrolls each list that cuts the drawing until the drawing is at its middle, or as far as the list goes. A box
+    // that only hides what runs over it is never scrolled: what it cuts stays cut. Returns where each moved list stood.
+    const intoView = (box, drawn) => {
+      const stood = [];
+      let { left, top, right, bottom } = drawn;
+      for (let list = box.parentElement; list && list !== document.documentElement; list = list.parentElement) {
+        const style = getComputedStyle(list);
+        const r = inner(list, style);
+        const across = scrolls(style.overflowX) && (left < r.left - 0.25 || right > r.right + 0.25);
+        const down = scrolls(style.overflowY) && (top < r.top - 0.25 || bottom > r.bottom + 0.25);
+        if (!across && !down) continue;
+        const was = { list, left: list.scrollLeft, top: list.scrollTop };
+        // At once, whatever the list's own scrolling is: a smooth one would still be on its way when measured.
+        list.scrollTo({
+          left: across ? was.left + (left + right - r.left - r.right) / 2 : was.left,
+          top: down ? was.top + (top + bottom - r.top - r.bottom) / 2 : was.top,
+          behavior: "instant",
+        });
+        const x = list.scrollLeft - was.left;
+        const y = list.scrollTop - was.top;
+        if (x === 0 && y === 0) continue;
+        stood.push(was);
+        // What the list holds has moved the other way.
+        left -= x;
+        right -= x;
+        top -= y;
+        bottom -= y;
+      }
+      return stood;
+    };
+    const putBack = (stood) => {
+      for (const was of stood.reverse()) was.list.scrollTo({ left: was.left, top: was.top, behavior: "instant" });
+    };
     const root = document.querySelector(spec.root);
     const avatars = [];
-    let atTheFold = 0;
+    let scrolled = 0;
     let covered = 0;
+    // One that shows no part where the list stands is not in the picture, and is not counted.
     for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
       const part = onScreenPart(box);
       if (!part) continue;
@@ -156,54 +197,45 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         covered += 1;
         continue;
       }
-      const b = box.getBoundingClientRect();
-      const picture = box.querySelector(spec.target.kind === "photo" ? "img" : "svg");
-      if (!picture) continue;
-      const p = picture.getBoundingClientRect();
-      let drawn = { left: p.left, top: p.top, right: p.right, bottom: p.bottom };
-      let head = p.width;
-      if (spec.target.kind !== "photo") {
-        const shown = Array.from(picture.querySelectorAll(".visor-head")).find(
-          (candidate) => Array.from(candidate.children).some((child) => child.getBoundingClientRect().width > 0));
-        if (!shown) continue;
-        const siblings = Array.from(shown.parentElement.children);
-        const outline = Array.from(shown.children, (child) => child.getBoundingClientRect()).filter((r) => r.width > 0);
-        const worn = siblings.slice(0, siblings.indexOf(shown)).filter((e) => e.localName !== "defs")
-          .map((e) => (e.localName === "g" ? Array.from(e.children) : [e]))
-          .flat().map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
-        drawn = union([...outline, ...worn]);
-        const width = union(outline);
-        head = width.right - width.left;
+      const asPictured = drawingOf(box);
+      if (!asPictured) continue;
+      const stood = intoView(box, asPictured.drawn);
+      try {
+        if (stood.length > 0) {
+          const there = onScreenPart(box);
+          if (there && isCovered(box, there)) {
+            covered += 1;
+            continue;
+          }
+          scrolled += 1;
+        }
+        // One that still cannot be seen whole is measured as it is, and is cut.
+        const { p, drawn, head } = stood.length > 0 ? drawingOf(box) : asPictured;
+        const b = box.getBoundingClientRect();
+        // Against the window and every ancestor that clips, also one whose edge the avatar's own box crosses.
+        let cut = 0;
+        const against = (r) => {
+          cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
+        };
+        against(windowEdges());
+        for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
+          const style = getComputedStyle(up);
+          if (clips(style)) against(inner(up, style));
+        }
+        avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2),
+          scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
+          shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
+      } finally {
+        putBack(stood);
       }
-      // Against the window and every ancestor that clips, also one whose edge the avatar's own box crosses.
-      let cut = 0;
-      const against = (r) => {
-        cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
-      };
-      against(windowEdges());
-      let folded = false;
-      for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
-        const style = getComputedStyle(up);
-        if (!clips(style)) continue;
-        if (up !== box && atFold(box, up, style)) folded = true;
-        against(inner(up, style));
-      }
-      // Partly scrolled out of a list is where the list stands, not how the avatar is framed: it is not judged.
-      if (folded) {
-        atTheFold += 1;
-        continue;
-      }
-      avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2), scaleY: round(p.height / b.height, 2),
-        shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
-        shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
     }
-    return { avatars, atFold: atTheFold, covered };
+    return { avatars, scrolled, covered };
   })()`;
 }
 
 const FramingSchema = Schema.Struct({
-  /** How many were left out at a list's edge: seen in part, and not judged. */
-  atFold: Schema.Number,
+  /** How many were judged after a list was scrolled to show them, and then put back. */
+  scrolled: Schema.Number,
   /** How many are on screen with something else over them, which the picture of the place then shows instead. */
   covered: Schema.Number,
   avatars: Schema.Array(
@@ -235,19 +267,19 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, atFold, covered } = read;
-  const left = atFold > 0 ? `, ${atFold} at a list's edge, not judged` : "";
+  const { avatars, scrolled, covered } = read;
+  const after = scrolled > 0 ? `, ${scrolled} judged after scrolling into view` : "";
   if (covered > 0)
-    return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${left}.` };
+    return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${after}.` };
   if (avatars.length < expected.atLeast)
-    return { ok: false, detail: `${place}: ${avatars.length} shown${left}, at least ${expected.atLeast} expected.` };
+    return { ok: false, detail: `${place}: ${avatars.length} shown${after}, at least ${expected.atLeast} expected.` };
   const sized = avatars.filter(
     (a) => Math.abs(a.scaleX - expected.scale) > SCALE_SLACK || Math.abs(a.scaleY - expected.scale) > SCALE_SLACK,
   );
   const moved = avatars.filter((a) => Math.abs(a.shiftX) > SHIFT_SLACK || Math.abs(a.shiftY) > SHIFT_SLACK);
   const cut = avatars.filter((a) => a.cut > CUT_SLACK);
   const boxes = [...new Set(avatars.map((a) => a.box))].sort((a, b) => a - b);
-  const summary = `${place}: ${avatars.length} shown, boxes ${boxes.join("/")} px${left}`;
+  const summary = `${place}: ${avatars.length} shown, boxes ${boxes.join("/")} px${after}`;
   if (sized.length + moved.length + cut.length === 0)
     return { ok: true, detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred and uncut.` };
   return {
