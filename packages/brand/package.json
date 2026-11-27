@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./bloub-avatar": "./src/bloub-avatar.ts",
     "./bloub-avatar-motion": "./src/bloub-avatar-motion.ts",
+    "./visor-avatar": "./src/visor-avatar.ts",
     "./chat-colors": "./src/chat-colors.ts",
     "./chat-backdrop-scenes": "./src/chat-backdrop-scenes.ts",
     "./server-tile": "./src/server-tile.ts",

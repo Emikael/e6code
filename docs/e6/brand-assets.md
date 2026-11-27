@@ -81,7 +81,13 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Kept until the Bloub styles go (11e, 11f):** `SidebarPlushRingFilters` and its style, which `channel-avatar.css` still uses for Bloub avatars, and `serverPlushColor` and `serverPlushHex` in the Bloub module, which the parked mobile app imports.
 - **Pending lists:** `source` and `built` are empty. `packages` keeps the three Bloub dependencies, which 11f removes.
 
-## 7. Asset inventory, old against new
+## 7. Stage 11d: the Visor avatar's data
+
+- `@openbot/brand/visor-avatar` is the handoff's normative reference: the choices from the seed and hue, the colours, the face search over 640 faces, the moods and activities, and the static SVG. The avatar hues and step activities come from the contracts; the picker's colour choices moved here, with the Visor hue colours. Nothing in the app imports it yet (11e), so the build is unchanged.
+- **Committed tests** are data only (`src/renderer/src/visor-avatar.test.ts`): the resolved choices of all 1,368 fixtures (a compact copy of the handoff's index, rebuilt entry for entry before it was written), all 640 faces reached by the search, and the head colour rules.
+- **One-off comparison, not committed:** the port's static SVG is the handoff's golden file, byte for byte, for 1,368 of 1,368; its size-independent SVG, face seeds and derived colours equal the reference's. Evidence: `11d-visor-port-comparison.txt`.
+
+## 8. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
 
