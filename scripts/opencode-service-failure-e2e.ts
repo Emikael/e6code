@@ -36,6 +36,9 @@ interface Report {
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-service-failure-e2e-"));
+// The app prefers an installed OpenCode that is as new as its own copy. This test starts its own fake, so it points the
+// installed one at a path that does not exist, and does not depend on what this computer has.
+process.env.OPENBOT_OPENCODE_PATH = join(root, "no-installed-opencode", "opencode");
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
