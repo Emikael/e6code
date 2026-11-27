@@ -1,5 +1,8 @@
 # Repository guidance
 
+E6 Code 2 is a fork of OpenBot. Its notes are in [`docs/e6/`](docs/e6/). Some internal names keep the
+word "openbot", such as `openbot.db` and the `@openbot/*` packages.
+
 ## Communication
 
 Use ASD-STE100 Simplified Technical English for all text you write: questions, updates,
@@ -25,21 +28,21 @@ and state which default you set aside. Do not argue by citing this file.
 
 ## Non-negotiable
 
+- **Never touch an installed OpenBot (SAFE-1).** A development or release build of E6 Code 2 never
+  reads or writes the data of an installed OpenBot: the `~/OpenBot` folders, Electron user data,
+  caches, keychain items, the `openbot://` link scheme, and the app identity. This holds from the
+  first launch.
 - **Migrations are irreversible.** No backup of `openbot.db` is made before an upgrade. Preserve all
   user data and support every shipped source schema. Never assume a backup exists.
-- **Team API support window.** Hosts and clients support the releases of the last 2 months (60 days);
-  mobile has at least 2 months. Do not change the meaning of a wire protocol that a release in the
-  window speaks. A peer outside the window gets "update required", and its adapter, capabilities and
-  fixtures can be deleted. The minimum app version does not move by itself: the PR that needs it raises
-  it, and CI refuses a minimum that is less than 60 days old. Decided by the developer on 2026-11-17
-  (plan 011).
 - **Keep the renderer-to-main trust boundary:** Electron sandboxing, context isolation, navigation
-  policy, IPC sender validation, and their tests. Coding agents already have `danger-full-access`.
+  policy, IPC sender validation, and their tests. A new coding agent has full access by default.
 - **Redact secrets** on every log, export, and send path, including diagnostics and analytics.
   Exception: an agent's chat-app post (`redactPostText`) masks known key formats and a saved secret
   only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
   that are not saved. Decided by the developer on 2026-11-22.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
+  Keep `LICENSE` and `NOTICE`, and keep third-party notices complete. Code ported from E6 Code 1
+  keeps its MIT notices (T3 Tools Inc. and Emikael Silveira), see `LICENSES/E6CODE-1-MIT.txt`.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#rules-that-protect-users) when a change touches the trust
 boundary or a security test, and [architecture change rules](docs/architecture/change-rules.md#change-rules) when
@@ -48,53 +51,46 @@ adding a module or moving ownership between workspaces.
 ## Product constraints
 
 - Workspaces, conversations, attachments, browser data, and team data stay on the computer that
-  runs OpenBot. Providers, visited pages, and plugins can use the network. Exception: a signed-in
-  phone keeps an encrypted, read-only copy of the agents, sections, recent chats, channels and drawer
-  values of its servers (`apps/mobile/src/features/workspace/model/workspace-cache.ts`). The copy stays
-  on that phone, the host stays the source of truth, and sign-out, session expiry and server removal delete it.
-  The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
+  runs E6 Code 2. Providers, visited pages, and plugins can use the network. Approved exceptions,
+  which the parked clients keep for when they return: a signed-in phone keeps an encrypted,
+  read-only copy of the agents, sections, recent chats, channels and drawer values of its servers
+  (`apps/mobile/src/features/workspace/model/workspace-cache.ts`). The copy stays on that phone, the
+  host stays the source of truth, and sign-out, session expiry and server removal delete it. The
+  phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
-  removal delete it too.
-  A desktop or browser client also keeps a copy of the agent and channel pictures that it loaded from a
-  joined server (`src/main/remote-picture-cache.ts`,
-  `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
-  pictures while the host is offline. Sign-out, server removal and the end of access delete it.
-- Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
-  sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
-  of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
-  Exception: a workflow step with an OpenBot credits model sends its prompt and input pictures through
-  the account service (`/v1/media/*`) to the media generation processor, and the result file comes
-  back the same way. The account service passes them through in transit only: it does not store or
-  log them, and keeps only the credit hold record. Keep the processor's name, address, key and model
-  mapping in secrets and D1, never in the repository.
+  removal delete it too. A desktop or browser client also keeps a copy of the agent and channel
+  pictures that it loaded from another server (`src/main/remote-picture-cache.ts`,
+  `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the
+  agent pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+- This build has no central service (`src/main/central-services-policy.ts`) and no paid feature. The
+  app sends no request to a service that OpenBot runs: its website and subdomains, relays, update
+  feed and analytics. Read [docs/e6/no-central-api.md](docs/e6/no-central-api.md) and
+  [docs/e6/no-paid-features.md](docs/e6/no-paid-features.md) before changing either.
 - The user's SQLite database is the source of truth, not a remote cache.
 - Agents keep their workspace, thread, and identity across provider switches and restarts.
   Do not reset an agent to simplify state.
 
 ## Joined servers
 
-Many users run OpenBot only on a joined server: a VPS, a hosted server, or another member's computer.
-A feature for agents, chats, channels, routines or server settings must work there as it does on
-this computer. Make it local only when it needs this computer itself: its files and folders, its
-windows, its OS dialogs or its native notifications.
+In this build, the only other servers are the child servers that the app starts on this computer.
+Joining a server on another computer, and hosted servers, are off and return with the servers phase.
+A feature for agents, chats, channels, routines or server settings must work on a joined server as it
+does on this computer. Make it local only when it needs this computer itself: its files and folders,
+its windows, its OS dialogs or its native notifications.
 
 - Ship the remote path in the same change as the local one: the host route in `src/main/team-api/`,
   a new optional capability in `packages/contracts/src/team-protocol/` (see
   [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md)), the `remote` branch of the IPC
-  handler, and each client: the desktop with a joined server, the web client
-  (`src/renderer/src/features/web-client/`), and mobile (`apps/mobile`) when the action fits a phone.
+  handler, and the desktop with a joined server. The web client
+  (`src/renderer/src/features/web-client/`) and mobile (`apps/mobile`) are parked: keep them working
+  with the shared types.
 - Do not add a `remote` branch that always throws or returns empty data, or a `kind === "local"`
   gate, for a feature that can work on a server. When a part must stay local, write the reason in
   the PR.
 - Gate the client on the host capability. Hide the action while the host does not have it; do not
-  show an action that then fails. A host in the support window keeps working without the feature.
+  show an action that then fails. A host without the capability keeps working without the feature.
 - Test the host route through the Team API (as `scripts/team-api-routes-e2e.ts` does), not only the
   local IPC path.
-- A server installs a staged release at its next boot, or when an owner, an admin or a permitted
-  member installs it in Server Settings > Updates. A hosted server, and a server with the automatic
-  update switch on, also installs it when idle. When a feature needs the new host, the release
-  notes say that the server must also be on the new version.
-
 ## Effect
 
 - Use Effect 4.0.0 for migrated server and desktop domain services, schemas, typed errors,
@@ -151,8 +147,9 @@ are designed for a computer screen only.
   links to the App Store and Google Play. "Continue in browser" keeps the old phone layout
   (`WebMobileNavigation` and the `max-width: 720px` rules in `web-client.css`). Keep it working;
   do not add to it.
-- Put a phone feature in `apps/mobile`. [Joined servers](#joined-servers) says when one is needed.
-- The public site (`apps/auth-api` pages other than `/app`) stays responsive: phone visitors read it.
+- A phone feature belongs in `apps/mobile`, which is parked.
+- The parked public site (`apps/auth-api` pages other than `/app`) stays responsive: phone visitors
+  read it.
 
 ## Comments
 
@@ -172,6 +169,15 @@ These files keep their comments: vendored code, fixtures, released schemas, rele
 (`check:migrations` compares them byte for byte), and the native build inputs of `apps/mobile`
 (a change makes a new runtime version, see `apps/mobile/AGENTS.md`).
 
+## Motion
+
+- Animation durations that the code already declares stay, up to 500 ms.
+- A new animation outside a 3D scene lasts at most 300 ms.
+- A longer new animation is allowed only inside a 3D scene that uses the shared `Scene3D` host in
+  `packages/ui` (MOTION-3). The host is not built yet: add it before the first scene. It renders no
+  frame while the scene is hidden, paused (`AmbientMotion`), idle or under reduced motion, where it
+  shows a still. Without WebGL it shows a static image.
+
 ## Interface text
 
 Text that a user reads comes from `@openbot/i18n` catalog keys, on desktop, web and mobile. Do not
@@ -183,7 +189,8 @@ Read [docs/i18n.md](docs/i18n.md) before adding a key or a language.
 Do not run broad checks locally. They overload the user's computer. This explicit user preference
 replaces the previous full lint and typecheck defaults. Leave repository-wide lint, aggregate
 `bun run typecheck`, full UI checks, builds, and full test suites to CI. Do not request these checks
-as a routine completion or PR step.
+as a routine completion or PR step. CI does not run for this fork until it is set up for the E6
+repository: state what remains unverified.
 
 1. In a fresh worktree, run `bun install --frozen-lockfile` first.
 2. Run only the narrowest relevant test file and lint the changed files. Run checks one at a time, with one test worker where supported.
@@ -214,67 +221,24 @@ and the separate Node and Bun type environments. Read them when changing checks 
 
 State which surfaces a change touches. Check all affected consumers and reverse actions.
 
-- Desktop renderer (`src/renderer`), mobile (`apps/mobile`), public web (`apps/auth-api`; no separate
-  landing app), hosted-site routing (`apps/site-router`), the mobile update server
-  (`apps/mobile-updates`), and Signal (`remote/api`).
-- Joined servers: the desktop with a joined server, the web client (`openbot.run/app`), and mobile.
-  See [Joined servers](#joined-servers).
+- Desktop renderer (`src/renderer`), main process and backend, and the packages that they use.
+- Joined servers: the desktop with a local child server. See [Joined servers](#joined-servers).
+- Parked workspaces, kept in the tree and not deployed: `apps/auth-api`, `apps/mobile`,
+  `apps/mobile-updates`, `apps/site-router`, `apps/status` and `remote/`. Check them when you change
+  a package that they use.
 - IPC contracts (`packages/contracts`) and their preview implementation
   (`src/renderer/src/preview/mock-openbot.ts`).
 - Reverse actions: snooze/unsnooze, pause/resume, revoke/reconnect, mute/unmute.
 - Migrations, which also build each new database.
-- Documentation: `README.md` commands, `docs/architecture/`, and `PRIVACY.md` when outbound data
-  changes.
+- Documentation: `README.md`, `docs/architecture/`, and `PRIVACY.md` when outbound data changes.
 
 ## Development data and processes
 
-### Account service environment settings
+### Secrets and parked services
 
-- Maintain only `apps/auth-api/.env.dev` and `apps/auth-api/.env.production` for shared account
-  service settings. Add new settings to these files; do not add another environment file.
-- Keep both files encrypted. Development uses `DOTENV_PRIVATE_KEY_DEV`; production uses
-  `DOTENV_PRIVATE_KEY_PRODUCTION`. Never use production credentials as local development defaults.
-- Use the development loader. It reads the development key from the shell; without the key,
-  local development must work with generated defaults. Commands that need external secrets must
-  stop before remote changes when those secrets are missing. An invalid key must fail safely.
-- Keep generated identity and saved local overrides in ignored `.openbot/dev-state.json`.
-  New manual overrides use shell variables. Do not add `.env.local` or `.env.generated`.
-- `.env.keys` stores decryption keys, not service settings. Keep it ignored. Preserve existing
-  production key handling and CI/GitHub secrets unless the developer requests a change.
-- The root `.env.keys` holds the only two keys: `DOTENV_PRIVATE_KEY_PRODUCTION` and
-  `DOTENV_PRIVATE_KEY_DEV`. Every encrypted env file, `remote/.env.production` included, uses one of
-  them. Never make a new key pair. Pass `-fk` with the root `.env.keys` so Dotenvx does not make one.
-- For direct Cloudflare changes, `apps/auth-api/.env.production` holds `CLOUDFLARE_API_TOKEN`
-  (write access to all resources in the OpenBot account) and `CLOUDFLARE_ACCOUNT_ID`. Load them
-  with `bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- <command>`. A worktree
-  has no `.env.keys`; use the one in the main checkout. Never print the token: do not use
-  `dotenvx get` or `echo`. Ask before a change that deletes data or affects production users.
-  Deploy scripts remove the token, so Wrangler deploys keep the developer's `wrangler login`.
-- For provider harness tests and smoke checks, `apps/auth-api/.env.dev` holds `INCEPTION_API_KEY`
-  (Inception Labs, OpenAI-compatible, `https://api.inceptionlabs.ai/v1`, models such as `mercury-3`).
-  Load it with `bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.dev -fk <root>/.env.keys --
-  <command>`; `bun run dev` does not pass it on. Never print it. Ask before a benchmark or a run of many
-  turns: the token budget is small.
-- For development and manual tests, the team has one test Google account. `apps/auth-api/.env.dev`
-  holds `DEV_TEST_GMAIL_ADDRESS` and `DEV_TEST_GMAIL_PASSWORD`. Use it to sign in to Gmail and to
-  third-party services ("Sign in with Google") for development and smoke checks, never for a
-  personal or production account. Load it the same way as `INCEPTION_API_KEY`, and never print it.
-  Its X account uses the same email and password. A Google sign-in from a new browser gets a phone
-  check that only the developer can do. To skip it, load the saved session into a new browser
-  context (Playwright `storageState`) from `~/.config/e6code2/test-google-account.storage.json` on
-  the developer's Mac. For the OpenBot browser, open a tab over CDP and set the same cookies with
-  `Network.setCookies` on that tab: agents share that session. If that session has expired, ask the
-  developer to do the phone check, then save the session again.
-
-See [account service setup](apps/auth-api/README.md) for loading and deployment details.
-
-### Leaseweb servers
-
-Take only a Leaseweb VPS that has no reference, and set its reference before any other work on it.
-Never take a VPS that has a reference, also `pool`. The reference scheme is in
-[Leaseweb references](docs/hosted-servers.md#leaseweb-references). To set up a VPS as the server of one
-customer, use the [custom-server](.agents/skills/custom-server/SKILL.md) skill. The customer is the
-owner, through a server claim; never sign the server in to an operator account.
+- Do not commit `.env` files, keys or credentials. Never print a secret.
+- Do not deploy a parked workspace or run its remote commands. Use no OpenBot account, server, key
+  or test account.
 
 ### Local processes
 
@@ -324,7 +288,7 @@ Read the instruction file for each directory you change. Use the
 | [remote/api/AGENTS.md](remote/api/AGENTS.md) | Signal and TURN credentials |
 
 Write release notes in a new `changelog.d/<branch>.md` file, not in `CHANGELOG.md`, as
-[docs/RELEASING.md](docs/RELEASING.md#release-notes) says. Notes for the iPhone app go in
+[changelog.d/README.md](changelog.d/README.md) says. Notes for the iPhone app go in
 `apps/mobile/changelog.d/<branch>.md`. CI fails a PR with no notes unless it
 has the `no-changelog` label. A version bump with no notes fails.
 
@@ -333,6 +297,8 @@ Before a version bump or tag, use
 risks since the last release.
 
 ## Tests
+
+This is the recommended test policy (OPEN-5). It is provisional until the maintainer decides.
 
 - Use E2E tests only. Do not add unit tests. An E2E test is a script under `scripts/` (such as
   `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
@@ -346,6 +312,10 @@ risks since the last release.
     sandboxing, and preload payload decoding.
   - Secret redaction on log, export, and send paths.
   - Lint and UI check rule fixtures (see [Check rules](#check-rules)).
+- Git and checkpoint logic ported from E6 Code 1 brings its Vitest tests with it.
+- [docs/e6/test-exceptions.md](docs/e6/test-exceptions.md) lists the Vitest files outside these
+  areas that E6 added. They are provisional exceptions: do not delete one to meet this policy, and do
+  not add one without a developer decision.
 - Do not assert what TypeScript, Biome, or `check:ui` already enforce.
 - Wait for state, an event, or a promise, not elapsed time.
 - Assert behavior and data. Do not assert markup, classes, layout, animation timing, or snapshots.
@@ -371,9 +341,7 @@ They describe the enforced syntax, fixture behavior, and reasons for removed rul
 ## Pull requests
 
 - Open a PR only when asked.
-- Write the PR body from `.github/PULL_REQUEST_TEMPLATE.md`. Organization members and users with
-  write access do not sign the Contributor License Agreement. An author who must sign sends a signed
-  PDF by email. Never sign, fill in, or send the agreement for the author.
+- Write the PR body from `.github/PULL_REQUEST_TEMPLATE.md`.
 - For UI changes, show before and after. State the model and harness in the PR body.
   Do not commit screenshots or other PR review image assets to the repository.
 - Do not run wider checks locally before a PR. Report focused checks and leave broad checks to CI.
