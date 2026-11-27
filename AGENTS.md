@@ -91,6 +91,7 @@ its windows, its OS dialogs or its native notifications.
   show an action that then fails. A host without the capability keeps working without the feature.
 - Test the host route through the Team API (as `scripts/team-api-routes-e2e.ts` does), not only the
   local IPC path.
+
 ## Effect
 
 - Use Effect 4.0.0 for migrated server and desktop domain services, schemas, typed errors,
