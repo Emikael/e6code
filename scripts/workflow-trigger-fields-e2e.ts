@@ -13,6 +13,7 @@ import {
   workflowGraphFormat,
   workflowInputAnswerFields,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -136,6 +137,24 @@ async function saved(title: string, graph: WorkflowGraph) {
   return created.summary.id;
 }
 
+/**
+ * T14 14e (ENG-347) refuses a new chat app step, and decision D4 keeps the stored ones, so reading them is still part
+ * of the app. A graph that holds one is stored the way a transfer import stores it, once `create` has refused it.
+ */
+async function storedChat(title: string, graph: WorkflowGraph) {
+  assert.ok(service);
+  const before = (await runCauseEffect(service.list())).length;
+  const refused = await Effect.runPromise(Effect.result(service.create({ title, graph })));
+  check(
+    `${title}: create refuses the chat step, and stores nothing`,
+    refused._tag === "Failure" &&
+      String(refused.failure.cause).includes(sourceText("error.app.featureHidden")) &&
+      (await runCauseEffect(service.list())).length === before,
+    refused,
+  );
+  return (await runCauseEffect(service.createCopy({ title, graph }))).summary.id;
+}
+
 const lastNotice = () => report.notices.at(-1);
 
 try {
@@ -244,7 +263,7 @@ try {
     { steps: benRun.steps, notice: lastNotice() },
   );
 
-  const discordId = await saved(
+  const discordId = await storedChat(
     "Discord fields",
     chain({ trigger: "discord", event: "mention", connectionId: "discord-1" }, [
       notify("tell", { message: "{{author}} in #{{channel}} on {{server}}: {{text}}" }),
@@ -274,7 +293,7 @@ try {
     { steps: discordRun.steps, notice: lastNotice() },
   );
 
-  const telegramId = await saved(
+  const telegramId = await storedChat(
     "Telegram fields",
     chain({ trigger: "telegram", event: "mention" }, [notify("tell", { message: "{{author}} in {{chat}}: {{text}}" })]),
   );
@@ -300,7 +319,7 @@ try {
     { steps: telegramRun.steps, notice: lastNotice() },
   );
 
-  const slackId = await saved(
+  const slackId = await storedChat(
     "Slack fields",
     chain({ trigger: "slack", event: "mention", connectionId: "slack-1" }, [
       node("check", "condition", 300, { check: "thread_id and author = cy" }),

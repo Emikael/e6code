@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  type CreateWorkflowInput,
   decodeWorkflowFile,
   encodeWorkflowFile,
   fillWorkflowFileExport,
@@ -24,6 +25,7 @@ import {
   workflowFromFile,
   workflowGraphFormat,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -126,6 +128,23 @@ const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-file-codec-"));
 const database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
 
+/**
+ * T14 14e (ENG-347) refuses a new chat app step, and decision D4 keeps the stored ones, so reading them is still part
+ * of the app. A graph that holds one is stored the way a transfer import stores it, once `create` has refused it.
+ */
+async function storedChat(host: WorkflowsHandle, input: CreateWorkflowInput, what: string) {
+  const before = (await runCauseEffect(host.list())).length;
+  const refused = await Effect.runPromise(Effect.result(host.create(input)));
+  check(
+    `${what}: create refuses the chat step, and stores nothing`,
+    refused._tag === "Failure" &&
+      String(refused.failure.cause).includes(sourceText("error.app.featureHidden")) &&
+      (await runCauseEffect(host.list())).length === before,
+    refused,
+  );
+  return runCauseEffect(host.createCopy(input));
+}
+
 try {
   await Effect.runPromise(database.initialize());
   service = await Effect.runPromise(
@@ -155,7 +174,7 @@ try {
   );
   const workflows = service;
 
-  const created = await runCauseEffect(workflows.create({ title: "Daily note", graph: sourceGraph }));
+  const created = await storedChat(workflows, { title: "Daily note", graph: sourceGraph }, "the host's graph");
   const saved = await runCauseEffect(workflows.get(created.summary.id));
   const needs = workflowFileNeeds(saved.graph);
   check(
@@ -307,7 +326,7 @@ try {
     references: matches,
     assets: new Map([["file-1", { id: "file-on-host-b", name: "logo.png" }]]),
   });
-  const copy = await runCauseEffect(workflows.create(imported));
+  const copy = await storedChat(workflows, imported, "the imported file");
   const copied = await runCauseEffect(workflows.get(copy.summary.id));
   check(
     "the import uses the ids of the new host",

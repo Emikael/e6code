@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  type CreateWorkflowInput,
   decodeWorkflowFile,
   encodeWorkflowFile,
   fillWorkflowFileText,
@@ -518,6 +519,35 @@ function firstDifference(first: string, second: string) {
   };
 }
 
+/** The chat app steps that this build refuses to write, spelled out here and not read from the product's table. */
+const CHAT_TRIGGERS: readonly unknown[] = ["discord", "telegram", "slack"];
+const CHAT_OUTPUTS: readonly unknown[] = ["discord", "telegram", "slack", "channel"];
+const holdsChatStep = (graph: WorkflowGraph | undefined) =>
+  graph?.nodes.some(
+    (node) =>
+      (node.kind === "trigger" && CHAT_TRIGGERS.includes(node.fields.trigger)) ||
+      (node.kind === "output" && CHAT_OUTPUTS.includes(node.fields.target)),
+  ) === true;
+
+/**
+ * T14 14e (ENG-347) refuses a new chat app step, and decision D4 keeps the stored ones, so reading them is still part
+ * of the app. A graph that holds one is stored the way a transfer import stores it, once `create` has refused it.
+ */
+async function seed(host: WorkflowsHandle, input: CreateWorkflowInput) {
+  if (!holdsChatStep(input.graph)) return runCauseEffect(host.create(input));
+  const what = input.paused ? `${input.title}, imported` : input.title;
+  const before = (await runCauseEffect(host.list())).length;
+  const refused = await Effect.runPromise(Effect.result(host.create(input)));
+  check(
+    `${what}: create refuses the chat step, and stores nothing`,
+    refused._tag === "Failure" &&
+      String(refused.failure.cause).includes(sourceText("error.app.featureHidden")) &&
+      (await runCauseEffect(host.list())).length === before,
+    refused,
+  );
+  return runCauseEffect(host.createCopy(input));
+}
+
 const hasSecret = (text: string) => redactText(text) !== text;
 
 let hostA: Host | null = null;
@@ -530,7 +560,7 @@ try {
   const b = hostB.workflows;
 
   for (const fixture of FIXTURES) {
-    const created = await runCauseEffect(a.create({ title: fixture.title, graph: fixture.graph }));
+    const created = await seed(a, { title: fixture.title, graph: fixture.graph });
     const opened = await runCauseEffect(a.get(created.summary.id));
     check(`${fixture.title}: the host opens the graph with no loss`, same(opened.graph, fixture.graph), opened.graph);
     check(
@@ -605,7 +635,7 @@ try {
 
   const newerFixture = FIXTURES[0];
   assert.ok(newerFixture);
-  const newer = await runCauseEffect(a.create({ title: "Newer graph", graph: newerFixture.graph }));
+  const newer = await seed(a, { title: "Newer graph", graph: newerFixture.graph });
   const newerDetail = await runCauseEffect(a.get(newer.summary.id));
   const fromNewerHost = { ...newerDetail, format: WORKFLOW_FORMAT + 1 };
   const olderView = decodeRemoteWorkflowDetail(JSON.parse(JSON.stringify(fromNewerHost)));
@@ -709,7 +739,7 @@ try {
       ),
       assets: new Map(Object.keys(decoded.file.assets).map((key) => [key, { id: "file-logo-b", name: "logo.png" }])),
     });
-    const copy = await runCauseEffect(b.create({ ...imported, paused: true }));
+    const copy = await seed(b, { ...imported, paused: true });
     const copied = await runCauseEffect(b.get(copy.summary.id));
     filesB.push(encode(copied.summary.title, copied.graph, new Map([[AGENT_B, { name: "Writer" }]])));
   }
@@ -746,7 +776,7 @@ try {
       transferred,
       {
         workflows: () => Effect.succeed([]),
-        createWorkflow: (input) => b.create(input),
+        createWorkflow: (input) => (holdsChatStep(input.graph) ? b.createCopy(input) : b.create(input)),
       },
       new Map([["agent-writer", AGENT_B]]),
       new Map([["channel-news", "channel-news-b"]]),
