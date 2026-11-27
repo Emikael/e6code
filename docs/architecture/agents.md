@@ -1537,7 +1537,9 @@ Fields added after version 1 shipped are optional, so an older app ignores them:
   event type and filters. The import keeps each one through `HostEventsService.restoreWebhookRoutine`.
   With online services on, it gets a new address and secret, and a warning tells the user to give them
   to the sender. In this build they are off ([decision 9](../e6/no-central-api.md)): the routine is kept
-  with no secret and no address, does not run, and a warning says so.
+  with no secret and no address, cannot run from a webhook, and a warning says so. It can still be run
+  by hand with Test run. A copy takes none of the host's limit on live webhook routes. A webhook routine
+  in the file that cannot be read is not copied, and a warning names it.
 - `settings.workflows` (`src/main/instance-transfer-workflows.ts`): each workflow's graph, with an
   agent step and a channel output named by key. A messaging connection is left empty and the
   workflow is marked `relink`; a webhook trigger needs a new address, which the user makes in the

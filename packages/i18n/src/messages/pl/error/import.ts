@@ -102,7 +102,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "Nie udało się zaimportować części pliku. Pozostałe części są na tym serwerze, więc nie importuj pliku ponownie.",
   "error.import.transferRoutineWebhookUnavailable":
-    "{name}: rutyna „{routine}” uruchamia się z webhooka, który nie jest dostępny w tej wersji, więc nie działa. Nadal możesz ją wstrzymać lub usunąć.",
+    "{name}: rutyna „{routine}” uruchamia się z webhooka, który nie jest dostępny w tej wersji, więc nie może zostać uruchomiona z webhooka. Nadal możesz ją wstrzymać lub usunąć.",
+  "error.import.transferRoutineWebhookNotCopied":
+    "{name}: nie udało się skopiować rutyny webhook „{routine}”, więc nie ma jej na tym serwerze.",
   "error.import.transferWorkflowWebhook":
-    "{name}: wyzwalacz webhook został zachowany, ale webhooki nie są dostępne w tej wersji, więc ten wyzwalacz nie działa.",
+    "{name}: wyzwalacz webhook został zachowany, ale webhooki nie są dostępne w tej wersji, więc przepływu pracy nie można uruchomić z webhooka.",
 } as const satisfies PartialTranslation<typeof source>;

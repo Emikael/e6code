@@ -112,7 +112,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "Sommige delen van het bestand konden niet worden geïmporteerd. De andere delen staan op deze server, dus importeer het bestand niet opnieuw.",
   "error.import.transferRoutineWebhookUnavailable":
-    "{name}: routine “{routine}” start met een webhook, die in deze versie niet beschikbaar is, dus hij wordt niet uitgevoerd. Je kunt hem nog wel pauzeren of verwijderen.",
+    "{name}: routine “{routine}” start met een webhook, die in deze versie niet beschikbaar is, dus hij kan niet via een webhook worden uitgevoerd. Je kunt hem nog wel pauzeren of verwijderen.",
+  "error.import.transferRoutineWebhookNotCopied":
+    "{name}: webhookroutine “{routine}” kon niet worden gekopieerd en staat dus niet op deze server.",
   "error.import.transferWorkflowWebhook":
-    "{name}: de webhook-trigger blijft behouden, maar webhooks zijn niet beschikbaar in deze versie, dus die trigger wordt niet uitgevoerd.",
+    "{name}: de webhook-trigger blijft behouden, maar webhooks zijn niet beschikbaar in deze versie, dus de workflow kan niet via een webhook worden uitgevoerd.",
 } as const satisfies PartialTranslation<typeof source>;

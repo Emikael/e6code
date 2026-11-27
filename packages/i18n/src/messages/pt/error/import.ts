@@ -102,7 +102,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "Algumas partes do arquivo não puderam ser importadas. As outras partes estão neste servidor, então não importe o arquivo de novo.",
   "error.import.transferRoutineWebhookUnavailable":
-    '{name}: a rotina "{routine}" começa a partir de um webhook, que não está disponível nesta versão, então ela não é executada. Você ainda pode pausá-la ou excluí-la.',
+    '{name}: a rotina "{routine}" começa a partir de um webhook, que não está disponível nesta versão, então ela não pode ser executada por um webhook. Você ainda pode pausá-la ou excluí-la.',
+  "error.import.transferRoutineWebhookNotCopied":
+    '{name}: não foi possível copiar a rotina de webhook "{routine}", então ela não está neste servidor.',
   "error.import.transferWorkflowWebhook":
-    "{name}: o gatilho de webhook é mantido, mas webhooks não estão disponíveis nesta versão, então esse gatilho não é executado.",
+    "{name}: o gatilho de webhook é mantido, mas webhooks não estão disponíveis nesta versão, então o fluxo de trabalho não pode ser executado por um webhook.",
 } as const satisfies PartialTranslation<typeof source>;

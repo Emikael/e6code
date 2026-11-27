@@ -98,14 +98,34 @@ export async function openWebhookRoutines() {
     registerRoute: vi.fn((routeId: string) => Effect.succeed(`https://signal.example.test/v1/webhooks/${routeId}`)),
     revokeRoute: vi.fn((_routeId: string) => Effect.void),
   };
-  const host = new HostEventsService({ routines, cipher, relay, accountPrincipal: () => "local-user" });
+  const agentKeys = { has: () => Effect.succeed(false), save: () => Effect.void, remove: () => Effect.void };
+  const host = new HostEventsService({
+    routines,
+    cipher,
+    relay,
+    agentKeys: Object.create(agentKeys),
+    accountPrincipal: () => "local-user",
+  });
 
   const owners = {
     agent: { kind: "agent", id: AGENT.id },
     channel: { kind: "channel", id: channel.id },
   } satisfies Record<string, EventRoutineOwner>;
 
+  /** Stores `count` webhook routines of one owner as a host that had webhooks did: each with a signing secret. */
+  function storeLiveRoutes(owner: EventRoutineOwner, count: number): void {
+    for (let index = 0; index < count; index += 1)
+      routines.save(owner, undefined, {
+        name: `Live ${index}`,
+        instruction: "Do it.",
+        active: true,
+        timezone: "UTC",
+        trigger: { kind: "webhook", eventType: null, filters: [], secretCiphertext: "c3RvcmVk" },
+      });
+  }
+
   return {
+    storeLiveRoutes,
     host,
     routines,
     cipher,

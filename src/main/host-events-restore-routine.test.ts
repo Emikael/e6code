@@ -2,7 +2,7 @@ import type { EventRoutineOwner, SaveEventRoutineInput } from "@openbot/contract
 import { WEBHOOK_ROUTES_LIMIT } from "@openbot/contracts/signal-protocol/webhook-route";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { openWebhookRoutines } from "./test-support/webhook-routines-harness";
 
 type Harness = Awaited<ReturnType<typeof openWebhookRoutines>>;
@@ -178,19 +178,29 @@ describe("what the transfer path does not open while online services are off", (
     expect(harness.routines.get(owner, stored.id)).toMatchObject({ name: "Daily", trigger: { kind: "schedule" } });
   });
 
-  it("keeps the limit on webhook routes, and needs an owner that exists", async () => {
+  it("needs an owner that exists", async () => {
     const harness = await open();
     const missing = { kind: "agent" as const, id: "nobody" };
     expect(await failure(harness.host.restoreWebhookRoutine(brought(missing)))).toBe(
       sourceText("error.storage.agentMissing"),
     );
-    vi.spyOn(harness.routines.routes, "list").mockReturnValue(
-      Array.from({ length: WEBHOOK_ROUTES_LIMIT }, () => Object.create({})),
-    );
-    expect(await failure(harness.host.restoreWebhookRoutine(brought(harness.owners.agent)))).toBe(
-      sourceText("error.backend.webhookRouteLimit", { limit: WEBHOOK_ROUTES_LIMIT }),
-    );
-    expect(harness.routines.list(harness.owners.agent)).toEqual([]);
+  });
+
+  it("keeps a copy on a host whose live routes are at the limit", async () => {
+    const harness = await open();
+    harness.storeLiveRoutes(harness.owners.channel, WEBHOOK_ROUTES_LIMIT);
+    expect(harness.routines.routes.list()).toHaveLength(WEBHOOK_ROUTES_LIMIT);
+    const copy = await restore(harness, harness.owners.agent);
+    expect(harness.routines.get(harness.owners.agent, copy.id)).toMatchObject({ instruction: "Write a short item." });
+    expect(harness.storedSecret(harness.owners.agent, copy.id)).toBe("");
+  });
+
+  it("counts no copy against the limit, however many were kept before", async () => {
+    const harness = await open();
+    for (let index = 0; index < WEBHOOK_ROUTES_LIMIT; index += 1) await restore(harness, harness.owners.channel);
+    const one = await restore(harness, harness.owners.agent);
+    expect(harness.routines.routes.list()).toHaveLength(WEBHOOK_ROUTES_LIMIT + 1);
+    expect(harness.routines.get(harness.owners.agent, one.id)).not.toBeNull();
   });
 
   it("leaves a stored webhook route that has a secret in the route sync", async () => {

@@ -327,7 +327,8 @@ export class HostEventsService implements HostEventsApi {
    * Keeps a webhook routine that an instance transfer brings, and is only for that. Decision 9: a recovery path keeps a
    * stored webhook, inert and unavailable; only a new or reconfigured one is refused. While online services are off, the
    * routine is stored with no signing secret, so it never gets an address and accepts no delivery. It takes no id, so it
-   * cannot change or resume a stored routine. With them on, it is saved as a new one, with a secret and an address.
+   * cannot change or resume a stored routine. It takes none of the room for live routes, so the host's limit cannot drop
+   * it. With them on, it is saved as a new one, with a secret and an address.
    */
   readonly restoreWebhookRoutine = Effect.fn("HostEvents.restoreWebhookRoutine")(function* (
     this: HostEventsService,
@@ -349,7 +350,6 @@ export class HostEventsService implements HostEventsApi {
       trigger: RestoreWebhookRoutineInput["trigger"],
     ) {
       yield* this.#requireOwner(owner);
-      yield* this.#requireRouteRoom();
       return yield* eventStep(() =>
         this.#options.routines.save(owner, undefined, {
           ...fields,
@@ -365,8 +365,13 @@ export class HostEventsService implements HostEventsApi {
     (operation) => this.#writes.withPermit(operation),
   );
 
-  readonly #requireRouteRoom = Effect.fn("HostEvents.requireRouteRoom")(function* (this: HostEventsService) {
-    if ((yield* eventStep(() => this.#options.routines.routes.list())).length >= WEBHOOK_ROUTES_LIMIT) {
+  /**
+   * The host's limit is on live routes, those that the relay carries: the ones with a signing secret. Asked wherever a
+   * route gets its first secret.
+   */
+  readonly #requireLiveRouteRoom = Effect.fn("HostEvents.requireLiveRouteRoom")(function* (this: HostEventsService) {
+    const routes = yield* eventStep(() => this.#options.routines.routes.list());
+    if (routes.filter(hasSigningSecret).length >= WEBHOOK_ROUTES_LIMIT) {
       return yield* eventFailure(sourceText("error.backend.webhookRouteLimit", { limit: WEBHOOK_ROUTES_LIMIT }));
     }
   });
@@ -426,6 +431,7 @@ export class HostEventsService implements HostEventsApi {
   ) {
     const routes = this.#options.routines.routes;
     const old = yield* this.#requireRoute(input);
+    if (!hasSigningSecret(old)) yield* this.#requireLiveRouteRoom();
     const keys = input.owner.kind === "agent" ? this.#options.agentKeys : undefined;
     const name = webhookSecretKeyName(input.id);
     const keep = keys !== undefined && (give || (yield* toHostEventsFailure(keys.has(input.owner.id, name))));
@@ -732,7 +738,7 @@ export class HostEventsService implements HostEventsApi {
       } else {
         let secretCiphertext: string | null = null;
         if (existing?.trigger.kind !== "webhook") {
-          yield* this.#requireRouteRoom();
+          yield* this.#requireLiveRouteRoom();
           secret = newWebhookSecret();
           secretCiphertext = yield* this.#encrypt(secret);
         }
@@ -752,8 +758,7 @@ export class HostEventsService implements HostEventsApi {
     function* (this: HostEventsService, input: WorkflowTriggerInput) {
       const routes = this.#options.routines.routes;
       const known = yield* eventStep(() => routes.hasWorkflowRoute(input.workflowId, input.nodeId));
-      if (!known && (yield* eventStep(() => routes.list())).length >= WEBHOOK_ROUTES_LIMIT)
-        return yield* eventFailure(sourceText("error.backend.webhookRouteLimit", { limit: WEBHOOK_ROUTES_LIMIT }));
+      if (!known) yield* this.#requireLiveRouteRoom();
       const secret = newWebhookSecret();
       const secretCiphertext = yield* this.#encrypt(secret);
       const written = yield* eventStep(() =>

@@ -100,7 +100,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "Некоторые части файла не удалось импортировать. Остальные части уже на этом сервере, поэтому не импортируйте файл повторно.",
   "error.import.transferRoutineWebhookUnavailable":
-    "{name}: регулярная задача «{routine}» запускается через webhook, который недоступен в этой сборке, поэтому она не выполняется. Её всё ещё можно приостановить или удалить.",
+    "{name}: регулярная задача «{routine}» запускается через webhook, который недоступен в этой сборке, поэтому она не может запускаться через webhook. Её всё ещё можно приостановить или удалить.",
+  "error.import.transferRoutineWebhookNotCopied":
+    "{name}: не удалось скопировать задачу webhook «{routine}», поэтому её нет на этом сервере.",
   "error.import.transferWorkflowWebhook":
-    "{name}: триггер webhook сохранён, но webhook недоступен в этой сборке, поэтому этот триггер не срабатывает.",
+    "{name}: триггер webhook сохранён, но webhook недоступен в этой сборке, поэтому рабочий процесс не может запускаться через webhook.",
 } as const satisfies PartialTranslation<typeof source>;

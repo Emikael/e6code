@@ -98,7 +98,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "ファイルの一部をインポートできませんでした。ほかの部分はこのサーバーにあるため、ファイルを再度インポートしないでください。",
   "error.import.transferRoutineWebhookUnavailable":
-    "{name}: ルーティン「{routine}」は Webhook で始まりますが、このビルドでは Webhook を使えないため実行されません。一時停止や削除はできます。",
+    "{name}: ルーティン「{routine}」は Webhook で始まりますが、このビルドでは Webhook を使えないため、Webhook からは実行できません。一時停止や削除はできます。",
+  "error.import.transferRoutineWebhookNotCopied":
+    "{name}: Webhook ルーティン「{routine}」をコピーできなかったため、このサーバーにはありません。",
   "error.import.transferWorkflowWebhook":
-    "{name}: Webhook トリガーは保持されますが、このビルドでは Webhook を使えないため、このトリガーは実行されません。",
+    "{name}: Webhook トリガーは保持されますが、このビルドでは Webhook を使えないため、ワークフローは Webhook からは実行できません。",
 } as const satisfies PartialTranslation<typeof source>;

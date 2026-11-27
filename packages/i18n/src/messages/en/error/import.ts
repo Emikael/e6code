@@ -111,9 +111,11 @@ export const messages = defineMessages("error.import", {
   "error.import.transferRoutineWebhook":
     "{name}: the routine “{routine}” has a new webhook address. Open it, make a new secret, and give both to the sender.",
   "error.import.transferRoutineWebhookUnavailable":
-    "{name}: the routine “{routine}” starts from a webhook, which is not available in this build, so it does not run. You can still pause or delete it.",
+    "{name}: the routine “{routine}” starts from a webhook, which is not available in this build, so it cannot run from a webhook. You can still pause or delete it.",
+  "error.import.transferRoutineWebhookNotCopied":
+    "{name}: the webhook routine “{routine}” could not be copied, so it is not on this server.",
   "error.import.transferWorkflowWebhook":
-    "{name}: its webhook trigger is kept, but webhooks are not available in this build, so that trigger does not run.",
+    "{name}: its webhook trigger is kept, but webhooks are not available in this build, so the workflow cannot run from a webhook.",
   "error.import.transferWorkflowConnection":
     "{name}: choose the Slack, Discord, or Telegram connection of the workflow again after you connect it here.",
   "error.import.transferWorkflowNewer":

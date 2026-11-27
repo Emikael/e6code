@@ -95,7 +95,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "Dosyanın bazı bölümleri içe aktarılamadı. Diğer bölümler bu sunucuda, bu yüzden dosyayı yeniden içe aktarmayın.",
   "error.import.transferRoutineWebhookUnavailable":
-    '{name}: "{routine}" rutini bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden çalışmaz. Yine de duraklatabilir veya silebilirsiniz.',
+    '{name}: "{routine}" rutini bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden bir webhook ile çalışamaz. Yine de duraklatabilir veya silebilirsiniz.',
+  "error.import.transferRoutineWebhookNotCopied":
+    '{name}: "{routine}" webhook rutini kopyalanamadı, bu yüzden bu sunucuda yok.',
   "error.import.transferWorkflowWebhook":
-    "{name}: webhook tetikleyicisi korunur, ancak webhook bu sürümde kullanılamadığı için bu tetikleyici çalışmaz.",
+    "{name}: webhook tetikleyicisi korunur, ancak webhook bu sürümde kullanılamadığı için iş akışı bir webhook ile çalışamaz.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -99,7 +99,9 @@ export const messages = {
   "error.import.transferPartSkipped":
     "파일의 일부를 가져오지 못했어요. 나머지 부분은 이 서버에 있으니 파일을 다시 가져오지 마세요.",
   "error.import.transferRoutineWebhookUnavailable":
-    '{name}: 루틴 "{routine}"은(는) webhook으로 시작하지만 이 빌드에서는 webhook을 사용할 수 없어 실행되지 않습니다. 일시중지하거나 삭제할 수는 있습니다.',
+    '{name}: 루틴 "{routine}"은(는) webhook으로 시작하지만 이 빌드에서는 webhook을 사용할 수 없어 webhook으로는 실행할 수 없습니다. 일시중지하거나 삭제할 수는 있습니다.',
+  "error.import.transferRoutineWebhookNotCopied":
+    '{name}: webhook 루틴 "{routine}"을(를) 복사하지 못해서 이 서버에 없어요.',
   "error.import.transferWorkflowWebhook":
-    "{name}: 웹훅 트리거는 그대로 보관되지만, 이 빌드에서는 웹훅을 사용할 수 없어서 이 트리거는 실행되지 않아요.",
+    "{name}: 웹훅 트리거는 그대로 보관되지만, 이 빌드에서는 웹훅을 사용할 수 없어서 워크플로는 웹훅으로 실행할 수 없어요.",
 } as const satisfies PartialTranslation<typeof source>;

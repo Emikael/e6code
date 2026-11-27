@@ -1476,10 +1476,18 @@ export class InstanceTransferService {
     routinesOff = false,
   ) {
     const port = this.options.webhookRoutines;
-    if (!port) return;
-    for (const value of values) {
+    for (const [index, value] of values.entries()) {
       const routine = decodeWebhookRoutine(value);
-      if (!routine) continue;
+      if (!routine || !port) {
+        const written = isDynamicRecord(value) && typeof value.name === "string" ? value.name : "";
+        warnings.push(
+          sourceText("error.import.transferRoutineWebhookNotCopied", {
+            name: ownerName,
+            routine: written || `#${index + 1}`,
+          }),
+        );
+        continue;
+      }
       const saved = yield* Effect.result(
         port.restore({
           owner,

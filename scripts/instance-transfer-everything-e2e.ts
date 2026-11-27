@@ -1038,10 +1038,10 @@ try {
       newHooked.trigger.url === null,
   );
   pass(
-    "the user is told that the webhook routine does not run",
+    "the user is told that the webhook routine cannot run from a webhook",
     result.warnings.some((warning) => warning.includes("Breaking news") && warning.includes("webhook")) &&
       result.warnings.includes(
-        sourceText("error.import.transferRoutineWebhookUnavailable", { name: "Writer", routine: "Breaking news" }),
+        "Writer: the routine “Breaking news” starts from a webhook, which is not available in this build, so it cannot run from a webhook. You can still pause or delete it.",
       ) &&
       !result.warnings.includes(
         sourceText("error.import.transferRoutineWebhook", { name: "Writer", routine: "Breaking news" }),
@@ -1169,7 +1169,7 @@ try {
     (item) => item.name === "Desk alert",
   );
   pass(
-    "the user is told that the channel's webhook routine does not run",
+    "the user is told that the channel's webhook routine cannot run from a webhook",
     result.warnings.includes(
       sourceText("error.import.transferRoutineWebhookUnavailable", { name: newChannel.name, routine: "Desk alert" }),
     ),
@@ -1338,10 +1338,10 @@ try {
     JSON.stringify(result.warnings),
   );
   pass(
-    "the user is told that the webhook trigger is kept and does not run, and to choose the connection again",
+    "the user is told that the webhook trigger is kept and cannot run from a webhook, and to choose the connection again",
     // Spelled out, not read from the catalog, so that the catalog cannot ask for an address or a secret unnoticed.
     result.warnings.includes(
-      "Paper pipeline: its webhook trigger is kept, but webhooks are not available in this build, so that trigger does not run.",
+      "Paper pipeline: its webhook trigger is kept, but webhooks are not available in this build, so the workflow cannot run from a webhook.",
     ) && result.warnings.some((warning) => warning.startsWith("Paper pipeline:") && warning.includes("connection")),
     JSON.stringify(result.warnings),
   );
@@ -1486,6 +1486,52 @@ try {
     );
     pass(`${label} copy: no shared skill is added`, (await runCauseEffect(destination.library.list())).length === 0);
   }
+
+  const damagedEntries = unzipSync(await readFile(copyFile));
+  const damagedManifest: { agents: { name: string; webhookRoutines?: unknown[] }[] } = JSON.parse(
+    new TextDecoder().decode(damagedEntries[INSTANCE_TRANSFER_MANIFEST]),
+  );
+  const damagedWriter = damagedManifest.agents.find((agent) => agent.name === "Writer");
+  const kept = damagedWriter?.webhookRoutines?.length ?? 0;
+  assert.ok(damagedWriter && kept > 0, "The copy has no webhook routine of Writer to put damaged ones next to.");
+  // One entry with a name but no instruction, and one that is not a routine at all.
+  damagedWriter.webhookRoutines = [...(damagedWriter.webhookRoutines ?? []), { key: "x", name: "Broken hook" }, "junk"];
+  const damagedFile = join(root, "damaged-webhook-routines.zip");
+  await writeFile(
+    damagedFile,
+    zipSync({
+      ...damagedEntries,
+      [INSTANCE_TRANSFER_MANIFEST]: new TextEncoder().encode(JSON.stringify(damagedManifest)),
+    }),
+  );
+  const damaged = profile("damaged");
+  await runCauseEffect(damaged.agents.initialize());
+  const damagedPreview = await runCauseEffect(damaged.transfer.stage(damagedFile));
+  const damagedResult = await runCauseEffect(
+    damaged.transfer.apply({
+      token: damagedPreview.token,
+      keys: damagedPreview.agents.map((agent) => agent.key),
+      includeSettings: true,
+    }),
+  );
+  pass(
+    "each webhook routine in the file that cannot be read is named in a warning",
+    [`“Broken hook”`, `“#${kept + 2}”`].every((routine) =>
+      damagedResult.warnings.includes(
+        `Writer: the webhook routine ${routine} could not be copied, so it is not on this server.`,
+      ),
+    ),
+    JSON.stringify(damagedResult.warnings),
+  );
+  const damagedCopyOfWriter = damaged.agents.listAgents().find((agent) => agent.name === "Writer");
+  assert.ok(damagedCopyOfWriter);
+  pass(
+    "the webhook routines that can be read arrive beside the damaged ones",
+    (
+      await runCauseEffect(damaged.events.listRoutines({ owner: { kind: "agent", id: damagedCopyOfWriter.id } }))
+    ).filter((item) => item.trigger.kind === "webhook").length === kept,
+  );
+  await runCauseEffect(damaged.agents.stop());
 
   const unavailable = sourceText("error.backend.webhookUnavailable");
   const refusalOf = (attempt: Effect.Effect<unknown, { readonly cause: unknown }>) =>
