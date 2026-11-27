@@ -138,6 +138,7 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
     const root = document.querySelector(spec.root);
     const avatars = [];
+    let atTheFold = 0;
     for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
       if (!shownPart(box)) continue;
       const b = box.getBoundingClientRect();
@@ -173,16 +174,21 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         against(inner(up, style));
       }
       // Partly scrolled out of a list is where the list stands, not how the avatar is framed: it is not judged.
-      if (folded) continue;
+      if (folded) {
+        atTheFold += 1;
+        continue;
+      }
       avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2), scaleY: round(p.height / b.height, 2),
         shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
         shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
     }
-    return { avatars };
+    return { avatars, atFold: atTheFold };
   })()`;
 }
 
 const FramingSchema = Schema.Struct({
+  /** How many were left out at a list's edge: seen in part, and not judged. */
+  atFold: Schema.Number,
   avatars: Schema.Array(
     Schema.Struct({
       box: Schema.Number,
@@ -212,16 +218,17 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars } = read;
+  const { avatars, atFold } = read;
+  const left = atFold > 0 ? `, ${atFold} at a list's edge, not judged` : "";
   if (avatars.length < expected.atLeast)
-    return { ok: false, detail: `${place}: ${avatars.length} shown, at least ${expected.atLeast} expected.` };
+    return { ok: false, detail: `${place}: ${avatars.length} shown${left}, at least ${expected.atLeast} expected.` };
   const sized = avatars.filter(
     (a) => Math.abs(a.scaleX - expected.scale) > SCALE_SLACK || Math.abs(a.scaleY - expected.scale) > SCALE_SLACK,
   );
   const moved = avatars.filter((a) => Math.abs(a.shiftX) > SHIFT_SLACK || Math.abs(a.shiftY) > SHIFT_SLACK);
   const cut = avatars.filter((a) => a.cut > CUT_SLACK);
   const boxes = [...new Set(avatars.map((a) => a.box))].sort((a, b) => a - b);
-  const summary = `${place}: ${avatars.length} shown, boxes ${boxes.join("/")} px`;
+  const summary = `${place}: ${avatars.length} shown, boxes ${boxes.join("/")} px${left}`;
   if (sized.length + moved.length + cut.length === 0)
     return { ok: true, detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred and uncut.` };
   return {

@@ -231,6 +231,20 @@ describe("how an avatar fills its box", () => {
     expect(list({ x: 80, y: 80, width: 40, height: 80 }, "across", "400 80")?.avatars).toEqual([]);
   });
 
+  it("counts what it left out at a list's edge, and says so in the step's detail", () => {
+    const left = list({ x: 80, y: 80, width: 80, height: 40 }, "down", "80 400");
+    expect(left?.atFold).toBe(1);
+    expect(framingVerdict("the list", left, { scale: 1.2, atLeast: 0 }).detail).toContain(
+      "1 at a list's edge, not judged",
+    );
+    expect(framingVerdict("the list", left, { scale: 1.2, atLeast: 1 }).detail).toContain(
+      "1 at a list's edge, not judged",
+    );
+    const whole = read(page(sidebar(live(centred(1.2)))));
+    expect(whole?.atFold).toBe(0);
+    expect(framingVerdict("the list", whole, { scale: 1.2, atLeast: 1 }).detail).not.toContain("list's edge");
+  });
+
   it("fails it where there is nothing more to scroll to that way, or the list scrolls only the other way", () => {
     const cut = (answer: ReturnType<typeof read>) => answer?.avatars[0]?.cut ?? 0;
     // The end of the list, its start, an edge across the way it scrolls, and a box that never scrolls.
