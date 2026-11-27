@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import type { AppTranslate } from "@openbot/i18n";
-import { bridge, errorText, type Page, sleep } from "./e6-app-driver";
+import { bridge, errorText, type Page, sleep, waitForCompletedReply } from "./e6-app-driver";
 import type { StepVerdict } from "./e6-paid-surfaces";
 import {
   decodeFramingRead,
   decodeMotionRead,
+  decodeNeutralPoint,
   type FramingRead,
   framingProbeSource,
   framingVerdict,
@@ -13,6 +15,7 @@ import {
   motionReadSource,
   motionStartSource,
   motionVerdict,
+  neutralPointSource,
   screenshotVerdict,
   VISOR_PROBE_SEED,
   VISOR_SELECTORS,
@@ -28,7 +31,7 @@ import {
  */
 
 const UI_TIMEOUT_MS = 20_000;
-const REPLY_TIMEOUT_MS = 60_000;
+const TURN_TIMEOUT_MS = 180_000;
 const SIDEBAR = "aside#agent-sidebar";
 const CHAT = ".conversation-panel";
 const HEADER_TITLE = "header.conversation-header button.conversation-title";
@@ -94,6 +97,19 @@ const joined = (...verdicts: StepVerdict[]): StepVerdict => ({
   detail: verdicts.map((verdict) => verdict.detail).join(" "),
 });
 
+/**
+ * A turn that is still running would draw under the next screenshot, keep the screen from settling and be cut by the
+ * stop, so every turn that these steps start is awaited here.
+ */
+async function replied(run: VisorRun, agentId: string, marker: string): Promise<StepVerdict> {
+  const turn = await waitForCompletedReply(run.page, agentId, marker, TURN_TIMEOUT_MS);
+  return turn?.completed === true
+    ? { ok: true, detail: "Its turn finished." }
+    : { ok: false, detail: "Its turn did not finish in time." };
+}
+
+const newMarker = () => `ready-${randomUUID().slice(0, 6)}`;
+
 /** The screen that creates an agent, which must be taken before the run creates its first agent itself. */
 export async function runVisorFirstAgentStep(run: VisorRun): Promise<void> {
   await visorStep(run, "visor-first-agent", async () => {
@@ -129,19 +145,35 @@ async function closeAgentSettings(run: VisorRun): Promise<void> {
  * listeners are told. Off-screen pausing needs a list long enough to scroll, which this profile does not have.
  */
 async function readMotion(run: VisorRun): Promise<StepVerdict> {
+  // The settings avatar is the one that moves whenever the window is used.
+  if ((await run.page.locator(SETTINGS_AVATAR).count()) === 0) {
+    await run.page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
+    await waitFor(run, SETTINGS_AVATAR);
+  }
   const protocol = await run.page.context().newCDPSession(run.page);
   const focus = async (on: boolean) => {
     await protocol.send("Emulation.setFocusEmulationEnabled", { enabled: on });
     await bridge(run.page, `window.dispatchEvent(new Event(${JSON.stringify(on ? "focus" : "blur")}))`);
     await sleep(500);
   };
+  // An avatar also moves while it is hovered or holds the keyboard focus, whatever the window does: neither may be so
+  // during a read. The pointer stays over the window, which the app counts as the window being used.
+  const rest = async () => {
+    await bridge(run.page, "document.activeElement instanceof HTMLElement && document.activeElement.blur()");
+    const answer = await bridge(run.page, neutralPointSource());
+    const point = answer.ok ? decodeNeutralPoint(answer.value) : null;
+    if (point === null) throw new Error("No place to rest the pointer away from every avatar.");
+    await run.page.mouse.move(point.x, point.y);
+    await sleep(500);
+  };
   try {
     await focus(true);
-    await run.page.mouse.move(300, 300);
+    await rest();
     const focused = await watchMotion(run);
     await focus(false);
     const background = await watchMotion(run);
     await focus(true);
+    await rest();
     await run.page.emulateMedia({ reducedMotion: "reduce" });
     await sleep(500);
     const reduced = await watchMotion(run);
@@ -187,10 +219,11 @@ async function appearanceSetTo(run: VisorRun, appearance: string): Promise<void>
  * The steps after the run's first agent has answered. They add a second agent, whose face has an antenna, which costs one
  * more short provider turn, and the sent mention costs another.
  */
-export async function runVisorSteps(run: VisorRun, firstAgentName: string): Promise<void> {
+export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; name: string }): Promise<void> {
   const { page } = run;
   let probeId: string | null = null;
   await visorStep(run, "visor-sidebar", async () => {
+    const marker = newMarker();
     const created = await bridge(
       page,
       `window.openbot.agent.createAgent(${JSON.stringify({
@@ -198,16 +231,18 @@ export async function runVisorSteps(run: VisorRun, firstAgentName: string): Prom
         description: "Throwaway agent for the avatar screenshots.",
         avatarSeed: VISOR_PROBE_SEED,
         avatarHue: null,
-        initialMessage: "Reply with only the word ok.",
+        initialMessage: `Reply with only the word ${marker}.`,
         provider: "claude",
       })}).then((value) => value.id)`,
     );
     if (!created.ok) throw new Error(`createAgent failed: ${created.text}`);
     probeId = String(created.value);
-    await page.locator(SIDEBAR).getByText(firstAgentName, { exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
+    const turn = await replied(run, probeId, marker);
+    await page.locator(SIDEBAR).getByText(firstAgent.name, { exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
     await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.live.selector}`);
     await photograph(run, "visor-sidebar");
-    return measure(run, "The sidebar", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
+    const sidebar = await measure(run, "The sidebar", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
+    return joined(sidebar, turn);
   });
 
   await visorStep(run, "visor-chat", async () => {
@@ -217,20 +252,38 @@ export async function runVisorSteps(run: VisorRun, firstAgentName: string): Prom
   });
 
   await visorStep(run, "visor-mention", async () => {
-    await page.locator(`${CHAT} .composer-editor-surface[role="textbox"]`).first().click({ timeout: UI_TIMEOUT_MS });
-    await page.keyboard.type("@E6 Visor");
-    await waitFor(run, ".mention-picker-option");
-    await page.keyboard.press("Enter");
-    await waitFor(run, `${VISOR_SELECTORS.still.selector} svg`);
-    await photograph(run, "visor-mention-draft");
-    const draft = await measure(run, "The composer mention", CHAT, VISOR_SELECTORS.still, { scale: 1.2, atLeast: 1 });
-    await page.keyboard.press("Enter");
-    await waitFor(run, VISOR_SELECTORS.sentMention.selector, REPLY_TIMEOUT_MS);
-    await photograph(run, "visor-mention-sent");
-    const sent = await measure(run, "The sent mention", CHAT, VISOR_SELECTORS.sentMention, { scale: 1.2, atLeast: 1 });
-    const [before, after] = [draft.heads[0] ?? 0, sent.heads[0] ?? 0];
-    const same = before > 0 && Math.abs(before - after) <= 0.6;
-    return joined(draft, sent, { ok: same, detail: `Head ${before} px before sending, ${after} px after.` });
+    const composer = page.locator(`${CHAT} .composer-editor-surface[role="textbox"]`).first();
+    try {
+      await composer.click({ timeout: UI_TIMEOUT_MS });
+      await page.keyboard.type("@E6 Visor");
+      await waitFor(run, ".mention-picker-option");
+      await page.keyboard.press("Enter");
+      await waitFor(run, `${VISOR_SELECTORS.still.selector} svg`);
+      const marker = newMarker();
+      // A mention alone may not be a message: it goes with words, which keep the other agent out of the turn.
+      await page.keyboard.type(` reply with only the word ${marker}. Do not message any agent.`);
+      await photograph(run, "visor-mention-draft");
+      const draft = await measure(run, "The composer mention", CHAT, VISOR_SELECTORS.still, { scale: 1.2, atLeast: 1 });
+      await page.keyboard.press("Enter");
+      await waitFor(run, VISOR_SELECTORS.sentMention.selector);
+      const turn = await replied(run, firstAgent.id, marker);
+      await photograph(run, "visor-mention-sent");
+      const sent = await measure(run, "The sent mention", CHAT, VISOR_SELECTORS.sentMention, {
+        scale: 1.2,
+        atLeast: 1,
+      });
+      const [before, after] = [draft.heads[0] ?? 0, sent.heads[0] ?? 0];
+      const same = before > 0 && Math.abs(before - after) <= 0.6;
+      return joined(draft, sent, turn, { ok: same, detail: `Head ${before} px before sending, ${after} px after.` });
+    } finally {
+      // Whatever failed, no open list and no draft stays over the later steps.
+      await page.keyboard.press("Escape").catch(() => undefined);
+      if ((await page.locator(VISOR_SELECTORS.still.selector).count()) > 0) {
+        await composer.click({ timeout: UI_TIMEOUT_MS }).catch(() => undefined);
+        await page.keyboard.press("ControlOrMeta+A").catch(() => undefined);
+        await page.keyboard.press("Backspace").catch(() => undefined);
+      }
+    }
   });
 
   await visorStep(run, "visor-settings-avatar", async () => {
@@ -244,12 +297,23 @@ export async function runVisorSteps(run: VisorRun, firstAgentName: string): Prom
       { selector: `${SETTINGS_AVATAR} .agent-avatar-visor`, kind: "live" },
       { scale: 1.2, atLeast: 1 },
     );
-    await page.locator(SETTINGS_AVATAR).first().click({ timeout: UI_TIMEOUT_MS });
-    await waitFor(run, PICKER);
-    await photograph(run, "visor-picker");
-    const choices = await measure(run, "The avatar picker", PICKER, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
-    await page.keyboard.press("Escape");
-    return joined(large, choices);
+    try {
+      await page.locator(SETTINGS_AVATAR).first().click({ timeout: UI_TIMEOUT_MS });
+      await waitFor(run, PICKER);
+      await photograph(run, "visor-picker");
+      const choices = await measure(run, "The avatar picker", PICKER, VISOR_SELECTORS.live, {
+        scale: 1.2,
+        atLeast: 13,
+      });
+      return joined(large, choices);
+    } finally {
+      const open = await page
+        .locator(PICKER)
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (open) await page.keyboard.press("Escape").catch(() => undefined);
+    }
   });
 
   // The settings avatar stays on screen and moves whenever the window is used.

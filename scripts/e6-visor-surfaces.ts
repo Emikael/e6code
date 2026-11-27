@@ -169,6 +169,32 @@ export function framingVerdict(
   };
 }
 
+/**
+ * A point of the window where the pointer hovers nothing that moves an avatar: not an avatar, and not a control that
+ * holds one, since an avatar also moves while its row or button is hovered (AgentAvatar.tsx, `HOVER_GROUP`). `null`
+ * when no point of a coarse grid is such a place.
+ */
+export function neutralPointSource(): string {
+  return `(() => {
+    const group = "[data-avatar-hover], button, a, [role='button'], [role='link'], [role='menuitem']";
+    for (let column = 1; column < 10; column += 1)
+      for (let row = 1; row < 10; row += 1) {
+        const point = { x: Math.round((innerWidth * column) / 10), y: Math.round((innerHeight * row) / 10) };
+        const under = document.elementFromPoint(point.x, point.y);
+        if (!under || under.closest(".agent-avatar-visor")) continue;
+        if (under.closest(group)?.querySelector(".agent-avatar-visor")) continue;
+        return point;
+      }
+    return null;
+  })()`;
+}
+
+const PointSchema = Schema.Struct({ x: Schema.Number, y: Schema.Number });
+const decodePoint = Schema.decodeUnknownOption(PointSchema);
+export function decodeNeutralPoint(value: unknown): typeof PointSchema.Type | null {
+  return Option.getOrNull(decodePoint(value));
+}
+
 /** How long each motion read watches: longer than two blink periods of 4.8 s. */
 export const MOTION_WATCH_MS = 11_000;
 

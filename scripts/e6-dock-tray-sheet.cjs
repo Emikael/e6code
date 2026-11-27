@@ -3,10 +3,12 @@
 // macOS draws it light on a dark bar, which is shown here with an inversion.
 const { app, BrowserWindow } = require("electron");
 const { readFileSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 
 const directory = process.argv[2];
-app.setPath("userData", join(directory, "electron-profile"));
+// Its profile stays out of the evidence folder.
+app.setPath("userData", join(tmpdir(), "e6-dock-tray-sheet-profile"));
 app.commandLine.appendSwitch("force-device-scale-factor", "2");
 
 const picture = (path, size, style = "") =>

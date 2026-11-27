@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import {
   decodeFramingRead,
   decodeMotionRead,
+  decodeNeutralPoint,
   framingProbeSource,
   framingVerdict,
   motionReadSource,
   motionStartSource,
   motionVerdict,
+  neutralPointSource,
   screenshotVerdict,
   VISOR_PROBE_FACE,
   VISOR_PROBE_SEED,
@@ -74,6 +76,12 @@ describe("the required Visor steps", () => {
       expect(verdict.detail, missing).toContain(missing);
     }
     expect(screenshotVerdict([]).ok).toBe(false);
+  });
+
+  it("wait for each turn that they start, so that none runs under a later step or the stop", () => {
+    const steps = source("scripts/e6-visor-steps.ts");
+    expect(steps.match(/await replied\(/gu)).toHaveLength(2);
+    expect(steps).toContain("waitForCompletedReply(");
   });
 
   it("have each screenshot's name in the code that takes it", () => {
@@ -201,6 +209,19 @@ describe("motion in the running app", () => {
       expect(motionVerdict({ ...reads, [condition]: { ...still, avatars: 0 } }).ok, condition).toBe(false);
       expect(motionVerdict({ ...reads, [condition]: null }).ok, condition).toBe(false);
     }
+  });
+
+  it("rests the pointer only where it hovers no avatar and no control that moves one", () => {
+    const window = page(
+      `<body><button id="row">${live(centred(1.2))}</button><button id="plain">x</button><p id="empty"></p></body>`,
+    );
+    // Which element lies under a point is the layout's business: the fixture answers with one for each column.
+    window.eval(`innerWidth = 1000; innerHeight = 800; document.elementFromPoint = (x) =>
+      document.querySelector(x < 300 ? ".agent-avatar-visor" : x < 600 ? "#row" : x < 800 ? "#plain" : "#empty")`);
+    // The first two columns' answers are an avatar and the button that holds one; the third's is a button without.
+    expect(decodeNeutralPoint(window.eval(neutralPointSource()))).toEqual({ x: 600, y: 80 });
+    window.eval('document.elementFromPoint = () => document.querySelector("#row")');
+    expect(window.eval(neutralPointSource())).toBeNull();
   });
 
   it("reads counts from the page, and nothing else", () => {

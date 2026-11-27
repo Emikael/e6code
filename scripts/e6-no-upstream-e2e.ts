@@ -547,7 +547,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
 
   // Before the steps below, one of which ends the scenario early when the window is laid out wrong.
   if (visor !== null) {
-    await runVisorSteps(visor, PROBE_AGENT_NAME);
+    await runVisorSteps(visor, { id: agentId, name: PROBE_AGENT_NAME });
     writeExclusive(join(runDirectory, "visor-measurements.json"), `${JSON.stringify(visor.measurements, null, 2)}\n`);
   }
 
