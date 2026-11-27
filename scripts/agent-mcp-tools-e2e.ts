@@ -551,7 +551,7 @@ try {
     githubTools,
   );
   assert.equal(githubTested.success, false);
-  assert.match(githubTested.result.error ?? "", /part of OpenBot/u);
+  assert.match(githubTested.result.error ?? "", /part of E6 Code/u);
   const githubRemoved = await call(
     "the GitHub connection is not removed",
     "remove_mcp_server",
