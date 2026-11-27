@@ -8,7 +8,7 @@ import {
   Eye,
   Plus,
   Server,
-  ServerPlushLogo,
+  ServerTile,
   Tooltip,
 } from "@openbot/ui";
 import { createEffect, createSignal, createStore, For, onCleanup, Show } from "solid-js";
@@ -595,7 +595,9 @@ function ServerRailButton(
   );
 }
 
-export function ServerMark(props: { server: Pick<ServerSummary, "id" | "logoUrl" | "appearance"> }) {
+export function ServerMark(props: {
+  server: Pick<ServerSummary, "id" | "logoUrl" | "appearance"> & { name?: string | undefined };
+}) {
   const [failed, setFailed] = createSignal(false);
   createEffect(
     () => props.server.logoUrl,
@@ -606,7 +608,7 @@ export function ServerMark(props: { server: Pick<ServerSummary, "id" | "logoUrl"
   return (
     <Show
       when={!failed() ? props.server.logoUrl : null}
-      fallback={<ServerPlushLogo seed={props.server.id} appearance={props.server.appearance} />}
+      fallback={<ServerTile name={props.server.name} appearance={props.server.appearance} />}
     >
       {(url) => <img class="server-rail-logo" src={url()} alt="" draggable={false} onError={() => setFailed(true)} />}
     </Show>

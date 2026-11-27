@@ -192,7 +192,13 @@ export function ServerSetupScreen() {
         <main class="account-login-screen">
           <div class="account-login-shell">
             <header class="account-login-brand-lockup">
-              <AppLogo variant={variant} animation="blink" interactive class="account-login-logo" />
+              <AppLogo
+                variant={variant}
+                animation="blink"
+                interactive
+                label={t("common.animateLogo")}
+                class="account-login-logo"
+              />
               <span class="account-login-wordmark">{PRODUCT_NAME}</span>
             </header>
             <section class="account-login" aria-labelledby="server-setup-title" aria-live="polite">

@@ -42,7 +42,7 @@
     "./icons": "./src/icons.ts",
     "./image-remove-button": "./src/image-remove-button.tsx",
     "./badge": "./src/badge.tsx",
-    "./server-plush-logo": "./src/server-plush-logo.tsx",
+    "./server-tile": "./src/server-tile.tsx",
     "./message": "./src/message.tsx",
     "./button": "./src/button.tsx",
     "./marker": "./src/marker.tsx",

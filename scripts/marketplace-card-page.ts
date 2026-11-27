@@ -1,7 +1,8 @@
 import { BloubBot } from "@norbert_bodziony/bloub";
-import { APP_LOGO_CORNER, APP_LOGO_EYE_POINTS, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
+import { APP_LOGO_CORNER, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
 import { bloubAvatarProfile } from "@openbot/brand/bloub-avatar";
 import type { AvatarHue } from "@openbot/contracts/ipc";
+import { APP_LOGO_EYE_POINTS } from "@openbot/legacy-openbot-art/app-logo-eye-points";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 

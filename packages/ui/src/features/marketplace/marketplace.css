@@ -676,20 +676,18 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   text-align: center;
 }
 
-.marketplace-empty-plush {
+.marketplace-empty-mark {
   display: block;
-  width: 160px;
-  aspect-ratio: 1;
+  width: 56px;
+  height: 56px;
   pointer-events: none;
   user-select: none;
 }
 
-.marketplace-empty-plush > img,
-.marketplace-empty-plush > video {
+.marketplace-empty-logo {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 
 .marketplace-empty > p {

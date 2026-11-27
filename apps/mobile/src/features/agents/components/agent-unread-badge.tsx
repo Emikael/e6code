@@ -22,7 +22,7 @@ export function AgentUnreadBadge({
 }) {
   const { format } = useText();
   const [background] = useThemeColor(["background"]);
-  const [plum, cream] = useCSSVariable(["--openbot-felt-plum-bottom", "--openbot-felt-cream"]);
+  const [fill, ink] = useCSSVariable(["--openbot-accent", "--openbot-text-on-accent"]);
   const felt = Math.round(avatarSize * FELT);
   const ring = Math.round(avatarSize * RING);
   const fontSize = Math.round(avatarSize * DIGITS);
@@ -38,13 +38,13 @@ export function AgentUnreadBadge({
         paddingHorizontal: Math.round(felt * 0.2),
         borderWidth: ring,
         borderColor: ringColor ?? String(background),
-        backgroundColor: String(plum),
+        backgroundColor: String(fill),
       }}
     >
       {count > 0 ? (
         <Typography.Paragraph
           className="font-extrabold"
-          style={{ color: String(cream), fontSize, lineHeight: felt }}
+          style={{ color: String(ink), fontSize, lineHeight: felt }}
           numberOfLines={1}
         >
           {format.number(Math.min(count, 99))}

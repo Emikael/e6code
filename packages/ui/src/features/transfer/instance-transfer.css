@@ -263,8 +263,10 @@
   gap: var(--openbot-space-2);
 }
 
-.copy-agents-server .server-settings-plush {
-  --server-plush-logo-size: 24px;
+.copy-agents-server .server-settings-tile {
+  --server-tile-size: 24px;
+  --server-tile-radius: var(--openbot-radius-sm);
+  --server-tile-font: var(--openbot-text-sm);
 }
 
 .copy-agents-server .server-settings-logo {

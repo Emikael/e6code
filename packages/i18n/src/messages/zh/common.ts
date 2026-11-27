@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "向右滚动",
   "common.scrollUp": "向上滚动",
   "common.scrollDown": "向下滚动",
+  "common.animateLogo": "让 E6 Code 标志动起来",
 } as const satisfies PartialTranslation<typeof source>;

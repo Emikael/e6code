@@ -28,6 +28,8 @@ interface ShareColors {
   accentSoft: string;
   logo: string;
   logoEye: string;
+  logoSclera: string;
+  logoIris: string;
 }
 
 export async function renderProfileShareImage(
@@ -70,6 +72,8 @@ function shareColors(): ShareColors {
     accentSoft: token("--openbot-accent-soft"),
     logo: token("--openbot-logo-production"),
     logoEye: token("--openbot-logo-production-eye"),
+    logoSclera: token("--openbot-logo-sclera"),
+    logoIris: token("--openbot-logo-iris"),
   };
 }
 

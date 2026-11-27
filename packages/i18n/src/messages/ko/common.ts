@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "오른쪽으로 스크롤",
   "common.scrollUp": "위로 스크롤",
   "common.scrollDown": "아래로 스크롤",
+  "common.animateLogo": "E6 Code 로고 움직이기",
 } as const satisfies PartialTranslation<typeof source>;

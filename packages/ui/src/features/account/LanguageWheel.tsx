@@ -256,7 +256,13 @@ export function LanguageWheel(props: LanguageWheelProps) {
     <main class="account-login-screen" lang={props.language}>
       <div class="language-wheel-shell">
         <header class="account-login-brand-lockup">
-          <AppLogo variant={props.variant} animation="blink" interactive class="account-login-logo" />
+          <AppLogo
+            variant={props.variant}
+            animation="blink"
+            interactive
+            label={t("common.animateLogo")}
+            class="account-login-logo"
+          />
           <span class="account-login-wordmark">{PRODUCT_NAME}</span>
         </header>
         <h1 id={TITLE_ID} class="language-wheel-title">

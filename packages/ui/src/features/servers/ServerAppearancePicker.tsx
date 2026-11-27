@@ -1,13 +1,8 @@
 import { AVATAR_COLOR_CHOICES } from "@openbot/brand/bloub-avatar";
-import {
-  isServerAppearanceColor,
-  SERVER_APPEARANCE_SHAPES,
-  type ServerAppearance,
-  type ServerAppearanceShape,
-} from "@openbot/contracts/team-protocol/host-appearance-v1";
-import { Button, IconButton, RotateCcw } from "@openbot/ui";
-import { For, Show } from "solid-js";
-import { ServerPlushLogo } from "../../server-plush-logo";
+import { serverAppearanceChoice } from "@openbot/brand/server-tile";
+import { isServerAppearanceColor, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import { Button } from "@openbot/ui";
+import { For } from "solid-js";
 import { useText } from "../../text";
 import { avatarColorChoiceLabel } from "../agents/avatar-hue-label";
 
@@ -17,59 +12,18 @@ const COLOR_CHOICES = AVATAR_COLOR_CHOICES.flatMap((choice) => {
 });
 
 export interface ServerAppearancePickerProps {
-  serverId: string;
   appearance: ServerAppearance | null;
   disabled?: boolean;
   onChange: (appearance: ServerAppearance | null) => void;
 }
 
+/** A server's tile has one shape, so the picker chooses its colour only. */
 export function ServerAppearancePicker(props: ServerAppearancePickerProps) {
   const { t } = useText();
-  const shape = (): ServerAppearanceShape => props.appearance?.shape ?? "squircle";
   const color = (): ServerAppearance["color"] => props.appearance?.color ?? null;
-  const choose = (next: ServerAppearance) =>
-    props.onChange(next.shape === "squircle" && next.color === null ? null : next);
+  const choose = (next: ServerAppearance["color"]) => props.onChange(serverAppearanceChoice(next));
   return (
     <>
-      <div class="avatar-editor-heading">
-        <span>{t("agentSettings.avatar.shape")}</span>
-        <div class="avatar-editor-actions">
-          <Show when={props.appearance}>
-            <IconButton
-              variant="outline"
-              type="button"
-              label={t("server.settings.appearanceReset")}
-              disabled={props.disabled}
-              onClick={() => props.onChange(null)}
-            >
-              <RotateCcw aria-hidden="true" />
-            </IconButton>
-          </Show>
-        </div>
-      </div>
-      <fieldset class="avatar-face-grid avatar-shape-grid" aria-label={t("server.settings.appearanceShapes")}>
-        <For each={SERVER_APPEARANCE_SHAPES}>
-          {(option, index) => (
-            <Button
-              variant="ghost"
-              type="button"
-              class={["avatar-face-choice", { "avatar-choice-selected": shape() === option }]}
-              aria-label={t("server.settings.appearanceShapeOption", { number: index() + 1 })}
-              aria-pressed={shape() === option ? "true" : "false"}
-              data-cuelume-tap="select"
-              disabled={props.disabled}
-              onClick={() => choose({ shape: option, color: color() })}
-            >
-              <ServerPlushLogo
-                class="server-appearance-choice"
-                seed={props.serverId}
-                appearance={{ shape: option, color: color() }}
-              />
-            </Button>
-          )}
-        </For>
-      </fieldset>
-      <div class="avatar-editor-divider" />
       <div class="avatar-editor-heading">
         <span>{t("agentSettings.avatar.color")}</span>
       </div>
@@ -82,7 +36,7 @@ export function ServerAppearancePicker(props: ServerAppearancePickerProps) {
           aria-pressed={color() === null ? "true" : "false"}
           data-cuelume-tap="select"
           disabled={props.disabled}
-          onClick={() => choose({ shape: shape(), color: null })}
+          onClick={() => choose(null)}
         >
           <span class="avatar-color-swatch avatar-color-swatch-auto">{t("agentSettings.avatar.autoInitial")}</span>
         </Button>
@@ -98,7 +52,7 @@ export function ServerAppearancePicker(props: ServerAppearancePickerProps) {
               aria-pressed={color() === option.hex ? "true" : "false"}
               data-cuelume-tap="select"
               disabled={props.disabled}
-              onClick={() => choose({ shape: shape(), color: option.hex })}
+              onClick={() => choose(option.hex)}
             >
               <span class="avatar-color-swatch" style={{ background: option.choice.swatch }} />
             </Button>

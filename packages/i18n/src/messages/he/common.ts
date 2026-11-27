@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "גלילה ימינה",
   "common.scrollUp": "גלילה למעלה",
   "common.scrollDown": "גלילה למטה",
+  "common.animateLogo": "הנפשת הלוגו של E6 Code",
 } as const satisfies PartialTranslation<typeof source>;

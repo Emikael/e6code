@@ -38,8 +38,8 @@
   background: var(--openbot-bg-control-hover);
 }
 
-.server-settings-plush {
-  --server-plush-logo-size: 40px;
+.server-settings-tile {
+  --server-tile-size: 40px;
 }
 
 .server-settings-logo img {

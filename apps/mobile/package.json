@@ -43,6 +43,7 @@
     "@openbot/brand": "workspace:*",
     "@openbot/contracts": "workspace:*",
     "@openbot/i18n": "workspace:*",
+    "@openbot/legacy-openbot-art": "workspace:*",
     "@openbot/logging": "workspace:*",
     "@openbot/team-client": "workspace:*",
     "@openbot/telemetry": "workspace:*",

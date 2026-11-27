@@ -1,4 +1,5 @@
-import { APP_LOGO_CORNER, APP_LOGO_EYE_POINTS, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
+import { APP_LOGO_CORNER, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
+import { APP_LOGO_EYE_POINTS } from "@openbot/legacy-openbot-art/app-logo-eye-points";
 import { heatLevel, heatmapMonths, heatmapWeeks, type ProfileStats } from "@openbot/team-client/profile-stats";
 import {
   ClipOp,

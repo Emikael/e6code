@@ -10,7 +10,9 @@
 }
 
 .notification-matrix-server-mark {
-  --server-plush-logo-size: 32px;
+  --server-tile-size: 32px;
+  --server-tile-radius: var(--openbot-radius-md);
+  --server-tile-font: var(--openbot-text-md);
 }
 
 .notification-matrix-server-mark > .server-rail-logo {

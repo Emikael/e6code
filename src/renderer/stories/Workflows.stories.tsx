@@ -373,7 +373,7 @@ export const VideoCustomLength: Story = {
   ),
 };
 
-const STORY_CLIP = new URL("../../../packages/ui/src/assets/plush/fishing.webm", import.meta.url).href;
+const STORY_CLIP = new URL("./assets/sample-clip.webm", import.meta.url).href;
 
 export const VideoWithClip: Story = {
   name: "Video, with a clip",
@@ -383,15 +383,15 @@ export const VideoWithClip: Story = {
       catalogs={{
         ...STORY_CATALOGS,
         imageModels: [RANGE_VIDEO_MODEL, ...STORY_CATALOGS.imageModels],
-        media: (value, kind) => (kind === "video" && value === "plush-clip" ? STORY_CLIP : undefined),
+        media: (value, kind) => (kind === "video" && value === "sample-clip" ? STORY_CLIP : undefined),
       }}
       fields={{
         empty: { media: "video", model: RANGE_VIDEO_MODEL.id, aspect: "16:9", duration: 6 },
         clip: { media: "video", model: RANGE_VIDEO_MODEL.id, aspect: "16:9", duration: 6 },
       }}
     >
-      <ImageNode id="empty" prompt="A plush toy fishing from a small wooden pier at sunset" />
-      <ImageNode id="clip" image="plush-clip" prompt="A plush toy fishing from a small wooden pier at sunset" />
+      <ImageNode id="empty" prompt="Morning sun rising over soft green hills" />
+      <ImageNode id="clip" image="sample-clip" prompt="Morning sun rising over soft green hills" />
     </NodeGallery>
   ),
 };

@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "Sağa kaydır",
   "common.scrollUp": "Yukarı kaydır",
   "common.scrollDown": "Aşağı kaydır",
+  "common.animateLogo": "E6 Code logosunu canlandır",
 } as const satisfies PartialTranslation<typeof source>;

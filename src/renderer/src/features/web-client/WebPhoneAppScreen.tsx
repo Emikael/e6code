@@ -47,7 +47,13 @@ export function WebPhoneAppScreen(props: { variant: AppVariant; onContinue: () =
     <main class="account-login-screen">
       <div class="account-login-shell">
         <header class="account-login-brand-lockup">
-          <AppLogo variant={props.variant} animation="blink" interactive class="account-login-logo" />
+          <AppLogo
+            variant={props.variant}
+            animation="blink"
+            interactive
+            label={t("common.animateLogo")}
+            class="account-login-logo"
+          />
           <span class="account-login-wordmark">{PRODUCT_NAME}</span>
         </header>
         <section class="account-login" aria-labelledby="web-phone-app-title">

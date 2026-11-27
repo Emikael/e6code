@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "Прокрутить вправо",
   "common.scrollUp": "Прокрутить вверх",
   "common.scrollDown": "Прокрутить вниз",
+  "common.animateLogo": "Анимировать логотип E6 Code",
 } as const satisfies PartialTranslation<typeof source>;

@@ -314,7 +314,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
 function ServerName(props: { server: CopyAgentsServer }) {
   return (
     <span class="copy-agents-server">
-      <ServerLogo serverId={props.server.id} url={props.server.logoUrl} appearance={props.server.appearance} />
+      <ServerLogo name={props.server.name} url={props.server.logoUrl} appearance={props.server.appearance} />
       <span class="copy-agents-server-name">{props.server.name}</span>
     </span>
   );

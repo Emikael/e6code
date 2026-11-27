@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "Rolar para a direita",
   "common.scrollUp": "Rolar para cima",
   "common.scrollDown": "Rolar para baixo",
+  "common.animateLogo": "Animar o logotipo do E6 Code",
 } as const satisfies PartialTranslation<typeof source>;

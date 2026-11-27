@@ -1,9 +1,9 @@
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { createEffect, createSignal, Show } from "solid-js";
-import { ServerPlushLogo } from "../../server-plush-logo";
+import { ServerTile } from "../../server-tile";
 
 export function ServerLogo(props: {
-  serverId: string;
+  name?: string | undefined;
   url: string | null;
   appearance?: ServerAppearance | null | undefined;
 }) {
@@ -17,7 +17,7 @@ export function ServerLogo(props: {
   return (
     <Show
       when={!failed() ? props.url : null}
-      fallback={<ServerPlushLogo class="server-settings-plush" seed={props.serverId} appearance={props.appearance} />}
+      fallback={<ServerTile class="server-settings-tile" name={props.name} appearance={props.appearance} />}
     >
       {(url) => (
         <span class="server-settings-logo" aria-hidden="true">

@@ -102,6 +102,11 @@
       "issue": "ENG-344"
     },
     {
+      "path": "apps/legacy-openbot-art",
+      "reason": "OpenBot's old logo eyes and wordmark, which only the parked apps and one maintenance script import; the brand asset check proves that no build holds them.",
+      "issue": "ENG-345"
+    },
+    {
       "path": "src/backend/agent",
       "reason": "Agent-facing text: prompts, tool guidance and instructions. Provider and agent names belong to T16.",
       "issue": "ENG-361"
@@ -477,6 +482,13 @@
     }
   ],
   "allowedCode": [
+    {
+      "file": "packages/brand/src/ambient-motion.ts",
+      "text": "data-openbot-ambient-motion-paused",
+      "count": 1,
+      "class": "d-ident",
+      "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
+    },
     {
       "file": "packages/brand/src/article-gradient.ts",
       "text": "--openbot-accent",
@@ -1885,13 +1897,6 @@
       "count": 1,
       "class": "d-ident",
       "reason": "A tool name that the agent calls; agent-facing names belong to T16 (D3)."
-    },
-    {
-      "file": "packages/ui/src/ambient-motion.tsx",
-      "text": "data-openbot-ambient-motion-paused",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
     },
     {
       "file": "packages/ui/src/color-picker.tsx",
@@ -5824,6 +5829,13 @@
     },
     {
       "file": "src/renderer/src/features/agent-templates/agent-template-card.tsx",
+      "text": "--openbot-logo-iris",
+      "count": 1,
+      "class": "d-ident",
+      "reason": "A CSS custom property of the interface theme (D3)."
+    },
+    {
+      "file": "src/renderer/src/features/agent-templates/agent-template-card.tsx",
       "text": "--openbot-logo-production",
       "count": 1,
       "class": "d-ident",
@@ -5832,6 +5844,13 @@
     {
       "file": "src/renderer/src/features/agent-templates/agent-template-card.tsx",
       "text": "--openbot-logo-production-eye",
+      "count": 1,
+      "class": "d-ident",
+      "reason": "A CSS custom property of the interface theme (D3)."
+    },
+    {
+      "file": "src/renderer/src/features/agent-templates/agent-template-card.tsx",
+      "text": "--openbot-logo-sclera",
       "count": 1,
       "class": "d-ident",
       "reason": "A CSS custom property of the interface theme (D3)."
@@ -6160,6 +6179,13 @@
     },
     {
       "file": "src/renderer/src/features/settings/profile-share-image.ts",
+      "text": "--openbot-logo-iris",
+      "count": 1,
+      "class": "d-ident",
+      "reason": "A CSS custom property of the interface theme (D3)."
+    },
+    {
+      "file": "src/renderer/src/features/settings/profile-share-image.ts",
       "text": "--openbot-logo-production",
       "count": 1,
       "class": "d-ident",
@@ -6168,6 +6194,13 @@
     {
       "file": "src/renderer/src/features/settings/profile-share-image.ts",
       "text": "--openbot-logo-production-eye",
+      "count": 1,
+      "class": "d-ident",
+      "reason": "A CSS custom property of the interface theme (D3)."
+    },
+    {
+      "file": "src/renderer/src/features/settings/profile-share-image.ts",
+      "text": "--openbot-logo-sclera",
       "count": 1,
       "class": "d-ident",
       "reason": "A CSS custom property of the interface theme (D3)."

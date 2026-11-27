@@ -30,4 +30,5 @@ export const messages = defineMessages("common", {
   "common.scrollRight": "Scroll right",
   "common.scrollUp": "Scroll up",
   "common.scrollDown": "Scroll down",
+  "common.animateLogo": "Animate the E6 Code logo",
 });

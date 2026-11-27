@@ -92,7 +92,7 @@ export const NarrowAudioTakes: Story = {
   ),
 };
 
-const videoClip = new URL("../../../packages/ui/src/assets/plush/fishing.webm", import.meta.url).href;
+const videoClip = new URL("./assets/sample-clip.webm", import.meta.url).href;
 
 export const VideoFile: Story = {
   name: "Inline video",

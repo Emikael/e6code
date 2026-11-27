@@ -412,17 +412,10 @@
   animation: global-search-fade-in var(--openbot-duration-normal) var(--openbot-ease-out) both;
 }
 
-.global-search-plush {
-  --ui-plush-size: 56px;
+.global-search-loop {
   display: block;
-  transform-origin: 50% 100%;
-}
-
-.global-search-plush[data-gaze="follow"] .ui-plush-eyes {
-  animation: none;
-  translate: calc(var(--global-search-gaze-x) * var(--ui-plush-size) * 0.07)
-    calc(var(--global-search-gaze-y) * var(--ui-plush-size) * 0.05);
-  transition: translate var(--openbot-duration-fast) var(--openbot-ease-out);
+  width: 56px;
+  height: 56px;
 }
 
 @keyframes global-search-fade-in {
@@ -1110,13 +1103,9 @@ textarea {
   height: 100%;
 }
 
-.server-menu-mark:has(> .ui-server-plush-logo) {
-  overflow: visible;
-  border-radius: 0;
-}
-
-.server-menu-mark:has(> .ui-server-plush-logo)::after {
-  content: none;
+/* The 20 px menu mark takes the tile like an uploaded logo, with a monogram to fit. */
+.server-menu-mark > .ui-server-tile {
+  --server-tile-font: var(--openbot-text-sm);
 }
 
 .server-menu-name {
@@ -2758,12 +2747,6 @@ textarea {
 
   width: 30px;
   height: 30px;
-}
-
-.avatar-face-choice .server-appearance-choice {
-  --server-plush-logo-size: 30px;
-
-  max-width: none;
 }
 
 .avatar-eyes-grid .avatar-face-choice {

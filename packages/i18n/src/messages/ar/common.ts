@@ -31,4 +31,5 @@ export const messages = {
   "common.scrollRight": "تمرير لليمين",
   "common.scrollUp": "تمرير لأعلى",
   "common.scrollDown": "تمرير لأسفل",
+  "common.animateLogo": "تحريك شعار E6 Code",
 } as const satisfies PartialTranslation<typeof source>;

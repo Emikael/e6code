@@ -3,12 +3,12 @@ import { VideoGeneration, type VideoGenerationProps } from "@openbot/ui/features
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-const generatedClip = new URL("../../../packages/ui/src/assets/plush/fishing.webm", import.meta.url).href;
+const generatedClip = new URL("./assets/sample-clip.webm", import.meta.url).href;
 
 const generatedAttachment: AttachmentSummary = {
   id: "generated-video-1",
-  name: "a-plush-toy-fishing-from-a.webm",
-  size: 1_482_752,
+  name: "morning-sun-over-green-hills.webm",
+  size: 52_508,
   kind: "file",
   mimeType: "video/webm",
   previewKind: "none",
@@ -17,7 +17,7 @@ const generatedAttachment: AttachmentSummary = {
 
 const baseArgs: VideoGenerationProps = {
   status: "generating",
-  prompt: "A plush toy fishing from a small wooden pier at sunset",
+  prompt: "Morning sun rising over soft green hills",
   aspectRatio: "landscape",
   durationSeconds: 6,
   resolution: "720p",
@@ -60,7 +60,6 @@ export const Interrupted: Story = {
 
 export const LongPrompt: Story = {
   args: {
-    prompt:
-      "A slow cinematic dolly shot of a plush toy fishing from a small wooden pier at sunset, warm rim light on the fabric, gentle ripples on the lake, mist over distant pine trees, shallow depth of field, no text",
+    prompt: "A slow wide shot of the morning sun rising over soft green hills, layered ridges, warm haze, no text",
   },
 };

@@ -21,54 +21,42 @@
 }
 
 .agent-row-agent-status-unread {
-  --sidebar-felt-under: linear-gradient(to bottom, var(--openbot-felt-plum-top), var(--openbot-felt-plum-bottom));
-  --felt-box: var(--sidebar-felt-box);
+  --sidebar-felt-under: var(--openbot-accent);
 
   overflow: clip;
   padding: 0 3px;
-  color: var(--openbot-felt-cream);
-  font-size: var(--openbot-text-lg);
+  color: var(--openbot-text-on-accent);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-bold);
+  font-variant-numeric: tabular-nums;
   line-height: 16px;
 }
 
 .agent-row-unread-count {
   position: relative;
-  margin-inline-end: -0.06em;
-  letter-spacing: 0.06em;
 }
 
 .agent-row-agent-status.agent-row-agent-status-routine-failed {
-  --sidebar-felt-under: linear-gradient(
-    to bottom,
-    var(--openbot-felt-raspberry-top),
-    var(--openbot-felt-raspberry-bottom)
-  );
+  --sidebar-felt-under: var(--openbot-danger);
+  color: var(--openbot-text-on-accent);
 
   inset-inline-end: calc(-1px - var(--sidebar-felt-ring-border));
   bottom: calc(1px - var(--sidebar-felt-ring-border));
   width: calc(var(--sidebar-felt-box) + 2 * var(--sidebar-felt-ring-border));
 }
 
-.agent-row-agent-status-routine-failed::before {
-  position: absolute;
-  z-index: -1;
-  inset: -0.75px;
-  background: url("../../assets/plush/felt-x-ball.webp") center / 100% 100% no-repeat;
-  clip-path: circle(calc(50% - 1px));
-  content: "";
-}
-
 .agent-row-agent-status-routine-failed svg {
-  display: none;
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
 }
 
 .agent-row-agent-status.agent-row-agent-status-waiting {
   --sidebar-felt-box: 18px;
-  --sidebar-felt-under: linear-gradient(to bottom, var(--openbot-felt-amber-top), var(--openbot-felt-amber-bottom));
-  --felt-box: var(--sidebar-felt-box);
+  --sidebar-felt-under: var(--openbot-warning);
 
   width: calc(var(--sidebar-felt-box) + 2 * var(--sidebar-felt-ring-border));
-  color: var(--openbot-felt-cream);
+  color: var(--openbot-text-on-status);
 }
 
 .agent-row-agent-status-waiting svg {

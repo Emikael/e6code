@@ -22,7 +22,7 @@ export * from "./qr-code";
 export * from "./questionnaire";
 export * from "./radial-progress";
 export * from "./select";
-export * from "./server-plush-logo";
+export * from "./server-tile";
 export * from "./settings";
 export * from "./slider";
 export * from "./sliding-tabs";

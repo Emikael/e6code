@@ -1,3 +1,4 @@
+import { AppLogo } from "@openbot/brand/AppLogo";
 import { agentMentionRank } from "@openbot/contracts/agent-mention-rank";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
@@ -37,7 +38,6 @@ import {
   untrack,
 } from "solid-js";
 import { createScrollFades } from "./createScrollFades";
-import { GlobalSearchPlush } from "./GlobalSearchPlush";
 import { playDialogExit, trackResultHighlight, trackResultsHeight } from "./global-search-motion";
 import { matchParts, normalizedSearchText, snippetAround } from "./global-search-text";
 import { VirtualListbox, type VirtualRowProps } from "./VirtualListbox";
@@ -936,7 +936,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
                 </Show>
                 <Show when={nothingFound()}>
                   <div class="global-search-empty">
-                    <GlobalSearchPlush input={() => input} searching={pending()} />
+                    <AppLogo variant="production" animation="look-around" class="global-search-loop" />
                     {t("conversation.globalSearch.empty")}
                   </div>
                 </Show>

@@ -21,7 +21,7 @@ import { avatarImageDataUrl, normalizeAvatarFile } from "@openbot/ui/avatar-imag
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
 import { ServerAppearancePicker } from "@openbot/ui/features/servers/ServerAppearancePicker";
 import { ServerLogo } from "@openbot/ui/features/servers/ServerLogo";
-import { ServerPlushLogo } from "@openbot/ui/server-plush-logo";
+import { ServerTile } from "@openbot/ui/server-tile";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createStore, Show, snapshot } from "solid-js";
@@ -374,16 +374,15 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                         size: "icon-lg",
                         class: "settings-identity-image-trigger server-appearance-trigger",
                       })}
-                      aria-label={t("server.settings.appearance")}
+                      aria-label={t("server.settings.appearanceColors")}
                       disabled={Boolean(busy()) && busy() !== "appearance"}
                     >
-                      <ServerPlushLogo class="server-settings-plush" seed={props.server.id} appearance={appearance()} />
+                      <ServerTile class="server-settings-tile" name={props.server.name} appearance={appearance()} />
                     </Popover.Trigger>
                     <Popover.Portal>
                       <Popover.Content class="avatar-editor">
-                        <Popover.Title class="sr-only">{t("server.settings.appearance")}</Popover.Title>
+                        <Popover.Title class="sr-only">{t("server.settings.appearanceColors")}</Popover.Title>
                         <ServerAppearancePicker
-                          serverId={props.server.id}
                           appearance={appearance()}
                           onChange={(next) => void saveAppearance(next)}
                         />
@@ -394,7 +393,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                 <Show
                   when={canEditIdentity()}
                   fallback={
-                    <ServerLogo serverId={props.server.id} url={panels.identity.logoUrl} appearance={appearance()} />
+                    <ServerLogo name={props.server.name} url={panels.identity.logoUrl} appearance={appearance()} />
                   }
                 >
                   <div class="settings-identity-image-picker ui-removable-image">
@@ -412,9 +411,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                         when={panels.identity.logoUrl}
                         fallback={<Image class="server-settings-logo-placeholder" aria-hidden="true" />}
                       >
-                        {(logoUrl) => (
-                          <ServerLogo serverId={props.server.id} url={logoUrl()} appearance={appearance()} />
-                        )}
+                        {(logoUrl) => <ServerLogo name={props.server.name} url={logoUrl()} appearance={appearance()} />}
                       </Show>
                     </Button>
                     <Show when={panels.identity.logoUrl}>

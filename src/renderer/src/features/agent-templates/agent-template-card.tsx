@@ -1,4 +1,5 @@
 import { AppLogo } from "@openbot/brand";
+import { APP_LOGO_IRIS_REST } from "@openbot/brand/app-logo-shape";
 import { E6_HOME_URL } from "@openbot/contracts/e6-links";
 import { AGENT_TEMPLATE_CARD, type AgentTemplatePreview } from "@openbot/contracts/ipc";
 import { avatarHeadColor, createStaticAvatarSvg } from "@openbot/ui/bloub-avatar";
@@ -39,6 +40,8 @@ interface ThemeColors {
   muted: string;
   logo: string;
   logoEye: string;
+  logoSclera: string;
+  logoIris: string;
 }
 
 function themeColors(): ThemeColors {
@@ -55,6 +58,8 @@ function themeColors(): ThemeColors {
     muted: token("--openbot-text-muted"),
     logo: token("--openbot-logo-production"),
     logoEye: token("--openbot-logo-production-eye"),
+    logoSclera: token("--openbot-logo-sclera"),
+    logoIris: token("--openbot-logo-iris"),
   };
 }
 
@@ -155,28 +160,40 @@ async function drawColumn(
   context.fillText(new URL(E6_HOME_URL).host, x + pillWidth + 24, pillTop + 38);
 }
 
-export async function drawLogo(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  colors: Pick<ThemeColors, "logo" | "logoEye">,
-): Promise<void> {
+type LogoColors = Pick<ThemeColors, "logo" | "logoEye" | "logoSclera" | "logoIris">;
+
+/**
+ * The app logo as the share card draws it: in the card's colours, with the iris at rest. The card renders the SVG on
+ * its own, so every part gets its colour and the iris its place here, not from the app's stylesheet.
+ */
+function shareCardLogo(colors: LogoColors): SVGSVGElement {
   const host = document.createElement("span");
   const dispose = render(() => <AppLogo variant="production" />, host);
   flush();
   const svg = host.querySelector("svg")?.cloneNode(true);
   dispose();
-  if (!(svg instanceof SVGSVGElement)) return;
-  svg.querySelector(".app-logo-background")?.setAttribute("fill", colors.logo);
-  for (const eye of svg.querySelectorAll(".app-logo-eye")) {
-    eye.setAttribute("fill", "none");
-    eye.setAttribute("stroke", colors.logoEye);
-    eye.setAttribute("stroke-width", "9.5");
-    eye.setAttribute("stroke-linecap", "round");
-    eye.setAttribute("stroke-linejoin", "round");
-  }
-  context.drawImage(await loadSvg(svg, size), x, y, size, size);
+  if (!(svg instanceof SVGSVGElement)) throw new Error("The share card needs the app logo.");
+  const fills: readonly [string, string][] = [
+    [".app-logo-background", colors.logo],
+    [".app-logo-body, .app-logo-pupil", colors.logoEye],
+    [".app-logo-sclera, .app-logo-glint", colors.logoSclera],
+    [".app-logo-iris-fill", colors.logoIris],
+  ];
+  for (const [parts, fill] of fills) for (const part of svg.querySelectorAll(parts)) part.setAttribute("fill", fill);
+  svg
+    .querySelector(".app-logo-iris-motion")
+    ?.setAttribute("transform", `translate(${APP_LOGO_IRIS_REST.dx} ${APP_LOGO_IRIS_REST.dy})`);
+  return svg;
+}
+
+export async function drawLogo(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  colors: LogoColors,
+): Promise<void> {
+  context.drawImage(await loadSvg(shareCardLogo(colors), size), x, y, size, size);
 }
 
 function wrapLines(context: CanvasRenderingContext2D, text: string, width: number, max: number): string[] {

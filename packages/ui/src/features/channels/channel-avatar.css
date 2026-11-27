@@ -84,37 +84,14 @@
   border-radius: var(--openbot-radius-pill);
   outline: var(--channel-avatar-ring-outline) solid var(--agent-avatar-outline, transparent);
   box-shadow: 0 0 0 var(--agent-avatar-outline-width) var(--agent-avatar-outline, transparent);
-  background: linear-gradient(to bottom, var(--openbot-felt-plum-top), var(--openbot-felt-plum-bottom));
-  color: var(--openbot-felt-cream);
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-secondary);
+  font-weight: var(--openbot-weight-semibold);
 
   font-size: var(--openbot-text-sm);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-}
-
-:is(.channel-avatar-count, .agent-row-unread-count) {
-  font-weight: 800;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.7px var(--openbot-felt-cream-stroke);
-}
-
-:is(.channel-avatar-count, .agent-row-agent-status-unread, .agent-row-agent-status-waiting)::before {
-  --felt-slice: calc(var(--felt-box) / 1.62);
-  --felt-edge: calc(var(--felt-slice) * 0.19);
-
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--felt-edge));
-  border: var(--felt-slice) solid transparent;
-  border-image: url("../../assets/plush/felt-pill-lilac.webp") 49% fill / var(--felt-slice) stretch;
-  clip-path: inset(calc(var(--felt-edge) + 0.25px) round calc(var(--felt-box) / 2 - 0.25px));
-  filter: brightness(0.52) saturate(1.35) contrast(1.1);
-  content: "";
-}
-.agent-row-agent-status-waiting::before {
-  border-image-source: url("../../assets/plush/felt-pill-amber.webp");
-  filter: none;
 }
 
 .sidebar .channel-avatar-cluster .channel-avatar-count {

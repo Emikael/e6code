@@ -1,0 +1,11 @@
+{
+  "name": "@openbot/legacy-openbot-art",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OpenBot art that only the parked apps and one maintenance script still draw. It does not ship in the desktop app.",
+  "type": "module",
+  "exports": {
+    "./app-logo-eye-points": "./src/app-logo-eye-points.ts",
+    "./wordmark-shape": "./src/wordmark-shape.ts"
+  }
+}

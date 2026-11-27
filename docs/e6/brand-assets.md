@@ -70,7 +70,18 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - `scripts/compile-macos-icon.ts` is unchanged. Run again, it writes the production Dock file at 1600 px in Display P3: tagged and correct, but larger, and the pin test then fails until the handoff's file is back.
 - **On ENG-339's list (E10):** the Mac app also packages the 12 Windows and Linux icon PNGs, which macOS never loads (about 1 MB at most). Leaving them out means moving entries of `electron-builder.yml` from the shared list to the Windows and Linux sections, which only a packaged app can prove.
 
-## 6. Asset inventory, old against new
+## 6. Stage 11c: the Loop logo and the end of the plush art
+
+- **`AppLogo`** is the Loop, from the handoff's markup, shape and styles. Its motion stops under reduced motion; its blink is skipped, and its loops pause, while AmbientMotion pauses or the logo is off screen (a local observer; the shared attribute now lives in `@openbot/brand/ambient-motion`). An interactive logo takes its name from the caller, in all 15 languages (`common.animateLogo`; a native review is on ENG-371).
+- **The share cards** draw the logo as a standalone SVG, which gets no styles, so they set every fill and the iris's rest pose themselves (the handoff named only the 6 and the pupil). A one-off render matched the handoff's idle still in every pixel.
+- **Loaders and empty states:** `PlushLoader` (same props), the global search and the empty Marketplace search show the look-around Loop. The stories' video is the handoff's clip.
+- **Server tile** (`@openbot/brand/server-tile`, `ServerTile`): flat, with a monogram; the picker chooses a colour only. The saved shape stays in the protocol and is not shown. In the 20 px server menu mark the monogram is set to the smallest text size, 13 px. The tile's radius and font are fallbacks, so a list can set them on a wrapper; checked once with computed styles in a hidden Electron window.
+- **Sidebar badges:** flat pills, an X for a failed routine and three Iris dots. The felt tokens are gone; the parked mobile badge reads the accent tokens.
+- **Parked art** (`apps/legacy-openbot-art`): the old logo's eye points and the wordmark. Only parked apps and `scripts/marketplace-card-page.ts` import it. The brand check lists it as an excluded root, and this check's `eye points` and `wordmark` signatures show that no build holds it.
+- **Kept until the Bloub styles go (11e, 11f):** `SidebarPlushRingFilters` and its style, which `channel-avatar.css` still uses for Bloub avatars, and `serverPlushColor` and `serverPlushHex` in the Bloub module, which the parked mobile app imports.
+- **Pending lists:** `source` and `built` are empty. `packages` keeps the three Bloub dependencies, which 11f removes.
+
+## 7. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
 

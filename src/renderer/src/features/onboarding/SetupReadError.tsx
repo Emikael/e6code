@@ -18,6 +18,7 @@ export function SetupReadError() {
             variant={platform.appInfo()?.variant ?? "production"}
             animation="blink"
             interactive
+            label={t("common.animateLogo")}
             class="account-login-logo"
           />
           <span class="account-login-wordmark">{PRODUCT_NAME}</span>

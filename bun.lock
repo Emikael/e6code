@@ -52,6 +52,7 @@
         "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
         "@openbot/i18n": "workspace:*",
+        "@openbot/legacy-openbot-art": "workspace:*",
         "@openbot/logging": "workspace:*",
         "@openbot/team-client": "workspace:*",
         "@openbot/telemetry": "workspace:*",
@@ -102,6 +103,7 @@
         "@kobalte/core": "catalog:",
         "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
+        "@openbot/legacy-openbot-art": "workspace:*",
         "@openbot/ui": "workspace:*",
         "@openpanel/web": "catalog:",
         "@paper-design/shaders": "catalog:",
@@ -131,6 +133,10 @@
         "wrangler": "catalog:",
       },
     },
+    "apps/legacy-openbot-art": {
+      "name": "@openbot/legacy-openbot-art",
+      "version": "0.0.0",
+    },
     "apps/mobile": {
       "name": "@openbot/mobile",
       "version": "1.4.12",
@@ -144,6 +150,7 @@
         "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
         "@openbot/i18n": "workspace:*",
+        "@openbot/legacy-openbot-art": "workspace:*",
         "@openbot/logging": "workspace:*",
         "@openbot/team-client": "workspace:*",
         "@openbot/telemetry": "workspace:*",
@@ -1197,6 +1204,8 @@
     "@openbot/contracts": ["@openbot/contracts@workspace:packages/contracts"],
 
     "@openbot/i18n": ["@openbot/i18n@workspace:packages/i18n"],
+
+    "@openbot/legacy-openbot-art": ["@openbot/legacy-openbot-art@workspace:apps/legacy-openbot-art"],
 
     "@openbot/logging": ["@openbot/logging@workspace:packages/logging"],
 

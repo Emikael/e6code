@@ -47,7 +47,14 @@ function BrandStage() {
   const [panel, setPanel] = createSignal<HTMLDivElement>();
   return (
     <div ref={setPanel} class="brand-stage">
-      <AppLogo variant="production" animation="blink" interactive pointerArea={panel()} class="brand-stage-logo" />
+      <AppLogo
+        variant="production"
+        animation="blink"
+        interactive
+        label="Animate the E6 Code logo"
+        pointerArea={panel()}
+        class="brand-stage-logo"
+      />
     </div>
   );
 }

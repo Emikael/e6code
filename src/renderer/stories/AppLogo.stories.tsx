@@ -1,5 +1,16 @@
-import { AppLogo, type AppLogoAnimation } from "@openbot/brand";
+import { AppLogo, type AppLogoAnimation, type AppLogoProps, type AppLogoVariant } from "@openbot/brand";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+
+const LABEL = "Animate the E6 Code logo";
+
+/** The playground's controls change one flag; the logo takes a label only when it is interactive. */
+function logoProps(
+  args: { variant: AppLogoVariant; animation?: AppLogoAnimation; interactive?: boolean },
+  className: string,
+): AppLogoProps {
+  const shared = { variant: args.variant, animation: args.animation ?? "none", class: className };
+  return args.interactive ? { ...shared, interactive: true, label: LABEL } : shared;
+}
 
 const ANIMATIONS: Array<{ animation: AppLogoAnimation; label: string }> = [
   { animation: "blink", label: "Blink" },
@@ -14,6 +25,7 @@ const meta = {
     variant: "production",
     animation: "blink",
     interactive: true,
+    label: LABEL,
   },
   argTypes: {
     variant: {
@@ -31,7 +43,7 @@ const meta = {
   parameters: { layout: "centered" },
   render: (args) => (
     <div class="account-login-brand">
-      <AppLogo {...args} class="account-login-logo" />
+      <AppLogo {...logoProps(args, "account-login-logo")} />
     </div>
   ),
 } satisfies Meta<typeof AppLogo>;
@@ -43,7 +55,7 @@ export const InteractivePlayground: Story = {
   render: (args) => (
     <figure class="app-logo-gallery-item">
       <div class="app-logo-gallery-preview">
-        <AppLogo {...args} class="app-logo-gallery-logo" />
+        <AppLogo {...logoProps(args, "app-logo-gallery-logo")} />
       </div>
       <figcaption>Move the cursor · click to wink</figcaption>
     </figure>
@@ -57,12 +69,7 @@ export const AllAnimations: Story = {
       {ANIMATIONS.map(({ animation, label }) => (
         <figure class="app-logo-gallery-item">
           <div class="app-logo-gallery-preview">
-            <AppLogo
-              variant={args.variant}
-              animation={animation}
-              interactive={args.interactive}
-              class="app-logo-gallery-logo"
-            />
+            <AppLogo {...logoProps({ ...args, animation }, "app-logo-gallery-logo")} />
           </div>
           <figcaption>{label}</figcaption>
         </figure>
