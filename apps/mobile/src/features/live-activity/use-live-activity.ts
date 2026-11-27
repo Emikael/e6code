@@ -17,6 +17,7 @@ import {
   type LiveActivityAction,
   type LiveActivityMood,
   liveActivityDrawnAvatarFile,
+  liveActivityDrawnAvatarName,
   liveActivityFileName,
   liveActivityIslandText,
   liveActivityView,
@@ -164,7 +165,7 @@ export function useLiveActivity({
       try {
         const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood);
         if (disposed.current) return;
-        const base = liveActivityFileName(["drawn", agent.avatarSeed, String(agent.avatarHue ?? ""), mood]);
+        const base = liveActivityDrawnAvatarName(agent.avatarSeed, agent.avatarHue, mood);
         written = live.native.saveAvatar(base, dataUrl);
       } catch {}
       avatars.current.set(file, written);

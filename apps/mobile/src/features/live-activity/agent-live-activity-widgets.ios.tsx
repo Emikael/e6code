@@ -14,7 +14,10 @@ import {
   widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import type { AgentLiveActivityProps } from "@openbot/team-client/live-activity-props";
+import {
+  type AgentLiveActivityProps,
+  LIVE_ACTIVITY_DRAWN_AVATAR_PREFIX,
+} from "@openbot/team-client/live-activity-props";
 import { FilterMode, ImageFormat, MipmapMode, Skia } from "@shopify/react-native-skia";
 import { Directory, File, Paths } from "expo-file-system";
 import {
@@ -31,7 +34,8 @@ import type { AgentLiveActivityLoader, AgentLiveActivityNative } from "./agent-l
 import { openSealedLiveActivity } from "./model/live-activity-open";
 import type { LiveActivityInstance } from "./model/live-activity-sync";
 
-type AgentLiveActivityLayoutProps = AgentLiveActivityProps & { dir: string };
+// The layout runs on its own in the widget and can name nothing outside itself: what it needs comes in its props.
+type AgentLiveActivityLayoutProps = AgentLiveActivityProps & { dir: string; drawnPrefixes: readonly string[] };
 
 function agentLiveActivityLayout(
   props: AgentLiveActivityLayoutProps,
@@ -53,7 +57,7 @@ function agentLiveActivityLayout(
         key={key}
         uiImage={props.dir + file}
         modifiers={
-          file.indexOf("avatar-bloub-") === 0
+          props.drawnPrefixes.some((prefix) => file.indexOf(prefix) === 0)
             ? [resizable(), frame({ width: size, height: size })]
             : [resizable(), frame({ width: size, height: size }), clipShape("circle")]
         }
@@ -310,6 +314,9 @@ function agentLiveActivityLayout(
 
 const ACTIVITY_NAME = "AgentActivity";
 const AVATAR_PREFIX = "avatar-";
+// How a phone build from before the rename started its drawn pictures. An activity that is already running may still
+// name one, so the widget keeps reading it. Parked mobile code is the one place where this word may stay.
+const DRAWN_AVATAR_PREFIXES = [LIVE_ACTIVITY_DRAWN_AVATAR_PREFIX, "avatar-bloub-"];
 const AVATAR_PIXELS = 132;
 const AVATAR_EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const STYLE_FILE = "plush-style.txt";
@@ -356,7 +363,7 @@ function composeLayout(constants: {
   fallback: AgentLiveActivityProps | null;
 }): string {
   return `(function () {
-  var c = ${JSON.stringify(constants)};
+  var c = ${JSON.stringify({ ...constants, drawnPrefixes: DRAWN_AVATAR_PREFIXES })};
   var open = ${String(openSealedLiveActivity)};
   var layout = ${String(agentLiveActivityLayout)};
   return function (props, environment) {
@@ -369,7 +376,7 @@ function composeLayout(constants: {
       shown = opened || c.fallback || {};
       if (!opened) context = Object.assign({}, environment, { isStale: true });
     }
-    return layout(Object.assign({}, shown, { dir: c.dir }), context);
+    return layout(Object.assign({}, shown, { dir: c.dir, drawnPrefixes: c.drawnPrefixes }), context);
   };
 })()`;
 }

@@ -425,9 +425,20 @@ export function liveActivityAgent(presentation: DynamicIslandPresentation): Dyna
   }
 }
 
-/** The picture the phone draws for an agent with no photo of its own. The phone saves it under this same name. */
+/** The part that starts the name of a picture the phone drew; a photo's name starts with its server. */
+const DRAWN = "drawn";
+
+/** How the file of every picture that the phone drew starts. The widget shows such a file as it is. */
+export const LIVE_ACTIVITY_DRAWN_AVATAR_PREFIX = `avatar-${DRAWN}-`;
+
+/** The name the phone saves a drawn picture under; saving puts "avatar-" before it and the extension after it. */
+export function liveActivityDrawnAvatarName(seed: string, hue: AvatarHue | null, mood: LiveActivityMood): string {
+  return liveActivityFileName([DRAWN, seed, String(hue ?? ""), mood]);
+}
+
+/** The picture the phone draws for an agent with no photo of its own. The computer names it by this file. */
 export function liveActivityDrawnAvatarFile(seed: string, hue: AvatarHue | null, mood: LiveActivityMood): string {
-  return `avatar-${liveActivityFileName(["drawn", seed, String(hue ?? ""), mood])}.png`;
+  return `avatar-${liveActivityDrawnAvatarName(seed, hue, mood)}.png`;
 }
 
 export function liveActivityFileName(parts: readonly string[]): string {
