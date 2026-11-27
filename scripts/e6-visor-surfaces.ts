@@ -65,7 +65,48 @@ export const VISOR_SELECTORS = {
 } as const satisfies Record<string, VisorTarget>;
 
 /**
- * The expression that measures every shown target inside one root. For each it reports the box's width, the picture's
+ * Page code that the framing and motion checks share. `shownPart` is the part of a box that a person can see, or `null`:
+ * for a box with no size, hidden, wholly outside the window or an ancestor that clips, or with something else on top of
+ * what is left of it, such as a pop-up. An ancestor clips at the inside of its border.
+ */
+const SHOWN_PART = `
+    const clips = (style) => [style.overflow, style.overflowX, style.overflowY].some((value) => value && value !== "visible")
+      || String(style.contain || "").includes("paint") || Boolean(style.clipPath && style.clipPath !== "none");
+    const inner = (element, style) => {
+      const r = element.getBoundingClientRect();
+      // A side with no border style has no border, whatever width is reported for it.
+      const edge = (side) => {
+        const drawn = style["border" + side + "Style"];
+        return drawn && drawn !== "none" ? Number.parseFloat(style["border" + side + "Width"]) || 0 : 0;
+      };
+      return { left: r.left + edge("Left"), top: r.top + edge("Top"),
+        right: r.right - edge("Right"), bottom: r.bottom - edge("Bottom") };
+    };
+    const windowEdges = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    const shownPart = (box) => {
+      const b = box.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) return null;
+      let part = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      const keep = (r) => {
+        part = { left: Math.max(part.left, r.left), top: Math.max(part.top, r.top),
+          right: Math.min(part.right, r.right), bottom: Math.min(part.bottom, r.bottom) };
+      };
+      keep(windowEdges());
+      for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.display === "none" || style.visibility === "hidden") return null;
+        if (style.opacity !== "" && Number(style.opacity) === 0) return null;
+        if (up !== box && clips(style)) keep(inner(up, style));
+      }
+      if (part.right - part.left < 0.5 || part.bottom - part.top < 0.5) return null;
+      const top = document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2);
+      if (!top) return null;
+      // A box that lets the pointer through is never found itself: finding what holds it means nothing is on top.
+      return box.contains(top) || (getComputedStyle(box).pointerEvents === "none" && top.contains(box)) ? part : null;
+    };`;
+
+/**
+ * The expression that measures every target inside one root that a person can see. For each it reports the box's width, the picture's
  * size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what is drawn (the
  * head and what it wears, or the photo), and the head's width. Nothing else leaves the page: no text, no name.
  */
@@ -73,22 +114,16 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
   return `(() => {
     const spec = ${JSON.stringify(spec)};
     const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
-    const clips = (style) => [style.overflow, style.overflowX, style.overflowY].some((value) => value && value !== "visible")
-      || String(style.contain || "").includes("paint") || Boolean(style.clipPath && style.clipPath !== "none");
+    ${SHOWN_PART}
     const union = (rects) => ({ left: Math.min(...rects.map((r) => r.left)), top: Math.min(...rects.map((r) => r.top)),
       right: Math.max(...rects.map((r) => r.right)), bottom: Math.max(...rects.map((r) => r.bottom)) });
     const root = document.querySelector(spec.root);
     const avatars = [];
     for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
+      if (!shownPart(box)) continue;
       const b = box.getBoundingClientRect();
-      if (b.width === 0 || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue;
-      let hidden = false;
-      for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
-        const style = getComputedStyle(up);
-        if (style.visibility === "hidden" || (style.opacity !== "" && Number(style.opacity) === 0)) hidden = true;
-      }
       const picture = box.querySelector(spec.target.kind === "photo" ? "img" : "svg");
-      if (hidden || !picture) continue;
+      if (!picture) continue;
       const p = picture.getBoundingClientRect();
       let drawn = { left: p.left, top: p.top, right: p.right, bottom: p.bottom };
       let head = p.width;
@@ -105,13 +140,15 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
         const width = union(outline);
         head = width.right - width.left;
       }
+      // Against the window and every ancestor that clips, also one whose edge the avatar's own box crosses.
       let cut = 0;
-      for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
-        if (!clips(getComputedStyle(up))) continue;
-        const r = up.getBoundingClientRect();
-        // A box that is itself outside is scrolled or folded away, not cut by the picture's size.
-        if (b.left < r.left - 0.5 || b.top < r.top - 0.5 || b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5) continue;
+      const against = (r) => {
         cut = Math.max(cut, r.left - drawn.left, r.top - drawn.top, drawn.right - r.right, drawn.bottom - r.bottom);
+      };
+      against(windowEdges());
+      for (let up = box; up && up !== document.documentElement; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (clips(style)) against(inner(up, style));
       }
       avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2), scaleY: round(p.height / b.height, 2),
         shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
@@ -197,35 +234,57 @@ export function decodeNeutralPoint(value: unknown): typeof PointSchema.Type | nu
 
 /** How long each motion read watches: longer than two blink periods of 4.8 s. */
 export const MOTION_WATCH_MS = 11_000;
+/** The settings avatar, which moves whenever the window is used. */
+export const VISOR_MOTION_TARGET = "button.agent-settings-avatar .agent-avatar-visor";
 
-/** Starts counting the blinks of the avatars inside one root. */
-export function motionStartSource(root: string): string {
+/**
+ * Chooses the one avatar whose motion every read is about: the first match that a person can see. `false` when there is
+ * none. A hidden avatar holds still whatever the app does, so reading it would prove nothing.
+ */
+export function motionPinSource(selector: string): string {
   return `(() => {
+    ${SHOWN_PART}
     window.__e6Motion?.observer.disconnect();
-    const count = { blinks: 0 };
-    count.observer = new MutationObserver((changes) => {
-      for (const change of changes)
-        if (change.target.classList.contains("agent-avatar-visor") && change.target.hasAttribute("data-blink")) count.blinks += 1;
+    window.__e6Motion = null;
+    window.__e6MotionTarget =
+      Array.from(document.querySelectorAll(${JSON.stringify(selector)})).find((match) => shownPart(match) !== null) ?? null;
+    return window.__e6MotionTarget !== null;
+  })()`;
+}
+
+/** Starts counting the chosen avatar's blinks, and notes whether it can be seen now. */
+export function motionStartSource(): string {
+  return `(() => {
+    ${SHOWN_PART}
+    window.__e6Motion?.observer.disconnect();
+    const target = window.__e6MotionTarget;
+    const watch = { target, blinks: 0, shownAtStart: Boolean(target?.isConnected) && shownPart(target) !== null };
+    watch.observer = new MutationObserver((changes) => {
+      for (const change of changes) if (change.target.hasAttribute("data-blink")) watch.blinks += 1;
     });
-    const root = document.querySelector(${JSON.stringify(root)});
-    if (root) count.observer.observe(root, { subtree: true, attributes: true, attributeFilter: ["data-blink"] });
-    window.__e6Motion = count;
+    if (target) watch.observer.observe(target, { attributes: true, attributeFilter: ["data-blink"] });
+    window.__e6Motion = watch;
     return true;
   })()`;
 }
 
-/** How many avatars are there, how many of their loops run now, and how many blinks were counted since the start. */
-export function motionReadSource(root: string): string {
+/**
+ * Whether the chosen avatar could be seen at the start and still can, how many of its loops run now, and how many blinks
+ * were counted since the start.
+ */
+export function motionReadSource(): string {
   return `(() => {
-    const root = document.querySelector(${JSON.stringify(root)});
-    const avatars = Array.from(root ? root.querySelectorAll(".agent-avatar-visor") : []);
-    const running = avatars.flatMap((avatar) => avatar.getAnimations({ subtree: true }))
+    ${SHOWN_PART}
+    const watch = window.__e6Motion;
+    if (!watch?.target) return { shown: false, running: 0, blinks: -1 };
+    const shown = watch.shownAtStart && watch.target.isConnected && shownPart(watch.target) !== null;
+    const running = watch.target.getAnimations({ subtree: true })
       .filter((animation) => animation.animationName && animation.playState === "running").length;
-    return { avatars: avatars.length, running, blinks: window.__e6Motion ? window.__e6Motion.blinks : -1 };
+    return { shown, running, blinks: watch.blinks };
   })()`;
 }
 
-const MotionSchema = Schema.Struct({ avatars: Schema.Number, running: Schema.Number, blinks: Schema.Number });
+const MotionSchema = Schema.Struct({ shown: Schema.Boolean, running: Schema.Number, blinks: Schema.Number });
 export type MotionRead = typeof MotionSchema.Type;
 const decodeMotion = Schema.decodeUnknownOption(MotionSchema);
 export function decodeMotionRead(value: unknown): MotionRead | null {
@@ -233,7 +292,7 @@ export function decodeMotionRead(value: unknown): MotionRead | null {
 }
 
 export interface MotionReads {
-  /** The window focused: at least one avatar blinks, which shows that the reads can see motion at all. */
+  /** The window focused: the avatar blinks, which shows that the reads can see its motion at all. */
   focused: MotionRead | null;
   /** The window in the background. */
   background: MotionRead | null;
@@ -244,12 +303,13 @@ export interface MotionReads {
 export function motionVerdict(reads: MotionReads): StepVerdict {
   const failures: string[] = [];
   const named = Object.entries(reads).map(([condition, read]) => {
-    if (read === null || read.avatars === 0 || read.blinks < 0) failures.push(`${condition}: nothing could be read`);
-    else if (condition === "focused" && read.blinks === 0) failures.push("focused: no avatar blinked");
+    if (read === null || read.blinks < 0) failures.push(`${condition}: nothing could be read`);
+    else if (!read.shown) failures.push(`${condition}: the avatar was not shown`);
+    else if (condition === "focused" && read.blinks === 0) failures.push("focused: the avatar did not blink");
     else if (condition !== "focused" && read.running + read.blinks > 0) failures.push(`${condition}: motion went on`);
     return read === null
       ? `${condition} unread`
-      : `${condition} ${read.avatars} avatars, ${read.running} loops running, ${read.blinks} blinks`;
+      : `${condition} ${read.shown ? "shown" : "not shown"}, ${read.running} loops running, ${read.blinks} blinks`;
   });
   return {
     ok: failures.length === 0,

@@ -12,17 +12,20 @@ import {
   MOTION_WATCH_MS,
   type MotionRead,
   type MotionReads,
+  motionPinSource,
   motionReadSource,
   motionStartSource,
   motionVerdict,
   neutralPointSource,
   screenshotVerdict,
+  VISOR_MOTION_TARGET,
   VISOR_PROBE_SEED,
   VISOR_SELECTORS,
   type VisorScreenshot,
   type VisorStepId,
   type VisorTarget,
 } from "./e6-visor-surfaces";
+import { PROVIDER_TOAST, PROVIDER_TOAST_CLOSE } from "./e6-visor-toast";
 
 /**
  * T11 (11g): drives the running app to each place and takes its screenshot. It runs only on a profile that the run
@@ -58,9 +61,23 @@ export interface VisorMeasurements {
   motion: MotionReads | null;
 }
 
+/**
+ * Closes each provider update pop-up and waits until it is gone. The event goes to the close button itself, so that no
+ * pop-up stacked over it can take the click, and no pointer press closes an open picker.
+ */
+async function closeUpdateOffers(run: VisorRun): Promise<void> {
+  const close = run.page.locator(PROVIDER_TOAST_CLOSE);
+  for (let left = await close.count(); left > 0; left -= 1) await close.first().dispatchEvent("click");
+  await run.page.locator(PROVIDER_TOAST).first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS });
+}
+
 async function photograph(run: VisorRun, name: VisorScreenshot): Promise<void> {
+  await closeUpdateOffers(run);
   await run.settle();
   await run.screenshot(name);
+  // One that arrived in between may cover what the picture is of.
+  if ((await run.page.locator(PROVIDER_TOAST).count()) > 0)
+    throw new Error(`An update pop-up appeared while ${name} was taken.`);
   run.taken.push(name);
 }
 
@@ -127,9 +144,10 @@ export async function runVisorFirstAgentStep(run: VisorRun): Promise<void> {
 }
 
 async function watchMotion(run: VisorRun): Promise<MotionRead | null> {
-  await bridge(run.page, motionStartSource("body"));
+  await closeUpdateOffers(run);
+  await bridge(run.page, motionStartSource());
   await sleep(MOTION_WATCH_MS);
-  const answer = await bridge(run.page, motionReadSource("body"));
+  const answer = await bridge(run.page, motionReadSource());
   return answer.ok ? decodeMotionRead(answer.value) : null;
 }
 
@@ -145,7 +163,6 @@ async function closeAgentSettings(run: VisorRun): Promise<void> {
  * listeners are told. Off-screen pausing needs a list long enough to scroll, which this profile does not have.
  */
 async function readMotion(run: VisorRun): Promise<StepVerdict> {
-  // The settings avatar is the one that moves whenever the window is used.
   if ((await run.page.locator(SETTINGS_AVATAR).count()) === 0) {
     await run.page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
     await waitFor(run, SETTINGS_AVATAR);
@@ -169,6 +186,10 @@ async function readMotion(run: VisorRun): Promise<StepVerdict> {
   try {
     await focus(true);
     await rest();
+    await closeUpdateOffers(run);
+    const pinned = await bridge(run.page, motionPinSource(VISOR_MOTION_TARGET));
+    if (!pinned.ok || pinned.value !== true)
+      return { ok: false, detail: "The settings avatar is not shown, so its motion cannot be read." };
     const focused = await watchMotion(run);
     await focus(false);
     const background = await watchMotion(run);
@@ -294,10 +315,11 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       run,
       "The settings avatar",
       "body",
-      { selector: `${SETTINGS_AVATAR} .agent-avatar-visor`, kind: "live" },
+      { selector: VISOR_MOTION_TARGET, kind: "live" },
       { scale: 1.2, atLeast: 1 },
     );
     try {
+      await closeUpdateOffers(run);
       await page.locator(SETTINGS_AVATAR).first().click({ timeout: UI_TIMEOUT_MS });
       await waitFor(run, PICKER);
       await photograph(run, "visor-picker");

@@ -9,6 +9,7 @@ import {
   decodeNeutralPoint,
   framingProbeSource,
   framingVerdict,
+  motionPinSource,
   motionReadSource,
   motionStartSource,
   motionVerdict,
@@ -107,9 +108,15 @@ interface Box {
 interface FixtureElement {
   getAttribute(name: string): string | null;
 }
+interface FixtureRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 interface FixtureWindow {
   eval(code: string): unknown;
-  Element: { prototype: FixtureElement & { getBoundingClientRect(): object } };
+  Element: { prototype: FixtureElement & { getBoundingClientRect(): FixtureRect } };
 }
 type FixtureDom = new (html: string, options: { runScripts: "outside-only" }) => { window: FixtureWindow };
 const { JSDOM }: { JSDOM: FixtureDom } = createRequire(import.meta.url)("jsdom");
@@ -121,6 +128,11 @@ function page(html: string): FixtureWindow {
     const [x = 0, y = 0, width = 0, height = 0] = (this.getAttribute("data-box") ?? "").split(" ").map(Number);
     return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
   };
+  // What lies on top at a point: the last element written there, since a child and a later sibling paint over.
+  window.eval(`document.elementFromPoint = (x, y) => Array.from(document.querySelectorAll("[data-box]")).filter((e) => {
+    const r = e.getBoundingClientRect();
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  }).at(-1) ?? null`);
   return window;
 }
 
@@ -168,6 +180,50 @@ describe("how an avatar fills its box", () => {
     expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
   });
 
+  // The head of the 120% picture runs from 100 to 140, as the box does.
+  const inside = (clip: Box, style = "overflow: hidden") =>
+    read(page(sidebar(live(centred(1.2), (inner) => `<span style="${style}" ${at(clip)}>${inner}</span>`))));
+
+  it("fails a box half outside an ancestor that clips", () => {
+    const answer = inside({ x: 100, y: 80, width: 20, height: 80 });
+    expect(answer?.avatars[0]?.cut).toBe(20);
+    expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  it("measures a head that the box's own crossing of a clip edge cuts by 4 px", () => {
+    const answer = inside({ x: 104, y: 80, width: 80, height: 80 });
+    expect(answer?.avatars[0]?.cut).toBe(4);
+    expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  it("cuts at the inside of a clipping ancestor's border", () => {
+    const answer = inside({ x: 96, y: 80, width: 60, height: 80 }, "overflow: hidden; border: 6px solid");
+    expect(answer?.avatars[0]?.cut).toBe(2);
+  });
+
+  it("counts only an avatar that a person can see", () => {
+    const shown = (html: string) => read(page(sidebar(html)))?.avatars.length;
+    const wrapped = (style: string, clip = BOX) =>
+      live(centred(1.2), (inner) => `<span style="${style}" ${at(clip)}>${inner}</span>`);
+    expect(shown(live(centred(1.2)))).toBe(1);
+    // Clipped or scrolled away as a whole.
+    expect(shown(wrapped("overflow: hidden", { x: 300, y: 100, width: 40, height: 40 }))).toBe(0);
+    for (const style of ["display: none", "visibility: hidden", "opacity: 0"])
+      expect(shown(wrapped(style)), style).toBe(0);
+    // Under something else, such as a pop-up.
+    expect(shown(`${live(centred(1.2))}<div ${at({ x: 60, y: 60, width: 200, height: 120 })}></div>`)).toBe(0);
+  });
+
+  it("counts an avatar that lets the pointer through to its own ancestor", () => {
+    const window = page(sidebar(live(centred(1.2))));
+    window.eval(`document.querySelector(".agent-avatar-visor").style.pointerEvents = "none";
+      document.elementFromPoint = () => document.querySelector("aside")`);
+    expect(read(window)?.avatars).toHaveLength(1);
+    // The same answer for an avatar that takes the pointer means that something else is there.
+    window.eval('document.querySelector(".agent-avatar-visor").style.pointerEvents = ""');
+    expect(read(window)?.avatars).toHaveLength(0);
+  });
+
   it("measures a still picture against the box that holds it", () => {
     const picture = centred(1.2);
     const html = sidebar(`<span class="reference-chip-icon composer-mention-avatar" ${at(BOX)}><svg ${at(picture)}>
@@ -193,22 +249,87 @@ describe("how an avatar fills its box", () => {
 });
 
 describe("motion in the running app", () => {
-  const still = { avatars: 2, running: 0, blinks: 0 };
-  const moving = { avatars: 2, running: 1, blinks: 2 };
+  const still = { shown: true, running: 0, blinks: 0 };
+  const moving = { shown: true, running: 1, blinks: 2 };
   const reads = { focused: moving, background: still, reduced: still };
 
-  it("passes when an avatar blinks while the window is used, and nothing moves otherwise", () => {
+  it("passes when the avatar blinks while the window is used, and holds still otherwise", () => {
     expect(motionVerdict(reads).ok).toBe(true);
   });
 
-  it("fails when nothing was seen to blink, something kept moving, or a read is missing", () => {
+  it("fails when no blink was seen, something kept moving, the avatar was not shown, or a read is missing", () => {
     expect(motionVerdict({ ...reads, focused: still }).ok).toBe(false);
+    expect(motionVerdict({ ...reads, focused: { ...moving, shown: false } }).ok).toBe(false);
     for (const condition of ["background", "reduced"] as const) {
       expect(motionVerdict({ ...reads, [condition]: { ...still, running: 1 } }).ok, condition).toBe(false);
       expect(motionVerdict({ ...reads, [condition]: { ...still, blinks: 1 } }).ok, condition).toBe(false);
-      expect(motionVerdict({ ...reads, [condition]: { ...still, avatars: 0 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...still, shown: false } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...still, blinks: -1 } }).ok, condition).toBe(false);
       expect(motionVerdict({ ...reads, [condition]: null }).ok, condition).toBe(false);
     }
+  });
+
+  const TARGET = "button .agent-avatar-visor";
+  /** A hidden avatar before the shown one, both under a button. */
+  const twoAvatars = () => {
+    const hidden = live(centred(1.2), (inner) => `<span style="display: none">${inner}</span>`);
+    const window = page(`<body><button>${hidden}</button><button>${live(centred(1.2))}</button></body>`);
+    // jsdom has no animations.
+    window.eval("Element.prototype.getAnimations = () => []");
+    return window;
+  };
+  const blink = async (window: FixtureWindow, which: number) => {
+    window.eval(`{ const avatar = document.querySelectorAll(".agent-avatar-visor")[${which}];
+      avatar.setAttribute("data-blink", ""); }`);
+    await new Promise((done) => setTimeout(done, 0));
+    window.eval(`document.querySelectorAll(".agent-avatar-visor")[${which}].removeAttribute("data-blink")`);
+  };
+  const watched = async (window: FixtureWindow, during: () => Promise<void> = async () => undefined) => {
+    window.eval(motionStartSource());
+    await during();
+    return decodeMotionRead(window.eval(motionReadSource()));
+  };
+
+  it("watches one shown avatar, and counts no other one's blinks", async () => {
+    const window = twoAvatars();
+    expect(window.eval(motionPinSource(TARGET))).toBe(true);
+    expect(await watched(window, () => blink(window, 0))).toEqual({ shown: true, running: 0, blinks: 0 });
+    expect(await watched(window, () => blink(window, 1))).toEqual({ shown: true, running: 0, blinks: 1 });
+  });
+
+  it("fails an avatar that is hidden, replaced or covered while it should hold still", async () => {
+    const changes = {
+      hidden: 'document.querySelectorAll("button")[1].style.display = "none"',
+      replaced: 'document.querySelectorAll("button")[1].innerHTML = document.querySelectorAll("button")[1].innerHTML',
+      covered: `document.body.insertAdjacentHTML("beforeend", '<div ${at(BOX)}></div>')`,
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      const window = twoAvatars();
+      window.eval(motionPinSource(TARGET));
+      const focused = await watched(window, () => blink(window, 1));
+      window.eval(change);
+      const quiet = await watched(window);
+      expect(quiet?.shown, name).toBe(false);
+      expect(motionVerdict({ focused, background: quiet, reduced: quiet }).ok, name).toBe(false);
+    }
+  });
+
+  it("fails an avatar that is hidden when the watch starts and back when it ends", async () => {
+    const window = twoAvatars();
+    window.eval(motionPinSource(TARGET));
+    window.eval('document.querySelectorAll("button")[1].style.display = "none"');
+    const read = await watched(window, async () => {
+      window.eval('document.querySelectorAll("button")[1].style.display = ""');
+    });
+    expect(read?.shown).toBe(false);
+  });
+
+  it("finds nothing to watch when no match is shown", () => {
+    const window = page(
+      `<body><button>${live(centred(1.2), (inner) => `<span style="display: none">${inner}</span>`)}</button></body>`,
+    );
+    expect(window.eval(motionPinSource(TARGET))).toBe(false);
+    expect(window.eval(motionPinSource("button .absent"))).toBe(false);
   });
 
   it("rests the pointer only where it hovers no avatar and no control that moves one", () => {
@@ -222,15 +343,6 @@ describe("motion in the running app", () => {
     expect(decodeNeutralPoint(window.eval(neutralPointSource()))).toEqual({ x: 600, y: 80 });
     window.eval('document.elementFromPoint = () => document.querySelector("#row")');
     expect(window.eval(neutralPointSource())).toBeNull();
-  });
-
-  it("reads counts from the page, and nothing else", () => {
-    const window = page(sidebar(live(centred(1.2))));
-    // jsdom has no animations.
-    window.eval("Element.prototype.getAnimations = () => []");
-    expect(window.eval(motionStartSource("aside#agent-sidebar"))).toBe(true);
-    const raw = window.eval(motionReadSource("aside#agent-sidebar"));
-    expect(decodeMotionRead(raw)).toEqual({ avatars: 1, running: 0, blinks: 0 });
   });
 });
 
