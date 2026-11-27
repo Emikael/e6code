@@ -8,6 +8,7 @@ import {
   decodeNeutralPoint,
   type FramingRead,
   framingProbeSource,
+  framingStep,
   framingVerdict,
   headAndTail,
   MOTION_WATCH_MS,
@@ -155,11 +156,6 @@ async function visorStep(run: VisorRun, name: VisorStepId, body: () => Promise<S
   }
 }
 
-const joined = (...verdicts: StepVerdict[]): StepVerdict => ({
-  ok: verdicts.every((verdict) => verdict.ok),
-  detail: verdicts.map((verdict) => verdict.detail).join(" "),
-});
-
 /**
  * A turn that is still running would draw under the next screenshot, keep the screen from settling and be cut by the
  * stop, so every turn that these steps start is awaited here.
@@ -186,7 +182,7 @@ export async function runVisorFirstAgentStep(run: VisorRun): Promise<void> {
     await photograph(run, "visor-first-agent");
     // The twelve faces to choose from and the live picture.
     const all = await measure(run, "The first-agent screen", panel, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
-    return joined(all, await measureNamed(run, VISOR_NAMED.preview));
+    return framingStep(all, await measureNamed(run, VISOR_NAMED.preview));
   });
 }
 
@@ -328,14 +324,14 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
     await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.live.selector}`);
     await photograph(run, "visor-sidebar");
     const sidebar = await measure(run, "The sidebar", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
-    return joined(sidebar, turn);
+    return framingStep(sidebar, turn);
   });
 
   await visorStep(run, "visor-chat", async () => {
     await waitFor(run, HEADER_TITLE);
     await photograph(run, "visor-chat");
     const all = await measure(run, "The conversation", CHAT, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 1 });
-    return joined(all, await measureNamed(run, VISOR_NAMED.header));
+    return framingStep(all, await measureNamed(run, VISOR_NAMED.header));
   });
 
   await visorStep(run, "visor-mention", async () => {
@@ -348,19 +344,21 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       await waitFor(run, `${VISOR_SELECTORS.still.selector} svg`);
       const marker = newMarker();
       // A mention alone may not be a message: it goes with words, which keep the other agent out of the turn.
-      const words = `reply with only the word ${marker}. Do not message any agent.`;
-      await page.keyboard.type(` ${words}`);
+      await page.keyboard.type(` reply with only the word ${marker}. Do not message any agent.`);
       await photograph(run, "visor-mention-draft");
       const draft = await measure(run, "The composer mention", CHAT, VISOR_SELECTORS.still, { scale: 1.2, atLeast: 1 });
       await page.keyboard.press("Enter");
       await waitFor(run, VISOR_SELECTORS.sentMention.selector);
       const turn = await replied(run, firstAgent.id, marker);
       await photograph(run, "visor-mention-sent");
-      // Only the message that was just sent holds these words: the reply holds the marker alone.
-      const sent = await measureNamed(run, VISOR_NAMED.sentMention, words);
+      // Of the user's messages only the one just sent holds this marker; the reply that repeats it is the agent's.
+      const sent = await measureNamed(run, VISOR_NAMED.sentMention, marker);
       const [before, after] = [draft.heads[0] ?? 0, sent.heads[0] ?? 0];
       const same = before > 0 && Math.abs(before - after) <= 0.6;
-      return joined(draft, sent, turn, { ok: same, detail: `Head ${before} px before sending, ${after} px after.` });
+      return framingStep(draft, sent, turn, {
+        ok: same,
+        detail: `Head ${before} px before sending, ${after} px after.`,
+      });
     } finally {
       // Whatever failed, no open list and no draft stays over the later steps.
       await page.keyboard.press("Escape").catch(() => undefined);
@@ -386,7 +384,7 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
         scale: 1.2,
         atLeast: 13,
       });
-      return joined(large, choices);
+      return framingStep(large, choices);
     } finally {
       const open = await page
         .locator(PICKER)
@@ -415,7 +413,9 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.photo.selector} img`);
       await waitForPhoto(run, `${SIDEBAR} ${VISOR_SELECTORS.photo.selector} img`);
       await photograph(run, "visor-photo");
-      return await measure(run, "The photo avatar", SIDEBAR, VISOR_SELECTORS.photo, { scale: 1, atLeast: 1 });
+      return framingStep(
+        await measure(run, "The photo avatar", SIDEBAR, VISOR_SELECTORS.photo, { scale: 1, atLeast: 1 }),
+      );
     } finally {
       await bridge(page, photoExpression(probeId, false));
     }
@@ -428,7 +428,9 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       await appearanceSetTo(run, "light");
       await waitFor(run, 'html[data-openbot-color-scheme="light"]');
       await photograph(run, "visor-light");
-      return await measure(run, "The sidebar in light", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
+      return framingStep(
+        await measure(run, "The sidebar in light", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 }),
+      );
     } finally {
       await appearanceSetTo(run, String(before.value));
     }

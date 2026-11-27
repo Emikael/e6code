@@ -355,6 +355,19 @@ export function whyCapturesStop(place: string, read: FramingRead | null): string
   return read.unrestored > 0 ? `${place} left ${read.unrestored} lists moved` : null;
 }
 
+/**
+ * One step from its parts. The report keeps the first 400 characters of a detail, so what failed comes first, and what
+ * the framing checks measure is said once.
+ */
+export function framingStep(...parts: readonly StepVerdict[]): StepVerdict {
+  const failed = parts.filter((part) => !part.ok);
+  const inOrder = [...failed, ...parts.filter((part) => part.ok)];
+  return {
+    ok: failed.length === 0,
+    detail: `Geometry and paint only. ${inOrder.map((part) => part.detail).join(" ")}`,
+  };
+}
+
 export function framingVerdict(
   place: string,
   read: FramingRead | null,
@@ -387,7 +400,7 @@ export function framingVerdict(
   if (sized.length + moved.length + cut.length === 0)
     return {
       ok: true,
-      detail: `${summary}, all at ${Math.round(expected.scale * 100)}% of the box, centred, not cut by the window or a clipping ancestor, each with a painted head or a loaded photo. Geometry and paint only.`,
+      detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred, uncut and painted.`,
     };
   return {
     ok: false,
@@ -441,7 +454,7 @@ export function namedFramingVerdict(place: string, read: FramingRead | null, px:
     return { ok: false, detail: `${place}: ${only.box} px wide, ${px} px expected.` };
   return {
     ok: true,
-    detail: `${framing.detail} One, ${only.box} px wide, ${px} px designed; window ${read.windowWidth} px wide.`,
+    detail: `${place}: ${only.box} px wide (${px} designed), 120%, centred, uncut and painted; window ${read.windowWidth} px wide.`,
   };
 }
 
@@ -581,6 +594,6 @@ export function motionVerdict(reads: MotionReads): StepVerdict {
   });
   return {
     ok: failures.length === 0,
-    detail: `Motion state of the settings avatar only: blinks counted in each watch, loops running at its end. ${named.join("; ")}.${failures.length > 0 ? ` Failed: ${failures.join("; ")}.` : ""}`,
+    detail: `Motion state of the settings avatar only.${failures.length > 0 ? ` Failed: ${failures.join("; ")}.` : ""} ${named.join("; ")}.`,
   };
 }

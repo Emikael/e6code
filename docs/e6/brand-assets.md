@@ -182,6 +182,7 @@ The hidden-window checks run in order with `11g-hidden-window-checks/run.sh`. It
 - In paint: a `url()` fill or stroke that points at nothing or at something transparent counts as paint; a mask, clip or filter inside the drawing that removes it is not seen; neither is a colour that matches what lies behind it.
 - A box that is missing, hidden or has no size is not on screen. Only a named avatar or a place's least count notices it.
 - A later drawing that leaves its 100-unit frame would be cut inside a still picture without the check seeing it.
+- The ring around a head, a stroke that a place colours, is not measured: the boxes that the check reads leave strokes out, and the frame was measured without the app's stylesheet. A cut ring is not seen.
 
 **Known leftover, the share card script** (`scripts/marketplace-card-page.ts`): left as it is for T11 (Manager, who records it as a task for when Marketplace publishing returns). It still draws the "OpenBot" name and the old logo's eyes. No shipped file of the desktop app comes from it: the build does not hold it, electron-builder's `files` and `extraResources` do not take it, and no card is a tracked file. Its cards go to a Marketplace server (`scripts/review-agents.ts`, `scripts/review-skills.ts`) or to a folder that the person names.
 

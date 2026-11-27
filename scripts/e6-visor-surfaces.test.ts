@@ -7,7 +7,9 @@ import {
   boundMotionRead,
   decodeFramingRead,
   decodeNeutralPoint,
+  type FramingRead,
   framingProbeSource,
+  framingStep,
   framingVerdict,
   headAndTail,
   motionPinSource,
@@ -75,7 +77,7 @@ describe("the required Visor steps", () => {
   it("claim no more than they measure", () => {
     expect(screenshotVerdict(VISOR_SCREENSHOTS).detail).toContain("what they show is not judged");
     const whole = read(page(sidebar(live(centred(1.2)))));
-    expect(framingVerdict("the sidebar", whole, { scale: 1.2, atLeast: 1 }).detail).toContain(
+    expect(framingStep(framingVerdict("the sidebar", whole, { scale: 1.2, atLeast: 1 })).detail).toContain(
       "Geometry and paint only",
     );
   });
@@ -693,7 +695,7 @@ describe("the avatars that a place must show by name", () => {
   });
 
   it("find the mention inside the message that holds the words, not an older one or one beside them", () => {
-    const words = "reply with only the word ready-1.";
+    const words = "ready-1";
     const chip = (where: Box) =>
       `<span class="message-agent-tag">${live(centred(1.2, where), undefined, where)}</span>`;
     const entry = (kind: string, inner: string, where: Box) =>
@@ -714,6 +716,76 @@ describe("the avatars that a place must show by name", () => {
     for (const name of Object.keys(VISOR_NAMED)) expect(steps, name).toContain(`VISOR_NAMED.${name}`);
     expect(source("packages/ui/src/features/agents/FirstAgentSetup.tsx")).toContain("first-agent-live-avatar");
     expect(source("packages/ui/src/features/conversation/ChatMessageRow.tsx")).toContain('"message-entry-user"');
+  });
+});
+
+describe("a step's detail in the report", () => {
+  // The report keeps the first 400 characters of a step's detail.
+  const KEPT = 400;
+  const measured = (count: number, boxes: readonly number[]): FramingRead => ({
+    avatars: Array.from({ length: count }, (_, index) => ({
+      box: boxes[index % boxes.length] ?? 16,
+      scaleX: 1.2,
+      scaleY: 1.2,
+      shiftX: 0,
+      shiftY: 0,
+      cut: 0,
+      head: 13,
+    })),
+    scrolled: 0,
+    covered: 0,
+    blank: 0,
+    masked: 0,
+    errors: 0,
+    unrestored: 0,
+    windowWidth: 1200,
+  });
+  const turn = { ok: true, detail: "Its turn finished." };
+  const place = (name: string, count: number, boxes: readonly number[]) =>
+    framingVerdict(name, measured(count, boxes), { scale: 1.2, atLeast: 1 });
+  const named = (key: keyof typeof VISOR_NAMED) =>
+    namedFramingVerdict(VISOR_NAMED[key].place, measured(1, [VISOR_NAMED[key].px]), VISOR_NAMED[key].px);
+  /** The live steps that join the most, as they pass. */
+  const steps = () => ({
+    mention: [
+      place("The composer mention", 1, [16]),
+      named("sentMention"),
+      turn,
+      { ok: true, detail: "Head 13 px before sending, 13 px after." },
+    ],
+    firstAgent: [place("The first-agent screen", 17, [18, 24, 42, 72]), named("preview")],
+    settings: [named("settings"), place("The avatar picker", 29, [30, 38])],
+    conversation: [place("The conversation", 1, [18]), named("header")],
+  });
+
+  it("fits a passing step whole, and says once that it is geometry and paint only", () => {
+    for (const [name, parts] of Object.entries(steps())) {
+      const step = framingStep(...parts);
+      expect(step.ok, name).toBe(true);
+      expect(step.detail.length, name).toBeLessThanOrEqual(KEPT);
+      expect(step.detail.match(/Geometry and paint only/gu), name).toHaveLength(1);
+    }
+  });
+
+  it("keeps a failure's reason in what the report keeps, wherever in the step it comes", () => {
+    const reason = "Head 13 px before sending, 7 px after.";
+    for (const [name, parts] of Object.entries(steps()))
+      for (let at = 0; at < parts.length; at += 1) {
+        const step = framingStep(...parts.map((part, index) => (index === at ? { ok: false, detail: reason } : part)));
+        expect(step.ok, name).toBe(false);
+        expect(step.detail.slice(0, KEPT), `${name} ${at}`).toContain(reason);
+      }
+  });
+
+  it("keeps all three of the motion step's failures in what the report keeps", () => {
+    const wrong = { shown: true, running: 3, blinks: 0, reducedAtStart: false, reducedNow: false };
+    const detail = motionVerdict({ focused: wrong, background: wrong, reduced: wrong }).detail.slice(0, KEPT);
+    for (const reason of [
+      "focused: the avatar did not blink",
+      "background: motion went on",
+      "reduced: the page did not ask",
+    ])
+      expect(detail).toContain(reason);
   });
 });
 
