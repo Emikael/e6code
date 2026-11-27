@@ -126,9 +126,11 @@
   animation: app-logo-party-spin 1.2s var(--openbot-ease-in-out) both;
 }
 
-/* Ambient motion stops when the window is in the background (AmbientMotion) or the logo is off screen. */
+/* Ambient motion stops when the window is in the background (AmbientMotion) or the logo is off screen. The `animation`
+   shorthand of each loop above sets the play state again, so these selectors have to be at least as specific as those
+   and come after them: the `:root` in the second one is there for that. */
 :root[data-openbot-ambient-motion-paused] .app-logo *,
-.app-logo[data-offscreen] * {
+:root .app-logo[data-offscreen] * {
   animation-play-state: paused;
 }
 
