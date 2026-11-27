@@ -42,6 +42,17 @@
 .channel-activity-name {
   color: var(--channel-activity-name-color, var(--openbot-text-muted));
 }
+
+/* The same lightness rule as an agent's name in a message. */
+@supports (color: oklch(from transparent l c h)) {
+  .channel-activity-name {
+    color: oklch(from var(--channel-activity-name-color, var(--openbot-text-muted)) max(l, 0.72) c h);
+  }
+
+  :root[data-openbot-color-scheme="light"] .channel-activity-name {
+    color: oklch(from var(--channel-activity-name-color, var(--openbot-text-muted)) min(l, 0.48) c h);
+  }
+}
 .channel-activity-content .agent-activity-label {
   flex-shrink: 0;
 }

@@ -309,8 +309,8 @@ export function AgentNetworkSection() {
         draw();
       })
       .catch(() => {});
-    void import("@openbot/ui/bloub-avatar")
-      .then(({ AVATAR_HUE_CHOICES, avatarHeadColor, createStaticAvatarSvg }) => {
+    void import("@openbot/ui/visor-avatar")
+      .then(({ AVATAR_HUE_CHOICES, visorHeadColor, createStaticAvatarSvg }) => {
         if (disposed) return;
         const seeds = [
           ...Array.from({ length: GROWN_AVATARS }, (_, index) => ({
@@ -322,9 +322,11 @@ export function AgentNetworkSection() {
             hue: agent.teammate.avatarHue,
           })),
         ];
-        assets.avatarColors = seeds.map((entry) => avatarHeadColor(entry.seed, entry.hue));
+        assets.avatarColors = seeds.map((entry) => visorHeadColor(entry.seed, entry.hue));
         draw();
-        return Promise.all(seeds.map((entry) => rasterize(createStaticAvatarSvg(entry.seed, entry.hue), 192, true)));
+        return Promise.all(
+          seeds.map((entry) => rasterize(createStaticAvatarSvg(entry.seed, entry.hue, null, 192), 192, true)),
+        );
       })
       .then((avatars) => {
         if (disposed || !avatars) return;

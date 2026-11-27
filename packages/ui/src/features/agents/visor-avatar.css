@@ -1,0 +1,103 @@
+/* The Visor avatar (T11, the Designer's motion.md). The avatar box picks the layer set by its own width. */
+.agent-avatar-visor {
+  --visor-play: paused;
+  container-type: inline-size;
+}
+
+/* The still picture fills its box, as the handoff's golden pictures do. */
+.agent-avatar.agent-avatar-visor > svg {
+  width: 100%;
+  height: 100%;
+  translate: none;
+}
+
+.visor-small {
+  display: none;
+}
+
+@container (max-width: 24px) {
+  .visor-regular {
+    display: none;
+  }
+
+  .visor-small {
+    display: inline;
+  }
+}
+
+/* What may move only sets --visor-play, and each loop reads it, so no pause rule has to out-rank a loop's own
+   `animation` shorthand. */
+.agent-avatar-visor[data-animated] {
+  --visor-play: running;
+}
+
+:root[data-openbot-ambient-motion-paused] .agent-avatar-visor {
+  --visor-play: paused;
+}
+
+/* The whole avatar breathes while at work (the rule is app-shell's); off screen it holds still with the rest. */
+.agent-avatar.agent-avatar-visor[data-breathe] {
+  animation-play-state: var(--visor-play);
+}
+
+.visor-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.agent-avatar-visor[data-blink] .visor-eye[data-blinks] {
+  animation: visor-blink 192ms var(--openbot-ease-in-out);
+  animation-play-state: var(--visor-play);
+}
+
+.visor-eyes {
+  transition: translate var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+
+/* A new face is drawn only while the avatar moves, and is never paused: paused at its start it would not show. */
+.visor-face[data-enter="pop"] {
+  animation: visor-pop var(--openbot-duration-normal) var(--openbot-ease-out) both;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+/* The delay starts the sweep where the still picture has its band, 48 of the 76 units along, so a paused scan line
+   still shows that the agent is at work. */
+.agent-avatar-visor .visor-scan-track {
+  animation: visor-scan 1.6s linear -1.0105s infinite;
+  animation-play-state: var(--visor-play);
+}
+
+.agent-avatar-visor[data-still] .visor-scan-track {
+  animation: none;
+}
+
+@keyframes visor-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes visor-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes visor-scan {
+  from {
+    translate: -48px 0;
+  }
+
+  to {
+    translate: 28px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar-visor * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

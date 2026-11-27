@@ -3,6 +3,7 @@ import {
   AVATAR_HUES,
   type AvatarColor,
   type AvatarHue,
+  isAvatarColor,
   nearestAvatarHue,
 } from "@openbot/contracts/ipc";
 
@@ -113,6 +114,11 @@ export const AVATAR_COLOR_CHOICES: readonly AvatarColorChoice[] = [
   presetChoice("sand"),
   presetChoice("grey"),
 ];
+
+/** The hue whose head colour this is, if it is one. */
+export function avatarHueForColor(color: string): AvatarHue | null {
+  return AVATAR_HUES.find((hue) => VISOR_HUE_COLORS[hue] === color) ?? null;
+}
 
 export function isAvatarColorChoice(
   choice: AvatarColorChoice,
@@ -229,9 +235,12 @@ export interface VisorProfile {
   shade: string; // bottom volume shade
 }
 
-/** A chosen colour wins over the hue; with neither, the seed picks the hue. */
+/**
+ * A chosen colour wins over the hue; with neither, the seed picks the hue. An agent's colour can come from another
+ * computer and is written into SVG text, so only a `#rrggbb` colour is used; anything else counts as no colour.
+ */
 export function visorHeadColor(seed: string, hue: AvatarHue | null, color: string | null = null): string {
-  if (color) return color;
+  if (color !== null && isAvatarColor(color)) return color;
   const chosen = hue ?? pick(AVATAR_HUES, visorIndex(`${seed}:color`, AVATAR_HUES.length));
   return VISOR_HUE_COLORS[chosen];
 }
@@ -540,6 +549,16 @@ export const VISOR_FACES: Readonly<Record<FaceId, [EyeKind, EyeKind, MouthKind, 
 };
 
 export type AvatarMood = "idle" | "working" | "connecting" | "waiting" | "failed" | "responded" | "asleep";
+
+/** The moods in which the agent is at work: the avatar breathes and may move without being pointed at. */
+export function avatarMoodIsBusy(mood: AvatarMood): boolean {
+  return mood === "working" || mood === "connecting";
+}
+
+/** When an avatar first blinks, 0 to 1.4 s after it starts to move, so that avatars in a list do not blink as one. */
+export function avatarAnimationPhase(seed: string): number {
+  return (stableHash(seed) / 4294967296) * 1.4;
+}
 export type Extra = "scan" | "badge" | "z";
 /** Mood -> face (null = the seeded resting face; "dots3" = three dots) and extras. Rings become the scan line. */
 export const VISOR_MOODS: Readonly<Record<AvatarMood, [FaceId | "dots3" | null, Extra[]]>> = {
@@ -587,20 +606,20 @@ export const VISOR_HOVER_FACES: readonly FaceId[] = ["wink", "surpris", "excite"
 export interface VisorOptions {
   seed: string;
   hue: AvatarHue | null;
-  color?: string | null;
+  color?: string | null | undefined;
   /** Rendered pixel size. 24 and below draws the small variant. */
   size: number;
-  mood?: AvatarMood;
-  activity?: AgentStepActivity | null;
+  mood?: AvatarMood | undefined;
+  activity?: AgentStepActivity | null | undefined;
   /** A forced face (expression prop, hover face, working-face cycle). Ignored while an activity shows; keeps the mood's extras. */
-  face?: FaceId;
-  shape?: VisorShape;
-  accessory?: VisorAccessory;
+  face?: FaceId | undefined;
+  shape?: VisorShape | undefined;
+  accessory?: VisorAccessory | undefined;
   /** Pointer follow: −3…3 on each axis. Replaces the face's default look. */
-  look?: [number, number] | null;
-  eyeScale?: number;
+  look?: [number, number] | null | undefined;
+  eyeScale?: number | undefined;
   /** Unique per rendered avatar (createUniqueId in Solid); used for the two clip paths. */
-  idPrefix?: string;
+  idPrefix?: string | undefined;
 }
 
 export interface ResolvedVisor {
@@ -692,87 +711,117 @@ function svgOpen(sizeAttrs: string, title?: string): string {
 }
 
 function clipDefs(r: ResolvedVisor, id: string): string {
-  const [cx, cy, screenW, screenH] = VISOR_SCREENS[r.profile.shape];
-  return `<defs><clipPath id="${id}-head">${VISOR_HEADS[r.profile.shape]}</clipPath><clipPath id="${id}-screen"><rect x="${cx - screenW / 2}" y="${cy - screenH / 2}" width="${screenW}" height="${screenH}" rx="${screenH / 2.2}"/></clipPath></defs>`;
+  const parts = visorParts(r, id);
+  return `<defs><clipPath id="${id}-head">${parts.head}</clipPath><clipPath id="${id}-screen">${parts.screenClip}</clipPath></defs>`;
 }
 
-/** Layers 1–8 for one resolved avatar (regular or small). */
-function renderLayers(r: ResolvedVisor, id: string): string {
+/**
+ * The layers of one resolved avatar, each as the SVG text of its shapes. The static picture is these parts in order,
+ * and the app draws the same parts into its own groups, which its motion moves. Every value in them is a constant of
+ * this module or a checked colour.
+ */
+export interface VisorParts {
+  /** Behind the head. At 24 px and below only the antenna is drawn. */
+  accessory: string;
+  /** The head's outline, which is also the head clip. */
+  head: string;
+  /** The screen's outline, for the screen clip. */
+  screenClip: string;
+  /** The top highlight and bottom shade, clipped to the head. */
+  volume: string;
+  screen: string;
+  /** The scan band, drawn inside the screen clip; empty when there is none. */
+  scan: string;
+  /** Null for the three dots, which are no eyes. */
+  eyes: readonly { blinks: boolean; shapes: string }[] | null;
+  dots: string;
+  cheeksAndMouth: string;
+  /** The waiting badge and the asleep "z". */
+  marks: string;
+}
+
+export function visorParts(r: ResolvedVisor, id: string): VisorParts {
   const p = r.profile;
   const [cx, cy, screenW, screenH] = VISOR_SCREENS[p.shape];
   const head = VISOR_HEADS[p.shape];
   const s = r.eyeScale;
-  const out: string[] = [];
-  // 1 accessories (behind the head); at 24 px and below only the antenna
-  if (!r.small || p.accessory === "antenna") out.push(accessory(p.accessory, p.shape, p.trim));
-  // 2 head
-  out.push(`<g class="visor-head" fill="${p.head}">${head}</g>`);
-  // 3 volume: top highlight and bottom shade (not at small sizes)
-  if (!r.small) {
-    out.push(
-      `<g clip-path="url(#${id}-head)"><ellipse cx="40" cy="22" rx="34" ry="14" fill="#ffffff" fill-opacity="0.22"/>` +
-        `<ellipse cx="50" cy="96" rx="48" ry="16" fill="${p.shade}" fill-opacity="0.28"/></g>`,
-    );
-  }
-  // 4 face screen: smaller and tinted at small sizes so the head colour dominates
+  // The face screen is smaller and tinted at small sizes, so the head colour dominates.
   const w = r.small ? screenW - 12 : screenW;
   const h = r.small ? screenH - 12 : screenH;
   const screen = r.small ? p.visorSmall : p.visor;
   const x = cx - w / 2;
   const y = cy - h / 2;
-  out.push(
-    `<rect class="visor-screen" x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2.2}" fill="${screen}"${r.small ? "" : ` stroke="${p.visorEdge}" stroke-width="1.4"`}/>`,
-  );
-  // 5 scan line (working, connecting, searching, running, reviewing): a skewed band in the head colour
-  if (r.extras.includes("scan") && !r.small) {
-    out.push(
-      `<g clip-path="url(#${id}-screen)"><g class="visor-scan-track"><rect class="visor-scan" x="${cx + 4}" y="${y}" width="10" height="${h}" fill="${p.head}" fill-opacity="0.38" transform="skewX(-18)"/></g></g>`,
-    );
-  }
-  // 6 eyes (6 and 7 share the face group: the target of the pop transition)
-  out.push('<g class="visor-face">');
   const eyeY = cy - (r.small ? 0 : 4);
   const gap = r.small ? 10.5 : 12;
-  if (r.eyes === null) {
-    for (const i of [-1, 0, 1]) {
-      out.push(
-        `<circle cx="${cx + i * 9}" cy="${eyeY}" r="${3 * s}" fill="${VISOR_INK}" fill-opacity="${0.45 + 0.25 * (i + 1)}"/>`,
-      );
-    }
-  } else {
-    for (const [kind, eyeX] of [
-      [r.eyes[0], cx - gap],
-      [r.eyes[1], cx + gap],
-    ] as const) {
-      out.push(
-        `<g class="visor-eye"${BLINKING_EYES.has(kind) ? ' data-blinks=""' : ""}>${eye(kind, eyeX, eyeY, s, screen, r.look)}</g>`,
-      );
-    }
-  }
-  // 7 cheeks and mouth (not at small sizes)
-  if (!r.small) {
-    const mouthY = cy + 8;
-    if (r.cheek > 0) {
-      for (const cheekX of [cx - 19, cx + 19]) {
-        out.push(
-          `<ellipse cx="${cheekX}" cy="${mouthY - 2}" rx="4.6" ry="2.8" fill="${VISOR_CHEEK}" fill-opacity="${(r.cheek * 0.75).toFixed(2)}"/>`,
-        );
-      }
-    }
-    out.push(mouth(r.mouth, cx, mouthY, VISOR_INK));
-  }
-  out.push("</g>");
-  // 8 waiting badge and asleep z
-  if (r.extras.includes("badge")) {
-    out.push(
-      `<circle cx="80" cy="${VISOR_TOPS[p.shape] + 3}" r="${r.small ? 9.5 : 7}" fill="#ffffff" stroke="${VISOR_INK}" stroke-width="3"/>`,
-    );
-  }
-  if (r.extras.includes("z") && !r.small) {
-    const zy = VISOR_TOPS[p.shape] - 3;
-    out.push(
-      `<path d="M75,${zy} h7 l-7,7 h7" fill="none" stroke="${p.trim}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-    );
-  }
-  return out.join("");
+  const mouthY = cy + 8;
+
+  const eyes =
+    r.eyes === null
+      ? null
+      : [
+          { kind: r.eyes[0], x: cx - gap },
+          { kind: r.eyes[1], x: cx + gap },
+        ].map((one) => ({
+          blinks: BLINKING_EYES.has(one.kind),
+          shapes: eye(one.kind, one.x, eyeY, s, screen, r.look),
+        }));
+  const dots =
+    r.eyes === null
+      ? [-1, 0, 1]
+          .map(
+            (i) =>
+              `<circle cx="${cx + i * 9}" cy="${eyeY}" r="${3 * s}" fill="${VISOR_INK}" fill-opacity="${0.45 + 0.25 * (i + 1)}"/>`,
+          )
+          .join("")
+      : "";
+  const cheeks =
+    r.cheek > 0
+      ? [cx - 19, cx + 19]
+          .map(
+            (cheekX) =>
+              `<ellipse cx="${cheekX}" cy="${mouthY - 2}" rx="4.6" ry="2.8" fill="${VISOR_CHEEK}" fill-opacity="${(r.cheek * 0.75).toFixed(2)}"/>`,
+          )
+          .join("")
+      : "";
+  const badge = r.extras.includes("badge")
+    ? `<circle cx="80" cy="${VISOR_TOPS[p.shape] + 3}" r="${r.small ? 9.5 : 7}" fill="#ffffff" stroke="${VISOR_INK}" stroke-width="3"/>`
+    : "";
+  const zy = VISOR_TOPS[p.shape] - 3;
+  const asleep =
+    r.extras.includes("z") && !r.small
+      ? `<path d="M75,${zy} h7 l-7,7 h7" fill="none" stroke="${p.trim}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+
+  return {
+    accessory: !r.small || p.accessory === "antenna" ? accessory(p.accessory, p.shape, p.trim) : "",
+    head,
+    screenClip: `<rect x="${cx - screenW / 2}" y="${cy - screenH / 2}" width="${screenW}" height="${screenH}" rx="${screenH / 2.2}"/>`,
+    volume: r.small
+      ? ""
+      : `<g clip-path="url(#${id}-head)"><ellipse cx="40" cy="22" rx="34" ry="14" fill="#ffffff" fill-opacity="0.22"/>` +
+        `<ellipse cx="50" cy="96" rx="48" ry="16" fill="${p.shade}" fill-opacity="0.28"/></g>`,
+    screen: `<rect class="visor-screen" x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2.2}" fill="${screen}"${r.small ? "" : ` stroke="${p.visorEdge}" stroke-width="1.4"`}/>`,
+    // A skewed band in the head colour, for the busy states.
+    scan:
+      r.extras.includes("scan") && !r.small
+        ? `<rect class="visor-scan" x="${cx + 4}" y="${y}" width="10" height="${h}" fill="${p.head}" fill-opacity="0.38" transform="skewX(-18)"/>`
+        : "",
+    eyes,
+    dots,
+    cheeksAndMouth: r.small ? "" : cheeks + mouth(r.mouth, cx, mouthY, VISOR_INK),
+    marks: badge + asleep,
+  };
+}
+
+/** The parts of one avatar, in the order they are drawn. */
+function renderLayers(r: ResolvedVisor, id: string): string {
+  const parts = visorParts(r, id);
+  const scan = parts.scan ? `<g clip-path="url(#${id}-screen)"><g class="visor-scan-track">${parts.scan}</g></g>` : "";
+  const eyes = (parts.eyes ?? [])
+    .map((one) => `<g class="visor-eye"${one.blinks ? ' data-blinks=""' : ""}>${one.shapes}</g>`)
+    .join("");
+  return (
+    `${parts.accessory}<g class="visor-head" fill="${r.profile.head}">${parts.head}</g>${parts.volume}` +
+    `${parts.screen}${scan}<g class="visor-face">${eyes}${parts.dots}${parts.cheeksAndMouth}</g>${parts.marks}`
+  );
 }

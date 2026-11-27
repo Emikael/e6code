@@ -1,16 +1,13 @@
-import type { BotExpression, ExpressionId } from "@norbert_bodziony/bloub";
-import { PLUSH_CHARACTER_BY_ID, PlushBot } from "@norbert_bodziony/bloub/plush";
+import { renderCrewSvg, VISOR_CREW } from "@openbot/brand/visor-crew";
 import { createEffect, createSignal, For, onSettled, untrack } from "solid-js";
 import type { CrewFace, CrewFilm, CrewMember, CrewPile } from "./crew-pile";
 
-function restFace(member: CrewMember): BotExpression | undefined {
-  return PLUSH_CHARACTER_BY_ID.get(member.character)?.face;
+function crewCharacter(member: CrewMember) {
+  return VISOR_CREW.find((character) => character.id === member.character) ?? VISOR_CREW[0];
 }
 
-function crewExpression(member: CrewMember, face: CrewFace): BotExpression | ExpressionId {
-  if (face.happy) return "heureux";
-  return restFace(member) ?? "neutre";
-}
+// Two screens can hold the pile for a moment while one hands over to the next, so ids are unique for each stage.
+let stages = 0;
 
 interface CrewRig {
   plush: HTMLElement;
@@ -171,6 +168,8 @@ export interface CrewPileStageProps {
 
 export function CrewPileStage(props: CrewPileStageProps) {
   const pile = props.pile;
+  stages += 1;
+  const stage = stages;
   const plushes: (HTMLElement | undefined)[] = [];
   const squashes: (HTMLElement | undefined)[] = [];
   const faces: ((face: CrewFace) => void)[] = [];
@@ -249,11 +248,7 @@ export function CrewPileStage(props: CrewPileStageProps) {
             const index = untrack(position);
             const [face, setFace] = createSignal(pile.startFaces[index]);
             faces[index] = (next) => setFace(next);
-            const crewState = () => face()?.state ?? "idle";
-            const expression = () => {
-              const current = face();
-              return current ? crewExpression(member, current) : (restFace(member) ?? "neutre");
-            };
+            const picture = () => renderCrewSvg(crewCharacter(member), face(), member.size, `crew-${stage}-${index}`);
             return (
               <div
                 ref={(element) => {
@@ -272,18 +267,9 @@ export function CrewPileStage(props: CrewPileStageProps) {
                   }}
                   class="app-loading-squash"
                   style={{ "transform-origin": `50% ${(member.cy + member.h / 2) * 100}%` }}
-                >
-                  <PlushBot
-                    character={member.character}
-                    state={crewState()}
-                    expression={expression()}
-                    size={member.size}
-                    initialPhase={index * 0.7}
-                    autoPause={false}
-                    paused={true}
-                    ariaLabel=""
-                  />
-                </div>
+                  // The picture is built from the crew's constants only; no text from outside reaches it.
+                  innerHTML={picture()}
+                />
               </div>
             );
           }}

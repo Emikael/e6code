@@ -81,9 +81,25 @@
   grid-row: 1;
   padding-inline: var(--openbot-space-3);
   min-width: 0;
-  color: var(--message-author-color, var(--openbot-text-muted));
+  color: var(--openbot-text-muted);
   font-weight: var(--openbot-weight-regular);
   overflow-wrap: anywhere;
+}
+
+.message-entry-author-colored .message-author-name {
+  color: var(--message-author-color);
+}
+
+/* An agent's colour as text keeps its hue and moves only its lightness, so that every colour reads at 4.5:1 or more
+   (the Designer's contrast.md). A browser without relative colours keeps the colour as it is. */
+@supports (color: oklch(from transparent l c h)) {
+  .message-entry-author-colored .message-author-name {
+    color: oklch(from var(--message-author-color) max(l, 0.72) c h);
+  }
+
+  :root[data-openbot-color-scheme="light"] .message-entry-author-colored .message-author-name {
+    color: oklch(from var(--message-author-color) min(l, 0.48) c h);
+  }
 }
 
 .message-author-name-button {
@@ -1234,6 +1250,29 @@ button.chat-action-target:active,
   background: color-mix(in srgb, var(--chat-action-agent-color) 16%, transparent);
   box-shadow: var(--openbot-focus-ring);
   color: var(--chat-action-agent-color);
+}
+
+/* The pill's text takes the same lightness rule as an agent's name; its tint keeps the colour as it is. */
+@supports (color: oklch(from transparent l c h)) {
+  .chat-action-marker-agent-message button.chat-action-target:hover,
+  .chat-action-marker-agent-message button.chat-action-target:focus-visible,
+  .chat-action-marker-agent-message .chat-action-agent-menu-trigger:hover,
+  .chat-action-marker-agent-message .chat-action-agent-menu-trigger:focus-visible,
+  .chat-action-marker-agent-message .chat-action-agent-menu-trigger[aria-expanded="true"] {
+    color: oklch(from var(--chat-action-agent-color) max(l, 0.72) c h);
+  }
+
+  :root[data-openbot-color-scheme="light"]
+    .chat-action-marker-agent-message
+    :is(
+      button.chat-action-target:hover,
+      button.chat-action-target:focus-visible,
+      .chat-action-agent-menu-trigger:hover,
+      .chat-action-agent-menu-trigger:focus-visible,
+      .chat-action-agent-menu-trigger[aria-expanded="true"]
+    ) {
+    color: oklch(from var(--chat-action-agent-color) min(l, 0.48) c h);
+  }
 }
 
 .chat-action-marker-agent-message button.chat-action-target:active,

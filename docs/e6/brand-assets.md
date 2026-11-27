@@ -87,7 +87,25 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Committed tests** are data only (`src/renderer/src/visor-avatar.test.ts`): the resolved choices of all 1,368 fixtures (a compact copy of the handoff's index, rebuilt entry for entry before it was written), all 640 faces reached by the search, and the head colour rules.
 - **One-off comparison, not committed:** the port's static SVG is the handoff's golden file, byte for byte, for 1,368 of 1,368; its size-independent SVG, face seeds and derived colours equal the reference's. Evidence: `11d-visor-port-comparison.txt`.
 
-## 8. Asset inventory, old against new
+## 8. Stage 11e: Visor in the app
+
+- **The avatar.** `AgentAvatar` draws Visor. Both layer sets (64 and 16 px) come from the shared drawing, and the avatar's own width picks one. A new face replaces only the face, so the scan line keeps sweeping.
+- **Motion.** One variable, `--visor-play`, says whether the loops run. They hold off screen, with the window in the background, with reduced motion and with still faces. The breathing holds with them; before this stage's measurement it went on off screen and with still faces.
+- **Picker and first agent.** The plush and flat choice is gone. The picker has an accessory row, shuffle changes shape, accessory and expression, and the twelve first-agent faces are the handoff's.
+- **Colours.** An agent's colour is used only as `#rrggbb`; it can come from another computer, and the static avatar is built as SVG text. An agent on the automatic colour gets a new head colour, and so a new name colour. Names, pills and channel activity names keep the hue and move only the lightness. Solid own-message bubbles take the text colour that contrasts more.
+- **Context styles.** Four rules that zoomed or shifted the old art are gone; with them, the marketplace skill picker row drew a stretched picture and the message mention chip a shifted one.
+- **Splash and recovery window.** The pile is six Visor faces (`@openbot/brand/visor-crew`); physics and timing are unchanged. The recovery window shows the still Loop mark, drawn from the logo's own geometry, so its content policy no longer allows images.
+- **Parked auth app:** only its imports, one avatar shape and its avatar stylesheet changed, so that it typechecks and draws one layer set. It was not built or looked at.
+- **Left for 11f:** `ui/bloub-avatar.tsx` and the brand's Bloub modules (nothing in the desktop app imports them), the Bloub packages and their `optimizeDeps` entries, `scripts/marketplace-card-page.ts`, and `liveActivityBloubFile` in the team client.
+- **Committed tests** assert data and behaviour: the colour guard, one geometry for the app and the static picture, the first-agent faces, the picker's seeds, bubble contrast and the splash crew.
+- **Real-renderer check, not committed** (hidden Electron window, real components and stylesheet; to be repeated in 11g):
+  - motion: every loop, blink and face change under each of the conditions above, hover, and the pointer limit (at most 1.8 picture units);
+  - contrast from painted pixels, 17 colours in both themes: the lowest is 6.47 for a dark name, 5.32 for a light name, 5.14 for a dark pill and 4.71 for a light pill, and the text colours equal the samples in the handoff's `contrast.json`;
+  - pictures: 1,330 of the 1,368 golden files against the component. 1,191 pairs match within 8 levels; the other 139 differ by at most 5 edge pixels, and the golden picture drawn twice gives the same list.
+  - in context: in nine places the picture fills its box with no shift, and a 16 px chip shows the small layer set;
+  - Evidence: `11e-renderer-check/`.
+
+## 9. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
 

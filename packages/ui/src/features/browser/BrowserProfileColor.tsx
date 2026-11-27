@@ -1,12 +1,12 @@
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import { buttonVariants, Check, DropdownMenu } from "@openbot/ui";
 import { For, Show } from "solid-js";
-import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "../../bloub-avatar";
 import { useText } from "../../text";
+import { AVATAR_HUE_CHOICES, VISOR_HUE_COLORS } from "../../visor-avatar";
 import { AVATAR_HUE_LABEL } from "../agents/avatar-hue-label";
 
 export function browserProfileColor(hue: AvatarHue): string {
-  return avatarHueSwatch(hue);
+  return VISOR_HUE_COLORS[hue];
 }
 
 export function BrowserProfileDot(props: { hue: AvatarHue | "shared" }) {

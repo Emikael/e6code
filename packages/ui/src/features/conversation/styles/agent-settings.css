@@ -26,11 +26,6 @@
   height: 62px;
 }
 
-.agent-settings-avatar .agent-avatar > svg {
-  width: 128%;
-  height: 128%;
-}
-
 .agent-settings-avatar:hover:not(:has(.agent-avatar-custom)) {
   filter: brightness(1.08);
 }

@@ -1720,11 +1720,6 @@
   margin-top: var(--openbot-space-0-5);
 }
 
-.reference-chip.message-reference-chip .agent-avatar > svg {
-  margin-block: -14% 0;
-  margin-inline: -14% 0;
-}
-
 .reference-chip.message-reference-chip .reference-chip-name,
 .message-file-reference .inline-file-reference-name {
   display: inline;

@@ -2,7 +2,7 @@ import { AppLogo } from "@openbot/brand";
 import { APP_LOGO_IRIS_REST } from "@openbot/brand/app-logo-shape";
 import { E6_HOME_URL } from "@openbot/contracts/e6-links";
 import { AGENT_TEMPLATE_CARD, type AgentTemplatePreview } from "@openbot/contracts/ipc";
-import { avatarHeadColor, createStaticAvatarSvg } from "@openbot/ui/bloub-avatar";
+import { createStaticAvatarSvg, visorHeadColor } from "@openbot/ui/visor-avatar";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { loadImage, loadSvg, withAlpha } from "../../avatar-canvas";
@@ -24,7 +24,7 @@ export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Pr
   const colors = themeColors();
   context.fillStyle = colors.canvas;
   context.fillRect(0, 0, WIDTH, HEIGHT);
-  drawHero(context, avatarHeadColor(preview.avatarSeed, preview.avatarHue), colors.canvas);
+  drawHero(context, visorHeadColor(preview.avatarSeed, preview.avatarHue), colors.canvas);
   await drawAvatar(context, preview);
   await drawColumn(context, preview, colors);
 
@@ -102,10 +102,9 @@ async function drawAvatar(context: CanvasRenderingContext2D, preview: AgentTempl
     context.restore();
     return;
   }
-  const size = AVATAR_SIZE * 1.28;
-  const svg = createStaticAvatarSvg(preview.avatarSeed, preview.avatarHue);
-  const image = await loadSvg(svg, size);
-  context.drawImage(image, cx - size / 2, cy - size / 2 - AVATAR_SIZE * 0.08, size, size);
+  const svg = createStaticAvatarSvg(preview.avatarSeed, preview.avatarHue, null, AVATAR_SIZE);
+  const image = await loadSvg(svg, AVATAR_SIZE);
+  context.drawImage(image, cx - AVATAR_SIZE / 2, cy - AVATAR_SIZE / 2, AVATAR_SIZE, AVATAR_SIZE);
 }
 
 async function drawColumn(

@@ -2,9 +2,9 @@ import { chatTagReferences, referenceName } from "@openbot/contracts/chat-tag-re
 import type { DraftAttachment } from "@openbot/contracts/ipc";
 import { referenceChipClasses } from "@openbot/ui/reference-chip";
 import { usesTouchLayout } from "@openbot/ui/utils";
-import { createStaticAvatarSvg } from "../../bloub-avatar";
 import type { ComposerAgent, ComposerBrowserTab, ComposerMcpServer, ComposerSkill, ComposerThread } from "../../data";
 import { currentText } from "../../text";
+import { createStaticAvatarSvg } from "../../visor-avatar";
 import { appendAttachmentReferenceVisual } from "./AttachmentReference";
 import { tabTitle } from "./composer-picker";
 
@@ -478,9 +478,14 @@ export function renderEditorValue(
   if (value.endsWith("\n")) editor.append(document.createElement("br"));
 }
 
+/** The chip's icon is about 16 px, so it takes the small layer set. */
+const CHIP_AVATAR_SIZE = 16;
+
 function scheduleStaticMentionAvatar(avatar: HTMLElement, agent: ComposerAgent): void {
   queueMicrotask(() => {
     if (!avatar.isConnected) return;
-    avatar.replaceChildren(createStaticAvatarSvg(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null));
+    avatar.replaceChildren(
+      createStaticAvatarSvg(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null, CHIP_AVATAR_SIZE),
+    );
   });
 }

@@ -1,5 +1,5 @@
 import type { TeamPresenceMember } from "@openbot/contracts/ipc";
-import type { AvatarMotion } from "../../bloub-avatar";
+import type { AvatarMotion } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 
 export function TeamPersonAvatar(props: { member: TeamPresenceMember; large?: boolean; motion?: AvatarMotion }) {

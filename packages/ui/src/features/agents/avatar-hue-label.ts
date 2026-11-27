@@ -1,4 +1,4 @@
-import type { AvatarColorChoice, AvatarColorPresetId } from "@openbot/brand/bloub-avatar";
+import type { AvatarColorChoice, AvatarColorPresetId } from "@openbot/brand/visor-avatar";
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 

@@ -1,4 +1,4 @@
-import { AVATAR_COLOR_CHOICES } from "@openbot/brand/bloub-avatar";
+import { AVATAR_COLOR_CHOICES } from "@openbot/brand/visor-avatar";
 import { isServerAppearanceColor, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { Heading, ServerTile, Text } from "@openbot/ui";
 import { For } from "solid-js";

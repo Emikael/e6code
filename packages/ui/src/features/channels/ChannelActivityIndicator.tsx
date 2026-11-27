@@ -1,8 +1,8 @@
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
 import { createEffect, createSignal, For, onCleanup, untrack } from "solid-js";
-import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
+import { visorHeadColor } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ActivityShine } from "../conversation/ActivityShine";
 import { AgentActivityBody, agentActivityLabelKey, nextAgentActivityLabel } from "../conversation/AgentActivity";
@@ -39,7 +39,7 @@ function channelWorkerNameParts(workers: ChannelWorker[], list: AppFormat["list"
 }
 
 function workerNameStyle(worker: ChannelWorker) {
-  return `--channel-activity-name-color: ${avatarHeadColor(
+  return `--channel-activity-name-color: ${visorHeadColor(
     worker.agent?.avatarSeed ?? worker.id,
     worker.agent?.avatarHue ?? null,
     worker.agent?.avatarColor ?? null,

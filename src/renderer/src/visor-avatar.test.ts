@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   AVATAR_COLOR_CHOICES,
   AVATAR_COLOR_PRESETS,
+  renderVisorSvg,
   resolveVisor,
   VISOR_ACCESSORIES,
   VISOR_ACTIVITIES,
@@ -9,6 +10,7 @@ import {
   VISOR_HUE_COLORS,
   VISOR_SHAPES,
   visorHeadColor,
+  visorParts,
   visorProfile,
   visorSeedForFace,
 } from "@openbot/brand/visor-avatar";
@@ -110,6 +112,50 @@ describe("the face picker", () => {
       });
       expect(missed, agent).toEqual([]);
     }
+  });
+});
+
+describe("a colour from outside", () => {
+  // An agent's colour can come from another computer, and the static avatar is built as SVG text.
+  const hostile = ['"/><script>alert(1)</script><g fill="', "red", "#fff", "#12345g", "url(#x)", " #102030"];
+
+  it("is used only when it is a #rrggbb colour; otherwise the hue or the seeded colour is", () => {
+    for (const color of hostile) {
+      expect(visorHeadColor("a", 215, color), color).toBe(VISOR_HUE_COLORS[215]);
+      expect(visorProfile("a", null, color), color).toEqual(visorProfile("a", null));
+      expect(renderVisorSvg({ seed: "a", hue: 215, color, size: 64 }), color).toBe(
+        renderVisorSvg({ seed: "a", hue: 215, color: null, size: 64 }),
+      );
+    }
+  });
+});
+
+describe("the layers", () => {
+  it("are the static picture's, so the app and the static avatar draw one geometry", () => {
+    for (const mood of ["idle", "working", "connecting", "waiting", "failed", "responded", "asleep"] as const)
+      for (const size of [16, 64]) {
+        const resolved = resolveVisor({ seed: "layers", hue: 150, size, mood });
+        const parts = visorParts(resolved, "p");
+        const written = renderVisorSvg({ seed: "layers", hue: 150, size, mood, idPrefix: "p" });
+        const inOrder = [
+          parts.accessory,
+          parts.head,
+          parts.volume,
+          parts.screen,
+          parts.scan,
+          ...(parts.eyes ?? []).map((eye) => eye.shapes),
+          parts.dots,
+          parts.cheeksAndMouth,
+          parts.marks,
+        ];
+        let from = 0;
+        for (const part of inOrder) {
+          const at = written.indexOf(part, from);
+          expect(at, `${mood} ${size}`).toBeGreaterThanOrEqual(0);
+          from = at + part.length;
+        }
+        expect(parts.eyes === null, `${mood} ${size}`).toBe(mood === "connecting");
+      }
   });
 });
 

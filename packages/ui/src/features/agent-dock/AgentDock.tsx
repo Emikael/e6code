@@ -25,7 +25,6 @@ import {
   untrack,
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
-import type { AvatarMood } from "../../bloub-avatar";
 import { createMenuSearch } from "../../components/createMenuSearch";
 import { createScrollFades } from "../../components/createScrollFades";
 import type { ComposerAgent } from "../../data";
@@ -44,6 +43,7 @@ import {
 } from "../../liquid";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
+import type { AvatarMood } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";

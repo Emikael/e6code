@@ -5,7 +5,6 @@ import {
   type AgentDockUsageLimit,
   AVATAR_HUES,
 } from "@openbot/contracts/ipc";
-import type { AvatarMood } from "@openbot/ui/bloub-avatar";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import {
   AgentDock,
@@ -18,6 +17,7 @@ import {
   agentDockSeatKey,
 } from "@openbot/ui/features/agent-dock/AgentDock";
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
+import type { AvatarMood } from "@openbot/ui/visor-avatar";
 import { createSignal, createStore, onCleanup, onSettled, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { AgentDockEdgeStrip } from "../src/features/agent-dock/AgentDockEdgeStrip";

@@ -1,4 +1,4 @@
-import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { visorHeadColor } from "@openbot/brand/visor-avatar";
 import type { AgentRuntimeSnapshot, DynamicIslandPresentation } from "@openbot/contracts/ipc";
 import { LIVE_ACTIVITY_SEALED_LIMIT, type LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import type { LiveActivityPushRegistration } from "@openbot/contracts/team-protocol/live-activity-push-v1";
@@ -303,7 +303,7 @@ export class LiveActivityPushService {
     });
     const props = liveActivityView(presentation, {
       t: phoneText(value.locale),
-      agentColor: avatarHeadColor,
+      agentColor: visorHeadColor,
       avatar: (_serverId, agent, mood) =>
         registration.photos.get(agent.id) ?? liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood),
       unreadAgents,

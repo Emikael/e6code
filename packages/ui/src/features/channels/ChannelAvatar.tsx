@@ -1,6 +1,6 @@
 import type { AvatarHue, ChannelIcon, ChannelIconName, ChannelMember } from "@openbot/contracts/ipc";
 import { UsersRound } from "@openbot/ui";
-import { avatarHueSwatch } from "@openbot/ui/bloub-avatar";
+import { VISOR_HUE_COLORS } from "@openbot/ui/visor-avatar";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { ComposerAgent } from "../../data";
 import { AgentAvatar } from "../agents/AgentAvatar";
@@ -46,7 +46,7 @@ export function ChannelAvatar(props: ChannelAvatarProps) {
 
 export function ChannelIconTile(props: { name: ChannelIconName; hue: AvatarHue }) {
   return (
-    <span class="channel-picture" style={{ "--channel-picture-hue": avatarHueSwatch(props.hue) }} aria-hidden="true">
+    <span class="channel-picture" style={{ "--channel-picture-hue": VISOR_HUE_COLORS[props.hue] }} aria-hidden="true">
       <Show when={props.name} keyed>
         {(name) => {
           const Glyph = CHANNEL_ICONS[name].component;

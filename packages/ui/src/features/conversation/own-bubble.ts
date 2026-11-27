@@ -1,7 +1,7 @@
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentProfile } from "../../data";
+import { visorHeadColor } from "../../visor-avatar";
 import type { ChatMessageAuthor } from "./ChatMessageRow";
 
 export const CHAT_BUBBLE_STYLES = ["solid", "tint", "classic"] as const;
@@ -20,7 +20,7 @@ export function isChatBubbleStyle(value: unknown): value is ChatBubbleStyle {
 
 function agentFaceColor(agent: AgentProfile): AvatarColor | undefined {
   if (agent.avatarUrl !== null) return undefined;
-  const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null).toLowerCase();
+  const color = visorHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null).toLowerCase();
   return isAvatarColor(color) ? color : undefined;
 }
 
@@ -40,11 +40,15 @@ function linearChannel(value: number): number {
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 }
 
+/** The relative luminance of the dark bubble text, `--openbot-paper-text` (#141414). */
+const DARK_TEXT_LUMINANCE = linearChannel(0x14);
+
+/** Whether the dark text reads better than white on a bubble of this colour: whichever has the higher contrast. */
 export function solidBubbleTakesDarkText(color: AvatarColor): boolean {
   const value = Number.parseInt(color.slice(1), 16);
   const luminance =
     0.2126 * linearChannel((value >> 16) & 0xff) +
     0.7152 * linearChannel((value >> 8) & 0xff) +
     0.0722 * linearChannel(value & 0xff);
-  return 1.05 / (luminance + 0.05) < 3;
+  return (luminance + 0.05) / (DARK_TEXT_LUMINANCE + 0.05) > 1.05 / (luminance + 0.05);
 }

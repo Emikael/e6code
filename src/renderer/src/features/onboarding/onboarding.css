@@ -249,8 +249,6 @@
 }
 
 .onboarding-computer-avatar .agent-avatar > svg {
-  width: 128%;
-  height: 128%;
   filter: drop-shadow(0 2px 4px var(--openbot-shadow-popover-ambient));
 }
 

@@ -1,12 +1,12 @@
 import { Clock3, MessageCircleQuestionMark, MousePointer2, ShieldCheck, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
-import type { AvatarMood } from "../../bloub-avatar";
 import { TypingDots } from "../../components/TypingDots";
 import type { AgentProfile } from "../../data";
 import { observeOnScreen } from "../../on-screen";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
+import type { AvatarMood } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { SidebarRowTooltip } from "./SidebarRowTooltip";
 import { SIDEBAR_WAIT_ACTION, SIDEBAR_WAIT_HINT, SIDEBAR_WAIT_TITLE } from "./sidebar-filtering";

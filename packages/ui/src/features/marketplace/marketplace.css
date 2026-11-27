@@ -1385,11 +1385,6 @@ html:active-view-transition-type(marketplace-group) [data-marketplace-shared] .m
   color: var(--openbot-warning-text);
 }
 
-:is(.marketplace-skill-agents-trigger, .marketplace-skill-picker-row) .agent-avatar > svg {
-  width: 128%;
-  height: 128%;
-}
-
 .marketplace-skill-source .ui-sliding-tabs-trigger svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);

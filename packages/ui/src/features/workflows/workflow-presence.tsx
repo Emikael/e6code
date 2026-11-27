@@ -1,8 +1,8 @@
 import type { TeamPresenceMember } from "@openbot/contracts/ipc";
 import { Button, LabelTooltipTrigger } from "@openbot/ui";
 import { For, Show } from "solid-js";
-import { avatarHeadColor } from "../../bloub-avatar";
 import { useText } from "../../text";
+import { visorHeadColor } from "../../visor-avatar";
 import { TeamPersonAvatar, teamMemberName, teamMemberSeed } from "../team/TeamPersonAvatar";
 import { Hint, type WfnPoint } from "./workflow-board";
 
@@ -28,7 +28,7 @@ export const WORKFLOW_PRESENCE_FEED_INTERVAL = 50;
 export function peersOf(presence: Pick<WorkflowPresence, "self" | "members">): readonly WorkflowPeer[] {
   return presence.members
     .filter((member) => member.online && !member.disabled && member.id !== presence.self)
-    .map((member) => ({ member, name: teamMemberName(member), color: avatarHeadColor(teamMemberSeed(member), null) }));
+    .map((member) => ({ member, name: teamMemberName(member), color: visorHeadColor(teamMemberSeed(member), null) }));
 }
 
 function Cursor(props: {
@@ -128,7 +128,7 @@ export function PresenceBar(props: {
         {(self) => (
           <span
             class="wfn-presence-person wfn-presence-self"
-            style={{ "--wfn-peer": avatarHeadColor(teamMemberSeed(self()), null) }}
+            style={{ "--wfn-peer": visorHeadColor(teamMemberSeed(self()), null) }}
             role="img"
             aria-label={t("workflow.canvas.presence.you", { name: teamMemberName(self()) })}
           >

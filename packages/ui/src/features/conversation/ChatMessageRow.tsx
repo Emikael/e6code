@@ -11,9 +11,9 @@ import {
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { children, createMemo, For, Show } from "solid-js";
-import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { useText } from "../../text";
+import { visorHeadColor } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import type { AttachmentDownloads, AttachmentMediaSource } from "./AttachmentCards";
 import { chatBubbleColor, useBackdropBubbles } from "./BackdropBubbles";
@@ -88,11 +88,13 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
     const styles = [
       own() || currentSeed === undefined
         ? undefined
-        : `--message-author-color: ${avatarHeadColor(currentSeed, props.author.agent?.avatarHue ?? null, props.author.agent?.avatarColor ?? null)}`,
+        : `--message-author-color: ${visorHeadColor(currentSeed, props.author.agent?.avatarHue ?? null, props.author.agent?.avatarColor ?? null)}`,
       tint === undefined ? undefined : `--message-chat-color: ${tint}`,
     ].filter((style) => style !== undefined);
     return styles.length > 0 ? styles.join("; ") : undefined;
   };
+  // A row with an agent's colour reads its name in that colour; the others keep the muted one.
+  const authorColored = () => !own() && seed() !== undefined;
   const solidColor = () => {
     const tint = chatColor();
     return own() && props.author.solidBubble === true ? tint : undefined;
@@ -112,6 +114,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       "message-entry-animated": props.animate === true,
       "message-entry-user": person(),
       "message-entry-agent": !person(),
+      "message-entry-author-colored": authorColored(),
       "message-entry-with-author": props.showAuthor === true && !person(),
       "message-entry-actions-beside": beside(),
     },

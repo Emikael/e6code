@@ -30,8 +30,8 @@ export function AgentTemplatePage(props: AgentTemplatePageProps) {
   let description: HTMLParagraphElement | undefined;
   onSettled(() => {
     setMounted(true);
-    void import("@openbot/brand/bloub-avatar").then(({ avatarHeadColor }) =>
-      setAccent(avatarHeadColor(props.template.avatarSeed, props.template.avatarHue)),
+    void import("@openbot/brand/visor-avatar").then(({ visorHeadColor }) =>
+      setAccent(visorHeadColor(props.template.avatarSeed, props.template.avatarHue)),
     );
     if (description) setClamped(description.scrollHeight > description.clientHeight + 1);
     return landingAnalytics.start(document, window.location.hostname, agentTemplatePath(props.template.id));

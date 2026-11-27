@@ -74,8 +74,8 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { avatarHeadColor } from "../../bloub-avatar";
 import { useText } from "../../text";
+import { visorHeadColor } from "../../visor-avatar";
 import {
   type AddItem,
   addGroups,
@@ -2243,7 +2243,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         ...plan.rest,
       ]),
     );
-    const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null);
+    const color = visorHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null);
     later(() => {
       const first = buildPoint(plan.steps[0]?.node ?? "");
       if (!first) return endBuild();

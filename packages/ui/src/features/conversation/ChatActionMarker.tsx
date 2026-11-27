@@ -24,7 +24,6 @@ import {
 import type { JSX } from "@solidjs/web";
 import { Dynamic } from "@solidjs/web";
 import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
-import { avatarHeadColor } from "../../bloub-avatar";
 import type {
   AgentMessageMarkerModel,
   AgentProfile,
@@ -34,6 +33,7 @@ import type {
 } from "../../data";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
+import { visorHeadColor } from "../../visor-avatar";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import type { AgentInstructionsFileCalls } from "./AgentInstructionsView";
 import { formatChatTimestamp } from "./chat-timestamp";
@@ -1115,13 +1115,13 @@ function markerLabel(
 
 function agentTargetStyle(agent: AgentProfile | undefined): string | undefined {
   return agent
-    ? `--chat-action-agent-color: ${avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null)}`
+    ? `--chat-action-agent-color: ${visorHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null)}`
     : undefined;
 }
 
 function agentTargetsStyle(agents: Array<AgentProfile | undefined>): string | undefined {
   const colors = agents.flatMap((agent) =>
-    agent ? [avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null)] : [],
+    agent ? [visorHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null)] : [],
   );
   const mixedColor = colors.reduce<string | undefined>((mix, color, index) => {
     if (!mix) return color;

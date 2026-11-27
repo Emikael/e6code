@@ -1,6 +1,5 @@
 import type { ChannelSummary, HiddenAgent, SidebarLayoutSnapshot } from "@openbot/contracts/ipc";
 import { Button } from "@openbot/ui";
-import type { AvatarMood } from "@openbot/ui/bloub-avatar";
 import type { ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarMachineCard } from "@openbot/ui/features/sidebar/SidebarMachineCard";
@@ -12,6 +11,7 @@ import {
   type SidebarAgentState,
   type SidebarAgentThreads,
 } from "@openbot/ui/features/sidebar/sidebar-types";
+import type { AvatarMood } from "@openbot/ui/visor-avatar";
 import { createSignal, For, untrack } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";

@@ -33,7 +33,6 @@ function page(previousRelease: string | null): string {
       iconPath: "",
     },
     null,
-    null,
   );
 }
 

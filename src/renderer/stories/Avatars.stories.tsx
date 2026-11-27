@@ -1,9 +1,14 @@
-import { BloubBot, POSES } from "@norbert_bodziony/bloub";
-import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
 import { Button } from "@openbot/ui";
-import { bloubAvatarProfile } from "@openbot/ui/bloub-avatar";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { TeamPersonAvatar } from "@openbot/ui/features/team/TeamPersonAvatar";
+import {
+  AVATAR_COLOR_CHOICES,
+  type AvatarMood,
+  VISOR_ACCESSORIES,
+  VISOR_EXPRESSIONS,
+  VISOR_SHAPES,
+  visorSeedForFace,
+} from "@openbot/ui/visor-avatar";
 import { createStore, For, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { STORY_AGENTS, STORY_PRESENCE } from "./fixtures";
@@ -102,7 +107,6 @@ const AVATAR_MOODS = [
   "connecting",
   "asleep",
 ] as const satisfies readonly AvatarMood[];
-const PLUSH_AND_FLAT_SEEDS = ["agent-alpha", "agent-beta", "agent-gamma", "agent-delta", "agent-epsilon"] as const;
 
 export const SizesAndMoods: AgentStory = {
   render: () => (
@@ -133,44 +137,49 @@ export const SizesAndMoods: AgentStory = {
   ),
 };
 
-export const PlushAndFlat: AgentStory = {
+export const Faces: AgentStory = {
   render: () => (
     <div
       class="grid gap-6 p-8"
       style={{ background: "var(--openbot-bg-canvas)", color: "var(--openbot-text-primary)" }}
     >
-      {PLUSH_AND_FLAT_SEEDS.map((seed) => {
-        const profile = bloubAvatarProfile(seed, null);
-        return (
-          <section class="grid gap-3" aria-label={`${seed} plush and flat`}>
-            <div class="flex items-end gap-5">
-              {AVATAR_SIZES.map((size) => (
-                <AgentAvatar
-                  seed={seed}
-                  hue={null}
-                  motion="hover"
-                  style={{ width: `${size}px`, height: `${size}px` }}
-                />
-              ))}
-            </div>
-            <div class="flex items-end gap-5">
-              {AVATAR_SIZES.map((size) => (
-                <span class="agent-avatar agent-avatar-bloub" style={{ width: `${size}px`, height: `${size}px` }}>
-                  <BloubBot
-                    size={100}
-                    shape={profile.shape}
-                    color={profile.color}
-                    expression={profile.expression}
-                    frozenAt={POSES.idle}
-                    ariaLabel={`Flat ${seed} at ${size} pixels`}
-                    class="bloub-avatar-svg"
-                  />
-                </span>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      {VISOR_SHAPES.map((shape) => (
+        <section class="grid gap-3" aria-label={`${shape} faces`}>
+          <strong class="text-sm capitalize">{shape}</strong>
+          <div class="flex items-end gap-5">
+            {VISOR_ACCESSORIES.map((accessory) => (
+              <AgentAvatar
+                seed={visorSeedForFace("story-avatar", { shape, accessory, expression: "attentif" })}
+                hue={215}
+                motion="hover"
+                class="size-12"
+              />
+            ))}
+            {VISOR_EXPRESSIONS.map((expression) => (
+              <AgentAvatar seed="story-avatar" hue={150} shape={shape} expression={expression} class="size-12" />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  ),
+};
+
+export const Colors: AgentStory = {
+  render: () => (
+    <div class="flex flex-wrap items-end gap-4 p-8" style={{ background: "var(--openbot-bg-canvas)" }}>
+      {AVATAR_COLOR_CHOICES.map((choice) => (
+        <>
+          <AgentAvatar seed="story-avatar" hue={choice.hue} color={choice.color} motion="hover" class="size-12" />
+          <AgentAvatar
+            seed="story-avatar"
+            hue={choice.hue}
+            color={choice.color}
+            motion="hover"
+            style={{ width: "16px", height: "16px" }}
+          />
+        </>
+      ))}
     </div>
   ),
 };

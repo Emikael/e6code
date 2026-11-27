@@ -2333,27 +2333,6 @@
       "reason": "A tool name that the agent calls; agent-facing names belong to T16 (D3)."
     },
     {
-      "file": "packages/ui/src/features/sidebar/SidebarFrame.tsx",
-      "text": "var(--openbot-bg-control)",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A CSS custom property of the interface theme (D3)."
-    },
-    {
-      "file": "packages/ui/src/features/sidebar/SidebarFrame.tsx",
-      "text": "var(--openbot-bg-control-hover)",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A CSS custom property of the interface theme (D3)."
-    },
-    {
-      "file": "packages/ui/src/features/sidebar/SidebarFrame.tsx",
-      "text": "var(--openbot-bg-sidebar)",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A CSS custom property of the interface theme (D3)."
-    },
-    {
       "file": "packages/ui/src/features/sidebar/createSidebarDragEngine.ts",
       "text": "openbot-chat:",
       "count": 1,

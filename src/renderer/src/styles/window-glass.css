@@ -162,24 +162,6 @@
 :root[data-openbot-window-glass]
   .app-window
   > .app-frame-edge
-  > .sidebar
-  .agent-row:not(:hover, .agent-row-active)
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image),
-:root[data-openbot-window-glass]
-  .app-window
-  > .app-frame-edge
-  > .sidebar
-  .agent-list[data-sidebar-dragging]
-  .agent-row:hover:not(.agent-row-active)
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: none;
-}
-
-:root[data-openbot-window-glass]
-  .app-window
-  > .app-frame-edge
   :is(.channel-empty, .channel-title)
   .channel-avatar
   .agent-avatar

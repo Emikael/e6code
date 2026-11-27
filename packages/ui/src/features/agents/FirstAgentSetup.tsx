@@ -1,4 +1,3 @@
-import type { ExpressionId } from "@norbert_bodziony/bloub";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
@@ -17,17 +16,12 @@ import type {
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Button, Field, Input, Textarea } from "@openbot/ui";
 import { createSignal, For, onSettled, Show } from "solid-js";
-import {
-  AVATAR_COLOR_CHOICES,
-  avatarHeadColor,
-  avatarSeedForFace,
-  isAvatarColorChoice,
-  type SupportedAvatarSilhouetteId,
-} from "../../bloub-avatar";
 import { ProviderModelPicker } from "../../components/ProviderModelPicker";
 import { currentText, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
+import { AVATAR_COLOR_CHOICES, isAvatarColorChoice, visorHeadColor, visorSeedForFace } from "../../visor-avatar";
 import { AgentAvatar } from "./AgentAvatar";
+import type { AvatarFace } from "./avatar-face";
 import { avatarColorChoiceLabel } from "./avatar-hue-label";
 import { InstructionsLimit, instructionsTooLong } from "./InstructionsLimit";
 
@@ -77,22 +71,23 @@ export interface FirstAgentSetupProps {
   onCancel?: (() => void) | undefined;
 }
 
-const FIRST_AGENT_FACES: ReadonlyArray<{ shape: SupportedAvatarSilhouetteId; expression: ExpressionId }> = [
-  { shape: "cercle", expression: "attentif" },
-  { shape: "squircle", expression: "curieux" },
-  { shape: "triangle", expression: "neutre" },
-  { shape: "hexagone", expression: "surpris" },
-  { shape: "carre", expression: "attentif" },
-  { shape: "galet", expression: "curieux" },
-  { shape: "pentagone", expression: "neutre" },
-  { shape: "capsule", expression: "attentif" },
-  { shape: "losange", expression: "curieux" },
-  { shape: "nuage", expression: "surpris" },
-  { shape: "squircle", expression: "neutre" },
-  { shape: "cercle", expression: "curieux" },
+/** The Designer's twelve Visor faces for a first agent. */
+const FIRST_AGENT_FACES: readonly AvatarFace[] = [
+  { shape: "circle", accessory: "antenna", expression: "attentif" },
+  { shape: "tile", accessory: "pins", expression: "curieux" },
+  { shape: "shield", accessory: "none", expression: "neutre" },
+  { shape: "hex", accessory: "crest", expression: "surpris" },
+  { shape: "pill", accessory: "bolts", expression: "attentif" },
+  { shape: "bubble", accessory: "none", expression: "curieux" },
+  { shape: "arch", accessory: "antenna", expression: "neutre" },
+  { shape: "oct", accessory: "pins", expression: "attentif" },
+  { shape: "circle", accessory: "crest", expression: "curieux" },
+  { shape: "bubble", accessory: "bolts", expression: "surpris" },
+  { shape: "tile", accessory: "antenna", expression: "neutre" },
+  { shape: "arch", accessory: "pins", expression: "curieux" },
 ];
 
-export const FIRST_AGENT_AVATAR_SEEDS = FIRST_AGENT_FACES.map((face) => avatarSeedForFace("first-bot", face));
+export const FIRST_AGENT_AVATAR_SEEDS = FIRST_AGENT_FACES.map((face) => visorSeedForFace("first-bot", face));
 
 const SUGGESTION_MOMENTUM_FRICTION = 0.88;
 const SUGGESTION_MOMENTUM_MINIMUM = 0.01;
@@ -442,7 +437,7 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
               >
                 <span
                   class="first-agent-color-swatch"
-                  style={{ background: avatarHeadColor(props.value.avatarSeed, null) }}
+                  style={{ background: visorHeadColor(props.value.avatarSeed, null) }}
                 />
               </Button>
               <For each={AVATAR_COLOR_CHOICES}>

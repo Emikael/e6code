@@ -8,8 +8,8 @@ import {
 } from "@openbot/contracts/ipc";
 import { Button, IconButton, Input, Pencil, Plus, Popover, RotateCcw, toast } from "@openbot/ui";
 import { normalizeAvatarFile } from "@openbot/ui/avatar-image";
-import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "@openbot/ui/bloub-avatar";
 import { useText } from "@openbot/ui/text";
+import { AVATAR_HUE_CHOICES, VISOR_HUE_COLORS } from "@openbot/ui/visor-avatar";
 import { createSignal, For, Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { AVATAR_HUE_LABEL } from "../agents/avatar-hue-label";
@@ -183,7 +183,7 @@ export function ChannelPictureEditor(props: ChannelPictureEditorProps) {
                     data-cuelume-tap="select"
                     onClick={() => selectHue(option.hue)}
                   >
-                    <span class="avatar-color-swatch" style={{ background: avatarHueSwatch(option.hue) }} />
+                    <span class="avatar-color-swatch" style={{ background: VISOR_HUE_COLORS[option.hue] }} />
                   </Button>
                 )}
               </For>

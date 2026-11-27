@@ -4,6 +4,7 @@
 @import "@openbot/brand/tokens.css";
 @import "@openbot/brand/tokens-light.css";
 @import "@openbot/ui/stagger.css";
+@import "@openbot/ui/features/agents/visor-avatar.css";
 @import "@openbot/ui/styles/sr-only.css";
 @import "@openbot/ui/styles/scroll-edges.css";
 
@@ -11726,10 +11727,6 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.marketplace-site-avatar .bloub-avatar-svg {
-  scale: calc(1.45 / 1.15);
 }
 
 .marketplace-site-glyph {

@@ -98,35 +98,6 @@
   translate: 0 1.5px;
 }
 
-.sidebar .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring");
-}
-.sidebar .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) > .bloub-avatar-svg {
-  filter: none;
-}
-.sidebar :is(.agent-row:hover, .agent-row-active) .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring-raised");
-}
-@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
-  .sidebar .agent-row:hover .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-    filter: url("#sidebar-plush-ring-hover");
-  }
-}
-:root[data-openbot-color-scheme="light"]
-  .sidebar
-  .agent-row-active
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring-selected");
-}
-.sidebar
-  .agent-list[data-sidebar-dragging]
-  .agent-row:hover:not(.agent-row-active)
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring");
-}
-
 .channel-avatar-picture {
   width: var(--channel-avatar-size, var(--openbot-space-8));
   min-width: var(--channel-avatar-size, var(--openbot-space-8));

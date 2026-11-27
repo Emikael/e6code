@@ -2,9 +2,9 @@ import { CHAT_COLOR_PRESETS as CHAT_COLORS, type ChatColorPresetId } from "@open
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { createMemo } from "solid-js";
-import { AVATAR_COLOR_CHOICES } from "../../bloub-avatar";
 import { ColorPicker } from "../../color-picker";
 import { useText } from "../../text";
+import { AVATAR_COLOR_CHOICES } from "../../visor-avatar";
 import { avatarColorChoiceLabel } from "../agents/avatar-hue-label";
 
 export interface ChatColorPreset {
