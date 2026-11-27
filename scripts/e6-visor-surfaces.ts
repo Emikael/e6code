@@ -5,8 +5,9 @@ import type { StepVerdict } from "./e6-paid-surfaces";
 /**
  * T11 (BRAND-2, 11g): what the live Visor steps check. They photograph the places where a person sees an agent's
  * avatar, on a profile that the run created, and read two things there: how each avatar fills its box, and whether it
- * moves while it must hold still. Only numbers leave the page. Painted-pixel colours, off-screen pausing and the places
- * that a run of this build cannot open are proved by the hidden-window checks instead (docs/e6/brand-assets.md).
+ * moves while it must hold still. Only numbers leave the page, and the tag and class names of an element that masks an
+ * avatar. Painted-pixel colours, off-screen pausing and the places that a run of this build cannot open are proved by
+ * the hidden-window checks instead (docs/e6/brand-assets.md).
  */
 
 export const VISOR_REQUIRED_STEPS = [
@@ -130,7 +131,8 @@ const SHOWN_PART = `
  * before the first scroll, so that an error on the way still puts all of them back; the probe counts an error, and a
  * list that is not back, and then judges no more. For each target it reports the box's width and height,
  * the picture's size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what
- * is drawn, and the head's width. Nothing else leaves the page: no text, no name.
+ * is drawn, and the head's width. Of an element that masks an avatar, its tag and class names leave the page too.
+ * Nothing else does: no text, and no name of a person or an agent.
  */
 export function framingProbeSource(spec: {
   root: string;
@@ -238,20 +240,69 @@ export function framingProbeSource(spec: {
       }
       return stood.filter(isMoved).length;
     };
-    // A mask or a clip-path can take away what no rectangle shows: neither is measured, so each is counted.
-    const shapedAbove = (box) => {
+    // The app's own scroll fade (auth.css, on every scroller that createScrollFades marks): a vertical gradient that is
+    // clear at an edge and opaque ${FADE_PX} px in from it. It is told by what the browser computes, never by a class. A
+    // colour's own value does not matter, since a mask takes only how see-through it is.
+    const FADES = {
+      "linear-gradient(C 0px, O ${FADE_PX}px, O 100%)": { top: true, bottom: false },
+      "linear-gradient(O 0px, O calc(100% - ${FADE_PX}px), C 100%)": { top: false, bottom: true },
+      "linear-gradient(C 0px, O ${FADE_PX}px, O calc(100% - ${FADE_PX}px), C 100%)": { top: true, bottom: true },
+    };
+    // How the app lays a fade: once, over the element's whole border box, by how see-through it is.
+    const LAID = { maskSize: "auto", maskPosition: "0% 0%", maskRepeat: "repeat", maskMode: "match-source",
+      maskOrigin: "border-box", maskClip: "border-box", maskComposite: "add", webkitMaskBoxImageSource: "none" };
+    // Which edges an element's mask fades, or \`null\` for a mask that is anything else, or laid in another way, or on
+    // an element that is not drawn at the size it takes, where ${FADE_PX} px would not be ${FADE_PX} px of the window.
+    const fadeOf = (element, style) => {
+      const [first, ...more] = [style.maskImage, style.webkitMaskImage].filter((value) => value && value !== "none");
+      if (first === undefined || more.some((value) => value !== first)) return null;
+      const shape = first.replaceAll("rgba(0, 0, 0, 0)", "C")
+        .replace(/rgb\\(\\d+, \\d+, \\d+\\)|(?:color|lab|lch|oklab|oklch)\\([^()\\/]*\\)/g, "O");
+      if (!Object.hasOwn(FADES, shape)) return null;
+      if (Object.entries(LAID).some(([property, value]) => style[property] && style[property] !== value)) return null;
+      const r = element.getBoundingClientRect();
+      const asLaidOut = Math.abs(r.width - element.offsetWidth) <= 1 && Math.abs(r.height - element.offsetHeight) <= 1;
+      return asLaidOut ? FADES[shape] : null;
+    };
+    // The masks and clip-paths on a box and above it: the app's scroll fades, which are measured, and every other
+    // element, whose mask or clip-path can take away what no rectangle shows.
+    const shapesAbove = (box) => {
+      const fades = [];
+      const unmeasured = [];
       for (let up = box; up; up = up.parentElement) {
         const style = getComputedStyle(up);
-        if ([style.maskImage, style.webkitMaskImage, style.clipPath].some((value) => value && value !== "none"))
-          return true;
+        const clipped = Boolean(style.clipPath && style.clipPath !== "none");
+        if (!clipped && ![style.maskImage, style.webkitMaskImage].some((value) => value && value !== "none")) continue;
+        const edges = clipped ? null : fadeOf(up, style);
+        if (edges) fades.push({ element: up, ...edges });
+        else unmeasured.push(up);
       }
-      return false;
+      return { fades, unmeasured };
+    };
+    // Whether a fade takes away any of what is drawn: with a faded edge, or outside its element's box, where a mask
+    // lets nothing through. A list that the probe has scrolled has not had its classes set for where it stands now, so
+    // both its edges are then taken as faded.
+    const reaches = (drawn, fade, moved) => {
+      const r = fade.element.getBoundingClientRect();
+      const top = r.top + (fade.top || moved ? ${FADE_PX} : 0);
+      const bottom = r.bottom - (fade.bottom || moved ? ${FADE_PX} : 0);
+      return Math.max(r.left - drawn.left, drawn.right - r.right, top - drawn.top, drawn.bottom - bottom) > ${CUT_SLACK};
+    };
+    // Names an element that masks an avatar, so that a failure can be traced: its tag and two of its class names, of
+    // three elements at most.
+    const maskedBy = [];
+    const nameMask = (element) => {
+      const classes = Array.from(element.classList).filter((c) => /^[a-z][a-z0-9_-]{0,40}$/i.test(c)).slice(0, 2);
+      const label = [element.localName, ...classes].join(".");
+      if (maskedBy.length < 3 && !maskedBy.includes(label)) maskedBy.push(label);
     };
     const roots = spec.containing === undefined
       ? [document.querySelector(spec.root)].filter(Boolean)
       : Array.from(document.querySelectorAll(spec.root)).filter((e) => e.textContent.includes(spec.containing));
     const avatars = [];
     let masked = 0;
+    let faded = 0;
+    let underFade = 0;
     let scrolled = 0;
     let covered = 0;
     let blank = 0;
@@ -261,7 +312,11 @@ export function framingProbeSource(spec: {
     for (const box of roots.flatMap((root) => Array.from(root.querySelectorAll(spec.target.selector)))) {
       const part = onScreenPart(box);
       if (!part) continue;
-      if (shapedAbove(box)) masked += 1;
+      const shapes = shapesAbove(box);
+      if (shapes.unmeasured.length > 0) {
+        masked += 1;
+        shapes.unmeasured.forEach(nameMask);
+      }
       if (isCovered(box, part)) {
         covered += 1;
         continue;
@@ -275,7 +330,8 @@ export function framingProbeSource(spec: {
       const stood = offsetsAbove(box);
       try {
         intoView(box, asPictured.drawn);
-        const brought = stood.some(isMoved);
+        const movedLists = stood.filter(isMoved).map((was) => was.list);
+        const brought = movedLists.length > 0;
         const there = brought ? onScreenPart(box) : null;
         if (there && isCovered(box, there)) covered += 1;
         else {
@@ -296,6 +352,11 @@ export function framingProbeSource(spec: {
             scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
             shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
           if (brought) scrolled += 1;
+          const reaching = shapes.fades.filter((fade) => reaches(drawn, fade, movedLists.includes(fade.element)));
+          if (reaching.length > 0) {
+            faded += 1;
+            reaching.forEach((fade) => nameMask(fade.element));
+          } else if (shapes.fades.length > 0 && shapes.unmeasured.length === 0) underFade += 1;
         }
       } catch {
         errors += 1;
@@ -305,7 +366,8 @@ export function framingProbeSource(spec: {
       // After an error, or with a list still moved, nothing more is scrolled or judged.
       if (errors > 0 || unrestored > 0) break;
     }
-    return { avatars, scrolled, covered, blank, masked, errors, unrestored, windowWidth: innerWidth };
+    return { avatars, scrolled, covered, blank, masked, faded, underFade, maskedBy, errors, unrestored,
+      windowWidth: innerWidth };
   })()`;
 }
 
@@ -316,8 +378,14 @@ const FramingSchema = Schema.Struct({
   covered: Schema.Number,
   /** How many boxes are on screen with neither a photo that has loaded nor a Visor head that is drawn. */
   blank: Schema.Number,
-  /** How many on screen have a mask or a clip-path on them or above them, which the check does not measure. */
+  /** How many on screen have a mask or a clip-path on them or above them that the check does not measure. */
   masked: Schema.Number,
+  /** How many of those judged have part of what they draw taken away by one of the app's scroll fades. */
+  faded: Schema.Number,
+  /** How many of those judged are under a scroll fade and wholly clear of it. */
+  underFade: Schema.Number,
+  /** The tag and class names of up to three elements behind the two failures above. */
+  maskedBy: Schema.Array(Schema.String),
   windowWidth: Schema.Number,
   /** Whether scrolling or measuring one threw, which ends the probe. */
   errors: Schema.Number,
@@ -342,6 +410,11 @@ const decodeFraming = Schema.decodeUnknownOption(FramingSchema);
 export function decodeFramingRead(value: unknown): FramingRead | null {
   return Option.getOrNull(decodeFraming(value));
 }
+
+/** The width of the faded edge of the app's own scroll fade (auth.css). */
+const FADE_PX = 18;
+
+const clearOfFade = (count: number) => (count > 0 ? `, ${count} under a scroll fade, clear of its faded edge` : "");
 
 /** The picture's size and place may be a rounding apart; a cut of a quarter pixel or less is an edge. */
 const SCALE_SLACK = 0.02;
@@ -376,7 +449,8 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, scrolled, covered, blank, masked, errors, unrestored } = read;
+  const { avatars, scrolled, covered, blank, masked, faded, underFade, errors, unrestored } = read;
+  const by = read.maskedBy.join(", ");
   if (unrestored > 0) return { ok: false, detail: `${place}: lists not put back where they stood: ${unrestored}.` };
   if (errors > 0)
     return { ok: false, detail: `${place}: the check threw while it measured; every list is back where it stood.` };
@@ -389,7 +463,11 @@ export function framingVerdict(
   if (covered > 0)
     return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${after}.` };
   if (masked > 0)
-    return { ok: false, detail: `${place}: avatars under a mask or a clip-path: ${masked}; neither is measured.` };
+    return {
+      ok: false,
+      detail: `${place}: avatars under a mask or a clip-path: ${masked} (${by}); neither is measured.`,
+    };
+  if (faded > 0) return { ok: false, detail: `${place}: avatars that a scroll fade reaches: ${faded} (${by}).` };
   if (avatars.length < expected.atLeast)
     return { ok: false, detail: `${place}: ${avatars.length} shown${after}, at least ${expected.atLeast} expected.` };
   const sized = avatars.filter(
@@ -402,7 +480,7 @@ export function framingVerdict(
   if (sized.length + moved.length + cut.length === 0)
     return {
       ok: true,
-      detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred, uncut and painted.`,
+      detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred, uncut and painted${clearOfFade(underFade)}.`,
     };
   return {
     ok: false,
@@ -460,7 +538,7 @@ export function namedFramingVerdict(place: string, read: FramingRead | null, px:
     return { ok: false, detail: `${place}: ${size} px, ${px} × ${px} expected.` };
   return {
     ok: true,
-    detail: `${place}: ${size} px (${px} designed), 120%, centred, uncut and painted; window ${read.windowWidth} px wide.`,
+    detail: `${place}: ${size} px (${px} designed), 120%, centred, uncut and painted${read.underFade > 0 ? ", clear of a scroll fade" : ""}; window ${read.windowWidth} px wide.`,
   };
 }
 

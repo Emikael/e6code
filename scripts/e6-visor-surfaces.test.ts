@@ -32,7 +32,8 @@ import {
 /**
  * T11 (11g): the live Visor steps. They photograph the places where a person sees an agent's avatar, on a profile that
  * the run created, and check that each avatar fills its box as the Designer rules and that motion holds when it must.
- * Only numbers leave the page. The pages here are synthetic; one block keeps the selectors in step with the source.
+ * Only numbers leave the page, and the tag and class names of an element that masks an avatar. The pages here are
+ * synthetic; one block keeps the selectors in step with the source.
  */
 
 const ROOT = join(import.meta.dirname, "..");
@@ -185,6 +186,21 @@ function page(html: string): FixtureWindow {
       return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
     };
   }`);
+  // What an element takes in the layout, which a transform does not change: its box, unless `data-layout` says another.
+  window.eval(`for (const [property, index] of [["offsetWidth", 0], ["offsetHeight", 1]])
+    Object.defineProperty(HTMLElement.prototype, property, { configurable: true, get() {
+      const of = (name, at) => Number((this.getAttribute(name) ?? "").split(" ")[at]) || 0;
+      return of("data-layout", index) || of("data-box", index + 2) } })`);
+  // jsdom computes no mask whose gradient holds calc(), and none of the other mask properties as Chromium does:
+  // `data-computed` says, as JSON, what an element's computed style says instead.
+  window.eval(`{ const real = getComputedStyle; window.getComputedStyle = (element) => {
+    const style = real(element);
+    const told = element.getAttribute("data-computed");
+    if (!told) return style;
+    const values = JSON.parse(told);
+    return new Proxy(style, { get: (target, key) => Object.hasOwn(values, key) ? values[key]
+      : typeof target[key] === "function" ? target[key].bind(target) : target[key] });
+  } }`);
   // jsdom loads no image: one has loaded, 256 wide, unless it says `data-natural="0"` (broken) or `data-loading`.
   window.eval(`Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true,
       get() { return Number(this.getAttribute("data-natural") ?? 256) } });
@@ -630,6 +646,171 @@ describe("a mask or a shaped clip above an avatar", () => {
   });
 });
 
+/**
+ * The app's own scroll fade (auth.css, on every scroller that createScrollFades marks), as Chromium computed it on the
+ * settings panel in a hidden window (`11g-round4/`).
+ */
+const WHITE = "rgb(255, 255, 255)";
+const CLEAR = "rgba(0, 0, 0, 0)";
+const fades = (opaque = WHITE) => ({
+  top: `linear-gradient(${CLEAR} 0px, ${opaque} 18px, ${opaque} 100%)`,
+  bottom: `linear-gradient(${opaque} 0px, ${opaque} calc(100% - 18px), ${CLEAR} 100%)`,
+  both: `linear-gradient(${CLEAR} 0px, ${opaque} 18px, ${opaque} calc(100% - 18px), ${CLEAR} 100%)`,
+});
+
+/** An attribute that tells what an element's computed style says, as Chromium computes it. */
+const computed = (values: Record<string, string>) => `data-computed='${JSON.stringify(values)}'`;
+/** What Chromium computes for a mask: the same value under both names. */
+const masks = (mask: string, more: Record<string, string> = {}) =>
+  computed({ maskImage: mask, webkitMaskImage: mask, ...more });
+
+describe("the app's own scroll fade above an avatar", () => {
+  const WIDE = { x: 0, y: 0, width: 600, height: 600 };
+  /** One avatar, whose drawing runs from 100 to 140 across and from 98 to 138 down, in an element with a mask. */
+  const under = (mask: string, box: Box = WIDE, more: Record<string, string> = {}) => {
+    const answer = read(
+      page(
+        sidebar(
+          live(
+            centred(1.2),
+            (inner) =>
+              `<span class="settings-panel-content scroll-fade-bottom" ${masks(mask, more)} ${at(box)}>${inner}</span>`,
+          ),
+        ),
+      ),
+    );
+    return { answer, verdict: framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }) };
+  };
+  /** The element's box such that the avatar's drawing ends `clear` px inside the named edge of it. */
+  const bottomAt = (clear: number): Box => ({ ...WIDE, height: 138 + clear });
+  const topAt = (clear: number): Box => ({ ...WIDE, y: 98 - clear, height: 600 });
+
+  it("passes, and says so, where the drawing is wholly clear of the faded 18 px", () => {
+    for (const [name, mask] of Object.entries(fades())) {
+      const { answer, verdict } = under(mask);
+      expect(answer, name).toMatchObject({ masked: 0, faded: 0, underFade: 1, maskedBy: [] });
+      expect(verdict.ok, name).toBe(true);
+      expect(verdict.detail, name).toContain("1 under a scroll fade, clear of its faded edge");
+    }
+  });
+
+  it("fails where the drawing reaches into a faded edge, and names the element", () => {
+    const { top, bottom, both } = fades();
+    for (const [name, mask, edge] of [
+      ["bottom", bottom, bottomAt],
+      ["top", top, topAt],
+      ["both, below", both, bottomAt],
+      ["both, above", both, topAt],
+    ] as const) {
+      expect(under(mask, edge(18)).verdict.ok, `${name} 18`).toBe(true);
+      const { answer, verdict } = under(mask, edge(17.5));
+      expect(answer, name).toMatchObject({ masked: 0, faded: 1, underFade: 0 });
+      expect(verdict.ok, name).toBe(false);
+      expect(verdict.detail, name).toContain(
+        "avatars that a scroll fade reaches: 1 (span.settings-panel-content.scroll-fade-bottom)",
+      );
+    }
+  });
+
+  it("fades only the edges that its gradient fades", () => {
+    expect(under(fades().bottom, topAt(0)).verdict.ok).toBe(true);
+    expect(under(fades().top, bottomAt(0)).verdict.ok).toBe(true);
+  });
+
+  it("fails a drawing that leaves the element's box, which a mask cuts off also where nothing else clips", () => {
+    for (const box of [
+      { ...WIDE, x: 101, width: 499 },
+      { ...WIDE, width: 139 },
+    ])
+      expect(under(fades().bottom, box).answer).toMatchObject({ faded: 1 });
+    expect(under(fades().top, bottomAt(-1)).answer).toMatchObject({ faded: 1 });
+  });
+
+  it("takes any opaque colour, since the mask uses only how see-through it is", () => {
+    for (const colour of ["rgb(23, 23, 23)", "oklch(0.97 0 0)", "color(srgb 1 1 1)"])
+      expect(under(fades(colour).bottom).answer, colour).toMatchObject({ masked: 0, underFade: 1 });
+  });
+
+  it("is told by the gradient, not by the class: every other mask or clip fails as not measured", () => {
+    const { bottom } = fades();
+    const others: readonly (readonly [string, Record<string, string>?])[] = [
+      [fades("rgba(255, 255, 255, 0.5)").bottom],
+      [fades("oklch(0.97 0 0 / 0.5)").bottom],
+      [fades(CLEAR).bottom],
+      [bottom.replace("18px", "24px")],
+      [bottom.replace("linear-gradient(", "linear-gradient(to right, ")],
+      [bottom.replace("linear-gradient(", "repeating-linear-gradient(")],
+      [bottom.replace("linear-gradient(", "radial-gradient(")],
+      // The sidebar list's own fade is two layers.
+      [`${bottom}, ${fades().top}`],
+      [`linear-gradient(${WHITE} 0px, ${CLEAR} 50%, ${WHITE} calc(100% - 18px), ${CLEAR} 100%)`],
+      ['url("#fade")'],
+      // The two names of the property saying different things.
+      ["none", { webkitMaskImage: 'url("#fade")' }],
+      [bottom, { webkitMaskImage: 'url("#fade")' }],
+      [bottom, { clipPath: "inset(0px 0px 12px)" }],
+    ];
+    for (const [mask, more] of others) {
+      const { answer, verdict } = under(mask, WIDE, more);
+      const label = `${mask} ${JSON.stringify(more)}`;
+      expect(answer, label).toMatchObject({ masked: 1, underFade: 0 });
+      expect(verdict.detail, label).toContain(
+        "under a mask or a clip-path: 1 (span.settings-panel-content.scroll-fade-bottom); neither is measured",
+      );
+    }
+  });
+
+  it("fails a fade that does not lie over the element's box as the app lays it", () => {
+    for (const [property, value] of [
+      ["maskSize", "100% 50%"],
+      ["maskPosition", "0px 40px"],
+      ["maskRepeat", "no-repeat"],
+      ["maskMode", "luminance"],
+      ["maskOrigin", "content-box"],
+      ["maskClip", "content-box"],
+      ["maskComposite", "exclude"],
+      ["webkitMaskBoxImageSource", "url(#frame)"],
+    ] as const) {
+      expect(under(fades().bottom, WIDE, { [property]: value }).answer, property).toMatchObject({
+        masked: 1,
+        underFade: 0,
+      });
+    }
+  });
+
+  it("fails a fade on an element that a transform draws at another size than it takes", () => {
+    const window = page(
+      sidebar(
+        live(
+          centred(1.2),
+          (inner) => `<span ${masks(fades().bottom)} ${at(WIDE)} data-layout="600 300">${inner}</span>`,
+        ),
+      ),
+    );
+    expect(read(window)).toMatchObject({ masked: 1 });
+  });
+
+  it("holds a list that it scrolled to both faded edges, since the list's classes are of where it stood", () => {
+    // The list can scroll 30 px, which leaves the drawing, 40 px down it at first, 10 px from its top edge.
+    const list = (inner: string) =>
+      `<span style="overflow-y: auto" ${masks(fades().bottom)} ${at({ x: 0, y: 88, width: 600, height: 40 })} data-holds="600 70">${inner}</span>`;
+    const answer = read(page(sidebar(live(centred(1.2), list))));
+    expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 1, unrestored: 0 });
+  });
+
+  it("names at most three elements, each by its tag and two classes at most, and lets nothing else out", () => {
+    const wrap = (inner: string) =>
+      [1, 2, 3, 4].reduce(
+        (held, n) =>
+          `<span class="m${n} second third" title="Bob, private" style="mask-image: url(#a)" ${at(WIDE)}>${held}</span>`,
+        inner,
+      );
+    const answer = read(page(sidebar(live(centred(1.2), wrap))));
+    expect(answer?.maskedBy).toEqual(["span.m1.second", "span.m2.second", "span.m3.second"]);
+    expect(JSON.stringify(answer)).not.toMatch(/Alice|Bob|private/u);
+  });
+});
+
 describe("the avatars that a place must show by name", () => {
   const beside = { x: 300, y: 100, width: 40, height: 40 };
   const spare = live(centred(1.2, beside), undefined, beside);
@@ -775,6 +956,9 @@ describe("a step's detail in the report", () => {
     covered: 0,
     blank: 0,
     masked: 0,
+    faded: 0,
+    underFade: count,
+    maskedBy: [],
     errors: 0,
     unrestored: 0,
     windowWidth: 1200,
