@@ -282,7 +282,7 @@ export const messages = {
   "routine.trigger.webhookDescription": "Bu webhook bir istek aldığında",
   "routine.webhook.url": "Uç nokta",
   "routine.webhook.unavailable":
-    "Bu rutin bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden çalışmaz. Yine de duraklatabilir veya silebilirsiniz.",
+    "Bu rutin bir webhook ile başlıyor, ancak webhook bu sürümde kullanılamıyor; bu yüzden bir webhook ile çalışamaz. Yine de duraklatabilir veya silebilirsiniz.",
   "routine.settings.webhookUnavailableShort": "Webhook, bu sürümde kullanılamıyor",
   "routine.webhook.copyUrl": "Uç noktayı kopyala",
   "routine.webhook.urlAfterSave": "Uç noktasını ve imzalama gizli anahtarını almak için rutini kaydedin.",

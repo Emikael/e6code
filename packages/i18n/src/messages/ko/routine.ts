@@ -273,7 +273,7 @@ export const messages = {
 
   "routine.webhook.url": "엔드포인트",
   "routine.webhook.unavailable":
-    "이 루틴은 webhook으로 시작하지만 이 빌드에서는 webhook을 사용할 수 없어 실행되지 않습니다. 일시중지하거나 삭제할 수는 있습니다.",
+    "이 루틴은 webhook으로 시작하지만 이 빌드에서는 webhook을 사용할 수 없어 webhook으로는 실행할 수 없습니다. 일시중지하거나 삭제할 수는 있습니다.",
   "routine.settings.webhookUnavailableShort": "Webhook, 이 빌드에서 사용할 수 없음",
   "routine.webhook.copyUrl": "엔드포인트 복사",
   "routine.webhook.urlAfterSave": "루틴을 저장하면 엔드포인트와 서명 시크릿을 받을 수 있어요.",

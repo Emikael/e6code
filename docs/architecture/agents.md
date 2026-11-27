@@ -1542,8 +1542,10 @@ Fields added after version 1 shipped are optional, so an older app ignores them:
   in the file that cannot be read is not copied, and a warning names it.
 - `settings.workflows` (`src/main/instance-transfer-workflows.ts`): each workflow's graph, with an
   agent step and a channel output named by key. A messaging connection is left empty and the
-  workflow is marked `relink`; a webhook trigger needs a new address, which the user makes in the
-  workflow, because its secret shows only once.
+  workflow is marked `relink`. With online services on, a webhook trigger needs a new address, which
+  the user makes in the workflow, because its secret shows only once. In this build they are off
+  ([decision 9](../e6/no-central-api.md)): the trigger is kept, the workflow cannot run from a
+  webhook, and a warning says so.
 - `settings.routineFlowPositions`: the node places that older clients saved for each routine canvas,
   as `routine:<key>` or `agent:<key>`.
 - With "Include chat history" (`includeHistory`, this computer's server only; `instance-transfer-v1`

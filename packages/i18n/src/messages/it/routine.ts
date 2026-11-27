@@ -283,7 +283,7 @@ export const messages = {
 
   "routine.webhook.url": "Endpoint",
   "routine.webhook.unavailable":
-    "Questa routine parte da un webhook, che non è disponibile in questa versione, quindi non viene eseguita. Puoi comunque metterla in pausa o eliminarla.",
+    "Questa routine parte da un webhook, che non è disponibile in questa versione, quindi non può essere eseguita da un webhook. Puoi comunque metterla in pausa o eliminarla.",
   "routine.settings.webhookUnavailableShort": "Webhook, non disponibile in questa versione",
   "routine.webhook.copyUrl": "Copia endpoint",
   "routine.webhook.urlAfterSave": "Salva la routine per ottenere il suo endpoint e il segreto di firma.",

@@ -282,7 +282,7 @@ export const messages = defineMessages("routine", {
 
   "routine.webhook.url": "Endpoint",
   "routine.webhook.unavailable":
-    "This routine starts from a webhook, which is not available in this build, so it does not run. You can still pause or delete it.",
+    "This routine starts from a webhook, which is not available in this build, so it cannot run from a webhook. You can still pause or delete it.",
   "routine.settings.webhookUnavailableShort": "Webhook, not available in this build",
   "routine.webhook.copyUrl": "Copy endpoint",
   "routine.webhook.urlAfterSave": "Save the routine to get its endpoint and signing secret.",

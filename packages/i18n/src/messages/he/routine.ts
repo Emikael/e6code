@@ -295,7 +295,7 @@ export const messages = {
 
   "routine.webhook.url": "נקודת קצה",
   "routine.webhook.unavailable":
-    "השגרה הזו מתחילה מ-webhook, שאינו זמין בגרסה הזו, ולכן היא לא רצה. אפשר עדיין להשהות אותה או למחוק אותה.",
+    "השגרה הזו מתחילה מ-webhook, שאינו זמין בגרסה הזו, ולכן היא לא יכולה לרוץ מ-webhook. אפשר עדיין להשהות אותה או למחוק אותה.",
   "routine.settings.webhookUnavailableShort": "Webhook, לא זמין בגרסה הזו",
   "routine.webhook.copyUrl": "העתקת נקודת הקצה",
   "routine.webhook.urlAfterSave": "יש לשמור את השגרה כדי לקבל את נקודת הקצה שלה ואת סוד החתימה.",

@@ -275,7 +275,7 @@ export const messages = {
 
   "routine.webhook.url": "端点",
   "routine.webhook.unavailable":
-    "此例程由 webhook 启动，而此版本不提供 webhook，因此不会运行。你仍然可以暂停或删除它。",
+    "此例程由 webhook 启动，而此版本不提供 webhook，因此无法通过 webhook 运行。你仍然可以暂停或删除它。",
   "routine.settings.webhookUnavailableShort": "Webhook，此版本不可用",
   "routine.webhook.copyUrl": "复制端点",
   "routine.webhook.urlAfterSave": "保存自动化任务后即可获得端点与签名密钥。",
