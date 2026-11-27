@@ -93,11 +93,13 @@ const SHOWN_PART = `
     };
     const windowEdges = () => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     // The part of a box that is on screen: none for one with no size, hidden, or wholly outside the window or an
-    // ancestor that clips.
-    const onScreenPart = (box) => {
+    // ancestor that clips. With \`of\`, the part of that rectangle, such as what the box draws past its own edges, that
+    // the same hiding and clipping leave.
+    const onScreenPart = (box, of) => {
       const b = box.getBoundingClientRect();
       if (b.width === 0 || b.height === 0) return null;
-      let part = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      const from = of ?? b;
+      let part = { left: from.left, top: from.top, right: from.right, bottom: from.bottom };
       const keep = (r) => {
         part = { left: Math.max(part.left, r.left), top: Math.max(part.top, r.top),
           right: Math.min(part.right, r.right), bottom: Math.min(part.bottom, r.bottom) };
@@ -240,9 +242,9 @@ export function framingProbeSource(spec: {
       }
       return stood.filter(isMoved).length;
     };
-    // The app's own scroll fade (auth.css, on every scroller that createScrollFades marks): a vertical gradient that is
-    // clear at an edge and opaque ${FADE_PX} px in from it. It is told by what the browser computes, never by a class. A
-    // colour's own value does not matter, since a mask takes only how see-through it is.
+    // The one mask that is measured: the app's own scroll fade (the scroll-fade classes of auth.css) on the settings
+    // panel's scroller. A vertical gradient that is clear at each edge that its classes name and opaque ${FADE_PX} px in
+    // from it. A colour's own value does not matter, since a mask takes only how see-through it is.
     const FADES = {
       "linear-gradient(C 0px, O ${FADE_PX}px, O 100%)": { top: true, bottom: false },
       "linear-gradient(O 0px, O calc(100% - ${FADE_PX}px), C 100%)": { top: false, bottom: true },
@@ -251,21 +253,25 @@ export function framingProbeSource(spec: {
     // How the app lays a fade: once, over the element's whole border box, by how see-through it is.
     const LAID = { maskSize: "auto", maskPosition: "0% 0%", maskRepeat: "repeat", maskMode: "match-source",
       maskOrigin: "border-box", maskClip: "border-box", maskComposite: "add", webkitMaskBoxImageSource: "none" };
-    // Which edges an element's mask fades, or \`null\` for a mask that is anything else, or laid in another way, or on
-    // an element that is not drawn at the size it takes, where ${FADE_PX} px would not be ${FADE_PX} px of the window.
+    // Which edges an element's mask fades, or \`null\` for any other element, and for a mask that is anything else, or
+    // that its classes do not name, or laid in another way, or on an element that is not drawn at the size it takes,
+    // where ${FADE_PX} px would not be ${FADE_PX} px of the window.
     const fadeOf = (element, style) => {
+      if (!element.classList.contains("settings-panel-content")) return null;
       const [first, ...more] = [style.maskImage, style.webkitMaskImage].filter((value) => value && value !== "none");
       if (first === undefined || more.some((value) => value !== first)) return null;
       const shape = first.replaceAll("rgba(0, 0, 0, 0)", "C")
         .replace(/rgb\\(\\d+, \\d+, \\d+\\)|(?:color|lab|lch|oklab|oklch)\\([^()\\/]*\\)/g, "O");
       if (!Object.hasOwn(FADES, shape)) return null;
+      const named = (edge) => element.classList.contains("scroll-fade-" + edge) === FADES[shape][edge];
+      if (!named("top") || !named("bottom")) return null;
       if (Object.entries(LAID).some(([property, value]) => style[property] && style[property] !== value)) return null;
       const r = element.getBoundingClientRect();
       const asLaidOut = Math.abs(r.width - element.offsetWidth) <= 1 && Math.abs(r.height - element.offsetHeight) <= 1;
       return asLaidOut ? FADES[shape] : null;
     };
-    // The masks and clip-paths on a box and above it: the app's scroll fades, which are measured, and every other
-    // element, whose mask or clip-path can take away what no rectangle shows.
+    // The masks and clip-paths on a box and above it: the settings panel's scroll fade, which is measured, and every
+    // other one, whose mask or clip-path can take away what no rectangle shows.
     const shapesAbove = (box) => {
       const fades = [];
       const unmeasured = [];
@@ -279,14 +285,14 @@ export function framingProbeSource(spec: {
       }
       return { fades, unmeasured };
     };
-    // Whether a fade takes away any of what is drawn: with a faded edge, or outside its element's box, where a mask
-    // lets nothing through. A list that the probe has scrolled has not had its classes set for where it stands now, so
-    // both its edges are then taken as faded.
-    const reaches = (drawn, fade, moved) => {
+    // Whether a fade takes away any of a rectangle: with a faded edge, or outside its element's box, where a mask lets
+    // nothing through. A list that the probe has scrolled has not had its classes set for where it stands now, so both
+    // its edges are then taken as faded.
+    const reaches = (rect, fade, moved) => {
       const r = fade.element.getBoundingClientRect();
       const top = r.top + (fade.top || moved ? ${FADE_PX} : 0);
       const bottom = r.bottom - (fade.bottom || moved ? ${FADE_PX} : 0);
-      return Math.max(r.left - drawn.left, drawn.right - r.right, top - drawn.top, drawn.bottom - bottom) > ${CUT_SLACK};
+      return Math.max(r.left - rect.left, rect.right - r.right, top - rect.top, rect.bottom - bottom) > ${CUT_SLACK};
     };
     // Names an element that masks an avatar, so that a failure can be traced: its tag and two of its class names, of
     // three elements at most.
@@ -327,6 +333,10 @@ export function framingProbeSource(spec: {
         if (!photoIn(box) && !headIn(box)) blank += 1;
         continue;
       }
+      // The fades that take any of what shows of the avatar where it stands, which is what the picture holds: the
+      // part of its box on screen, and the part of what it draws past that box. Judged before any list is scrolled.
+      const showing = [part, onScreenPart(box, asPictured.drawn)].filter(Boolean);
+      const inBand = shapes.fades.filter((fade) => showing.some((rect) => reaches(rect, fade, false)));
       const stood = offsetsAbove(box);
       try {
         intoView(box, asPictured.drawn);
@@ -352,7 +362,10 @@ export function framingProbeSource(spec: {
             scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
             shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
           if (brought) scrolled += 1;
-          const reaching = shapes.fades.filter((fade) => reaches(drawn, fade, movedLists.includes(fade.element)));
+          // And, where it is judged after scrolling, the same of it there, with all of what it draws.
+          const judged = [brought ? there : part, drawn].filter(Boolean);
+          const reaching = shapes.fades.filter((fade) => inBand.includes(fade)
+            || judged.some((rect) => reaches(rect, fade, movedLists.includes(fade.element))));
           if (reaching.length > 0) {
             faded += 1;
             reaching.forEach((fade) => nameMask(fade.element));
@@ -380,7 +393,7 @@ const FramingSchema = Schema.Struct({
   blank: Schema.Number,
   /** How many on screen have a mask or a clip-path on them or above them that the check does not measure. */
   masked: Schema.Number,
-  /** How many of those judged have part of what they draw taken away by one of the app's scroll fades. */
+  /** How many of those judged have part of what shows, or of what they draw, in the settings panel's scroll fade. */
   faded: Schema.Number,
   /** How many of those judged are under a scroll fade and wholly clear of it. */
   underFade: Schema.Number,

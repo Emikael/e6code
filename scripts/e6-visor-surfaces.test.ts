@@ -664,25 +664,34 @@ const computed = (values: Record<string, string>) => `data-computed='${JSON.stri
 const masks = (mask: string, more: Record<string, string> = {}) =>
   computed({ maskImage: mask, webkitMaskImage: mask, ...more });
 
-describe("the app's own scroll fade above an avatar", () => {
+/** The classes that the app's scroller carries with a mask of these edges. */
+const classesFor = (mask: string) =>
+  [
+    "settings-panel-content",
+    mask.startsWith(`linear-gradient(${CLEAR}`) ? "scroll-fade-top" : "",
+    mask.endsWith(`${CLEAR} 100%)`) ? "scroll-fade-bottom" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+describe("the settings panel's scroll fade above an avatar", () => {
   const WIDE = { x: 0, y: 0, width: 600, height: 600 };
   /** One avatar, whose drawing runs from 100 to 140 across and from 98 to 138 down, in an element with a mask. */
-  const under = (mask: string, box: Box = WIDE, more: Record<string, string> = {}) => {
+  const under = (mask: string, box: Box = WIDE, more: Record<string, string> = {}, classes = classesFor(mask)) => {
     const answer = read(
       page(
         sidebar(
-          live(
-            centred(1.2),
-            (inner) =>
-              `<span class="settings-panel-content scroll-fade-bottom" ${masks(mask, more)} ${at(box)}>${inner}</span>`,
-          ),
+          live(centred(1.2), (inner) => `<span class="${classes}" ${masks(mask, more)} ${at(box)}>${inner}</span>`),
         ),
       ),
     );
     return { answer, verdict: framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }) };
   };
-  /** The element's box such that the avatar's drawing ends `clear` px inside the named edge of it. */
-  const bottomAt = (clear: number): Box => ({ ...WIDE, height: 138 + clear });
+  /**
+   * The element's box such that what shows of the avatar ends `clear` px inside the named edge of it: its box runs down
+   * to 140, 2 px past its drawing, and its drawing, with the antenna, up to 98, 2 px past its box.
+   */
+  const bottomAt = (clear: number): Box => ({ ...WIDE, height: 140 + clear });
   const topAt = (clear: number): Box => ({ ...WIDE, y: 98 - clear, height: 600 });
 
   it("passes, and says so, where the drawing is wholly clear of the faded 18 px", () => {
@@ -694,7 +703,7 @@ describe("the app's own scroll fade above an avatar", () => {
     }
   });
 
-  it("fails where the drawing reaches into a faded edge, and names the element", () => {
+  it("fails where the box or the drawing reaches into a faded edge, and names the element", () => {
     const { top, bottom, both } = fades();
     for (const [name, mask, edge] of [
       ["bottom", bottom, bottomAt],
@@ -707,7 +716,7 @@ describe("the app's own scroll fade above an avatar", () => {
       expect(answer, name).toMatchObject({ masked: 0, faded: 1, underFade: 0 });
       expect(verdict.ok, name).toBe(false);
       expect(verdict.detail, name).toContain(
-        "avatars that a scroll fade reaches: 1 (span.settings-panel-content.scroll-fade-bottom)",
+        `avatars that a scroll fade reaches: 1 (span.${classesFor(mask).split(" ").slice(0, 2).join(".")})`,
       );
     }
   });
@@ -731,7 +740,28 @@ describe("the app's own scroll fade above an avatar", () => {
       expect(under(fades(colour).bottom).answer, colour).toMatchObject({ masked: 0, underFade: 1 });
   });
 
-  it("is told by the gradient, not by the class: every other mask or clip fails as not measured", () => {
+  it("is that fade on that scroller only: the same gradient on any other element fails as not measured", () => {
+    for (const [mask, classes] of [
+      [fades().bottom, "agent-list scroll-fade-bottom"],
+      [fades().bottom, "scroll-fade-bottom"],
+      [fades().both, "marketplace-list scroll-fade-top scroll-fade-bottom"],
+      // The scroller without the class that puts the mask there.
+      [fades().bottom, "settings-panel-content"],
+      // The gradient and the classes must say the same edges.
+      [fades().bottom, "settings-panel-content scroll-fade-top"],
+      [fades().both, "settings-panel-content scroll-fade-bottom"],
+      [fades().top, "settings-panel-content scroll-fade-top scroll-fade-bottom"],
+    ] as const) {
+      const { answer, verdict } = under(mask, WIDE, {}, classes);
+      expect(answer, classes).toMatchObject({ masked: 1, underFade: 0 });
+      expect(verdict.ok, classes).toBe(false);
+      expect(verdict.detail, classes).toContain(
+        `under a mask or a clip-path: 1 (span.${classes.split(" ").slice(0, 2).join(".")}); neither is measured`,
+      );
+    }
+  });
+
+  it("needs the gradient too: on that scroller every other mask or clip fails as not measured", () => {
     const { bottom } = fades();
     const others: readonly (readonly [string, Record<string, string>?])[] = [
       [fades("rgba(255, 255, 255, 0.5)").bottom],
@@ -751,7 +781,7 @@ describe("the app's own scroll fade above an avatar", () => {
       [bottom, { clipPath: "inset(0px 0px 12px)" }],
     ];
     for (const [mask, more] of others) {
-      const { answer, verdict } = under(mask, WIDE, more);
+      const { answer, verdict } = under(mask, WIDE, more, "settings-panel-content scroll-fade-bottom");
       const label = `${mask} ${JSON.stringify(more)}`;
       expect(answer, label).toMatchObject({ masked: 1, underFade: 0 });
       expect(verdict.detail, label).toContain(
@@ -783,19 +813,94 @@ describe("the app's own scroll fade above an avatar", () => {
       sidebar(
         live(
           centred(1.2),
-          (inner) => `<span ${masks(fades().bottom)} ${at(WIDE)} data-layout="600 300">${inner}</span>`,
+          (inner) =>
+            `<span class="settings-panel-content scroll-fade-bottom" ${masks(fades().bottom)} ${at(WIDE)} data-layout="600 300">${inner}</span>`,
         ),
       ),
     );
     expect(read(window)).toMatchObject({ masked: 1 });
   });
 
+  /** The settings panel's scroller itself, as a list that scrolls. */
+  const scroller = (mask: string, box: Box, more: string) => (inner: string) =>
+    `<span class="${classesFor(mask)}" style="overflow-y: auto" ${masks(mask)} ${at(box)} ${more}>${inner}</span>`;
+
+  it("fails an avatar that stands in a faded band, even where it is also cut and scrolls clear of it", () => {
+    // Scrolled so that the scroller's top edge, at 100, cuts the antenna. Brought to the middle, it would be clear.
+    const held = scroller(
+      fades().both,
+      { x: 0, y: 100, width: 600, height: 400 },
+      'data-holds="600 600" data-scroll="0 100"',
+    );
+    const answer = read(page(sidebar(live(centred(1.2), held))));
+    expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 1, underFade: 0, unrestored: 0 });
+  });
+
   it("holds a list that it scrolled to both faded edges, since the list's classes are of where it stood", () => {
-    // The list can scroll 30 px, which leaves the drawing, 40 px down it at first, 10 px from its top edge.
-    const list = (inner: string) =>
-      `<span style="overflow-y: auto" ${masks(fades().bottom)} ${at({ x: 0, y: 88, width: 600, height: 40 })} data-holds="600 70">${inner}</span>`;
-    const answer = read(page(sidebar(live(centred(1.2), list))));
+    // The scroller's top edge, which is not faded, cuts the antenna. It can scroll back by 5 px only, which leaves the
+    // avatar 5 px from that edge, where the list would then fade.
+    const held = scroller(
+      fades().bottom,
+      { x: 0, y: 100, width: 600, height: 200 },
+      'data-holds="600 205" data-scroll="0 5"',
+    );
+    const answer = read(page(sidebar(live(centred(1.2), held))));
     expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 1, unrestored: 0 });
+  });
+
+  it("judges what shows: what an inner list hides is not in the band, though the drawing would reach it", () => {
+    // The inner list ends at 170, above the band from 182; the hidden rest of the drawing runs to 188.
+    const box = { x: 100, y: 150, width: 40, height: 40 };
+    const inner = (held: string) =>
+      `<span style="overflow-y: auto" ${at({ x: 0, y: 100, width: 600, height: 70 })} data-holds="600 200">${held}</span>`;
+    const outer = scroller(fades().bottom, { x: 0, y: 0, width: 600, height: 200 }, "");
+    const answer = read(page(sidebar(live(centred(1.2, box), (held) => outer(inner(held)), box))));
+    expect(answer).toMatchObject({ scrolled: 1, masked: 0, faded: 0, underFade: 1, unrestored: 0 });
+  });
+
+  /**
+   * The settings case as a hidden 1200 × 820 window laid it out on the app's component page (`11g-round4/`): the
+   * scroller from 39 to 815, the settings avatar's box 62 px from 71, and the lowest picker avatar's box ending at 771.
+   */
+  const settingsCase = (lowestPickerBottom: number) => {
+    const large = { x: 989, y: 71, width: 62, height: 62 };
+    const small = { x: 902, y: lowestPickerBottom - 38, width: 38, height: 38 };
+    const held = scroller(fades().bottom, { x: 841, y: 39, width: 359, height: 776 }, 'data-holds="359 1068"');
+    const window = page(
+      sidebar(held(live(centred(1.2, large), undefined, large) + live(centred(1.2, small), undefined, small))).replace(
+        'data-box="0 0 600 600"',
+        'data-box="0 0 1200 820"',
+      ),
+    );
+    window.eval(`Object.defineProperties(window, { innerWidth: { value: 1200 }, innerHeight: { value: 820 } })`);
+    return read(window);
+  };
+
+  it("passes the settings case as it is laid out, and fails it with a picker avatar in the band from 797", () => {
+    const answer = settingsCase(771);
+    expect(answer).toMatchObject({ masked: 0, faded: 0, underFade: 2, covered: 0, scrolled: 0 });
+    expect(framingVerdict("the picker", answer, { scale: 1.2, atLeast: 2 }).ok).toBe(true);
+    expect(settingsCase(797)).toMatchObject({ faded: 0, underFade: 2 });
+    expect(settingsCase(798)).toMatchObject({ faded: 1, underFade: 1 });
+  });
+
+  // A source check, not a behaviour test: the one mask that is measured is the one that the app puts on this scroller.
+  it("names the scroller and the fade as the app's source writes them", () => {
+    expect(source("packages/ui/src/components/SettingsPanel.tsx")).toContain(
+      'class={["settings-panel-content", fades.classes()]}',
+    );
+    expect(source("packages/ui/src/components/createScrollFades.ts")).toContain(
+      'return { "scroll-fade-top": fades.top, "scroll-fade-bottom": fades.bottom };',
+    );
+    const styles = source("packages/ui/src/features/account/auth.css");
+    for (const rule of [
+      ".scroll-fade-top:not(.scroll-fade-bottom) {",
+      ".scroll-fade-bottom:not(.scroll-fade-top) {",
+      ".scroll-fade-top.scroll-fade-bottom {",
+      "var(--openbot-text-primary) 18px",
+      "var(--openbot-text-primary) calc(100% - 18px)",
+    ])
+      expect(styles, rule).toContain(rule);
   });
 
   it("names at most three elements, each by its tag and two classes at most, and lets nothing else out", () => {
