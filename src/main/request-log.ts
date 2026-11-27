@@ -6,7 +6,7 @@ import { authorityIsPlain, authorityWithoutTerminalDot, INVALID_HOST, isValidHos
 export const REQUEST_LOG_MODULE_MARKER = "e6-request-log-module";
 
 export type RequestInitiator = "main" | "renderer";
-export type RequestVia = "chromium" | "node-http" | "undici";
+type RequestVia = "chromium" | "node-http" | "undici";
 
 export interface RequestLogEntry {
   at: string;
@@ -42,7 +42,7 @@ export interface RequestLogEntry {
 }
 
 const LOGGED_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
-export const ALLOWED_ROUTES: ReadonlySet<string> = new Set([
+const ALLOWED_ROUTES: ReadonlySet<string> = new Set([
   "/health/live",
   "/health/ready",
   "/v1/models",
@@ -134,7 +134,7 @@ export function entryFromChromium(details: ChromiumRequestDetails, now: Date): R
 }
 
 /** The attempt record of a Chromium request: what is known when its headers are sent, redacted like every entry. */
-export function attemptFromChromium(details: ChromiumRequestDetails, now: Date): RequestLogEntry | null {
+function attemptFromChromium(details: ChromiumRequestDetails, now: Date): RequestLogEntry | null {
   const { url, method, webContentsId, webContents } = details;
   const entry = entryFromChromium(
     {

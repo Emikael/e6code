@@ -15,7 +15,7 @@ export function isCreditStepNode(node: WorkflowNode): boolean {
   return node.kind === "image" && typeof node.fields.model === "string" && isCreditModelId(node.fields.model);
 }
 
-export function isCreditModelId(model: string): boolean {
+function isCreditModelId(model: string): boolean {
   return model.startsWith(WORKFLOW_CREDIT_MODEL_PREFIX);
 }
 

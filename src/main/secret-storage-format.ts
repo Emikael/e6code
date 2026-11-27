@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 export const SECRET_STORAGE_KEY_FILE = "secret-storage.key";
 
 const KEY_FILE_FORMAT = Buffer.from("obk1", "ascii");
-export const SECRET_KEY_BYTES = 32;
+const SECRET_KEY_BYTES = 32;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 

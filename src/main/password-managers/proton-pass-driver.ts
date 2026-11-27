@@ -168,7 +168,7 @@ export function sharedVaultFirst(names: readonly string[]): string[] {
 }
 
 /** The share ids of the vaults whose name is exactly the shared name; every other vault is ignored. */
-export function sharedShareIds(output: string): string[] {
+function sharedShareIds(output: string): string[] {
   return vaultsIn(JSON.parse(output)).flatMap((vault) => {
     const name = vault.name ?? vault.title;
     return name === PROTON_PASS_SHARED_VAULT && typeof vault.share_id === "string" && PROTON_ID.test(vault.share_id)

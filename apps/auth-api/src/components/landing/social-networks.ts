@@ -1,4 +1,4 @@
-export const SOCIAL_NETWORK_IDS = ["x", "threads", "linkedin", "reddit", "instagram", "tiktok", "facebook"] as const;
+const SOCIAL_NETWORK_IDS = ["x", "threads", "linkedin", "reddit", "instagram", "tiktok", "facebook"] as const;
 
 export type SocialNetworkId = (typeof SOCIAL_NETWORK_IDS)[number];
 

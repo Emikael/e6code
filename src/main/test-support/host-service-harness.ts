@@ -15,11 +15,11 @@ function quiet(methods: ReadonlyMap<string, () => unknown>): ProxyHandler<object
   };
 }
 
-export function stub<T>(methods: ReadonlyMap<string, () => unknown> = new Map()): T {
+function stub<T>(methods: ReadonlyMap<string, () => unknown> = new Map()): T {
   return Object.create(new Proxy({}, quiet(methods)));
 }
 
-export const LOCAL_USER = { id: "local-owner", email: "", name: null, avatarUrl: null, analyticsEnabled: false };
+const LOCAL_USER = { id: "local-owner", email: "", name: null, avatarUrl: null, analyticsEnabled: false };
 
 export async function createHostHarness(extra: { centralServicesAvailable?: boolean } = {}) {
   const directory = mkdtempSync(join(realpathSync(tmpdir()), "e6-host-harness-"));

@@ -102,7 +102,7 @@ export interface VaultFileOps {
 }
 
 /** A backup file that this process created and holds open. */
-export interface VaultBackupFile {
+interface VaultBackupFile {
   write(bytes: Buffer): Promise<void>;
   close(): Promise<void>;
 }

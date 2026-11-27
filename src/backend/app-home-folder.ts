@@ -2,9 +2,9 @@ import { readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { readdir, readlink, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME } from "@openbot/contracts/app-folders";
+import { APP_HOME_FOLDER_NAME } from "@openbot/contracts/app-folders";
 
-export { APP_HOME_FOLDER_NAME, INSTALLED_OPENBOT_HOME_FOLDER_NAME };
+export { APP_HOME_FOLDER_NAME };
 
 export class InstalledOpenBotPathRefused extends Error {
   constructor(readonly path: string) {

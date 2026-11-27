@@ -58,7 +58,7 @@ function rawHostName(authority: string): string {
  * valid without it, so the host is logged, and matched, in one form. Two dots, a lone dot and an address are left as
  * they are (and so are invalid or unchanged).
  */
-export function withoutTerminalDot(hostname: string): string {
+function withoutTerminalDot(hostname: string): string {
   if (!hostname.endsWith(".") || hostname.startsWith("[")) return hostname;
   const name = hostname.slice(0, -1);
   return name !== "" && !name.endsWith(".") && !/^[\d.]+$/u.test(name) && isValidHostname(name) ? name : hostname;
