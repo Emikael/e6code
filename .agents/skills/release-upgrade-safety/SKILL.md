@@ -1,6 +1,6 @@
 ---
 name: release-upgrade-safety
-description: Audit a pending OpenBot release for upgrade and data-loss hazards before the version is bumped or tagged. Use when asked to cut a release, create or bump a version, prepare a tag, or check whether a change is safe to ship to installed users.
+description: Audit a pending E6 Code 2 release for upgrade and data-loss hazards before the version is bumped or tagged. Use when asked to cut a release, create or bump a version, prepare a tag, or check whether a change is safe to ship to installed users.
 ---
 
 # Release upgrade safety
@@ -11,8 +11,9 @@ opens them last, a released Team API adapter is spoken by peers you will never u
 account Worker's D1 migrations are applied before the Worker that needs them. A build that ships
 past one of these does not fail on your machine; it fails on someone else's, once, permanently.
 
-Audit the diff since the last released tag against the eight gates below, then report a verdict.
-This runs *before* `docs/RELEASING.md`, which stays authoritative for the publish itself.
+Audit the diff since the last released tag against the seven gates below, then report a verdict.
+E6 Code 2 has no release procedure yet: it comes with the release phase. OpenBot's procedure is in git
+history (`git show bfe96ba0:docs/RELEASING.md`). This audit publishes nothing.
 
 ## What this skill does and does not do
 
@@ -39,8 +40,8 @@ the `Agent` call. In a harness that has no model choice, use a lower reasoning e
 | Tier | Claude Code | Tasks |
 | --- | --- | --- |
 | Strong | the session model | Step 1 residue, gates A, B, C and E, gate F when `electron-updater` moved, the Step 3 verdict |
-| Medium | `sonnet` | gates D and G, gate F otherwise, Step 2b, the Step 2c failure reading, the translation wording review, the Discord announcement draft |
-| Small | `haiku` | gate H, the Step 2c start and wait, the `whats-new/<locale>.json` translations, mechanical `git grep` and file inventories |
+| Medium | `sonnet` | gates D and G, gate F otherwise, Step 2b, the translation wording review |
+| Small | `haiku` | the `whats-new/<locale>.json` translations, mechanical `git grep` and file inventories |
 
 - **Translations:** give each small-tier subagent a few locales, the English entry, and the
   [i18n.md terms](../../../docs/i18n.md#terms). Then run `bun scripts/whats-new-translations.ts <version>`
@@ -89,7 +90,7 @@ belong to it. Treat those as a starting point and never as the authority: they a
 they go stale, and a release can touch a file nobody thought to list. The question a gate actually
 asks is "does this file carry the hazard I own", and only the file in front of you answers that.
 
-Four things look dismissible and are not. Note what the last three have in common: **nothing this
+Three things look dismissible and are not. Note what the last two have in common: **nothing this
 audit delegates a check to can be dismissed by the bucket its file lives in.**
 
 - **`src/renderer/**`** — the renderer writes `localStorage`, that store lives in the user's
@@ -103,21 +104,16 @@ audit delegates a check to can be dismissed by the bucket its file lives in.**
   A change that makes one of those assertions vacuous passes every later gate, and once it is tagged the weakening is behind the
   range every future audit starts from. Route a modification or deletion of one through the gate
   that names it and read the hunks. Other `**/*.test.ts` files dismiss normally.
-- **`docs/RELEASING.md`**, for the same reason one level up. This audit does not restate the Team
-  API compatibility matrix — gate C points at preflight item 0 and stops there — and it hands the
-  publish itself back to that document at Step 3. Weakening either is invisible to every gate here,
-  because the gate's own text still reads correctly while the thing it defers to no longer says what
-  it assumed. Read its changed hunks under gate C and the handoff.
 - **A directory cleared by a derived query**, such as gate B's `git grep` over `src/main` and
   `src/backend`. It inherits that gate's obligation: if the query returns nothing, the pattern is
   broken, not the directory clean.
 
-The rest of `docs/**`, `tools/**` and `src/renderer/stories/**` are not in the shipped app at all,
+`docs/**`, `tools/**` and `src/renderer/stories/**` are not in the shipped app at all,
 which is a reason that covers every file in them. "Nothing looked interesting" is not.
 
-## Step 2 — the eight gates
+## Step 2 — the seven gates
 
-Work through all eight. A gate no path triggered is reported as **not triggered** — never dropped
+Work through all seven. A gate no path triggered is reported as **not triggered** — never dropped
 silently, because "I did not look" and "I looked and it was clean" are different verdicts and only
 one of them is a release gate.
 
@@ -135,8 +131,7 @@ a gate can be selected without opening anything:
   public keys, and renaming its key strands them. The reference derives both sets with `git grep`;
   do not trust a hand-written list of files.
 - **C. Team API wire** → [gate-c-team-api.md](references/gate-c-team-api.md)
-  anything under `packages/contracts/src/team-protocol/`, plus `docs/RELEASING.md`, which this
-  audit defers its compatibility matrix to.
+  anything under `packages/contracts/src/team-protocol/`.
 - **D. IPC channels** → [gate-d-ipc.md](references/gate-d-ipc.md)
   `packages/contracts/src/ipc-endpoints.ts` **or any of its mirrors** — `src/main/index.ts`,
   `src/main/ipc/`, `src/preload/index.ts`, `src/renderer/src/preview/mock-openbot.ts`. Deleting a
@@ -152,16 +147,6 @@ a gate can be selected without opening anything:
   two, so omitting them makes the weakening read as "not triggered".
 - **G. Reverse states and the changelog** → [gate-g-reverse-states.md](references/gate-g-reverse-states.md)
   always triggered; no path exempts a release.
-- **H. Signal** — no reference file.
-  always triggered: an earlier release can have left Signal behind, so a range with no `remote/`
-  change does not prove that Signal is current. Signal is not deployed by CI or by the release
-  workflow. Read `commit` from `curl -fsS https://signal1.openbot.run/health/live` and
-  `curl -fsS https://signal2.openbot.run/health/live` (not `signal.openbot.run`, which reaches only the
-  entry machine); if a commit is missing, `unknown`, or not a commit in this repository, the verdict is
-  **needs a human**. Pass when `git diff --quiet <running commit> HEAD -- remote packages/contracts/src/signal-protocol`
-  succeeds for both commits. Otherwise the verdict is **deploy Signal from the new tag** before the tag is pushed
-  (`docs/RELEASING.md` preflight item 16); this is not a stop for the version bump. #1661 is the
-  failure this catches: v0.33.0 clients sent webhook routes to a Signal older than #1520.
 
 `references/surfaces.md` holds the exhaustive path inventory. Load it when a gate fires and you
 need the exact file, not before.
@@ -196,40 +181,7 @@ Ask two questions and report the answers with the table:
   artifact.
 
 Moving a pin needs the version assertion on a matching host, which `pin:bun-runtime` performs only
-for the target it runs on. [docs/RELEASING.md](../../../docs/RELEASING.md) holds the procedure.
-
-## Step 2c — the live provider check
-
-Not a gate of the audit: it reads no diff. It shows that the desktop app of the audited commit gets
-an answer from the real Codex, Claude and Gemini. No other check does this: the provider fakes and
-the `Provider CLI canary` use no provider account. Run it on the pull request of the release, before
-the merge and before the tag. Start it at the same time as the gates; it takes about 3 minutes.
-
-The `Provider live E2E` workflow runs only when somebody starts it. Start it on the branch that holds
-the audited commit, which must be pushed:
-
-```bash
-gh workflow run provider-live-e2e.yml --ref <branch> -f provider=all
-gh run list --workflow provider-live-e2e.yml --branch <branch> --event workflow_dispatch --limit 1 \
-  --json databaseId,headSha,status,conclusion,url
-gh run watch <databaseId> --exit-status
-```
-
-- Confirm that `headSha` of the run is the audited commit. A run of an older commit proves nothing.
-- Each run sends two short messages to each provider from the accounts of the Mac mini runner. Do
-  not start a second run while one is in progress.
-- On a failure, read the run summary and the `provider-live-e2e` artifact: `summary.md`, and the
-  `no-answer` picture of the failed provider, which shows the error in the chat.
-
-Report one row with the table, with the run URL:
-
-- **pass** — each provider answered.
-- **needs a human** — the provider or its account refused: no sign-in, an expired sign-in, a usage
-  limit, a provider outage. The release did not cause this. Name the provider and the message.
-- **stop** — a provider is available and signed in, and the app gets no answer or shows an error of
-  its own. Find the cause in the range before the version is cut.
-
-[docs/provider-live-e2e.md](../../../docs/provider-live-e2e.md) describes the test and the runner.
+for the target it runs on.
 
 ## Step 3 — report and hand off
 
@@ -239,7 +191,7 @@ Report a table:
 | --- | --- | --- |
 | A. SQLite schema | *path, or "not triggered"* | pass / stop / needs a human |
 
-Add the Step 2b answers and the Step 2c row with its run URL.
+Add the Step 2b answers.
 
 Then state the stops explicitly. Any one of these means **the version is not cuttable yet**:
 
@@ -250,8 +202,6 @@ Then state the stops explicitly. Any one of these means **the version is not cut
   `openbot-database-schema-history.json`;
 - a renamed on-disk file, or a bumped stored `version`, with no read path for the old one;
 - a D1 contraction without the two-step release;
-- a changed `appId`, `ElectronTeamID`, or `publish` target;
-- a Step 2c **stop**: a signed-in, available provider that gives no answer in the app.
+- a changed `appId`, `ElectronTeamID`, or `publish` target.
 
-If every gate passes, say so and hand off: `docs/RELEASING.md` owns the publish — the preflight
-checklist, the compatibility matrix, signing, notarization, the canary update and the size gates.
+If every gate passes, say so. The publish is not part of this audit.

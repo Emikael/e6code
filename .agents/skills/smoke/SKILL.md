@@ -1,6 +1,6 @@
 ---
 name: smoke
-description: Start one or more local OpenBot dev instances and smoke test the features that the current changes or a pull request add. Use when asked to smoke test, QA, or check a change or PR in the real app, including two-client team flows, the browser client, and the iOS simulator.
+description: Start one or more local E6 Code 2 dev instances and smoke test the features that the current changes or a pull request add. Use when asked to smoke test, QA, or check a change or PR in the real app, including two-client team flows, the browser client, and the iOS simulator.
 ---
 
 # Smoke
@@ -18,9 +18,9 @@ A smoke test does not replace tests or CI. Do not run broad checks here.
 - Run `node --version`. Node 24 is necessary.
 - Prefix each `bun run dev*` command with `env -u ELECTRON_RUN_AS_NODE`.
   An agent shell can leak this variable, and then Electron starts as Node.
-- In a fresh worktree, run `bun run dev:bootstrap` once. When it reports a
-  missing `.env.keys`, copy the file from the main checkout. Do not
-  create a new one.
+- In a fresh worktree, run `bun run dev:bootstrap` once.
+- Joining a server on another computer is off, and the browser client, public web and the iOS app
+  are parked. Use those rows below only when the change is in their code and they run locally.
 
 ## Step 1 — Find what to test
 
@@ -70,7 +70,7 @@ Rules:
   supervisor prints, or poll `bun run dev:status` until the service is
   live. Use the ports that the stack reports, never a fixed port.
 - Do not pass `--shared`, so that the test does not change the shared
-  `OpenBot Dev` profile. A new profile gets the showcase data of
+  `E6 Code 2 Dev` profile. A new profile gets the showcase data of
   `bun run dev:seed`.
 - Do not run `dev:reset`, or `dev:seed` without `--dry-run`, on a profile
   that you did not create. Ask first.
@@ -116,13 +116,6 @@ respond.
 
 A provider turn uses the signed-in subscription. Send model turns only
 when the feature needs them, and keep the prompts short.
-
-For a harness test with an API key, use the Inception Labs key
-`INCEPTION_API_KEY` in `apps/auth-api/.env.dev` (OpenAI-compatible,
-`https://api.inceptionlabs.ai/v1`, models such as `mercury-3`). Load it with
-`bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.dev -fk <main checkout>/.env.keys -- <command>`.
-Never print it. The token budget is small: ask the user before a benchmark
-or a run of many turns.
 
 ## Step 4 — Clean up
 

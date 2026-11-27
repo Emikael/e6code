@@ -88,19 +88,21 @@ The paired-phones note under `## [0.5.0]` in `CHANGELOG.md` is what this surface
 it breaks: agent identifiers changed, the phone still held the old ones, and the only remedy was for
 the user to re-pair. Gate B is what should catch the next one before gate G has to apologise for it.
 
-## `~/OpenBot`
+## `~/E6`
 
 Built in the `AgentStore` constructor, `src/backend/agent-store.ts`:
 
 | Directory | Note |
 | --- | --- |
-| `~/OpenBot/Agents/<agent-id>` | the current workspace root |
-| `~/OpenBot/Bots/<bot-id>` | the pre-rename root; permanent, still live after a v13-less restore |
-| `~/OpenBot/Shared` | |
-| `~/OpenBot/Downloads` | |
+| `~/E6/Agents/<agent-id>` | the current workspace root |
+| `~/E6/Bots/<bot-id>` | the pre-rename root; permanent, still live after a v13-less restore |
+| `~/E6/Shared` | |
+| `~/E6/Downloads` | |
 
-`src/backend/workspace-paths.ts` resolves four permanent prefixes — `~/OpenBot/Agents/<id>/`,
-`OpenBot/Agents/<id>/`, `~/OpenBot/Bots/<legacy-id>/`, `OpenBot/Bots/<legacy-id>/` — and
+`src/backend/workspace-paths.ts` resolves four permanent prefixes — `~/E6/Agents/<id>/`,
+`E6/Agents/<id>/`, `~/E6/Bots/<legacy-id>/`, `E6/Bots/<legacy-id>/`. Before that, `appHomeAlias`
+(`packages/contracts/src/app-folders.ts`) reads a written OpenBot home path as the same path under
+`~/E6`, so that path never reaches the folder of an installed OpenBot (SAFE-1). And
 `rebaseLegacyWorkspacePath` rebases in both directions, because migration v13's directory move gives
 up on `EXDEV` or a permission error while the message paths have already been rewritten.
 

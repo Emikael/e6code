@@ -66,5 +66,5 @@ not change how the codec encodes or decodes those payloads.
 
 The full compatibility matrix — older client against new host, new client against older host,
 matching versions, no shared protocol, capability omission, unknown optional events, malformed
-known events — stays where it is, in `docs/RELEASING.md` preflight item 0. Point at it; do not
-restate it.
+known events — was preflight item 0 of OpenBot's release guide (`git show bfe96ba0:docs/RELEASING.md`).
+E6 Code 2 has no release guide yet. Point at it; do not restate it.
