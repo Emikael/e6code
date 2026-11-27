@@ -222,7 +222,9 @@ const sidebar = (inner: string) => `<body><aside id="agent-sidebar" ${at({ x: 0,
 describe("how an avatar fills its box", () => {
   it("passes at 120% of the box, centred, with nothing cut", () => {
     const answer = read(page(sidebar(live(centred(1.2)))));
-    expect(answer?.avatars).toEqual([{ box: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 }]);
+    expect(answer?.avatars).toEqual([
+      { box: 40, height: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 },
+    ]);
     expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(true);
   });
 
@@ -434,7 +436,7 @@ describe("how an avatar fills its box", () => {
       <rect ${at({ x: picture.x + 20, y: picture.y + 2, width: 4, height: 8 })}></rect>
       <g class="visor-head"><path ${at({ x: picture.x + 4, y: picture.y + 6, width: 40, height: 36 })}></path></g></svg></span>`);
     expect(read(page(html), VISOR_SELECTORS.still)?.avatars).toEqual([
-      { box: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 },
+      { box: 40, height: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 },
     ]);
   });
 
@@ -673,8 +675,44 @@ describe("the avatars that a place must show by name", () => {
     for (const px of [38, 42, 18]) {
       const verdict = namedFramingVerdict("the one", answer, px);
       expect(verdict.ok, String(px)).toBe(false);
-      expect(verdict.detail, String(px)).toContain(`40 px wide, ${px} px expected`);
+      expect(verdict.detail, String(px)).toContain(`40 × 40 px, ${px} × ${px} expected`);
     }
+  });
+
+  /** One avatar whose box is `width` by `height`, with its picture at 120% of both and centred. */
+  const shaped = (width: number, height: number) => {
+    const box = { x: 100, y: 100, width, height };
+    const picture = { x: 100 - width * 0.1, y: 100 - height * 0.1, width: width * 1.2, height: height * 1.2 };
+    const html = `<span id="slot" ${at(box)}>${live(picture, undefined, box)}</span>`;
+    return named(html, "#slot", ".agent-avatar-visor");
+  };
+
+  it("fail a box with the designed width and another height, though its picture fills it at 120% of both", () => {
+    const squashed = shaped(62, 40);
+    expect(framingVerdict("the one", squashed, { scale: 1.2, atLeast: 1 }).ok).toBe(true);
+    const verdict = namedFramingVerdict("the one", squashed, 62);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("62 × 40 px, 62 × 62 expected");
+  });
+
+  it("hold both sides to the designed size give or take 1 px, and to each other", () => {
+    const verdict = (width: number, height: number) => namedFramingVerdict("the one", shaped(width, height), 62).ok;
+    for (const [width, height] of [
+      [62, 62],
+      [63, 63],
+      [61, 61],
+      [62.4, 62],
+    ] as const)
+      expect(verdict(width, height), `${width} × ${height}`).toBe(true);
+    // The last is within 1 px on each side, but not square.
+    for (const [width, height] of [
+      [40, 62],
+      [62, 63.5],
+      [62, 60.5],
+      [63.5, 63.5],
+      [61, 63],
+    ] as const)
+      expect(verdict(width, height), `${width} × ${height}`).toBe(false);
   });
 
   it("fail when the one is missing, whatever else the page has to spare, or when two stand where one is meant", () => {
@@ -725,6 +763,7 @@ describe("a step's detail in the report", () => {
   const measured = (count: number, boxes: readonly number[]): FramingRead => ({
     avatars: Array.from({ length: count }, (_, index) => ({
       box: boxes[index % boxes.length] ?? 16,
+      height: boxes[index % boxes.length] ?? 16,
       scaleX: 1.2,
       scaleY: 1.2,
       shiftX: 0,

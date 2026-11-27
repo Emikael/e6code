@@ -128,7 +128,7 @@ const SHOWN_PART = `
  * a target draws (the head and what it wears, or the photo), the list is scrolled to show it, the target is judged
  * there, and the list is put back, all before the page gets to run again. Where every list stands is written down
  * before the first scroll, so that an error on the way still puts all of them back; the probe counts an error, and a
- * list that is not back, and then judges no more. For each target it reports the box's width,
+ * list that is not back, and then judges no more. For each target it reports the box's width and height,
  * the picture's size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what
  * is drawn, and the head's width. Nothing else leaves the page: no text, no name.
  */
@@ -292,7 +292,7 @@ export function framingProbeSource(spec: {
             const style = getComputedStyle(up);
             if (clips(style)) against(inner(up, style));
           }
-          avatars.push({ box: round(b.width, 1), scaleX: round(p.width / b.width, 2),
+          avatars.push({ box: round(b.width, 1), height: round(b.height, 1), scaleX: round(p.width / b.width, 2),
             scaleY: round(p.height / b.height, 2), shiftX: round(p.left + p.width / 2 - b.left - b.width / 2, 1),
             shiftY: round(p.top + p.height / 2 - b.top - b.height / 2, 1), cut: round(cut, 1), head: round(head, 1) });
           if (brought) scrolled += 1;
@@ -325,7 +325,9 @@ const FramingSchema = Schema.Struct({
   unrestored: Schema.Number,
   avatars: Schema.Array(
     Schema.Struct({
+      /** The box's width; the places say their sizes by it. */
       box: Schema.Number,
+      height: Schema.Number,
       scaleX: Schema.Number,
       scaleY: Schema.Number,
       shiftX: Schema.Number,
@@ -443,18 +445,22 @@ export type VisorNamed = (typeof VISOR_NAMED)[keyof typeof VISOR_NAMED];
 
 /** A box breathes by a few hundredths while its agent works, and layout rounds. */
 const SIZE_SLACK = 1;
+/** Breathing scales both sides alike, so only rounding sets the two sides of a square box apart. */
+const SQUARE_SLACK = 0.5;
 
-/** Exactly one avatar, at its designed size, that passes every framing check. */
+/** Exactly one avatar, its box square at its designed size, that passes every framing check. */
 export function namedFramingVerdict(place: string, read: FramingRead | null, px: number): StepVerdict {
   const framing = framingVerdict(place, read, { scale: 1.2, atLeast: 1 });
   if (read === null || !framing.ok) return framing;
   const [only, ...more] = read.avatars;
   if (!only || more.length > 0) return { ok: false, detail: `${place}: ${read.avatars.length} shown, one expected.` };
-  if (Math.abs(only.box - px) > SIZE_SLACK)
-    return { ok: false, detail: `${place}: ${only.box} px wide, ${px} px expected.` };
+  const size = `${only.box} × ${only.height}`;
+  const off = Math.max(Math.abs(only.box - px), Math.abs(only.height - px));
+  if (off > SIZE_SLACK || Math.abs(only.box - only.height) > SQUARE_SLACK)
+    return { ok: false, detail: `${place}: ${size} px, ${px} × ${px} expected.` };
   return {
     ok: true,
-    detail: `${place}: ${only.box} px wide (${px} designed), 120%, centred, uncut and painted; window ${read.windowWidth} px wide.`,
+    detail: `${place}: ${size} px (${px} designed), 120%, centred, uncut and painted; window ${read.windowWidth} px wide.`,
   };
 }
 
