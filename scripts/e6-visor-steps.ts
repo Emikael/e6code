@@ -152,10 +152,17 @@ async function watchMotion(run: VisorRun): Promise<MotionRead | null> {
   return answer.ok ? decodeMotionRead(answer.value) : null;
 }
 
-/** A later step of the run opens agent settings itself, and its button reads differently while they are open. */
+/**
+ * Closes agent settings with the side panel's toggle, since the header's title only opens them. The later screenshots
+ * are of the window without them, and a later step of the run opens them itself.
+ */
 async function closeAgentSettings(run: VisorRun): Promise<void> {
   if ((await run.page.locator(SETTINGS_AVATAR).count()) === 0) return;
-  await run.page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
+  await closeUpdateOffers(run);
+  await run.page
+    .getByRole("button", { name: run.t("conversation.sidePanel.close"), exact: true })
+    .first()
+    .click({ timeout: UI_TIMEOUT_MS });
   await run.page.locator(SETTINGS_AVATAR).first().waitFor({ state: "hidden", timeout: UI_TIMEOUT_MS });
 }
 
@@ -344,8 +351,8 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
     try {
       return await readMotion(run);
     } finally {
-      // A failure to close shows in the later step that opens the settings again.
-      await closeAgentSettings(run).catch(() => undefined);
+      // A failure to close fails this step.
+      await closeAgentSettings(run);
     }
   });
 

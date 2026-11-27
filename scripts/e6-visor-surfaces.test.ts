@@ -96,6 +96,16 @@ describe("the required Visor steps", () => {
     expect(steps).toContain("waitForCompletedReply(");
   });
 
+  it("close agent settings with the control that closes them, and report a close that fails", () => {
+    const steps = source("scripts/e6-visor-steps.ts");
+    // The header's title only opens the settings; the side panel's own toggle closes them.
+    expect(source("src/renderer/src/features/conversation/ConversationHeader.tsx")).toContain(
+      'onOpenSettings={() => setActiveRightPanel("settings")}',
+    );
+    expect(steps).toContain('run.t("conversation.sidePanel.close")');
+    expect(steps).not.toMatch(/closeAgentSettings\(run\)\.catch/u);
+  });
+
   it("have each screenshot's name in the code that takes it", () => {
     const steps = source("scripts/e6-visor-steps.ts");
     for (const name of VISOR_SCREENSHOTS) expect(steps, name).toContain(`"${name}"`);
