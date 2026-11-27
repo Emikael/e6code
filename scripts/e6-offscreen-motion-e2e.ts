@@ -18,11 +18,11 @@ import { OffscreenReading, offscreenMotionVerdict } from "./e6-offscreen-motion"
  * `.openbot-build/e6-offscreen-motion/<run>/verdict.json` and exits with 1 on any wrong state. It takes about a minute.
  * With a planted fault it must fail.
  *
- *   bun scripts/e6-offscreen-motion-e2e.ts [--plant never-off-screen|no-still-faces|brief-motion|lost-loop]
+ *   bun scripts/e6-offscreen-motion-e2e.ts [--plant never-off-screen|no-still-faces|brief-motion|lost-loop|paused-breathe]
  */
 
 const ROOT = resolve(import.meta.dirname, "..");
-const PLANTS = ["never-off-screen", "no-still-faces", "brief-motion", "lost-loop"] as const;
+const PLANTS = ["never-off-screen", "no-still-faces", "brief-motion", "lost-loop", "paused-breathe"] as const;
 const RUN_TIMEOUT_MS = 120_000;
 const decodePlant = Schema.decodeUnknownSync(Schema.Literals(["", ...PLANTS]));
 const decodeAnswer = Schema.decodeUnknownSync(

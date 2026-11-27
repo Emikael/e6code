@@ -17,12 +17,12 @@ import {
 type Read = Omit<OffscreenItem, "name">;
 const nothing: Read = {
   running: 0,
-  paused: 0,
   scanMoved: false,
   blinks: 0,
   newFaces: 0,
   loops: [],
   loopsSeen: [],
+  loopStates: [],
   track: false,
   samples: 100,
 };
@@ -36,19 +36,21 @@ function correct(condition: MotionCondition, name: OffscreenItem["name"]): Offsc
     "blinking avatar": { blinks: 2 },
     "face-changing avatar": { running: 2, scanMoved: true, newFaces: 9 },
   };
-  const held: Record<OffscreenItem["name"], Partial<Read>> = {
-    "logo loop": { paused: 3 },
-    "logo blink": {},
-    "working avatar": { paused: 2 },
-    "blinking avatar": {},
-    "face-changing avatar": { paused: 2 },
-  };
-  const shown = condition === "on screen" || condition === "back on screen" ? moving[name] : held[name];
+  const shown = condition === "on screen" || condition === "back on screen" ? moving[name] : {};
   // The loops that never end are the same on screen, off it and back; still faces takes an avatar's away, and the
   // scan line's track stays in every condition.
   const { loops, track } = OFFSCREEN_LOOPS[name];
   const kept = condition === "still faces" ? [] : [...loops];
-  return { name, ...nothing, ...(condition === "still faces" ? {} : shown), loops: kept, loopsSeen: [...kept], track };
+  const loopStates = kept.map((loop) => ({ name: loop, states: [condition === "off screen" ? "paused" : "running"] }));
+  return {
+    name,
+    ...nothing,
+    ...(condition === "still faces" ? {} : shown),
+    loops: kept,
+    loopsSeen: [...kept],
+    loopStates,
+    track,
+  };
 }
 
 const readings = (change?: { condition: MotionCondition; name: OffscreenItem["name"]; read: Partial<Read> }) =>
@@ -152,10 +154,68 @@ describe("the off-screen motion verdict", () => {
   });
 
   it("fails a loop that is gone off screen instead of held, since then nothing shows that it was paused", () => {
-    for (const name of ["logo loop", "working avatar"] as const)
-      expect(offscreenMotionVerdict(readings({ condition: "off screen", name, read: { paused: 0 } })).passed).toBe(
-        false,
-      );
+    for (const name of ["logo loop", "working avatar", "face-changing avatar"] as const) {
+      const read = { loops: [], loopsSeen: [], loopStates: [] };
+      expect(offscreenMotionVerdict(readings({ condition: "off screen", name, read })).passed, name).toBe(false);
+    }
+  });
+
+  /** One item's reading with one of its loops in other states, and its other loops as they should be. */
+  const oneLoop = (condition: MotionCondition, name: OffscreenItem["name"], loop: string, states: string[]) =>
+    offscreenMotionVerdict(
+      readings({
+        condition,
+        name,
+        read: {
+          loopStates: correct(condition, name).loopStates.map((each) =>
+            each.name === loop ? { name: loop, states } : each,
+          ),
+        },
+      }),
+    );
+  const everyLoop = OFFSCREEN_ITEMS.flatMap((name) => OFFSCREEN_LOOPS[name].loops.map((loop) => [name, loop] as const));
+
+  it("fails one loop that is paused on screen or back on screen while the avatar's other loop runs", () => {
+    // The planted fault: the breathing is held all through, and the scan line alone runs.
+    const read = {
+      running: 1,
+      loopStates: [
+        { name: "agent-avatar-breathe", states: ["paused"] },
+        { name: "visor-scan", states: ["running"] },
+      ],
+    };
+    for (const condition of ["on screen", "back on screen"] as const)
+      expect(offscreenMotionVerdict(readings({ condition, name: "working avatar", read }))).toEqual({
+        passed: false,
+        failures: [`${condition}: working avatar's agent-avatar-breathe was not running in every look`],
+      });
+  });
+
+  it("holds each loop on its own to running in every look, on screen and back", () => {
+    expect(everyLoop).toHaveLength(5);
+    for (const condition of ["on screen", "back on screen"] as const)
+      for (const [name, loop] of everyLoop)
+        for (const states of [["paused"], ["paused", "running"], ["idle"], []]) {
+          const verdict = oneLoop(condition, name, loop, states);
+          expect(verdict.passed, `${condition} ${name} ${loop} ${states.join("+")}`).toBe(false);
+          expect(verdict.failures.join(" ")).toContain(`${condition}: ${name}'s ${loop} was not running`);
+        }
+  });
+
+  it("holds each loop on its own to paused in every look, off screen", () => {
+    for (const [name, loop] of everyLoop)
+      for (const states of [["running"], ["paused", "running"], ["finished"], []]) {
+        const verdict = oneLoop("off screen", name, loop, states);
+        expect(verdict.passed, `${name} ${loop} ${states.join("+")}`).toBe(false);
+        expect(verdict.failures.join(" ")).toContain(`off screen: ${name}'s ${loop} was not paused`);
+      }
+  });
+
+  it("fails a loop whose states nothing says", () => {
+    const read = { loopStates: correct("on screen", "working avatar").loopStates.slice(1) };
+    expect(offscreenMotionVerdict(readings({ condition: "on screen", name: "working avatar", read })).passed).toBe(
+      false,
+    );
   });
 
   it("fails an avatar that moves where still faces are asked for; the logo is not asked", () => {

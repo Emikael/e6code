@@ -20,14 +20,15 @@ export const OFFSCREEN_ITEMS = [
 
 const Item = Schema.Struct({
   name: Schema.Literals(OFFSCREEN_ITEMS),
-  /** The most CSS animations that ran in any one look, and the fewest that were held in one. */
+  /** The most CSS animations that ran in any one look, one-time ones included. */
   running: Schema.Number,
-  paused: Schema.Number,
   /** Whether the scan line was anywhere else in any look than in the first. */
   scanMoved: Schema.Boolean,
   /** The names of the loops that never end: the ones there in every look of the watch, and the ones seen in any. */
   loops: Schema.Array(Schema.String),
   loopsSeen: Schema.Array(Schema.String),
+  /** For each loop seen, every play state that it was in, in any look. */
+  loopStates: Schema.Array(Schema.Struct({ name: Schema.String, states: Schema.Array(Schema.String) })),
   /** Whether the scan line's track was there in every look. */
   track: Schema.Boolean,
   /** How many times the watch looked. */
@@ -68,26 +69,42 @@ const MOVES: Readonly<Record<OffscreenItem["name"], (item: OffscreenItem) => boo
   "blinking avatar": (item) => item.blinks > 0,
   "face-changing avatar": (item) => item.newFaces > 0,
 };
-/** Off screen these loops must still be there, held: with none, nothing would show that they were paused. */
-const HELD_LOOPS: ReadonlySet<OffscreenItem["name"]> = new Set(["logo loop", "working avatar"]);
-
 const holdsStill = (item: OffscreenItem) =>
   item.running === 0 && item.blinks === 0 && item.newFaces === 0 && !item.scanMoved;
 
+/**
+ * The first loop that is not as one phase of the scroll asks: running on screen and back, paused off screen, in every
+ * look. Each is judged on its own, so that a loop that runs cannot stand in for one that is held. A loop that is gone
+ * instead of paused would show nothing, so the expected loops must be there off screen too.
+ */
+function wrongLoop(condition: MotionCondition, item: OffscreenItem): string | null {
+  const wanted = condition === "off screen" ? "paused" : "running";
+  const other = OFFSCREEN_LOOPS[item.name].loops.find((loop) => {
+    const states = item.loopStates.find((each) => each.name === loop)?.states ?? [];
+    return !sameNames(states, [wanted]);
+  });
+  return other === undefined ? null : `${item.name}'s ${other} was not ${wanted} in every look`;
+}
+
 function wrong(condition: MotionCondition, item: OffscreenItem): string | null {
-  if (item.samples < SAMPLES_AT_LEAST) return "was looked at too few times";
+  const say = (problem: string) => `${item.name} ${problem}`;
+  if (item.samples < SAMPLES_AT_LEAST) return say("was looked at too few times");
   const expected = OFFSCREEN_LOOPS[item.name];
-  if (item.track !== expected.track) return expected.track ? "lost its scan line's track" : "has a scan line's track";
-  // Still faces is not asked of the logo, so nothing is expected of its loops there.
-  const loops = condition === "still faces" ? [] : expected.loops;
-  const asked = condition !== "still faces" || !item.name.startsWith("logo");
-  if (asked && !(sameNames(item.loops, loops) && sameNames(item.loopsSeen, loops))) return "has other loops";
-  if (condition === "on screen" || condition === "back on screen")
-    return MOVES[item.name](item) ? null : "did not move";
-  // Only an avatar is asked for a still face; the logo has no such setting.
-  if (condition === "still faces" && item.name.startsWith("logo")) return null;
-  if (!holdsStill(item)) return "moved";
-  return condition === "off screen" && HELD_LOOPS.has(item.name) && item.paused === 0 ? "has no held loop" : null;
+  if (item.track !== expected.track)
+    return say(expected.track ? "lost its scan line's track" : "has a scan line's track");
+  // Still faces takes an avatar's loops away on purpose, and is not asked of the logo, so no loop is asked to run or to
+  // be paused there: that is asked across the three phases of the scroll.
+  if (condition === "still faces") {
+    if (item.name.startsWith("logo")) return null;
+    if (item.loops.length > 0 || item.loopsSeen.length > 0) return say("has other loops");
+    return holdsStill(item) ? null : say("moved");
+  }
+  if (!(sameNames(item.loops, expected.loops) && sameNames(item.loopsSeen, expected.loops)))
+    return say("has other loops");
+  const loop = wrongLoop(condition, item);
+  if (loop !== null) return loop;
+  if (condition === "off screen") return holdsStill(item) ? null : say("moved");
+  return MOVES[item.name](item) ? null : say("did not move");
 }
 
 export function offscreenMotionVerdict(readings: readonly OffscreenReading[]): {
@@ -103,8 +120,8 @@ export function offscreenMotionVerdict(readings: readonly OffscreenReading[]): {
     }
     for (const name of OFFSCREEN_ITEMS) {
       const item = reading.items.find((each) => each.name === name);
-      const problem = item ? wrong(condition, item) : "was not read";
-      if (problem) failures.push(`${condition}: ${name} ${problem}`);
+      const problem = item ? wrong(condition, item) : `${name} was not read`;
+      if (problem) failures.push(`${condition}: ${problem}`);
     }
   }
   return { passed: failures.length === 0, failures };

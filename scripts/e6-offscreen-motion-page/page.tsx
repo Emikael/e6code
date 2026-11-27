@@ -55,13 +55,16 @@ const spacer = document.createElement("div");
 spacer.style.height = "4000px";
 scroller.append(spacer);
 
-// Two more planted faults, both once the list is scrolled away: a loop that runs for a moment in the middle of a watch
-// and is gone before its end, and a loop of the working avatar that is gone instead of held.
 const styled = (selector: string) => {
   const element = scroller.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`The page drew no ${selector}.`);
   return element;
 };
+// One loop that is held all through, on screen too, while the avatar's other loop runs.
+if (plant === "paused-breathe") styled(".e6-working").style.animationPlayState = "paused";
+
+// Two more planted faults, both once the list is scrolled away: a loop that runs for a moment in the middle of a watch
+// and is gone before its end, and a loop of the working avatar that is gone instead of held.
 let away = false;
 scroller.addEventListener("scroll", () => {
   const nowAway = scroller.scrollTop > 1000;
@@ -101,13 +104,13 @@ async function watch(milliseconds: number): Promise<OffscreenItem[]> {
         .filter((animation) => animation instanceof CSSAnimation)
         .filter(({ effect }) => !(effect instanceof KeyframeEffect && effect.target?.closest(".visor-small")));
       const track = element.querySelector(".visor-regular .visor-scan-track");
+      const endless = animations.filter(
+        ({ effect }) => effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY,
+      );
       return {
-        loops: animations
-          .filter(({ effect }) => effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY)
-          .map(({ animationName }) => animationName)
-          .sort(),
+        loops: endless.map(({ animationName }) => animationName).sort(),
+        states: endless.map(({ animationName, playState }) => ({ name: animationName, state: playState })),
         running: animations.filter((animation) => animation.playState === "running").length,
-        paused: animations.filter((animation) => animation.playState === "paused").length,
         track: track !== null,
         scan: track ? getComputedStyle(track).translate : "",
       };
@@ -126,10 +129,16 @@ async function watch(milliseconds: number): Promise<OffscreenItem[]> {
     return {
       name,
       running: Math.max(...looks.map((each) => each.running)),
-      paused: Math.min(...looks.map((each) => each.paused)),
       scanMoved: new Set(looks.map((each) => each.scan)).size > 1,
       loops: seen.filter((loop) => looks.every((each) => each.loops.includes(loop))),
       loopsSeen: seen,
+      // Each loop on its own: every state that any of its animations was in, in any look.
+      loopStates: seen.map((loop) => ({
+        name: loop,
+        states: [
+          ...new Set(looks.flatMap((each) => each.states.filter((one) => one.name === loop).map((one) => one.state))),
+        ].sort(),
+      })),
       track: looks.every((each) => each.track),
       samples: looks.length,
       ...count,
