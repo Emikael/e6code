@@ -14,9 +14,6 @@ const config: KnipConfig = {
     "packages/contracts/src/team-protocol/provider-aware-codec.ts": ["exports", "types"],
     "src/backend/migrations/[0-9]*.ts": ["exports"],
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
-    // E6_HELP_URL is a second name for E6_HOME_URL on purpose: help and guides go to the home page until E6 has its own
-    // documentation (T12). The callers that mean help keep their own name, so that one line then moves them all.
-    "packages/contracts/src/e6-links.ts": ["duplicates"],
   },
   ignoreBinaries: [
     "xterm",

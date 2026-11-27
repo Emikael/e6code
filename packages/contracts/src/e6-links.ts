@@ -5,5 +5,8 @@
  */
 export const E6_HOME_URL = "https://e6code.com";
 
-/** Help and guides: the home page until E6 has its own documentation. */
-export const E6_HELP_URL = E6_HOME_URL;
+/**
+ * Help and guides: the home page until E6 has its own documentation. Written out again, since knip reports a second
+ * name for the same constant as a duplicate export; external-destinations.test.ts holds the two addresses equal.
+ */
+export const E6_HELP_URL = "https://e6code.com";
