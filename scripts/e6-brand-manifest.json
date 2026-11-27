@@ -5766,13 +5766,6 @@
     },
     {
       "file": "src/renderer/src/error-reports.ts",
-      "text": "openbot:web:analytics-install-id",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
-    },
-    {
-      "file": "src/renderer/src/error-reports.ts",
       "text": "openbot:web:analytics-keep-off",
       "count": 1,
       "class": "d-ident",

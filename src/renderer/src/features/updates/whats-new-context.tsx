@@ -134,4 +134,3 @@ const WhatsNew = createSimpleContext({
 });
 
 export const WhatsNewProvider = WhatsNew.provider;
-export const useWhatsNew = WhatsNew.use;

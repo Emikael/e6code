@@ -5,9 +5,7 @@ import {
   ANALYTICS_GENERATIONS,
   analyticsOnByDefault,
   classifyFailure,
-  currentAnalyticsInstallId,
   type FailureProperties,
-  newAnalyticsInstallId,
   openPanelTransport,
   ReportQueue,
   safeProperties,
@@ -23,11 +21,9 @@ let configured = false;
 const startup: { properties: FailureProperties; timestamp: number }[] = [];
 let profileId: string | null = null;
 let installId: string | null = null;
-let webInstallId: string | null | undefined;
 export const WEB_PREFERENCE = "openbot:web:error-reports-enabled";
 const WEB_ACCOUNT_PENDING = "openbot:web:analytics-account-pending";
 const WEB_KEEP_OFF = "openbot:web:analytics-keep-off";
-const WEB_INSTALL_ID = "openbot:web:analytics-install-id";
 
 export function configureDesktopReports(
   info: AppInfo,
@@ -88,14 +84,6 @@ export function webReportsEnabled(): boolean {
   return webChoice ?? (webSignedIn || webAnalyticsDefault());
 }
 
-export function webReportsAgreed(): boolean {
-  try {
-    return localStorage.getItem(WEB_PREFERENCE) === "true";
-  } catch {
-    return false;
-  }
-}
-
 function webAnalyticsDefault(): boolean {
   try {
     const region = new Intl.Locale(navigator.language).region;
@@ -109,28 +97,6 @@ export function configureWebReports(user: Pick<CentralAuthUser, "id" | "email"> 
   webSignedIn = user !== null;
   // The hosted web client has no collector: nothing is queued or sent from it.
   if (!ANALYTICS_AVAILABLE) return;
-}
-
-export function webAnalyticsInstallId(): string | null {
-  if (!ANALYTICS_AVAILABLE) return null;
-  if (webInstallId !== undefined) return webInstallId;
-  const now = Date.now();
-  const stored = (): string | null => {
-    try {
-      return currentAnalyticsInstallId(JSON.parse(localStorage.getItem(WEB_INSTALL_ID) ?? "null"), now)?.id ?? null;
-    } catch {
-      return null;
-    }
-  };
-  webInstallId = stored();
-  if (webInstallId) return webInstallId;
-  try {
-    localStorage.setItem(WEB_INSTALL_ID, JSON.stringify(newAnalyticsInstallId(crypto.randomUUID(), now)));
-    webInstallId = stored();
-  } catch {
-    webInstallId = null;
-  }
-  return webInstallId;
 }
 
 export function webKeepsOff(): boolean {
