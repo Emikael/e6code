@@ -2,6 +2,7 @@ import { AppLogo } from "@openbot/brand/AppLogo";
 import { agentMentionRank } from "@openbot/contracts/agent-mention-rank";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
+import type { AppVariant } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   ArrowDown,
@@ -105,6 +106,7 @@ type PagedSearch<T> = (query: string, cursor?: string) => Promise<GlobalSearchPa
 type MessageHit = { agentId: string; message: AgentMessage };
 
 interface GlobalSearchProps {
+  logoVariant?: AppVariant | undefined;
   open: boolean;
   agents: AgentProfile[];
   channels?: GlobalSearchChannel[] | undefined;
@@ -936,7 +938,11 @@ export function GlobalSearch(props: GlobalSearchProps) {
                 </Show>
                 <Show when={nothingFound()}>
                   <div class="global-search-empty">
-                    <AppLogo variant="production" animation="look-around" class="global-search-loop" />
+                    <AppLogo
+                      variant={props.logoVariant ?? "production"}
+                      animation="look-around"
+                      class="global-search-loop"
+                    />
                     {t("conversation.globalSearch.empty")}
                   </div>
                 </Show>

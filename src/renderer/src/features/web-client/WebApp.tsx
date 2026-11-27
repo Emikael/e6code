@@ -573,6 +573,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
           </Show>
           <Show when={loadingShown()}>
             <AppLoadingScreen
+              logoVariant={variant}
               label={text.t("app.loading")}
               title={text.t("app.loading")}
               scene={startupLoadingScene()}

@@ -1,4 +1,4 @@
-import type { ServerSummary } from "@openbot/contracts/ipc";
+import type { AppVariant, ServerSummary } from "@openbot/contracts/ipc";
 import { Button, Check, CircleAlert, LoaderCircle, PlushLoader } from "@openbot/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -8,6 +8,7 @@ import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 export type ServerInstallCardStep = "waiting" | "starting" | "connected" | "offline" | "expired";
 
 export interface ServerInstallCardProps {
+  logoVariant?: AppVariant | undefined;
   step: ServerInstallCardStep;
   name: string | null;
   server?: Pick<ServerSummary, "id" | "logoUrl"> | null | undefined;
@@ -39,7 +40,7 @@ export function ServerInstallCard(props: ServerInstallCardProps) {
           </Show>
         </span>
       }
-      icon={<ServerInstallTile step={props.step} server={props.server ?? null} />}
+      icon={<ServerInstallTile step={props.step} server={props.server ?? null} logoVariant={props.logoVariant} />}
       actions={
         <Show when={props.step === "connected" ? props.onOpenServer : undefined}>
           {(open) => (
@@ -54,6 +55,7 @@ export function ServerInstallCard(props: ServerInstallCardProps) {
 }
 
 function ServerInstallTile(props: {
+  logoVariant: AppVariant | undefined;
   step: ServerInstallCardStep;
   server: Pick<ServerSummary, "id" | "logoUrl"> | null;
 }) {
@@ -76,7 +78,7 @@ function ServerInstallTile(props: {
               if (event.animationName === "server-install-pop-out") setLoaderGone(true);
             }}
           >
-            <PlushLoader size={24} layout="stack" />
+            <PlushLoader size={24} layout="stack" logoVariant={props.logoVariant} />
           </span>
         </Show>
         <Show when={isLive(props.step) ? props.server : null}>

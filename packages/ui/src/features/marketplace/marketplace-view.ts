@@ -1,3 +1,4 @@
+import type { AppVariant } from "@openbot/contracts/ipc";
 import {
   type MarketplaceAgentDetail,
   type MarketplaceAgentSummary,
@@ -88,6 +89,7 @@ function initialState(tabs: readonly MarketplaceTab[]): MarketplaceNavigationSta
 }
 
 export interface MarketplaceScope {
+  logoVariant?: AppVariant | undefined;
   model: MarketplaceModel;
   nav: MarketplaceNavigation;
   agents: MarketplaceListing<MarketplaceAgentSummary>;

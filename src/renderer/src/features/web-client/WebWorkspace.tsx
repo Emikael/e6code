@@ -211,7 +211,7 @@ import {
   TasksView,
   WorkflowsCanvas,
 } from "../../lazy-views";
-import { PlatformProvider } from "../../platform";
+import { PlatformProvider, usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { startupLoadingScene } from "../../startup-animation-preference";
 import { WorkspaceFrame } from "../../WorkspaceFrame";
@@ -438,6 +438,7 @@ export function WebWorkspace(props: WebWorkspaceProps) {
 
 function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const text = useText();
+  const platform = usePlatform();
   const { t, sourceText } = text;
   const layout = useLayout();
   const [status, setStatus] = createSignal<AgentStatus>(CONNECTING_STATUS);
@@ -2677,6 +2678,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const phase = cover ? coverPhase : connectionPhase;
     return (
       <ServerConnectionNotice
+        logoVariant={platform.appInfo()?.variant ?? "production"}
         name={workspace.state.host?.name ?? t("webClient.notice.findingHosts")}
         initial={cover || !workspace.state.workspaceLoaded || frameFirstLoad()}
         ready={cover ? !fullWindowLoading() : undefined}
@@ -2794,6 +2796,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     when={(workspace.state.status === "online" || workspace.state.workspaceLoaded) && agentChatOpen()}
                   >
                     <ConversationLoadNotice
+                      logoVariant={platform.appInfo()?.variant ?? "production"}
                       name={workspace.selected()?.name ?? ""}
                       loading={frameConnecting() || conversationLoading()}
                       immediate={frameConnecting()}

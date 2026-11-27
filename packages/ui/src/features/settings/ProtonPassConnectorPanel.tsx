@@ -1,4 +1,4 @@
-import type { PasswordManagerStatus } from "@openbot/contracts/ipc";
+import type { AppVariant, PasswordManagerStatus } from "@openbot/contracts/ipc";
 import {
   Alert,
   AlertActions,
@@ -46,6 +46,7 @@ import {
 } from "./VaultParts";
 
 export interface ProtonPassConnectorPanelProps extends IntegrationPageSlots {
+  logoVariant?: AppVariant | undefined;
   status: PasswordManagerStatus;
   busy: boolean;
   hostName?: string | undefined;
@@ -250,7 +251,12 @@ export function ProtonPassConnectorPanel(props: ProtonPassConnectorPanelProps) {
                     </Show>
                   }
                 >
-                  <StepRow status={props.status} hostName={props.hostName} onShowSteps={() => setDialogOpen(true)} />
+                  <StepRow
+                    logoVariant={props.logoVariant}
+                    status={props.status}
+                    hostName={props.hostName}
+                    onShowSteps={() => setDialogOpen(true)}
+                  />
                 </Show>
               </ItemGroup>
             </SettingsSection>
@@ -267,6 +273,7 @@ export function ProtonPassConnectorPanel(props: ProtonPassConnectorPanelProps) {
       </Show>
 
       <ConnectDialog
+        logoVariant={props.logoVariant}
         open={dialogOpen()}
         status={props.status}
         busy={props.busy}
@@ -353,14 +360,19 @@ function stepText(
   }
 }
 
-function StepRow(props: { status: PasswordManagerStatus; hostName: string | undefined; onShowSteps: () => void }) {
+function StepRow(props: {
+  logoVariant: AppVariant | undefined;
+  status: PasswordManagerStatus;
+  hostName: string | undefined;
+  onShowSteps: () => void;
+}) {
   const text = useText();
   const vaultName = () => props.status.vaultNames[0] ?? text.t("connector.protonPass.vaultName");
   const current = () => stepText(props.status, props.hostName, vaultName(), text);
   return (
     <Item class="settings-modal-row onepassword-connector-step">
       <ItemMedia>
-        <PlushLoader size={24} label={current().title} />
+        <PlushLoader size={24} label={current().title} logoVariant={props.logoVariant} />
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{current().title}</ItemTitle>
@@ -376,6 +388,7 @@ function StepRow(props: { status: PasswordManagerStatus; hostName: string | unde
 }
 
 function ConnectDialog(props: {
+  logoVariant: AppVariant | undefined;
   open: boolean;
   status: PasswordManagerStatus;
   busy: boolean;
@@ -491,7 +504,7 @@ function ConnectDialog(props: {
         </Match>
         <Match when={step() === "browser" || step() === "setup"}>
           <div class="github-connector-center">
-            <PlushLoader size={48} label={current().title} />
+            <PlushLoader size={48} label={current().title} logoVariant={props.logoVariant} />
           </div>
         </Match>
       </Switch>

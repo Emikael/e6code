@@ -1,3 +1,4 @@
+import type { AppVariant } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import { ConfirmDialog } from "@openbot/ui";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
@@ -19,6 +20,7 @@ import {
 } from "./marketplace-controller";
 
 export interface MarketplaceModalProps extends MarketplaceControllerProps {
+  logoVariant?: AppVariant | undefined;
   initialPluginSlug?: string | undefined;
   initialPluginConnect?: boolean | undefined;
   onInitialPluginSlugConsumed?: (() => void) | undefined;
@@ -160,7 +162,13 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
 
   return (
     <>
-      <Marketplace model={controller.model} nav={nav} open={props.open} onOpenChange={props.onOpenChange} />
+      <Marketplace
+        logoVariant={props.logoVariant}
+        model={controller.model}
+        nav={nav}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+      />
       <Show when={controller.uninstalling()} keyed>
         {(plugin) => (
           <PluginUninstallDialog

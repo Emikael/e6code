@@ -33,6 +33,7 @@ import {
   MarketplaceModal,
   ServerSettingsModal,
 } from "./lazy-views";
+import { usePlatform } from "./platform";
 
 export function JoinServerOverlay(props: { open: boolean } & ComponentProps<typeof JoinServerDialog>) {
   const dialog = omit(props, "open");
@@ -68,6 +69,7 @@ export function MarketplaceOverlay(props: {
   onMcpSignInRequestHandled?: (() => void) | undefined;
   onMcpSignIns?: ((serverId: string, states: Readonly<Record<string, McpSignInState>>) => void) | undefined;
 }) {
+  const platform = usePlatform();
   const controller = useConversationController();
   const manage = createMemo(() => serverCanAdminister(props.server, "skills-admin-v1"));
   const pluginServerId = createMemo(() => (serverCanManageMcp(props.server) ? props.server.id : undefined));
@@ -115,6 +117,7 @@ export function MarketplaceOverlay(props: {
     <Show when={props.open}>
       <Loading>
         <MarketplaceModal
+          logoVariant={platform.appInfo()?.variant ?? "production"}
           open={true}
           calls={props.calls}
           macOS={props.macOS}
@@ -235,11 +238,12 @@ export function ServerSettingsOverlay(
 }
 
 export function GlobalSearchOverlay(props: ComponentProps<typeof GlobalSearch>) {
+  const platform = usePlatform();
   const search = omit(props, "open");
   return (
     <Show when={props.open}>
       <Loading>
-        <GlobalSearch open={true} {...search} />
+        <GlobalSearch open={true} {...search} logoVariant={platform.appInfo()?.variant ?? "production"} />
       </Loading>
     </Show>
   );

@@ -226,6 +226,7 @@ export function AppAccessGate() {
       <QuitShortcutHint />
       <Show when={splashShown()}>
         <AppLoadingScreen
+          logoVariant={platform.appInfo()?.variant ?? "production"}
           label={t("app.loading")}
           title={t("app.loading")}
           scene={startupLoadingScene()}

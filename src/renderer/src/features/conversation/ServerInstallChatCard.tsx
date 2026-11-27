@@ -1,6 +1,7 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { ServerInstallCard, type ServerInstallCardStep } from "@openbot/ui/features/conversation/ServerInstallCard";
 import { createMemo, createSignal, onSettled, untrack } from "solid-js";
+import { usePlatform } from "../../platform";
 import { retryNewServer } from "../servers/new-server-retry";
 
 export interface ServerInstallWatch {
@@ -20,6 +21,7 @@ export interface ServerInstallChatCardProps {
 }
 
 export function ServerInstallChatCard(props: ServerInstallChatCardProps) {
+  const platform = usePlatform();
   const known = createMemo<ReadonlySet<string> | undefined>((previous) => {
     if (previous) return previous;
     const saved = knownServerIds.get(untrack(() => props.messageId));
@@ -66,6 +68,7 @@ export function ServerInstallChatCard(props: ServerInstallChatCardProps) {
   };
   return (
     <ServerInstallCard
+      logoVariant={platform.appInfo()?.variant ?? "production"}
       step={step()}
       name={server()?.name ?? props.name}
       server={server()}

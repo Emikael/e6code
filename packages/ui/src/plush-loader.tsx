@@ -1,4 +1,5 @@
 import { AppLogo } from "@openbot/brand/AppLogo";
+import type { AppVariant } from "@openbot/contracts/ipc";
 import { cx } from "./utils";
 
 export interface PlushLoaderProps {
@@ -6,6 +7,8 @@ export interface PlushLoaderProps {
   layout?: "row" | "stack";
   label?: string;
   class?: string;
+  /** The build's logo, which a screen reads from the app. */
+  logoVariant?: AppVariant | undefined;
 }
 
 /** The app's loader: the Loop looking around. With reduced motion it is still. */
@@ -19,7 +22,7 @@ export function PlushLoader(props: PlushLoaderProps) {
       aria-label={props.label}
       aria-hidden={props.label ? undefined : "true"}
     >
-      <AppLogo variant="production" animation="look-around" />
+      <AppLogo variant={props.logoVariant ?? "production"} animation="look-around" />
     </span>
   );
 }

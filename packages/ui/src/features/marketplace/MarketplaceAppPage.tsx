@@ -784,6 +784,7 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string 
           {(current) => (
             <Show when={current().controller.ready()}>
               <ConnectorDetailPanel
+                logoVariant={props.scope.logoVariant}
                 detail={current().controller.detail}
                 tagline={current().app.tagline}
                 details={

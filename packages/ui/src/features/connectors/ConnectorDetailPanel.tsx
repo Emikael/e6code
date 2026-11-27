@@ -1,3 +1,4 @@
+import type { AppVariant } from "@openbot/contracts/ipc";
 import { Match, Switch } from "solid-js";
 import type { TextValue } from "../../text";
 import {
@@ -234,7 +235,9 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
   }
 }
 
-export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & IntegrationPageSlots) {
+export function ConnectorDetailPanel(
+  props: { detail: ConnectorDetail; logoVariant?: AppVariant | undefined } & IntegrationPageSlots,
+) {
   const github = () => (props.detail.id === "github" ? props.detail : undefined);
   const onePassword = () => (props.detail.id === "onepassword" ? props.detail : undefined);
   const bitwarden = () => (props.detail.id === "bitwarden" ? props.detail : undefined);
@@ -248,6 +251,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <GitHubConnectorPanel
             {...detail().props}
+            logoVariant={props.logoVariant}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
@@ -258,6 +262,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <OnePasswordConnectorPanel
             {...detail().props}
+            logoVariant={props.logoVariant}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
@@ -278,6 +283,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <ProtonPassConnectorPanel
             {...detail().props}
+            logoVariant={props.logoVariant}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}

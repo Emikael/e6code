@@ -250,6 +250,7 @@ export function WorkspaceShell(props: {
   );
   const connectionNotice = (cover = false, screen = true) => (
     <ServerConnectionNotice
+      logoVariant={platform.appInfo()?.variant ?? "production"}
       screen={screen}
       loadingScene={startupLoadingScene()}
       name={activeServer()?.name ?? ""}
@@ -342,6 +343,7 @@ export function WorkspaceShell(props: {
               <Show when={connectionShown() && !fullWindowLoading()}>{connectionNotice()}</Show>
               <Show when={scope.loaded() && agentChatOpen() && !serverOnboardingOpen()}>
                 <ConversationLoadNotice
+                  logoVariant={platform.appInfo()?.variant ?? "production"}
                   name={activeAgent()?.name ?? ""}
                   loading={!activeConversation()?.loaded && activeConversation()?.loading === true}
                   error={activeConversation()?.loadError ?? null}

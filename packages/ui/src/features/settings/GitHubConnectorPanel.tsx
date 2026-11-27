@@ -1,4 +1,4 @@
-import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "@openbot/contracts/ipc";
+import type { AppVariant, GitHubConnectorRepositories, GitHubConnectorStatus } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
@@ -41,6 +41,7 @@ import {
 } from "./IntegrationLayout";
 
 export interface GitHubConnectorPanelProps extends IntegrationPageSlots {
+  logoVariant?: AppVariant | undefined;
   hostName?: string | undefined;
   status: GitHubConnectorStatus;
   busy: boolean;
@@ -55,6 +56,7 @@ export interface GitHubConnectorPanelProps extends IntegrationPageSlots {
 
 export type GitHubConnection = Pick<
   GitHubConnectorPanelProps,
+  | "logoVariant"
   | "hostName"
   | "status"
   | "busy"
@@ -442,7 +444,7 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
       <Switch>
         <Match when={step() === "waiting"}>
           <div class="github-connector-center">
-            <PlushLoader size={48} label={t("connector.github.waiting")} />
+            <PlushLoader size={48} label={t("connector.github.waiting")} logoVariant={props.logoVariant} />
           </div>
         </Match>
         <Match when={step() === "code" && props.status.userCode}>
@@ -450,7 +452,7 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
             <>
               <DeviceCode code={code()} />
               <div class="github-connector-waiting" aria-live="polite">
-                <PlushLoader size={32} />
+                <PlushLoader size={32} logoVariant={props.logoVariant} />
                 <Text variant="caption" tone="muted">
                   {t("connector.github.waiting")}
                 </Text>

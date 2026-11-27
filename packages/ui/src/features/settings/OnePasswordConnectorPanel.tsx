@@ -1,4 +1,4 @@
-import type { OnePasswordConnectorStatus, OnePasswordSetup } from "@openbot/contracts/ipc";
+import type { AppVariant, OnePasswordConnectorStatus, OnePasswordSetup } from "@openbot/contracts/ipc";
 import {
   Button,
   CircleCheck,
@@ -34,6 +34,7 @@ import {
 } from "./VaultParts";
 
 export interface OnePasswordConnectorPanelProps extends IntegrationPageSlots {
+  logoVariant?: AppVariant | undefined;
   status: OnePasswordConnectorStatus;
   busy: boolean;
   onWatchSetup: () => () => void;
@@ -216,7 +217,11 @@ export function OnePasswordConnectorPanel(props: OnePasswordConnectorPanelProps)
                     </Button>
                   }
                 >
-                  <PlushLoader size={24} label={t("connector.onePassword.approveInApp")} />
+                  <PlushLoader
+                    size={24}
+                    label={t("connector.onePassword.approveInApp")}
+                    logoVariant={props.logoVariant}
+                  />
                   <Button type="button" size="sm" variant="ghost" onClick={props.onCancel}>
                     {t("connector.onePassword.cancel")}
                   </Button>

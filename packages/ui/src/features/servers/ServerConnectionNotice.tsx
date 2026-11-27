@@ -1,4 +1,5 @@
 import type {
+  AppVariant,
   HostedServerIssue,
   HostedServerSleep,
   HostedServerStart,
@@ -50,6 +51,7 @@ export function serverWorkspacePhase(state: ServerWorkspaceState): ServerWorkspa
 }
 
 export interface ServerConnectionNoticeProps {
+  logoVariant?: AppVariant | undefined;
   name: string;
   phase: ServerWorkspacePhase;
   initial: boolean;
@@ -270,6 +272,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       >
         <Show when={props.screen !== false}>
           <AppLoadingScreen
+            logoVariant={props.logoVariant}
             label={title()}
             title={title()}
             scene={props.loadingScene ?? "pile"}
@@ -291,6 +294,7 @@ function formatElapsed(seconds: number): string {
 const CONVERSATION_LOADING_DELAY_MS = 150;
 
 export interface ConversationLoadNoticeProps {
+  logoVariant?: AppVariant | undefined;
   name: string;
   loading: boolean;
   error: string | null;
@@ -330,6 +334,7 @@ export function ConversationLoadNotice(props: ConversationLoadNoticeProps) {
       <Show when={screen()} keyed>
         {(key) => (
           <AppLoadingScreen
+            logoVariant={props.logoVariant}
             scene="thinking"
             immediate={immediate}
             ready={key === exiting()}
@@ -342,6 +347,7 @@ export function ConversationLoadNotice(props: ConversationLoadNoticeProps) {
       <Show when={props.error}>
         {(error) => (
           <ServerConnectionNotice
+            logoVariant={props.logoVariant}
             name={props.name}
             phase="blocked"
             initial={false}

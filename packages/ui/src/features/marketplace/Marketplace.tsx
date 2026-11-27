@@ -1,3 +1,4 @@
+import type { AppVariant } from "@openbot/contracts/ipc";
 import { ErrorReference, IconButton, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { PageHeader, type PageHeaderParent } from "@openbot/ui/features/window/PageHeader";
@@ -23,6 +24,7 @@ import {
 } from "./marketplace-view";
 
 export interface MarketplaceProps {
+  logoVariant?: AppVariant | undefined;
   model: MarketplaceModel;
   nav: MarketplaceNavigation;
   open: boolean;
@@ -82,6 +84,9 @@ function MarketplaceWindow(props: MarketplaceProps) {
   const { t } = useText();
   const nav = props.nav;
   const scope: MarketplaceScope = {
+    get logoVariant() {
+      return props.logoVariant;
+    },
     get model() {
       return props.model;
     },
@@ -282,7 +287,13 @@ function MarketplacePage(props: MarketplaceProps) {
   });
   return (
     <section ref={root} class="skills-marketplace skills-marketplace-page" aria-label={t("marketplace.title")}>
-      <MarketplaceWindow model={props.model} nav={nav} open={props.open} onOpenChange={props.onOpenChange} />
+      <MarketplaceWindow
+        logoVariant={props.logoVariant}
+        model={props.model}
+        nav={nav}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+      />
     </section>
   );
 }

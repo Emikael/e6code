@@ -1,3 +1,4 @@
+import type { AppVariant } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { createEffect, createSignal, For, onCleanup, onSettled, untrack } from "solid-js";
 import { documentStillFaces } from "../../document-rendering";
@@ -103,6 +104,7 @@ function takeSeat(seed: number | undefined, reduced: boolean, playThrough: boole
 type Phase = "loading" | "fade" | "exit";
 
 export interface AppLoadingScreenProps {
+  logoVariant?: AppVariant | undefined;
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
@@ -238,7 +240,7 @@ export function AppLoadingScreen(props: AppLoadingScreenProps) {
         {seat ? (
           <CrewPileStage pile={seat.pile} start={seat.start} hop={hop()} onHop={handleHop} />
         ) : (
-          <PlushLoader layout="stack" size={THINKING_SIZE} />
+          <PlushLoader layout="stack" size={THINKING_SIZE} logoVariant={props.logoVariant} />
         )}
         {!pileScene && (
           <p class="app-loading-status">
