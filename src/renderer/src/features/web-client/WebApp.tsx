@@ -2,7 +2,7 @@ import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
 import { inviteUrlFromWebAppSearch, WEB_APP_INVITE_FIELDS } from "@openbot/contracts/invite-links";
-import { type AppVariant, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
+import { type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import {
   type MarketplaceListingLink,
   marketplaceListingFromWebAppSearch,
@@ -33,6 +33,7 @@ import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
 import { deleteSavedAgentPictures } from "./web-agent-pictures";
+import { WEB_APP_VARIANT } from "./web-app-info";
 import { createWebAppearancePreference } from "./web-appearance-preference";
 import { syncWebChatBackground } from "./web-chat-background";
 import type { WebRuntimeFactory } from "./web-client-context";
@@ -485,7 +486,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       window.removeEventListener("pageshow", restore);
     };
   });
-  const variant: AppVariant = import.meta.env.DEV ? "dev" : "production";
+  const variant = WEB_APP_VARIANT;
   const languagePreference = createWebLanguagePreference();
   const appearancePreference = createWebAppearancePreference();
   onSettled(() => syncWebChatBackground());

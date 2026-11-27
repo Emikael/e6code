@@ -21,6 +21,12 @@ describe("the web client's app info", () => {
     expect(onlyWhileCentralOn(centralServicesOff(webAppInfo(true)), change)).toBe(change);
   });
 
+  it("carries the web build's own type, so a development build shows its logo everywhere", () => {
+    // Vitest runs as a development build.
+    expect(import.meta.env.DEV).toBe(true);
+    expect(WEB_APP_INFO.variant).toBe("dev");
+  });
+
   it("is the app info that the web workspace provides to its platform", () => {
     const source = readFileSync(join(import.meta.dirname, "WebWorkspace.tsx"), "utf8");
     expect(source).toMatch(/<PlatformProvider appInfo=\{WEB_APP_INFO\}>/u);
