@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { WorkflowGraph, WorkflowNode, WorkflowRunDetail } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { MessagingDiscordMention } from "../src/backend/messaging/messaging-threads";
@@ -60,6 +61,9 @@ let branchHead: string | null = null;
 let nextSha = 0;
 let refuseNextUpdate = false;
 let refuseBlobs = 0;
+let refuseNextIssue = false;
+/** While set, a download says that it was asked for and never ends, as when the app closes in the middle of a copy. */
+let holdDownload: (() => void) | null = null;
 let issueNumber = 0;
 
 const sha = (kind: string) => {
@@ -126,6 +130,10 @@ function answer(method: string, path: string, body: DynamicRecord | null): Respo
     return json(200, { ref: `refs/heads/${BRANCH}`, object: { sha: next } });
   }
   if (route === "POST /issues") {
+    if (refuseNextIssue) {
+      refuseNextIssue = false;
+      return json(422, { message: "Validation Failed" });
+    }
     issueNumber += 1;
     report.issues.push({ title: String(body?.title), body: String(body?.body) });
     return json(201, { number: issueNumber, html_url: `https://github.com/${REPOSITORY}/issues/${issueNumber}` });
@@ -138,6 +146,10 @@ const githubApi = createGitHubRest({
   tokens: () => Effect.succeed({ user: "user-token", bot: "app-token" }),
   download: (url, maxBytes) =>
     Effect.suspend(() => {
+      if (holdDownload) {
+        holdDownload();
+        return Effect.never;
+      }
       const bytes = cdnFiles.get(url);
       if (!bytes) return Effect.fail(new MessagingAdapterError({ cause: new Error("The file is gone.") }));
       if (bytes.byteLength > maxBytes)
@@ -198,31 +210,8 @@ const directory = await mkdtemp(join(tmpdir(), "openbot-discord-github-files-"))
 const database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
 
-async function runEnded(workflows: WorkflowsHandle, workflowId: string, after: string | null) {
-  const deadline = Date.now() + WAIT_MS;
-  for (;;) {
-    const newest = (await runCauseEffect(workflows.runs({ workflowId, limit: 1 }))).runs[0];
-    if (newest && newest.run.id !== after && newest.run.status !== "running" && newest.run.status !== "stopping")
-      return newest;
-    if (Date.now() > deadline) throw new Error(`The run did not end: ${JSON.stringify(newest?.run)}`);
-    await new Promise((done) => setImmediate(done));
-  }
-}
-const stepOf = (detail: WorkflowRunDetail, nodeId: string) => detail.steps.find((step) => step.nodeId === nodeId);
-const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
-const branchLink = (commit: string, path: string) => `https://github.com/${REPOSITORY}/blob/${commit}/${path}?raw=true`;
-
-try {
-  await Effect.runPromise(database.initialize());
-  const now = new Date().toISOString();
-  database.connection
-    .prepare(
-      `INSERT INTO projection_messaging_connections
-         (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)
-       VALUES (?, 'discord', '100000000000000001', 'Nightly', 1, ?, ?)`,
-    )
-    .run(CONNECTION, now, now);
-  service = await Effect.runPromise(
+const openService = () =>
+  Effect.runPromise(
     createWorkflows({
       store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
       runs: new WorkflowRunStore({ database }),
@@ -243,13 +232,62 @@ try {
       timezone: () => "UTC",
     }),
   );
+
+async function runEnded(workflows: WorkflowsHandle, workflowId: string, after: string | null) {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const newest = (await runCauseEffect(workflows.runs({ workflowId, limit: 1 }))).runs[0];
+    if (newest && newest.run.id !== after && newest.run.status !== "running" && newest.run.status !== "stopping")
+      return newest;
+    if (Date.now() > deadline) throw new Error(`The run did not end: ${JSON.stringify(newest?.run)}`);
+    await new Promise((done) => setImmediate(done));
+  }
+}
+const stepOf = (detail: WorkflowRunDetail, nodeId: string) => detail.steps.find((step) => step.nodeId === nodeId);
+const newestStep = (detail: WorkflowRunDetail, nodeId: string) =>
+  detail.steps.filter((step) => step.nodeId === nodeId).sort((a, b) => b.attempt - a.attempt)[0];
+async function within<T>(wait: Promise<T>, what: string): Promise<T> {
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      wait,
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(() => reject(new Error(`No ${what} within ${WAIT_MS} ms.`)), WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+const branchLink = (commit: string, path: string) => `https://github.com/${REPOSITORY}/blob/${commit}/${path}?raw=true`;
+
+try {
+  await Effect.runPromise(database.initialize());
+  const now = new Date().toISOString();
+  database.connection
+    .prepare(
+      `INSERT INTO projection_messaging_connections
+         (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)
+       VALUES (?, 'discord', '100000000000000001', 'Nightly', 1, ?, ?)`,
+    )
+    .run(CONNECTION, now, now);
+  service = await openService();
   const workflows = service;
-  const created = await runCauseEffect(workflows.create({ title: "Discord bugs" }));
-  const saved = await runCauseEffect(
-    workflows.saveGraph({ workflowId: created.summary.id, baseRevision: created.revision, graph }),
+  // T14 14e (ENG-347) refuses a new chat app step. A Discord run that is already saved still reaches this GitHub output,
+  // through the startup sweep or a retry, so the output is still part of the app. The workflow is stored the way a
+  // transfer import stores it, once `create` has refused it. In this build nothing calls `receiveDiscord`: here it saves
+  // the runs that a build with the chat apps saved.
+  const input = { title: "Discord bugs", graph };
+  const refusedCreate = await Effect.runPromise(Effect.result(workflows.create(input)));
+  check(
+    "create refuses the chat step, and stores nothing",
+    refusedCreate._tag === "Failure" &&
+      String(refusedCreate.failure.cause).includes(sourceText("error.app.featureHidden")) &&
+      (await runCauseEffect(workflows.list())).length === 0,
+    refusedCreate,
   );
-  assert.ok(saved.ok);
-  const workflowId = created.summary.id;
+  const workflowId = (await runCauseEffect(workflows.createCopy(input))).summary.id;
 
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
   const log = new TextEncoder().encode("line 1\nline 2\n");
@@ -378,6 +416,76 @@ try {
       after[0]?.path === "/issues" &&
       report.issues[3]?.body === SAY,
     { after, issue: report.issues[3] },
+  );
+
+  const issueLinks = (file: string, messageId: string) =>
+    report.issues
+      .at(-1)
+      ?.body.includes(`[${file}](<${branchLink(branchHead ?? "", `discord/${messageId}/1-${file}`)}>)`) === true;
+  const asked = new Promise<void>((resolveAsked) => {
+    holdDownload = resolveAsked;
+  });
+  const closedDuring = mentionOf("bug: closed while copying", [
+    cdnFile("sweep.txt", "text/plain", new TextEncoder().encode("sweep")),
+  ]);
+  check(
+    "a mention starts a run that the app closes during its copy",
+    (await runCauseEffect(workflows.receiveDiscord(closedDuring))) === "started",
+  );
+  await within(asked, "download of the saved run's file");
+  const issuesAtClose = report.issues.length;
+  await Effect.runPromise(workflows.close());
+  holdDownload = null;
+  service = await openService();
+  const leftOpen = (await runCauseEffect(service.runs({ workflowId, limit: 1 }))).runs[0];
+  check(
+    "after the restart the saved Discord run is still open, with no issue",
+    leftOpen?.run.id !== fourthRun.run.id &&
+      leftOpen?.run.source === "discord" &&
+      leftOpen.run.status === "running" &&
+      report.issues.length === issuesAtClose,
+    leftOpen?.run,
+  );
+  await Effect.runPromise(service.sweep());
+  const sweptRun = await runEnded(service, workflowId, fourthRun.run.id);
+  check(
+    "the startup sweep copies the saved run's file and links it in the issue",
+    sweptRun.run.id === leftOpen?.run.id &&
+      newestStep(sweptRun, "out")?.status === "done" &&
+      report.issues.length === issuesAtClose + 1 &&
+      issueLinks("sweep.txt", closedDuring.messageId),
+    { steps: sweptRun.steps, issue: report.issues.at(-1) },
+  );
+
+  refuseNextIssue = true;
+  const refusedOnce = mentionOf("bug: GitHub refused the issue", [
+    cdnFile("retry.txt", "text/plain", new TextEncoder().encode("retry")),
+  ]);
+  check(
+    "a mention starts a run whose issue GitHub refuses",
+    (await runCauseEffect(service.receiveDiscord(refusedOnce))) === "started",
+  );
+  const failedRun = await runEnded(service, workflowId, sweptRun.run.id);
+  const failedStep = newestStep(failedRun, "out");
+  check(
+    "the refused issue fails the step",
+    failedStep?.status === "failed" && report.issues.length === issuesAtClose + 1,
+    failedRun.steps,
+  );
+  await Effect.runPromise(service.close());
+  service = await openService();
+  assert.ok(failedStep);
+  const callsAtRetry = calls.length;
+  await runCauseEffect(service.retryStep({ stepId: failedStep.id, requestId: crypto.randomUUID() }));
+  const retriedRun = await runEnded(service, workflowId, sweptRun.run.id);
+  check(
+    "after a restart, a retry of the saved run copies its file again and links it in the issue",
+    retriedRun.run.id === failedRun.run.id &&
+      newestStep(retriedRun, "out")?.status === "done" &&
+      calls.slice(callsAtRetry).some((call) => call.method === "POST" && call.path === "/git/blobs") &&
+      report.issues.length === issuesAtClose + 2 &&
+      issueLinks("retry.txt", refusedOnce.messageId),
+    { steps: retriedRun.steps, issue: report.issues.at(-1) },
   );
 
   report.passed = true;

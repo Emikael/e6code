@@ -790,6 +790,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:instance-transfer
 
+      - name: Run the Discord files to GitHub E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:discord-github-files
+
       - name: Run the OpenCode usage metering E2E test
         if: ${{ !cancelled() }}
         run: bun run test:opencode-usage-metering
@@ -904,7 +908,6 @@ jobs:
             .openbot-build/workflow-folders-e2e/
             .openbot-build/agent-workflow-gate-e2e/
             .openbot-build/pinned-message-agent-tool-e2e/
-            .openbot-build/messaging-owner-card-e2e/
             .openbot-build/agent-profile-accounts-e2e/
             .openbot-build/browser-profile-agents-e2e/
             .openbot-build/agent-browser-profile-tool-e2e/
@@ -933,9 +936,6 @@ jobs:
             .openbot-build/antigravity-failing-session-e2e/
             .openbot-build/antigravity-verification-link-e2e/
             .openbot-build/workflow-model-steps-e2e/
-            .openbot-build/workflow-discord-e2e/
-            .openbot-build/workflow-telegram-e2e/
-            .openbot-build/workflow-slack-e2e/
             .openbot-build/workflow-channel-output-e2e/
             .openbot-build/workflow-agent-tools-e2e/
             .openbot-build/workflow-join-e2e/
@@ -959,7 +959,6 @@ jobs:
             .openbot-build/pi-sign-in-watch-e2e/
             .openbot-build/provider-launch-order-e2e/
             .openbot-build/agent-api-keys-e2e/
-            .openbot-build/remote-connect-analytics-e2e/
             .openbot-build/memory-review-e2e/
             .openbot-build/skill-revision-e2e.json
           if-no-files-found: ignore

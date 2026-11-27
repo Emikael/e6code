@@ -165,11 +165,12 @@ The subject of each of these tests is something this build refuses, so its step 
 | `test:workflow-discord` | A Discord workflow trigger and the reply and reaction outputs | T14 14e (ENG-347, `c9d5ceac`), chat bridges | `src/backend/workflows/workflows-chat-bridge-guard.test.ts` (the service refuses to create or add the step) and `workflow-bridge-policy.test.ts` (the rule) |
 | `test:workflow-telegram` | The same for Telegram | the same | the same two |
 | `test:workflow-slack` | The same for Slack | the same | the same two |
-| `test:discord-github-files` | The files of a Discord mention, copied to a branch for a GitHub issue | the same | the same two: the Discord trigger that gives the files cannot be created or added |
 | `test:messaging-owner-card` | `send_feedback` from a Discord thread and from the owner's chat, with its approval card and the phone report | T7 (ENG-351, `8f370fcb`), no online services; its Discord part is also hidden by T14 14e | `src/backend/agent/openbot-tool-router-central.test.ts` (`send_feedback` is refused by name and through `tool_call`, before any dependency) and `src/backend/central-tools.test.ts` (it is not offered) |
 | `test:remote-connect-analytics` | The analytics events for remote connection attempts | T8 (ENG-352, `228a8812`): no analytics client is built, and there is no switch | `src/main/analytics-inert.test.ts` (the host builds no client, even with a client factory and told it is enabled) |
 
 If `test:remote-connect-analytics` goes back, first give its waits a time limit: without events it never ends.
+
+`test:discord-github-files` stays in CI: a Discord run that is already saved still reaches its GitHub output, through the startup sweep or a retry.
 
 ## 1. CRM
 
