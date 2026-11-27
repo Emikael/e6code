@@ -215,17 +215,22 @@ class LoopbackBridge extends TeamWebRtcBridge {
     });
 
   rpcFrom<T>(from: number, pick: (data: string) => T | null): Promise<T> {
-    return new Promise((resolveValue) => {
+    return new Promise((resolveValue, reject) => {
       const check = () => {
         for (const frame of this.sent.slice(from)) {
           if (frame.channel !== "rpc") continue;
           const value = pick(frame.data);
           if (value === null) continue;
           this.#waiters.delete(check);
+          clearTimeout(deadline);
           resolveValue(value);
           return;
         }
       };
+      const deadline = setTimeout(() => {
+        this.#waiters.delete(check);
+        reject(new Error(`The host sent no matching RPC frame within ${STEP_DEADLINE_MS} ms, from frame ${from}.`));
+      }, STEP_DEADLINE_MS);
       this.#waiters.add(check);
       check();
     });
@@ -405,7 +410,9 @@ try {
   report.profileFiles = Object.keys(before).sort();
   assert.ok(report.profileFiles.includes(databaseFile), "The profile has no database.");
 
-  const store = new TeamStore(join(userData, TEAM_STORE_FILE));
+  // T7 (ENG-351) makes this build refuse remote Team sessions. The peer sessions below are shipped code, so this store
+  // allows them.
+  const store = new TeamStore(join(userData, TEAM_STORE_FILE), null, { centralServicesAvailable: true });
   await runCauseEffect(store.loadReadOnly());
   assert.equal(store.getIdentity()?.serverId, identity.serverId);
   const server = createServer((request, response) =>

@@ -219,17 +219,22 @@ class LoopbackBridge extends TeamWebRtcBridge {
     });
 
   rpcFrom<T>(from: number, pick: (data: string) => T | null): Promise<T> {
-    return new Promise((resolveValue) => {
+    return new Promise((resolveValue, reject) => {
       const check = () => {
         for (const frame of this.sent.slice(from)) {
           if (frame.channel !== "rpc") continue;
           const value = pick(frame.data);
           if (value === null) continue;
           this.#waiters.delete(check);
+          clearTimeout(deadline);
           resolveValue(value);
           return;
         }
       };
+      const deadline = setTimeout(() => {
+        this.#waiters.delete(check);
+        reject(new Error(`The host sent no matching RPC frame within ${STEP_DEADLINE_MS} ms, from frame ${from}.`));
+      }, STEP_DEADLINE_MS);
       this.#waiters.add(check);
       check();
     });
@@ -293,7 +298,9 @@ const database = new OpenBotDatabase(userData);
 const agentStore = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
-const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
+// T7 (ENG-351) makes this build refuse remote Team sessions. The peer sessions below are shipped code, so this store
+// allows them, as `remoteEntryPoints` does for the HTTP routes.
+const team = new TeamStore(join(userData, "openbot-team-server-v2.json"), null, { centralServicesAvailable: true });
 const access = new AgentAccessStore(join(userData, AGENT_ACCESS_FILE));
 let agents: AgentService | null = null;
 let server: InstanceType<typeof TeamApiServer> | null = null;
