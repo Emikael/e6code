@@ -8,7 +8,7 @@ import {
 } from "@openbot/team-client/live-activity-props";
 import { transformWithOxc } from "vite";
 import { describe, expect, it } from "vitest";
-import * as liveActivityOpen from "../apps/mobile/src/features/live-activity/model/live-activity-open";
+import * as liveActivityOpen from "./model/live-activity-open";
 
 /**
  * T11 (11f review): the phone's Live Activity widget shows a picture that the phone drew as it is, and cuts a photo to
@@ -17,8 +17,7 @@ import * as liveActivityOpen from "../apps/mobile/src/features/live-activity/mod
  * libraries, takes the layout that the app hands to the phone, and runs it.
  */
 
-const ROOT = join(import.meta.dirname, "..");
-const WIDGETS = "apps/mobile/src/features/live-activity/agent-live-activity-widgets.ios.tsx";
+const WIDGETS = join(import.meta.dirname, "agent-live-activity-widgets.ios.tsx");
 const FOLDER = "/widgets/";
 
 /** Stands for any component or style modifier: a component is its name, a modifier says its name and what it got. */
@@ -26,7 +25,7 @@ const named = (name: string) => Object.assign((...args: unknown[]) => `${name}:$
 
 /** Loads the widget file and returns the layout text that it hands to the phone. */
 async function handedLayout(): Promise<{ layout: string; scope: ReadonlyMap<string, unknown> }> {
-  const compiled = await transformWithOxc(readFileSync(join(ROOT, WIDGETS), "utf8"), WIDGETS, {
+  const compiled = await transformWithOxc(readFileSync(WIDGETS, "utf8"), WIDGETS, {
     jsx: { runtime: "classic", pragma: "h", pragmaFrag: "Fragment" },
   });
   const layouts: string[] = [];
@@ -173,7 +172,7 @@ describe("the widget's pictures", () => {
   });
 
   it("is saved by the phone under the very name that the computer writes", () => {
-    const hook = readFileSync(join(ROOT, "apps/mobile/src/features/live-activity/use-live-activity.ts"), "utf8");
+    const hook = readFileSync(join(import.meta.dirname, "use-live-activity.ts"), "utf8");
     expect(hook).toContain("liveActivityDrawnAvatarName(agent.avatarSeed, agent.avatarHue, mood)");
     expect(hook).not.toContain('liveActivityFileName(["drawn"');
   });
