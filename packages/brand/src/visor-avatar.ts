@@ -618,7 +618,10 @@ export interface VisorOptions {
   /** Pointer follow: −3…3 on each axis. Replaces the face's default look. */
   look?: [number, number] | null | undefined;
   eyeScale?: number | undefined;
-  /** Unique per rendered avatar (createUniqueId in Solid); used for the two clip paths. */
+  /**
+   * Names the two clip paths. Left out, each picture gets its own. A caller's prefix must be unique on the page: a
+   * letter, then letters, digits, "-" or "_".
+   */
   idPrefix?: string | undefined;
 }
 
@@ -687,7 +690,7 @@ export function resolveVisor(options: VisorOptions): ResolvedVisor {
 /** The static SVG for one known size (fixtures; createStaticAvatarSvg when the size is known). */
 export function renderVisorSvg(options: VisorOptions, title?: string): string {
   const r = resolveVisor(options);
-  const id = options.idPrefix ?? "visor";
+  const id = clipPrefix(options.idPrefix);
   return `${svgOpen(`width="${options.size}" height="${options.size}"`, title)}${clipDefs(r, id)}${renderLayers(r, id)}</svg>`;
 }
 
@@ -696,7 +699,7 @@ export function renderVisorSvg(options: VisorOptions, title?: string): string {
  * "Choosing the variant"). Use this in AgentAvatar, which never knows its rendered size.
  */
 export function renderVisorSvgResponsive(options: Omit<VisorOptions, "size">, title?: string): string {
-  const id = options.idPrefix ?? "visor";
+  const id = clipPrefix(options.idPrefix);
   const regular = resolveVisor({ ...options, size: 64 });
   const small = resolveVisor({ ...options, size: 16 });
   return (
@@ -705,8 +708,33 @@ export function renderVisorSvgResponsive(options: Omit<VisorOptions, "size">, ti
   );
 }
 
+// An id in one picture is an id of the whole page, so pictures that share one would clip with each other's outline.
+let pictures = 0;
+
+function clipPrefix(given: string | undefined): string {
+  if (given !== undefined) return checkedPrefix(given);
+  pictures += 1;
+  return `visor-picture-${pictures}`;
+}
+
+/** The prefix goes into attributes and into `url()`, so only what is safe in both is taken. */
+function checkedPrefix(prefix: string): string {
+  if (!/^[A-Za-z][\w-]*$/.test(prefix)) throw new Error("An avatar's id prefix must be a plain id.");
+  return prefix;
+}
+
+/**
+ * Text for an attribute: a label can be an agent's name, which is what a person typed. The characters that XML cannot
+ * hold are dropped; tabs and line breaks are written as references, which a reader would otherwise turn into spaces.
+ */
+function attributeText(text: string): string {
+  return text
+    .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")
+    .replace(/[&<>"'\t\n\r]/g, (character) => `&#${character.charCodeAt(0)};`);
+}
+
 function svgOpen(sizeAttrs: string, title?: string): string {
-  const attrs = title ? `role="img" aria-label="${title}"` : 'aria-hidden="true"';
+  const attrs = title ? `role="img" aria-label="${attributeText(title)}"` : 'aria-hidden="true"';
   return `<svg xmlns="http://www.w3.org/2000/svg" class="visor-avatar-svg" viewBox="0 0 100 100" ${sizeAttrs} ${attrs}>`;
 }
 
@@ -741,6 +769,7 @@ export interface VisorParts {
 }
 
 export function visorParts(r: ResolvedVisor, id: string): VisorParts {
+  checkedPrefix(id);
   const p = r.profile;
   const [cx, cy, screenW, screenH] = VISOR_SCREENS[p.shape];
   const head = VISOR_HEADS[p.shape];

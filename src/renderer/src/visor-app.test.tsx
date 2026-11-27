@@ -1,8 +1,10 @@
 import { AVATAR_COLOR_CHOICES, VISOR_HUE_COLORS, visorProfile } from "@openbot/brand/visor-avatar";
 import { isAvatarColor } from "@openbot/contracts/ipc";
+import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { randomAvatarFace, seedForAvatarFace } from "@openbot/ui/features/agents/avatar-face";
 import { FIRST_AGENT_AVATAR_SEEDS } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { solidBubbleTakesDarkText } from "@openbot/ui/features/conversation/own-bubble";
+import { render } from "@solidjs/testing-library";
 import { describe, expect, it } from "vitest";
 
 /** T11 (11e, BRAND-2): what the app decides about Visor avatars, as data. */
@@ -87,5 +89,34 @@ describe("the text on a solid bubble of the agent's colour", () => {
       const color = VISOR_HUE_COLORS[hue];
       expect(isAvatarColor(color) && solidBubbleTakesDarkText(color), color).toBe(true);
     }
+  });
+});
+
+describe("two avatars on one page", () => {
+  it("declare their own clip ids, and each points to its own", () => {
+    // The same agent twice, at work, so that both clip to the head and to the screen.
+    const view = render(() => (
+      <>
+        <AgentAvatar seed="agent-a" hue={215} mood="working" />
+        <AgentAvatar seed="agent-a" hue={215} mood="working" />
+      </>
+    ));
+    const pictures = [...view.container.getElementsByTagName("svg")].map((picture) => {
+      const all = [...picture.getElementsByTagName("*")];
+      return {
+        declared: all.flatMap((element) => element.getAttribute("id") ?? []).sort(),
+        referenced: [
+          ...new Set(
+            all.flatMap((element) => /^url\(#(.*)\)$/u.exec(element.getAttribute("clip-path") ?? "")?.[1] ?? []),
+          ),
+        ].sort(),
+      };
+    });
+    expect(pictures).toHaveLength(2);
+    for (const picture of pictures) {
+      expect(picture.declared).toHaveLength(2);
+      expect(picture.referenced).toEqual(picture.declared);
+    }
+    expect(new Set(pictures.flatMap((picture) => picture.declared)).size).toBe(4);
   });
 });

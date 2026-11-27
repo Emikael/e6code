@@ -123,9 +123,10 @@ describe("a colour from outside", () => {
     for (const color of hostile) {
       expect(visorHeadColor("a", 215, color), color).toBe(VISOR_HUE_COLORS[215]);
       expect(visorProfile("a", null, color), color).toEqual(visorProfile("a", null));
-      expect(renderVisorSvg({ seed: "a", hue: 215, color, size: 64 }), color).toBe(
-        renderVisorSvg({ seed: "a", hue: 215, color: null, size: 64 }),
-      );
+      // One prefix for both, since each picture otherwise names its clip paths anew.
+      const drawn = (given: string | null) =>
+        renderVisorSvg({ seed: "a", hue: 215, color: given, size: 64, idPrefix: "p" });
+      expect(drawn(color), color).toBe(drawn(null));
     }
   });
 });

@@ -24,8 +24,6 @@ export {
   visorSeedForFace,
 } from "@openbot/brand/visor-avatar";
 
-let staticAvatars = 0;
-
 /** A still avatar of a known size, for text the user edits and for pictures drawn on a canvas. */
 export function createStaticAvatarSvg(
   seed: string,
@@ -33,8 +31,7 @@ export function createStaticAvatarSvg(
   color: AvatarColor | null,
   size: number,
 ): SVGSVGElement {
-  staticAvatars += 1;
-  const written = renderVisorSvg({ seed, hue, color, size, idPrefix: `visor-still-${staticAvatars}` });
+  const written = renderVisorSvg({ seed, hue, color, size });
   const svg = document.importNode(new DOMParser().parseFromString(written, "image/svg+xml").documentElement, true);
   if (!(svg instanceof SVGSVGElement)) throw new Error("The avatar's SVG could not be read.");
   svg.setAttribute("focusable", "false");
