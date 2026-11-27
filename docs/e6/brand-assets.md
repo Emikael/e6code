@@ -57,7 +57,7 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 ## 4. Decisions (Manager, 2026-11-26)
 
 - **`NOTICE`, "This product includes Blobatar 0.2.0": the block stays until G1** (the legal read). Extra credit is safer than missing credit. Bloub itself is gone since 11f, and the check records the block as waiting for G1. `NOTICE` has no Bloub entry: it ships with the desktop app, which no longer ships Bloub. The parked apps still depend on it (MIT, Jérémy Perret), so the Manager added to the G1 read that an app which ships it needs the entry. **Waiver for QA:** the avatar handoff's QA check 24 and removal-list §6 expect no Blobatar block; both are waived **for that block only**.
-- **QA check 23** (Manager, 2026-11-26): its search, `rg -n "@norbert_bodziony/bloub|bloub-avatar" src packages scripts`, may hit `scripts/e6-brand-assets-check.ts` and `scripts/e6-brand-assets-check.test.ts`, which must name the package to forbid it. **As built, it also hits `scripts/e6-bloub-art.sha256` and `scripts/e6-bloub-art-pictures.sha256`**, the check's two lists of the package's pictures: each line carries the picture's path in the package, and the first is the Designer's file, byte for byte. These two were not part of the Manager's exception; the Builder has asked for them to be added. Any other hit fails.
+- **QA check 23** (Manager, 2026-11-26): its search, `rg -n "@norbert_bodziony/bloub|bloub-avatar" src packages scripts`, may hit `scripts/e6-brand-assets-check.ts` and `scripts/e6-brand-assets-check.test.ts`, which must name the package to forbid it. It also hits `scripts/e6-bloub-art.sha256` and `scripts/e6-bloub-art-pictures.sha256`, the check's two lists of the package's pictures: each line carries the picture's path in the package, and the first is the Designer's file, byte for byte. The Manager accepted these two as part of the exception (2026-11-27), so the search may hit these four files. Any other hit fails.
 - **Parked apps:** the old Bloub modules, the eye points and the wordmark path move to `apps/legacy-openbot-art/`. Only the parked apps and `scripts/marketplace-card-page.ts` import it; it is an excluded root of the brand manifest, and the build check proves that it does not ship.
 - **Visor:** committed tests check data against the fixtures' index. The renderer is compared once with all 1,368 fixtures, without committing that comparison (stage 11d).
 - **Dock and menu bar:** the evidence is the exact image files that the app loads (paths from the app's own functions, hashes matched to the handoff), drawn at Dock and menu-bar size. No screen capture. The real Dock and menu bar stay a manual check for the maintainer at the end of T11.
@@ -127,7 +127,34 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Share card script:** `scripts/marketplace-card-page.ts` draws the agent with Visor. It still draws the old logo's eyes and the old name; the parked art list above covers the eyes.
 - **Proof:** with the new rules, the build from before Visor fails with the 45 files and the name in four bundles, and `--final` failed on the three packages before the removal. Afterwards both pass with empty lists. Evidence: `11f-bloub-removal/`.
 
-## 11. Asset inventory, old against new
+## 11. Stage 11g: what proves what
+
+**Written, typechecked and unit-tested; not yet run.** The live steps' selectors and clicks have never met the running app. They run only on a new profile, and are required there, so also in the release gate's first phase. They cost at least two more short provider turns (a second agent, and a sent mention that names it).
+
+| What | Proved by |
+|---|---|
+| Onboarding | live: `fresh-onboarding`, `brand-onboarding` |
+| Agent creation with Visor | live: `visor-first-agent` |
+| Sidebar, conversation, 62 px settings avatar and picker, with size, centring and clipping (QA 14b) | live: `visor-sidebar`, `visor-chat`, `visor-settings-avatar`; numbers in `visor-measurements.json` |
+| Composer mention against the sent one (QA 14c) | live: `visor-mention` |
+| Light theme, a photo avatar | live: `visor-light`, `visor-photo` (sidebar only) |
+| Motion while focused, in the background, with reduced motion | live: `visor-motion` (focus and the motion setting are emulated) |
+| Off screen, still faces, pointer limit; the logo's motion | hidden window: `11e-renderer-check/`, `11c-offscreen-motion-check/` (a new profile has no list that scrolls) |
+| Name and pill contrast from painted pixels | hidden window, `11e-renderer-check/`: a capture of a normal window is converted to the display's colour profile |
+| Every screenshot taken | live: `visor-screens` |
+| Rail logo | hidden window, `11g-hidden-window-checks/`: the web rail's story. The macOS desktop rail has no logo, and the web client runs only in the parked auth app |
+| Ring around a head | hidden window, `11g-hidden-window-checks/`, drawn on purpose; the app's own places are not forced |
+| Dynamic Island (QA 14b), splash pile, recovery window | hidden window, `11e-renderer-check/` and `11f-framing-check/`: other windows, or states that the run cannot force |
+| Agent template card (QA 14c) | hidden window, `11f-framing-check/`, the app's own function: publishing is off without central services |
+| Marketplace share card (QA 14c) | its script, `11f-bloub-removal/` |
+| Dock and menu bar | `scripts/e6-dock-tray-evidence.ts`: the exact files, by the app's own paths, against the Designer's hashes, then drawn. The hash part also runs as a test. The real Dock and menu bar stay a manual check |
+| **Not covered:** the Marketplace skill picker in the app (QA 14b) and a real Marketplace dialog | Marketplace shows only Apps in this build; the other agent list there opens from an app's access settings, which the run does not set up (read in the source, not tried). Only rows drawn by class, `11f-framing-check/` |
+
+The hidden-window checks run in order with `11g-hidden-window-checks/run.sh`.
+
+**Open item, the share card script** (`scripts/marketplace-card-page.ts`): it still draws the "OpenBot" name and the old logo's eyes. No shipped file of the desktop app comes from it: the build does not hold it, electron-builder's `files` and `extraResources` do not take it, and no card is a tracked file. Its cards go to a Marketplace server (`scripts/review-agents.ts`, `scripts/review-skills.ts`) or to a folder that the person names.
+
+## 12. Asset inventory, old against new
 
 Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package have been in the check since 11f; Visor replaces them.
 

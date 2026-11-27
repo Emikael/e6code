@@ -1,0 +1,293 @@
+import type { AppTranslate } from "@openbot/i18n";
+import { bridge, errorText, type Page, sleep } from "./e6-app-driver";
+import type { StepVerdict } from "./e6-paid-surfaces";
+import {
+  decodeFramingRead,
+  decodeMotionRead,
+  type FramingRead,
+  framingProbeSource,
+  framingVerdict,
+  MOTION_WATCH_MS,
+  type MotionRead,
+  type MotionReads,
+  motionReadSource,
+  motionStartSource,
+  motionVerdict,
+  screenshotVerdict,
+  VISOR_PROBE_SEED,
+  VISOR_SELECTORS,
+  type VisorScreenshot,
+  type VisorStepId,
+  type VisorTarget,
+} from "./e6-visor-surfaces";
+
+/**
+ * T11 (11g): drives the running app to each place and takes its screenshot. It runs only on a profile that the run
+ * created: it adds an agent, sets and removes a photo, changes the theme and sends a mention, and its whole-window
+ * screenshots hold whatever that profile holds. Each step restores what it changed.
+ */
+
+const UI_TIMEOUT_MS = 20_000;
+const REPLY_TIMEOUT_MS = 60_000;
+const SIDEBAR = "aside#agent-sidebar";
+const CHAT = ".conversation-panel";
+const HEADER_TITLE = "header.conversation-header button.conversation-title";
+const SETTINGS_AVATAR = "button.agent-settings-avatar";
+const PICKER = ".avatar-editor";
+export const VISOR_PROBE_AGENT = "E6 Visor probe";
+
+export interface VisorRun {
+  page: Page;
+  t: AppTranslate;
+  step: (name: string, ok: boolean, detail: string) => void;
+  /** Takes the whole window into the run's screen folder. */
+  screenshot: (name: string) => Promise<string>;
+  /** Waits until no animation with an end is running. */
+  settle: () => Promise<void>;
+  /** The names of the screenshots taken so far, for the last step. */
+  taken: string[];
+  /** Every measurement, numbers only, which the run writes beside its screenshots. */
+  measurements: VisorMeasurements;
+}
+
+export interface VisorMeasurements {
+  places: { place: string; read: FramingRead | null }[];
+  motion: MotionReads | null;
+}
+
+async function photograph(run: VisorRun, name: VisorScreenshot): Promise<void> {
+  await run.settle();
+  await run.screenshot(name);
+  run.taken.push(name);
+}
+
+async function waitFor(run: VisorRun, selector: string, timeout = UI_TIMEOUT_MS): Promise<void> {
+  await run.page.locator(selector).first().waitFor({ state: "visible", timeout });
+}
+
+/** Measures one place, keeps the numbers, and judges them. */
+async function measure(
+  run: VisorRun,
+  place: string,
+  root: string,
+  target: VisorTarget,
+  expected: { scale: number; atLeast: number },
+): Promise<StepVerdict & { heads: number[] }> {
+  const answer = await bridge(run.page, framingProbeSource({ root, target }));
+  const read = answer.ok ? decodeFramingRead(answer.value) : null;
+  run.measurements.places.push({ place, read });
+  return { ...framingVerdict(place, read, expected), heads: read?.avatars.map((avatar) => avatar.head) ?? [] };
+}
+
+/** Runs one named step: what it throws fails that step alone. */
+async function visorStep(run: VisorRun, name: VisorStepId, body: () => Promise<StepVerdict>): Promise<void> {
+  try {
+    const verdict = await body();
+    run.step(name, verdict.ok, verdict.detail);
+  } catch (error) {
+    run.step(name, false, errorText(error));
+  }
+}
+
+const joined = (...verdicts: StepVerdict[]): StepVerdict => ({
+  ok: verdicts.every((verdict) => verdict.ok),
+  detail: verdicts.map((verdict) => verdict.detail).join(" "),
+});
+
+/** The screen that creates an agent, which must be taken before the run creates its first agent itself. */
+export async function runVisorFirstAgentStep(run: VisorRun): Promise<void> {
+  await visorStep(run, "visor-first-agent", async () => {
+    const panel = ".first-agent-setup-panel";
+    if ((await run.page.locator(panel).count()) === 0)
+      await run.page
+        .getByText(run.t("sidebar.empty.firstAgent"), { exact: true })
+        .first()
+        .click({ timeout: UI_TIMEOUT_MS });
+    await waitFor(run, panel);
+    await photograph(run, "visor-first-agent");
+    // The twelve faces to choose from and the live picture.
+    return measure(run, "The first-agent screen", panel, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
+  });
+}
+
+async function watchMotion(run: VisorRun): Promise<MotionRead | null> {
+  await bridge(run.page, motionStartSource("body"));
+  await sleep(MOTION_WATCH_MS);
+  const answer = await bridge(run.page, motionReadSource("body"));
+  return answer.ok ? decodeMotionRead(answer.value) : null;
+}
+
+/** A later step of the run opens agent settings itself, and its button reads differently while they are open. */
+async function closeAgentSettings(run: VisorRun): Promise<void> {
+  if ((await run.page.locator(SETTINGS_AVATAR).count()) === 0) return;
+  await run.page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
+  await run.page.locator(SETTINGS_AVATAR).first().waitFor({ state: "hidden", timeout: UI_TIMEOUT_MS });
+}
+
+/**
+ * Focus and the reader's motion setting are emulated through the debugging protocol, and the app's own focus and blur
+ * listeners are told. Off-screen pausing needs a list long enough to scroll, which this profile does not have.
+ */
+async function readMotion(run: VisorRun): Promise<StepVerdict> {
+  const protocol = await run.page.context().newCDPSession(run.page);
+  const focus = async (on: boolean) => {
+    await protocol.send("Emulation.setFocusEmulationEnabled", { enabled: on });
+    await bridge(run.page, `window.dispatchEvent(new Event(${JSON.stringify(on ? "focus" : "blur")}))`);
+    await sleep(500);
+  };
+  try {
+    await focus(true);
+    await run.page.mouse.move(300, 300);
+    const focused = await watchMotion(run);
+    await focus(false);
+    const background = await watchMotion(run);
+    await focus(true);
+    await run.page.emulateMedia({ reducedMotion: "reduce" });
+    await sleep(500);
+    const reduced = await watchMotion(run);
+    const reads = { focused, background, reduced };
+    run.measurements.motion = reads;
+    return motionVerdict(reads);
+  } finally {
+    await run.page.emulateMedia({ reducedMotion: null }).catch(() => undefined);
+    await focus(true).catch(() => undefined);
+    await protocol.send("Emulation.setFocusEmulationEnabled", { enabled: false }).catch(() => undefined);
+    await protocol.detach().catch(() => undefined);
+  }
+}
+
+/** Draws a plain picture in the page and saves it as the agent's photo; `null` removes the photo. */
+const photoExpression = (agentId: string, set: boolean) => `(async () => {
+  let image = null;
+  if (${set}) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#f59e0b";
+    context.fillRect(0, 0, 256, 256);
+    context.fillStyle = "#ffffff";
+    context.fillRect(96, 48, 64, 160);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    image = { bytes: new Uint8Array(await blob.arrayBuffer()), mimeType: "image/png" };
+  }
+  await window.openbot.agent.setAvatar({ agentId: ${JSON.stringify(agentId)}, image });
+  return true;
+})()`;
+
+async function appearanceSetTo(run: VisorRun, appearance: string): Promise<void> {
+  const answer = await bridge(
+    run.page,
+    `window.openbot.setAppAppearancePreference(${JSON.stringify({ appearance })}).then(() => true)`,
+  );
+  if (!answer.ok) throw new Error(`The appearance could not be set: ${answer.text}`);
+}
+
+/**
+ * The steps after the run's first agent has answered. They add a second agent, whose face has an antenna, which costs one
+ * more short provider turn, and the sent mention costs another.
+ */
+export async function runVisorSteps(run: VisorRun, firstAgentName: string): Promise<void> {
+  const { page } = run;
+  let probeId: string | null = null;
+  await visorStep(run, "visor-sidebar", async () => {
+    const created = await bridge(
+      page,
+      `window.openbot.agent.createAgent(${JSON.stringify({
+        name: VISOR_PROBE_AGENT,
+        description: "Throwaway agent for the avatar screenshots.",
+        avatarSeed: VISOR_PROBE_SEED,
+        avatarHue: null,
+        initialMessage: "Reply with only the word ok.",
+        provider: "claude",
+      })}).then((value) => value.id)`,
+    );
+    if (!created.ok) throw new Error(`createAgent failed: ${created.text}`);
+    probeId = String(created.value);
+    await page.locator(SIDEBAR).getByText(firstAgentName, { exact: true }).first().click({ timeout: UI_TIMEOUT_MS });
+    await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.live.selector}`);
+    await photograph(run, "visor-sidebar");
+    return measure(run, "The sidebar", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
+  });
+
+  await visorStep(run, "visor-chat", async () => {
+    await waitFor(run, HEADER_TITLE);
+    await photograph(run, "visor-chat");
+    return measure(run, "The conversation", CHAT, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 1 });
+  });
+
+  await visorStep(run, "visor-mention", async () => {
+    await page.locator(`${CHAT} .composer-editor-surface[role="textbox"]`).first().click({ timeout: UI_TIMEOUT_MS });
+    await page.keyboard.type("@E6 Visor");
+    await waitFor(run, ".mention-picker-option");
+    await page.keyboard.press("Enter");
+    await waitFor(run, `${VISOR_SELECTORS.still.selector} svg`);
+    await photograph(run, "visor-mention-draft");
+    const draft = await measure(run, "The composer mention", CHAT, VISOR_SELECTORS.still, { scale: 1.2, atLeast: 1 });
+    await page.keyboard.press("Enter");
+    await waitFor(run, VISOR_SELECTORS.sentMention.selector, REPLY_TIMEOUT_MS);
+    await photograph(run, "visor-mention-sent");
+    const sent = await measure(run, "The sent mention", CHAT, VISOR_SELECTORS.sentMention, { scale: 1.2, atLeast: 1 });
+    const [before, after] = [draft.heads[0] ?? 0, sent.heads[0] ?? 0];
+    const same = before > 0 && Math.abs(before - after) <= 0.6;
+    return joined(draft, sent, { ok: same, detail: `Head ${before} px before sending, ${after} px after.` });
+  });
+
+  await visorStep(run, "visor-settings-avatar", async () => {
+    await page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
+    await waitFor(run, SETTINGS_AVATAR);
+    await photograph(run, "visor-settings-avatar");
+    const large = await measure(
+      run,
+      "The settings avatar",
+      "body",
+      { selector: `${SETTINGS_AVATAR} .agent-avatar-visor`, kind: "live" },
+      { scale: 1.2, atLeast: 1 },
+    );
+    await page.locator(SETTINGS_AVATAR).first().click({ timeout: UI_TIMEOUT_MS });
+    await waitFor(run, PICKER);
+    await photograph(run, "visor-picker");
+    const choices = await measure(run, "The avatar picker", PICKER, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
+    await page.keyboard.press("Escape");
+    return joined(large, choices);
+  });
+
+  // The settings avatar stays on screen and moves whenever the window is used.
+  await visorStep(run, "visor-motion", async () => {
+    try {
+      return await readMotion(run);
+    } finally {
+      // A failure to close shows in the later step that opens the settings again.
+      await closeAgentSettings(run).catch(() => undefined);
+    }
+  });
+
+  await visorStep(run, "visor-photo", async () => {
+    if (probeId === null) throw new Error("The probe agent was not created.");
+    try {
+      const set = await bridge(page, photoExpression(probeId, true));
+      if (!set.ok) throw new Error(`The photo could not be set: ${set.text}`);
+      await waitFor(run, `${SIDEBAR} ${VISOR_SELECTORS.photo.selector} img`);
+      await photograph(run, "visor-photo");
+      return await measure(run, "The photo avatar", SIDEBAR, VISOR_SELECTORS.photo, { scale: 1, atLeast: 1 });
+    } finally {
+      await bridge(page, photoExpression(probeId, false));
+    }
+  });
+
+  await visorStep(run, "visor-light", async () => {
+    const before = await bridge(page, "window.openbot.getAppAppearancePreference().then((value) => value.appearance)");
+    if (!before.ok) throw new Error(`The appearance could not be read: ${before.text}`);
+    try {
+      await appearanceSetTo(run, "light");
+      await waitFor(run, 'html[data-openbot-color-scheme="light"]');
+      await photograph(run, "visor-light");
+      return await measure(run, "The sidebar in light", SIDEBAR, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 2 });
+    } finally {
+      await appearanceSetTo(run, String(before.value));
+    }
+  });
+
+  const screens = screenshotVerdict(run.taken);
+  run.step("visor-screens" satisfies VisorStepId, screens.ok, screens.detail);
+}

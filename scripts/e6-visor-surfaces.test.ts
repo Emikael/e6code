@@ -1,0 +1,236 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { VISOR_ACCESSORIES, VISOR_EXPRESSIONS, VISOR_SHAPES, visorProfile } from "@openbot/brand/visor-avatar";
+import { describe, expect, it } from "vitest";
+import {
+  decodeFramingRead,
+  decodeMotionRead,
+  framingProbeSource,
+  framingVerdict,
+  motionReadSource,
+  motionStartSource,
+  motionVerdict,
+  screenshotVerdict,
+  VISOR_PROBE_FACE,
+  VISOR_PROBE_SEED,
+  VISOR_REQUIRED_STEPS,
+  VISOR_SCREENSHOTS,
+  VISOR_SELECTORS,
+  type VisorTarget,
+} from "./e6-visor-surfaces";
+
+/**
+ * T11 (11g): the live Visor steps. They photograph the places where a person sees an agent's avatar, on a profile that
+ * the run created, and check that each avatar fills its box as the Designer rules and that motion holds when it must.
+ * Only numbers leave the page. The pages here are synthetic; one block keeps the selectors in step with the source.
+ */
+
+const ROOT = join(import.meta.dirname, "..");
+const source = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+describe("the required Visor steps", () => {
+  it("are these, in the order the run takes them", () => {
+    expect(VISOR_REQUIRED_STEPS).toEqual([
+      "visor-first-agent",
+      "visor-sidebar",
+      "visor-chat",
+      "visor-mention",
+      "visor-settings-avatar",
+      "visor-motion",
+      "visor-photo",
+      "visor-light",
+      "visor-screens",
+    ]);
+  });
+
+  it("are required of every run on a new profile, and so of the release gate's first phase", () => {
+    const run = source("scripts/e6-no-upstream-e2e.ts");
+    expect(run).toMatch(/const FRESH_PROFILE_REQUIRED = \[[^\]]*\.\.\.VISOR_REQUIRED_STEPS[^\]]*\] as const;/u);
+    expect(run).toContain(
+      'const PHASE_ONE_REQUIRED = ["fresh-onboarding", ...BASE_REQUIRED, ...FRESH_PROFILE_REQUIRED]',
+    );
+    expect(run).toContain("runVisorSteps(");
+    const steps = source("scripts/e6-visor-steps.ts");
+    for (const name of VISOR_REQUIRED_STEPS) expect(steps, name).toContain(`"${name}"`);
+  });
+
+  it("name every screenshot, and fail the run when one was not taken", () => {
+    expect(VISOR_SCREENSHOTS).toEqual([
+      "visor-first-agent",
+      "visor-sidebar",
+      "visor-chat",
+      "visor-mention-draft",
+      "visor-mention-sent",
+      "visor-settings-avatar",
+      "visor-picker",
+      "visor-photo",
+      "visor-light",
+    ]);
+    expect(screenshotVerdict(VISOR_SCREENSHOTS).ok).toBe(true);
+    for (const missing of VISOR_SCREENSHOTS) {
+      const verdict = screenshotVerdict(VISOR_SCREENSHOTS.filter((name) => name !== missing));
+      expect(verdict.ok, missing).toBe(false);
+      expect(verdict.detail, missing).toContain(missing);
+    }
+    expect(screenshotVerdict([]).ok).toBe(false);
+  });
+
+  it("have each screenshot's name in the code that takes it", () => {
+    const steps = source("scripts/e6-visor-steps.ts");
+    for (const name of VISOR_SCREENSHOTS) expect(steps, name).toContain(`"${name}"`);
+  });
+
+  it("draw the probe agent with an antenna, which rises furthest past the box", () => {
+    expect(visorProfile(VISOR_PROBE_SEED, null)).toMatchObject(VISOR_PROBE_FACE);
+    expect(VISOR_PROBE_FACE.accessory).toBe("antenna");
+    expect(VISOR_SHAPES).toContain(VISOR_PROBE_FACE.shape);
+    expect(VISOR_ACCESSORIES).toContain(VISOR_PROBE_FACE.accessory);
+    expect(VISOR_EXPRESSIONS).toContain(VISOR_PROBE_FACE.expression);
+  });
+});
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+interface FixtureElement {
+  getAttribute(name: string): string | null;
+}
+interface FixtureWindow {
+  eval(code: string): unknown;
+  Element: { prototype: FixtureElement & { getBoundingClientRect(): object } };
+}
+type FixtureDom = new (html: string, options: { runScripts: "outside-only" }) => { window: FixtureWindow };
+const { JSDOM }: { JSDOM: FixtureDom } = createRequire(import.meta.url)("jsdom");
+
+/** A page whose layout is written on its elements as `data-box="x y width height"`; jsdom has none of its own. */
+function page(html: string): FixtureWindow {
+  const { window } = new JSDOM(html, { runScripts: "outside-only" });
+  window.Element.prototype.getBoundingClientRect = function box(this: FixtureElement) {
+    const [x = 0, y = 0, width = 0, height = 0] = (this.getAttribute("data-box") ?? "").split(" ").map(Number);
+    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
+  };
+  return window;
+}
+
+const at = ({ x, y, width, height }: Box) => `data-box="${x} ${y} ${width} ${height}"`;
+const BOX = { x: 100, y: 100, width: 40, height: 40 };
+const centred = (scale: number): Box => {
+  const width = BOX.width * scale;
+  return { x: BOX.x + (BOX.width - width) / 2, y: BOX.y + (BOX.height - width) / 2, width, height: width };
+};
+/** One live avatar: a head that fills 82% of the picture and an antenna that rises past the box. */
+const live = (picture: Box, wrap = (inner: string) => inner) => {
+  const head = { x: picture.x + 4, y: picture.y + 6, width: picture.width - 8, height: picture.height - 12 };
+  const antenna = { x: picture.x + 20, y: picture.y + 2, width: 4, height: 8 };
+  return wrap(`<span class="agent-avatar agent-avatar-visor" ${at(BOX)}><svg class="visor-avatar-svg" ${at(picture)}>
+    <g class="visor-regular"><g><rect ${at(antenna)}></rect></g><g class="visor-head"><path ${at(head)}></path></g></g>
+    <g class="visor-small" style="display: none"><g></g><g class="visor-head"><path></path></g></g></svg></span>`);
+};
+const read = (window: FixtureWindow, targets: VisorTarget = VISOR_SELECTORS.live) =>
+  decodeFramingRead(window.eval(framingProbeSource({ root: "aside#agent-sidebar", target: targets })));
+const sidebar = (inner: string) => `<body><aside id="agent-sidebar" ${at({ x: 0, y: 0, width: 600, height: 600 })}>
+  ${inner}<span>Alice, a private name</span></aside></body>`;
+
+describe("how an avatar fills its box", () => {
+  it("passes at 120% of the box, centred, with nothing cut", () => {
+    const answer = read(page(sidebar(live(centred(1.2)))));
+    expect(answer?.avatars).toEqual([{ box: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 }]);
+    expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(true);
+  });
+
+  it("fails a picture at another size, stretched, off centre, or fewer avatars than the place holds", () => {
+    const verdict = (picture: Box, atLeast = 1) =>
+      framingVerdict("the sidebar", read(page(sidebar(live(picture)))), { scale: 1.2, atLeast });
+    expect(verdict(centred(1)).ok).toBe(false);
+    expect(verdict({ ...centred(1.2), height: 57.6 }).ok).toBe(false);
+    expect(verdict({ ...centred(1.2), y: centred(1.2).y + 4 }).ok).toBe(false);
+    expect(verdict(centred(1.2), 2).ok).toBe(false);
+    expect(framingVerdict("the sidebar", null, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+    expect(framingVerdict("the sidebar", read(page("<body></body>")), { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  it("fails when an ancestor cuts the head or what it wears", () => {
+    const clipped = live(centred(1.2), (inner) => `<span style="overflow: hidden" ${at(BOX)}>${inner}</span>`);
+    const answer = read(page(sidebar(clipped)));
+    expect(answer?.avatars[0]?.cut).toBeGreaterThan(1);
+    expect(framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 }).ok).toBe(false);
+  });
+
+  it("measures a still picture against the box that holds it", () => {
+    const picture = centred(1.2);
+    const html = sidebar(`<span class="reference-chip-icon composer-mention-avatar" ${at(BOX)}><svg ${at(picture)}>
+      <rect ${at({ x: picture.x + 20, y: picture.y + 2, width: 4, height: 8 })}></rect>
+      <g class="visor-head"><path ${at({ x: picture.x + 4, y: picture.y + 6, width: 40, height: 36 })}></path></g></svg></span>`);
+    expect(read(page(html), VISOR_SELECTORS.still)?.avatars).toEqual([
+      { box: 40, scaleX: 1.2, scaleY: 1.2, shiftX: 0, shiftY: 0, cut: 0, head: 40 },
+    ]);
+  });
+
+  it("measures a photo against its box, at 100%", () => {
+    const html = sidebar(`<span class="agent-avatar agent-avatar-custom" ${at(BOX)}><img ${at(BOX)}></span>`);
+    const answer = read(page(html), VISOR_SELECTORS.photo);
+    expect(framingVerdict("the sidebar", answer, { scale: 1, atLeast: 1 }).ok).toBe(true);
+  });
+
+  it("sends only numbers out of the page", () => {
+    const raw = page(sidebar(live(centred(1.2)))).eval(
+      framingProbeSource({ root: "aside#agent-sidebar", target: VISOR_SELECTORS.live }),
+    );
+    expect(JSON.stringify(raw)).not.toMatch(/Alice|private|visor|agent/iu);
+  });
+});
+
+describe("motion in the running app", () => {
+  const still = { avatars: 2, running: 0, blinks: 0 };
+  const moving = { avatars: 2, running: 1, blinks: 2 };
+  const reads = { focused: moving, background: still, reduced: still };
+
+  it("passes when an avatar blinks while the window is used, and nothing moves otherwise", () => {
+    expect(motionVerdict(reads).ok).toBe(true);
+  });
+
+  it("fails when nothing was seen to blink, something kept moving, or a read is missing", () => {
+    expect(motionVerdict({ ...reads, focused: still }).ok).toBe(false);
+    for (const condition of ["background", "reduced"] as const) {
+      expect(motionVerdict({ ...reads, [condition]: { ...still, running: 1 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...still, blinks: 1 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...still, avatars: 0 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: null }).ok, condition).toBe(false);
+    }
+  });
+
+  it("reads counts from the page, and nothing else", () => {
+    const window = page(sidebar(live(centred(1.2))));
+    // jsdom has no animations.
+    window.eval("Element.prototype.getAnimations = () => []");
+    expect(window.eval(motionStartSource("aside#agent-sidebar"))).toBe(true);
+    const raw = window.eval(motionReadSource("aside#agent-sidebar"));
+    expect(decodeMotionRead(raw)).toEqual({ avatars: 1, running: 0, blinks: 0 });
+  });
+});
+
+describe("the selectors", () => {
+  it("name classes that the app still writes", () => {
+    const written: Readonly<Record<string, readonly string[]>> = {
+      "packages/ui/src/features/agents/AgentAvatar.tsx": [
+        "agent-avatar-visor",
+        "visor-avatar-svg",
+        "agent-avatar-custom",
+      ],
+      "packages/ui/src/features/conversation/composer-tokens.ts": ["composer-mention-avatar"],
+      "packages/ui/src/features/conversation/RichMessageText.tsx": ["message-agent-tag"],
+      "packages/ui/src/features/conversation/ConversationHeader.tsx": ["conversation-title", "conversation-header"],
+      "packages/ui/src/features/conversation/AgentSettingsPanel.tsx": ["agent-settings-avatar", "avatar-editor"],
+      "packages/ui/src/features/agents/FirstAgentSetup.tsx": ["first-agent-setup-panel"],
+      "packages/ui/src/features/conversation/ComposerEditor.tsx": ["composer-editor-surface", "mention-picker-option"],
+      "packages/ui/src/features/sidebar/SidebarFrame.tsx": ["agent-sidebar"],
+      "src/renderer/src/features/conversation/ConversationView.tsx": ["conversation-panel"],
+    };
+    for (const [file, names] of Object.entries(written))
+      for (const name of names) expect(source(file), `${file}: ${name}`).toContain(name);
+  });
+});

@@ -146,6 +146,8 @@ import {
 import { finishRun } from "./e6-run-finish";
 import { waitUntilScreenSettled } from "./e6-screen-settled";
 import { startTripwire, type Tripwire } from "./e6-tripwire";
+import { runVisorFirstAgentStep, runVisorSteps, type VisorRun } from "./e6-visor-steps";
+import { VISOR_REQUIRED_STEPS } from "./e6-visor-surfaces";
 
 const logger = createOpenBotLogger("e6-no-upstream", (line) => process.stderr.write(`${line}\n`), "info");
 
@@ -400,6 +402,21 @@ async function walkFreshOnboarding(
   }
 }
 
+const PROBE_AGENT_NAME = "E6 no-upstream probe";
+
+async function startVisorRun(page: Page, step: VisorRun["step"], screens: string): Promise<VisorRun> {
+  mkdirSync(screens, { mode: 0o700, recursive: true });
+  return {
+    page,
+    t: (await uiTranslator(page)).t,
+    step,
+    screenshot: (name) => shot(page, screens, name),
+    settle: () => waitForScreenToSettle(page),
+    taken: [],
+    measurements: { places: [], motion: null },
+  };
+}
+
 interface ScenarioContext {
   page: Page;
   step: (name: string, ok: boolean, detail: string) => void;
@@ -490,6 +507,9 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
     );
     if (!walk.ok) throw new Error(walk.detail);
   }
+  // T11 (11g): the Visor steps change the profile and photograph the whole window, so they need a new profile.
+  const visor: VisorRun | null = fresh ? await startVisorRun(page, step, join(runDirectory, "screens")) : null;
+  if (visor !== null) await runVisorFirstAgentStep(visor);
   const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
   report.setup.state = setup.ok ? String(setup.value) : setup.text;
   step(
@@ -503,7 +523,7 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   const agent = await bridge(
     page,
     `window.openbot.agent.createAgent(${JSON.stringify({
-      name: "E6 no-upstream probe",
+      name: PROBE_AGENT_NAME,
       description: "Throwaway agent for the no-upstream check.",
       avatarSeed: "e6-no-upstream",
       avatarHue: null,
@@ -524,6 +544,12 @@ async function defaultScenario(context: ScenarioContext, options: { realFirstRun
   if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
   const turn = await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS);
   step("claude-turn", turn?.completed === true, turn === null ? "No reply in time." : `Completed: ${turn.completed}.`);
+
+  // Before the steps below, one of which ends the scenario early when the window is laid out wrong.
+  if (visor !== null) {
+    await runVisorSteps(visor, PROBE_AGENT_NAME);
+    writeExclusive(join(runDirectory, "visor-measurements.json"), `${JSON.stringify(visor.measurements, null, 2)}\n`);
+  }
 
   const ui = await uiTranslator(page);
   const screens = join(runDirectory, "screens");
@@ -1502,8 +1528,13 @@ const BASE_REQUIRED = [
   "marketplace-requests",
   "page-pointer",
 ] as const;
-// These two write to the profile, so they run only on a profile that the run created.
-const FRESH_PROFILE_REQUIRED = ["old-preferences", "paid-model-list", "brand-onboarding"] as const;
+// These write to the profile or photograph what it holds, so they run only on a profile that the run created.
+const FRESH_PROFILE_REQUIRED = [
+  "old-preferences",
+  "paid-model-list",
+  "brand-onboarding",
+  ...VISOR_REQUIRED_STEPS,
+] as const;
 const DEFAULT_REQUIRED: readonly string[] = FRESH_PROFILE
   ? [...BASE_REQUIRED, ...FRESH_PROFILE_REQUIRED]
   : BASE_REQUIRED;
