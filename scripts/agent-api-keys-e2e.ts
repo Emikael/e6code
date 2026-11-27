@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
@@ -549,8 +551,14 @@ try {
 
   await step("logins, cards and contacts for chosen agents reach only those agents", async () => {
     const path = join(root, "openbot-vault-scope.json");
-    const open = async () => {
-      const vault = new VaultService({ store: new VaultStore(path, REVERSING_CIPHER), canPersist: () => true });
+    // T14 14d (ENG-347) hides payment cards. This step turns them on to check which agents reach a card, which is
+    // code that stays; the end of the step reads the same file as E6 ships it.
+    const open = async (hiddenFeatures: HiddenFeatures = { ...HIDDEN_FEATURES, "vault-cards": false }) => {
+      const vault = new VaultService({
+        store: new VaultStore(path, REVERSING_CIPHER),
+        canPersist: () => true,
+        hiddenFeatures,
+      });
       await Effect.runPromise(vault.load());
       return vault;
     };
@@ -589,7 +597,7 @@ try {
       email: "",
       agents: ["agent-3"],
     });
-    await save({
+    const card: Parameters<VaultService["save"]>[0] = {
       kind: "card",
       id: null,
       label: "Work",
@@ -600,7 +608,8 @@ try {
       expYear: 2030,
       billingContactId: null,
       agents: ["agent-3"],
-    });
+    };
+    await save(card);
     assert.throws(
       () =>
         decodeVaultSaveInput({
@@ -692,6 +701,15 @@ try {
     assert.deepEqual(
       ((await Effect.runPromise(restarted.logins.loginsFor(site, AGENT))) ?? []).map((login) => login.username).sort(),
       ["chosen@example.com", "shared@example.com"],
+    );
+    const shipped = await open(HIDDEN_FEATURES);
+    assert.deepEqual(shipped.items.listForAgent("agent-3").cards, []);
+    assert.equal(shipped.items.hasCards("agent-3"), false);
+    assert.equal(shipped.items.cardSecret(cardId, "agent-3"), null);
+    const refusedCard = await Effect.runPromise(Effect.flip(shipped.save(card)));
+    assert.equal(
+      refusedCard.cause instanceof Error && refusedCard.cause.message,
+      sourceText("error.app.featureHidden"),
     );
   });
 
@@ -865,7 +883,7 @@ try {
     );
     const respond = (answers: Record<string, string[]>, responder?: PromptResponder) =>
       runCauseEffect(unreadRegistry.respondToPrompt({ requestId: id, answers }, responder));
-    const unreadable = /OpenBot could not read the API key/;
+    const unreadable = /E6 Code could not read the API key/;
     await assert.rejects(
       respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }, MEMBER),
       unreadable,
