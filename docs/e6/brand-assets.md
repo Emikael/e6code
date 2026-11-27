@@ -124,13 +124,20 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Modules:** `bloub-avatar.ts` and `bloub-avatar-motion.ts` moved to `apps/legacy-openbot-art/`, which now declares Bloub and the contracts. The unused `ui/bloub-avatar.tsx` is deleted. The phone app imports the moved modules.
 - **Parked auth app:** its Vite config lost the Bloub server-build plugin and the `optimizeDeps` list; nothing in it imports Bloub since 11e. It typechecks; it was not built.
 - **A value the phone sees:** the file name of an agent's drawn picture in live activities held `bloub`. The helper is now `liveActivityDrawnAvatarFile` and the name part `drawn`, with the phone app's own use changed together. A phone app built before this change would show no drawn avatar; E6 has released none.
-- **The phone's widget** (Reviewer, a fix on top of 11f): it shows a drawn picture as it is and cuts a photo to a circle, by the start of the file name. It still looked for the old start only, so every new drawing was cut. It now takes the shared `LIVE_ACTIVITY_DRAWN_AVATAR_PREFIX` through its layout's props (the layout runs alone in the widget and can name nothing outside itself), and also the old `avatar-bloub-`, which a running activity may still name. **Of the live activity naming, that legacy read in the parked widget is the one place in app code that keeps "bloub".** Its test, `apps/mobile/src/features/live-activity/live-activity-widget-avatar.test.ts`, spells it too (and puts the word in one made-up photo name). Neither matches QA 23's search, and the desktop's `src` and `packages` hold no "bloub" at all, tests included. Elsewhere the parked apps still use the Bloub package, and `scripts/` keeps the check with its lists and record and the phone stubs of `live-activity-server-mute-e2e.ts`. `scripts/live-activity-widget-avatar.test.ts` runs the layout that the real widget file hands the phone, with the phone's libraries stood in for; the phone app itself was not built or run.
+- **The phone's widget** (Reviewer, a fix on top of 11f): it shows a drawn picture as it is and cuts a photo to a circle, by the start of the file name. It still looked for the old start only, so every new drawing was cut. It now takes the shared `LIVE_ACTIVITY_DRAWN_AVATAR_PREFIX` through its layout's props (the layout runs alone in the widget and can name nothing outside itself), and also the old `avatar-bloub-`, which a running activity may still name. **Of the live activity naming, that legacy read in the parked widget is the one place in app code that keeps "bloub".** Its test, `apps/mobile/src/features/live-activity/live-activity-widget-avatar.test.ts`, spells it too (and puts the word in one made-up photo name). Neither matches QA 23's search, and the desktop's `src` and `packages` hold no "bloub" at all, tests included. Elsewhere the parked apps still use the Bloub package, and `scripts/` keeps the check with its lists and record and the phone stubs of `live-activity-server-mute-e2e.ts`. That test runs the layout that the real widget file hands the phone, with the phone's libraries stood in for; the phone app itself was not built or run.
 - **Share card script:** `scripts/marketplace-card-page.ts` draws the agent with Visor. It still draws the old logo's eyes and the old name; the parked art list above covers the eyes.
 - **Proof:** with the new rules, the build from before Visor fails with the 45 files and the name in four bundles, and `--final` failed on the three packages before the removal. Afterwards both pass with empty lists. Evidence: `11f-bloub-removal/`.
 
 ## 11. Stage 11g: what proves what
 
-**Written, typechecked and unit-tested; not yet run.** The live steps' selectors and clicks have never met the running app. They run only on a new profile, and are required there, so also in the release gate's first phase. They cost at least two more short provider turns (a second agent, and a sent mention that names it).
+The live steps run only on a new profile, and are required there, so also in the release gate's first phase. They cost at least two more short provider turns (a second agent, and a sent mention that names it).
+
+**First run** (`--fresh-profile`, at `55d7e0be`): 43 of 45 steps passed. `visor-settings-avatar` and `visor-screens` failed. A provider update pop-up, which comes from what is installed on the computer and stays until closed, covered the settings avatar; it most likely took the click too (the saved error is cut short). That run's results for the avatars are no proof: it also measured and photographed the covered avatar as if shown, and the Reviewer found that the framing and motion checks could pass wrongly. **The fixes below are unit-tested and have not yet met the running app.** Their page code was tried in a hidden window on real avatars (`11g-probe-real-renderer/`).
+
+- **Seen:** the framing and motion checks count only an avatar that a person can see: not hidden, not wholly clipped or scrolled away, and not under something else.
+- **Cut:** the head and what it wears are measured against the window and the inside edge of every ancestor that clips, also one whose edge the avatar's own box crosses.
+- **Motion:** one shown avatar, the settings avatar, is chosen once and read in all three conditions; the step fails when it is not shown at the start or the end of a watch, or was replaced.
+- **Update pop-up:** the run closes it with its close button, never its update button, before each screenshot, before the picker click and before each motion watch, and a screenshot with one over it does not count. A test holds the two selectors to the app's own pop-up.
 
 | What | Proved by |
 |---|---|
@@ -139,8 +146,9 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 | Sidebar, conversation, 62 px settings avatar and picker, with size, centring and clipping (QA 14b) | live: `visor-sidebar`, `visor-chat`, `visor-settings-avatar`; numbers in `visor-measurements.json` |
 | Composer mention against the sent one (QA 14c) | live: `visor-mention` |
 | Light theme, a photo avatar | live: `visor-light`, `visor-photo` (sidebar only) |
-| Motion while focused, in the background, with reduced motion | live: `visor-motion` (focus and the motion setting are emulated) |
-| Off screen, still faces, pointer limit; the logo's motion | hidden window: `11e-renderer-check/`, `11c-offscreen-motion-check/` (a new profile has no list that scrolls) |
+| Motion while focused, in the background, with reduced motion | live: `visor-motion`, the settings avatar (focus and the motion setting are emulated) |
+| The logo and avatars off screen, on screen and back; avatars with still faces | `bun scripts/e6-offscreen-motion-e2e.ts`: asserts in a hidden window, writes `.openbot-build/e6-offscreen-motion/<run>/verdict.json` and exits 1 on a wrong state; its two planted faults must fail. A new profile has no list that scrolls |
+| Pointer limit; the logo's click and pointer motion, and its pause in the background and with reduced motion | hidden window, printed numbers: `11e-renderer-check/`, `11c-offscreen-motion-check/` |
 | Name and pill contrast from painted pixels | hidden window, `11e-renderer-check/`: a capture of a normal window is converted to the display's colour profile |
 | Every screenshot taken | live: `visor-screens` |
 | Rail logo | hidden window, `11g-hidden-window-checks/`: the web rail's story. The macOS desktop rail has no logo, and the web client runs only in the parked auth app |
@@ -151,9 +159,11 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 | Dock and menu bar | `scripts/e6-dock-tray-evidence.ts`: the exact files, by the app's own paths, against the Designer's hashes, then drawn. The hash part also runs as a test. The real Dock and menu bar stay a manual check |
 | **Not covered:** the Marketplace skill picker in the app (QA 14b) and a real Marketplace dialog | Marketplace shows only Apps in this build; the other agent list there opens from an app's access settings, which the run does not set up (read in the source, not tried). Only rows drawn by class, `11f-framing-check/` |
 
-The hidden-window checks run in order with `11g-hidden-window-checks/run.sh`.
+The hidden-window checks run in order with `11g-hidden-window-checks/run.sh`. It stops when the off-screen check fails; the rest of it prints numbers that a person reads.
 
-**Open item, the share card script** (`scripts/marketplace-card-page.ts`): it still draws the "OpenBot" name and the old logo's eyes. No shipped file of the desktop app comes from it: the build does not hold it, electron-builder's `files` and `extraResources` do not take it, and no card is a tracked file. Its cards go to a Marketplace server (`scripts/review-agents.ts`, `scripts/review-skills.ts`) or to a folder that the person names.
+**Accepted limit** (Manager): the Marketplace skill picker and dialog stay uncovered, for QA to judge.
+
+**Known leftover, the share card script** (`scripts/marketplace-card-page.ts`): left as it is for T11 (Manager, who records it as a task for when Marketplace publishing returns). It still draws the "OpenBot" name and the old logo's eyes. No shipped file of the desktop app comes from it: the build does not hold it, electron-builder's `files` and `extraResources` do not take it, and no card is a tracked file. Its cards go to a Marketplace server (`scripts/review-agents.ts`, `scripts/review-skills.ts`) or to a folder that the person names.
 
 ## 12. Asset inventory, old against new
 
