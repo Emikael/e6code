@@ -3,6 +3,7 @@ import {
   type MotionCondition,
   OFFSCREEN_CONDITIONS,
   OFFSCREEN_ITEMS,
+  OFFSCREEN_LOOPS,
   type OffscreenItem,
   offscreenMotionVerdict,
 } from "./e6-offscreen-motion";
@@ -14,7 +15,17 @@ import {
  */
 
 type Read = Omit<OffscreenItem, "name">;
-const nothing: Read = { running: 0, paused: 0, scanMoved: false, blinks: 0, newFaces: 0 };
+const nothing: Read = {
+  running: 0,
+  paused: 0,
+  scanMoved: false,
+  blinks: 0,
+  newFaces: 0,
+  loops: [],
+  loopsSeen: [],
+  track: false,
+  samples: 100,
+};
 
 /** What a correct app shows for one item under one condition. */
 function correct(condition: MotionCondition, name: OffscreenItem["name"]): OffscreenItem {
@@ -33,7 +44,11 @@ function correct(condition: MotionCondition, name: OffscreenItem["name"]): Offsc
     "face-changing avatar": { paused: 2 },
   };
   const shown = condition === "on screen" || condition === "back on screen" ? moving[name] : held[name];
-  return { name, ...nothing, ...(condition === "still faces" ? {} : shown) };
+  // The loops that never end are the same on screen, off it and back; still faces takes an avatar's away, and the
+  // scan line's track stays in every condition.
+  const { loops, track } = OFFSCREEN_LOOPS[name];
+  const kept = condition === "still faces" ? [] : [...loops];
+  return { name, ...nothing, ...(condition === "still faces" ? {} : shown), loops: kept, loopsSeen: [...kept], track };
 }
 
 const readings = (change?: { condition: MotionCondition; name: OffscreenItem["name"]; read: Partial<Read> }) =>
@@ -56,6 +71,56 @@ describe("the off-screen motion verdict", () => {
       "blinking avatar",
       "face-changing avatar",
     ]);
+  });
+
+  it("expects these loops that never end, and the scan line's track, by name", () => {
+    expect(OFFSCREEN_LOOPS).toEqual({
+      "logo loop": { loops: ["app-logo-look-around"], track: false },
+      "logo blink": { loops: [], track: false },
+      "working avatar": { loops: ["agent-avatar-breathe", "visor-scan"], track: true },
+      "blinking avatar": { loops: [], track: false },
+      "face-changing avatar": { loops: ["agent-avatar-breathe", "visor-scan"], track: true },
+    });
+  });
+
+  it("fails a loop that is missing in a condition, or that came or went during a watch", () => {
+    for (const condition of ["on screen", "off screen", "back on screen"] as const)
+      for (const name of OFFSCREEN_ITEMS) {
+        const { loops } = OFFSCREEN_LOOPS[name];
+        const changes: Partial<Read>[] = [
+          { loops: [...loops, "visor-other"], loopsSeen: [...loops, "visor-other"] },
+          { loopsSeen: [...loops, "agent-avatar-breathe-again"] },
+        ];
+        if (loops.length > 0) changes.push({ loops: loops.slice(1), loopsSeen: loops.slice(1) });
+        for (const read of changes) {
+          const verdict = offscreenMotionVerdict(readings({ condition, name, read }));
+          expect(verdict.passed, `${condition} ${name} ${JSON.stringify(read)}`).toBe(false);
+          expect(verdict.failures.join(" ")).toContain(`${condition}: ${name} has other loops`);
+        }
+      }
+  });
+
+  it("fails an avatar's loop that is still there where still faces are asked for", () => {
+    const verdict = offscreenMotionVerdict(
+      readings({ condition: "still faces", name: "working avatar", read: { loopsSeen: ["visor-scan"] } }),
+    );
+    expect(verdict.passed).toBe(false);
+  });
+
+  it("fails a scan line's track that is gone in any condition", () => {
+    for (const condition of OFFSCREEN_CONDITIONS)
+      for (const name of ["working avatar", "face-changing avatar"] as const) {
+        const verdict = offscreenMotionVerdict(readings({ condition, name, read: { track: false } }));
+        expect(verdict.passed, `${condition} ${name}`).toBe(false);
+        expect(verdict.failures.join(" ")).toContain(`${condition}: ${name} lost its scan line's track`);
+      }
+  });
+
+  it("fails a watch that did not look often enough to see motion before its end", () => {
+    for (const condition of OFFSCREEN_CONDITIONS) {
+      const verdict = offscreenMotionVerdict(readings({ condition, name: "blinking avatar", read: { samples: 2 } }));
+      expect(verdict.passed, condition).toBe(false);
+    }
   });
 
   it("passes a correct app", () => {

@@ -18,11 +18,11 @@ import { OffscreenReading, offscreenMotionVerdict } from "./e6-offscreen-motion"
  * `.openbot-build/e6-offscreen-motion/<run>/verdict.json` and exits with 1 on any wrong state. It takes about a minute.
  * With a planted fault it must fail.
  *
- *   bun scripts/e6-offscreen-motion-e2e.ts [--plant never-off-screen|no-still-faces]
+ *   bun scripts/e6-offscreen-motion-e2e.ts [--plant never-off-screen|no-still-faces|brief-motion|lost-loop]
  */
 
 const ROOT = resolve(import.meta.dirname, "..");
-const PLANTS = ["never-off-screen", "no-still-faces"] as const;
+const PLANTS = ["never-off-screen", "no-still-faces", "brief-motion", "lost-loop"] as const;
 const RUN_TIMEOUT_MS = 120_000;
 const decodePlant = Schema.decodeUnknownSync(Schema.Literals(["", ...PLANTS]));
 const decodeAnswer = Schema.decodeUnknownSync(
@@ -69,7 +69,9 @@ async function run(): Promise<boolean> {
     const passed = verdict.passed && !answer.visible;
     write({ passed, failures: verdict.failures, readings: answer.readings });
     for (const failure of verdict.failures) logger.error(failure);
-    logger.info(`${passed ? "PASS" : "FAIL"}: ${join(folder, "verdict.json")}`);
+    logger.info(
+      `${passed ? "PASS" : "FAIL"} (motion state only: loops, blinks and face changes): ${join(folder, "verdict.json")}`,
+    );
     return passed;
   } catch (error) {
     write({ passed: false, failures: [error instanceof Error ? error.message : String(error)] });

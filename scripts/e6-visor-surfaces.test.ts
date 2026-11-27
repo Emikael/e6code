@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { VISOR_ACCESSORIES, VISOR_EXPRESSIONS, VISOR_SHAPES, visorProfile } from "@openbot/brand/visor-avatar";
 import { describe, expect, it } from "vitest";
 import {
+  boundMotionRead,
   decodeFramingRead,
-  decodeMotionRead,
   decodeNeutralPoint,
   framingProbeSource,
   framingVerdict,
@@ -14,8 +14,10 @@ import {
   motionReadSource,
   motionStartSource,
   motionVerdict,
+  namedFramingVerdict,
   neutralPointSource,
   screenshotVerdict,
+  VISOR_NAMED,
   VISOR_PROBE_FACE,
   VISOR_PROBE_SEED,
   VISOR_REQUIRED_STEPS,
@@ -68,6 +70,20 @@ describe("the required Visor steps", () => {
     expect(kept.endsWith("<div> intercepts pointer events")).toBe(true);
     expect(headAndTail("short")).toBe("short");
     expect(source("scripts/e6-visor-steps.ts")).toContain("headAndTail(errorText(error))");
+  });
+
+  it("claim no more than they measure", () => {
+    expect(screenshotVerdict(VISOR_SCREENSHOTS).detail).toContain("what they show is not judged");
+    const whole = read(page(sidebar(live(centred(1.2)))));
+    expect(framingVerdict("the sidebar", whole, { scale: 1.2, atLeast: 1 }).detail).toContain(
+      "Geometry and paint only",
+    );
+  });
+
+  // A source check, not a behaviour test: the run's measurements say how many update pop-ups it closed.
+  it("count the update pop-ups that they closed", () => {
+    expect(source("scripts/e6-visor-steps.ts")).toContain("run.measurements.popUpsClosed += 1");
+    expect(source("scripts/e6-no-upstream-e2e.ts")).toContain("popUpsClosed: 0");
   });
 
   it("name every screenshot, and fail the run when one was not taken", () => {
@@ -172,6 +188,8 @@ function page(html: string): FixtureWindow {
       get() { return Number(this.getAttribute("data-natural") ?? 256) } });
     Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true,
       get() { return !this.hasAttribute("data-loading") } })`);
+  // jsdom has no media queries: the one that asks for less motion matches while `askedForLess` is set.
+  window.eval(`window.matchMedia = (query) => ({ matches: query.includes("reduce") && window.askedForLess === true })`);
   // What lies on top at a point: the last element written there, since a child and a later sibling paint over.
   window.eval(`document.elementFromPoint = (x, y) => Array.from(document.querySelectorAll("[data-box]")).filter((e) => {
     const r = e.getBoundingClientRect();
@@ -580,6 +598,125 @@ describe("an avatar with nothing drawn in it", () => {
   });
 });
 
+describe("a mask or a shaped clip above an avatar", () => {
+  // Large enough to cut nothing, so that only the mask or the clip is left to see.
+  const around = (style: string) =>
+    live(
+      centred(1.2),
+      (inner) => `<span style="${style}" ${at({ x: 0, y: 0, width: 600, height: 600 })}>${inner}</span>`,
+    );
+
+  it("fails its step, since the check measures neither", () => {
+    for (const style of [
+      "mask-image: linear-gradient(to right, transparent, black)",
+      "-webkit-mask-image: url(#fade)",
+      "clip-path: polygon(0 0, 100% 0, 0 100%)",
+      "clip-path: inset(0 0 12px 0)",
+    ]) {
+      const answer = read(page(sidebar(around(style))));
+      expect(answer, style).toMatchObject({ masked: 1 });
+      const verdict = framingVerdict("the sidebar", answer, { scale: 1.2, atLeast: 1 });
+      expect(verdict.ok, style).toBe(false);
+      expect(verdict.detail, style).toContain("under a mask or a clip-path: 1");
+    }
+  });
+
+  it("is not reported where there is none", () => {
+    expect(read(page(sidebar(around("mask-image: none; clip-path: none"))))).toMatchObject({ masked: 0 });
+  });
+});
+
+describe("the avatars that a place must show by name", () => {
+  const beside = { x: 300, y: 100, width: 40, height: 40 };
+  const spare = live(centred(1.2, beside), undefined, beside);
+  const named = (html: string, root: string, selector: string, containing?: string) =>
+    decodeFramingRead(
+      page(`<body>${html}</body>`).eval(framingProbeSource({ root, containing, target: { selector, kind: "live" } })),
+    );
+  const slot = (inner: string) => `<span id="slot" ${at(BOX)}>${inner}</span>`;
+
+  it("are these four, each at the size its design gives", () => {
+    expect(VISOR_NAMED).toEqual({
+      preview: {
+        place: "The first-agent preview",
+        root: ".first-agent-setup-panel .first-agent-live-avatar",
+        selector: ".agent-avatar-visor",
+        px: 72,
+      },
+      header: {
+        place: "The chat header's avatar",
+        root: "header.conversation-header button.conversation-title",
+        selector: ".agent-avatar-visor",
+        px: 18,
+      },
+      settings: {
+        place: "The settings avatar",
+        root: "button.agent-settings-avatar",
+        selector: ".agent-avatar-visor",
+        px: 62,
+      },
+      sentMention: {
+        place: "The mention in the sent message",
+        root: ".message-entry-user",
+        selector: ".message-agent-tag .agent-avatar-visor",
+        px: 16,
+      },
+    });
+  });
+
+  it("pass as one avatar at its size, give or take 1 px, and say how wide the window was", () => {
+    const answer = named(slot(live(centred(1.2))), "#slot", ".agent-avatar-visor");
+    for (const px of [39, 40, 41]) expect(namedFramingVerdict("the one", answer, px).ok, String(px)).toBe(true);
+    expect(namedFramingVerdict("the one", answer, 40).detail).toContain("window 1024 px wide");
+    for (const px of [38, 42, 18]) {
+      const verdict = namedFramingVerdict("the one", answer, px);
+      expect(verdict.ok, String(px)).toBe(false);
+      expect(verdict.detail, String(px)).toContain(`40 px wide, ${px} px expected`);
+    }
+  });
+
+  it("fail when the one is missing, whatever else the page has to spare, or when two stand where one is meant", () => {
+    const missing = named(`${slot("")}${spare}`, "#slot", ".agent-avatar-visor");
+    expect(namedFramingVerdict("the one", missing, 40).ok).toBe(false);
+    expect(namedFramingVerdict("the one", named(spare, "#slot", ".agent-avatar-visor"), 40).ok).toBe(false);
+    const aside = { x: 200, y: 100, width: 40, height: 40 };
+    const two = `<span id="slot" ${at({ x: 100, y: 100, width: 140, height: 40 })}>${live(centred(1.2))}${live(centred(1.2, aside), undefined, aside)}</span>`;
+    const verdict = namedFramingVerdict("the one", named(two, "#slot", ".agent-avatar-visor"), 40);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.detail).toContain("2 shown, one expected");
+  });
+
+  it("fail where the named one fails any framing check", () => {
+    const cut = named(slot(live(centred(1))), "#slot", ".agent-avatar-visor");
+    expect(namedFramingVerdict("the one", cut, 40).ok).toBe(false);
+    expect(namedFramingVerdict("the one", null, 40).ok).toBe(false);
+  });
+
+  it("find the mention inside the message that holds the words, not an older one or one beside them", () => {
+    const words = "reply with only the word ready-1.";
+    const chip = (where: Box) =>
+      `<span class="message-agent-tag">${live(centred(1.2, where), undefined, where)}</span>`;
+    const entry = (kind: string, inner: string, where: Box) =>
+      `<div class="message-entry message-entry-${kind}" ${at(where)}>${inner}</div>`;
+    const older = entry("user", `${chip(BOX)} an earlier message`, BOX);
+    const reply = entry("agent", `${words} ${chip(beside)}`, beside);
+    const sent = (inner: string) => entry("user", `${inner} ${words}`, { x: 100, y: 200, width: 40, height: 40 });
+    const find = (html: string) => named(html, VISOR_NAMED.sentMention.root, VISOR_NAMED.sentMention.selector, words);
+    expect(find(`${older}${reply}${sent("")}`)?.avatars).toEqual([]);
+    expect(find(`${older}${reply}`)?.avatars).toEqual([]);
+    const lower = { x: 100, y: 200, width: 40, height: 40 };
+    expect(find(`${older}${reply}${sent(chip(lower))}`)?.avatars).toHaveLength(1);
+  });
+
+  // A source check, not a behaviour test: each named avatar is asked for by the step that shows it.
+  it("are each asked for by a live step", () => {
+    const steps = source("scripts/e6-visor-steps.ts");
+    for (const name of Object.keys(VISOR_NAMED)) expect(steps, name).toContain(`VISOR_NAMED.${name}`);
+    expect(source("packages/ui/src/features/agents/FirstAgentSetup.tsx")).toContain("first-agent-live-avatar");
+    expect(source("packages/ui/src/features/conversation/ChatMessageRow.tsx")).toContain('"message-entry-user"');
+  });
+});
+
 describe("the lists that the framing check scrolls", () => {
   // An avatar at the edge of a list that sits in another: the inner list moves first, and showing it moves the outer.
   const nested = () => {
@@ -677,23 +814,40 @@ describe("the lists that the framing check scrolls", () => {
 });
 
 describe("motion in the running app", () => {
-  const still = { shown: true, running: 0, blinks: 0 };
-  const moving = { shown: true, running: 1, blinks: 2 };
-  const reads = { focused: moving, background: still, reduced: still };
+  const still = { shown: true, running: 0, blinks: 0, reducedAtStart: false, reducedNow: false };
+  const moving = { ...still, running: 1, blinks: 2 };
+  const less = { ...still, reducedAtStart: true, reducedNow: true };
+  const reads = { focused: moving, background: still, reduced: less };
 
   it("passes when the avatar blinks while the window is used, and holds still otherwise", () => {
     expect(motionVerdict(reads).ok).toBe(true);
+    expect(motionVerdict(reads).detail).toMatch(/^Motion state of the settings avatar only/u);
   });
 
   it("fails when no blink was seen, something kept moving, the avatar was not shown, or a read is missing", () => {
     expect(motionVerdict({ ...reads, focused: still }).ok).toBe(false);
     expect(motionVerdict({ ...reads, focused: { ...moving, shown: false } }).ok).toBe(false);
     for (const condition of ["background", "reduced"] as const) {
-      expect(motionVerdict({ ...reads, [condition]: { ...still, running: 1 } }).ok, condition).toBe(false);
-      expect(motionVerdict({ ...reads, [condition]: { ...still, blinks: 1 } }).ok, condition).toBe(false);
-      expect(motionVerdict({ ...reads, [condition]: { ...still, shown: false } }).ok, condition).toBe(false);
-      expect(motionVerdict({ ...reads, [condition]: { ...still, blinks: -1 } }).ok, condition).toBe(false);
+      const quiet = reads[condition];
+      expect(motionVerdict({ ...reads, [condition]: { ...quiet, running: 1 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...quiet, blinks: 1 } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...quiet, shown: false } }).ok, condition).toBe(false);
+      expect(motionVerdict({ ...reads, [condition]: { ...quiet, blinks: -1 } }).ok, condition).toBe(false);
       expect(motionVerdict({ ...reads, [condition]: null }).ok, condition).toBe(false);
+    }
+  });
+
+  it("fails when the page did not ask for less motion where it should have, or did where it should not", () => {
+    for (const wrong of [
+      { reduced: { ...less, reducedAtStart: false } },
+      { reduced: { ...less, reducedNow: false } },
+      { reduced: still },
+      { focused: { ...moving, reducedAtStart: true, reducedNow: true } },
+      { background: less },
+    ]) {
+      const verdict = motionVerdict({ ...reads, ...wrong });
+      expect(verdict.ok, JSON.stringify(wrong)).toBe(false);
+      expect(verdict.detail, JSON.stringify(wrong)).toContain("less motion");
     }
   });
 
@@ -712,17 +866,51 @@ describe("motion in the running app", () => {
     await new Promise((done) => setTimeout(done, 0));
     window.eval(`document.querySelectorAll(".agent-avatar-visor")[${which}].removeAttribute("data-blink")`);
   };
+  let watches = 0;
   const watched = async (window: FixtureWindow, during: () => Promise<void> = async () => undefined) => {
-    window.eval(motionStartSource());
+    watches += 1;
+    const start = window.eval(motionStartSource(watches));
     await during();
-    return decodeMotionRead(window.eval(motionReadSource()));
+    return boundMotionRead(watches, start, window.eval(motionReadSource()));
   };
 
   it("watches one shown avatar, and counts no other one's blinks", async () => {
     const window = twoAvatars();
     expect(window.eval(motionPinSource(TARGET))).toBe(true);
-    expect(await watched(window, () => blink(window, 0))).toEqual({ shown: true, running: 0, blinks: 0 });
-    expect(await watched(window, () => blink(window, 1))).toEqual({ shown: true, running: 0, blinks: 1 });
+    expect(await watched(window, () => blink(window, 0))).toEqual(still);
+    expect(await watched(window, () => blink(window, 1))).toEqual({ ...still, blinks: 1 });
+  });
+
+  it("takes a read only from the watch that it started", async () => {
+    const window = twoAvatars();
+    window.eval(motionPinSource(TARGET));
+    const start = window.eval(motionStartSource(1));
+    const read = window.eval(motionReadSource());
+    expect(boundMotionRead(1, start, read)).toEqual(still);
+    // The next start never reached the page: what the page still holds is the earlier watch, which saw nothing move.
+    expect(boundMotionRead(2, undefined, read)).toBeNull();
+    expect(boundMotionRead(2, { started: 2, reduced: false }, read)).toBeNull();
+    expect(boundMotionRead(1, { started: 0, reduced: false }, read)).toBeNull();
+    expect(motionVerdict({ focused: moving, background: boundMotionRead(2, undefined, read), reduced: less }).ok).toBe(
+      false,
+    );
+  });
+
+  it("starts no watch when there is no chosen avatar", () => {
+    const window = twoAvatars();
+    expect(window.eval(motionStartSource(7))).toMatchObject({ started: 0 });
+  });
+
+  it("notes whether less motion is asked for when the watch starts, and when it is read", async () => {
+    const window = twoAvatars();
+    window.eval(motionPinSource(TARGET));
+    window.eval("window.askedForLess = true");
+    expect(await watched(window)).toMatchObject({ reducedAtStart: true, reducedNow: true });
+    expect(
+      await watched(window, async () => {
+        window.eval("window.askedForLess = false");
+      }),
+    ).toMatchObject({ reducedAtStart: true, reducedNow: false });
   });
 
   it("fails an avatar that is hidden, replaced or covered while it should hold still", async () => {

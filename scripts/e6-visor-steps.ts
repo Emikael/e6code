@@ -3,8 +3,8 @@ import type { AppTranslate } from "@openbot/i18n";
 import { bridge, errorText, type Page, sleep, waitForCompletedReply } from "./e6-app-driver";
 import type { StepVerdict } from "./e6-paid-surfaces";
 import {
+  boundMotionRead,
   decodeFramingRead,
-  decodeMotionRead,
   decodeNeutralPoint,
   type FramingRead,
   framingProbeSource,
@@ -17,11 +17,14 @@ import {
   motionReadSource,
   motionStartSource,
   motionVerdict,
+  namedFramingVerdict,
   neutralPointSource,
   screenshotVerdict,
   VISOR_MOTION_TARGET,
+  VISOR_NAMED,
   VISOR_PROBE_SEED,
   VISOR_SELECTORS,
+  type VisorNamed,
   type VisorScreenshot,
   type VisorStepId,
   type VisorTarget,
@@ -63,6 +66,8 @@ export interface VisorRun {
 export interface VisorMeasurements {
   places: { place: string; read: FramingRead | null }[];
   motion: MotionReads | null;
+  /** How many update pop-ups the steps closed, so that a run says whether it met one. */
+  popUpsClosed: number;
 }
 
 /**
@@ -71,7 +76,10 @@ export interface VisorMeasurements {
  */
 async function closeUpdateOffers(run: VisorRun): Promise<void> {
   const close = run.page.locator(PROVIDER_TOAST_CLOSE);
-  for (let left = await close.count(); left > 0; left -= 1) await close.first().dispatchEvent("click");
+  for (let left = await close.count(); left > 0; left -= 1) {
+    await close.first().dispatchEvent("click");
+    run.measurements.popUpsClosed += 1;
+  }
   await run.page.locator(PROVIDER_TOAST).first().waitFor({ state: "detached", timeout: UI_TIMEOUT_MS });
 }
 
@@ -102,21 +110,40 @@ async function waitForPhoto(run: VisorRun, selector: string): Promise<void> {
   }
 }
 
-/** Measures one place, keeps the numbers, and judges them. */
-async function measure(
+type Judged = StepVerdict & { heads: number[] };
+
+/** Reads one place, keeps the numbers, stops the pictures where they can no longer be trusted, and judges. */
+async function readPlace(
+  run: VisorRun,
+  place: string,
+  spec: Parameters<typeof framingProbeSource>[0],
+  judge: (read: FramingRead | null) => StepVerdict,
+): Promise<Judged> {
+  const answer = await bridge(run.page, framingProbeSource(spec));
+  const read = answer.ok ? decodeFramingRead(answer.value) : null;
+  run.measurements.places.push({ place, read });
+  const stop = whyCapturesStop(place, read);
+  if (stop !== null) run.stopCaptures(stop);
+  return { ...judge(read), heads: read?.avatars.map((avatar) => avatar.head) ?? [] };
+}
+
+/** Measures every target of one place. */
+const measure = (
   run: VisorRun,
   place: string,
   root: string,
   target: VisorTarget,
   expected: { scale: number; atLeast: number },
-): Promise<StepVerdict & { heads: number[] }> {
-  const answer = await bridge(run.page, framingProbeSource({ root, target }));
-  const read = answer.ok ? decodeFramingRead(answer.value) : null;
-  run.measurements.places.push({ place, read });
-  const stop = whyCapturesStop(place, read);
-  if (stop !== null) run.stopCaptures(stop);
-  return { ...framingVerdict(place, read, expected), heads: read?.avatars.map((avatar) => avatar.head) ?? [] };
-}
+): Promise<Judged> => readPlace(run, place, { root, target }, (read) => framingVerdict(place, read, expected));
+
+/** Measures the one avatar that a place must show by name, inside the root that holds `containing` where given. */
+const measureNamed = (run: VisorRun, named: VisorNamed, containing?: string): Promise<Judged> =>
+  readPlace(
+    run,
+    named.place,
+    { root: named.root, containing, target: { selector: named.selector, kind: "live" } },
+    (read) => namedFramingVerdict(named.place, read, named.px),
+  );
 
 /** Runs one named step: what it throws fails that step alone. */
 async function visorStep(run: VisorRun, name: VisorStepId, body: () => Promise<StepVerdict>): Promise<void> {
@@ -158,16 +185,23 @@ export async function runVisorFirstAgentStep(run: VisorRun): Promise<void> {
     await waitFor(run, panel);
     await photograph(run, "visor-first-agent");
     // The twelve faces to choose from and the live picture.
-    return measure(run, "The first-agent screen", panel, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
+    const all = await measure(run, "The first-agent screen", panel, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 13 });
+    return joined(all, await measureNamed(run, VISOR_NAMED.preview));
   });
 }
 
+/** Numbers each motion watch, so that a read can be held to the start that it answers. */
+let motionWatches = 0;
+
 async function watchMotion(run: VisorRun): Promise<MotionRead | null> {
   await closeUpdateOffers(run);
-  await bridge(run.page, motionStartSource());
+  motionWatches += 1;
+  const token = motionWatches;
+  const start = await bridge(run.page, motionStartSource(token));
+  if (!start.ok) return null;
   await sleep(MOTION_WATCH_MS);
   const answer = await bridge(run.page, motionReadSource());
-  return answer.ok ? decodeMotionRead(answer.value) : null;
+  return answer.ok ? boundMotionRead(token, start.value, answer.value) : null;
 }
 
 /**
@@ -300,7 +334,8 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
   await visorStep(run, "visor-chat", async () => {
     await waitFor(run, HEADER_TITLE);
     await photograph(run, "visor-chat");
-    return measure(run, "The conversation", CHAT, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 1 });
+    const all = await measure(run, "The conversation", CHAT, VISOR_SELECTORS.live, { scale: 1.2, atLeast: 1 });
+    return joined(all, await measureNamed(run, VISOR_NAMED.header));
   });
 
   await visorStep(run, "visor-mention", async () => {
@@ -313,17 +348,16 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
       await waitFor(run, `${VISOR_SELECTORS.still.selector} svg`);
       const marker = newMarker();
       // A mention alone may not be a message: it goes with words, which keep the other agent out of the turn.
-      await page.keyboard.type(` reply with only the word ${marker}. Do not message any agent.`);
+      const words = `reply with only the word ${marker}. Do not message any agent.`;
+      await page.keyboard.type(` ${words}`);
       await photograph(run, "visor-mention-draft");
       const draft = await measure(run, "The composer mention", CHAT, VISOR_SELECTORS.still, { scale: 1.2, atLeast: 1 });
       await page.keyboard.press("Enter");
       await waitFor(run, VISOR_SELECTORS.sentMention.selector);
       const turn = await replied(run, firstAgent.id, marker);
       await photograph(run, "visor-mention-sent");
-      const sent = await measure(run, "The sent mention", CHAT, VISOR_SELECTORS.sentMention, {
-        scale: 1.2,
-        atLeast: 1,
-      });
+      // Only the message that was just sent holds these words: the reply holds the marker alone.
+      const sent = await measureNamed(run, VISOR_NAMED.sentMention, words);
       const [before, after] = [draft.heads[0] ?? 0, sent.heads[0] ?? 0];
       const same = before > 0 && Math.abs(before - after) <= 0.6;
       return joined(draft, sent, turn, { ok: same, detail: `Head ${before} px before sending, ${after} px after.` });
@@ -342,13 +376,7 @@ export async function runVisorSteps(run: VisorRun, firstAgent: { id: string; nam
     await page.locator(HEADER_TITLE).first().click({ timeout: UI_TIMEOUT_MS });
     await waitFor(run, SETTINGS_AVATAR);
     await photograph(run, "visor-settings-avatar");
-    const large = await measure(
-      run,
-      "The settings avatar",
-      "body",
-      { selector: VISOR_MOTION_TARGET, kind: "live" },
-      { scale: 1.2, atLeast: 1 },
-    );
+    const large = await measureNamed(run, VISOR_NAMED.settings);
     try {
       await closeUpdateOffers(run);
       await page.locator(SETTINGS_AVATAR).first().click({ timeout: UI_TIMEOUT_MS });

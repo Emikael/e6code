@@ -419,7 +419,7 @@ async function startVisorRun(page: Page, step: VisorRun["step"], screens: string
     stopCaptures: (reason) => stoppedCaptures.set(page, reason),
     settle: () => waitForScreenToSettle(page),
     taken: [],
-    measurements: { places: [], motion: null },
+    measurements: { places: [], motion: null, popUpsClosed: 0 },
   };
 }
 

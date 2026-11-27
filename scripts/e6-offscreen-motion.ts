@@ -20,11 +20,18 @@ export const OFFSCREEN_ITEMS = [
 
 const Item = Schema.Struct({
   name: Schema.Literals(OFFSCREEN_ITEMS),
-  /** CSS animations that run now, and ones that are held. */
+  /** The most CSS animations that ran in any one look, and the fewest that were held in one. */
   running: Schema.Number,
   paused: Schema.Number,
-  /** Whether the scan line was somewhere else at the end of the watch than at its start. */
+  /** Whether the scan line was anywhere else in any look than in the first. */
   scanMoved: Schema.Boolean,
+  /** The names of the loops that never end: the ones there in every look of the watch, and the ones seen in any. */
+  loops: Schema.Array(Schema.String),
+  loopsSeen: Schema.Array(Schema.String),
+  /** Whether the scan line's track was there in every look. */
+  track: Schema.Boolean,
+  /** How many times the watch looked. */
+  samples: Schema.Number,
   /** What the watch counted. */
   blinks: Schema.Number,
   newFaces: Schema.Number,
@@ -36,6 +43,22 @@ export const OffscreenReading = Schema.Struct({
   items: Schema.Array(Item),
 });
 export type OffscreenReading = typeof OffscreenReading.Type;
+
+/**
+ * The loops that never end which each item carries on screen, off it and back, and whether it has a scan line. One-time
+ * animations, such as a blink or a new face's entrance, are not loops. Still faces takes an avatar's loops away.
+ */
+export const OFFSCREEN_LOOPS: Readonly<Record<OffscreenItem["name"], { loops: readonly string[]; track: boolean }>> = {
+  "logo loop": { loops: ["app-logo-look-around"], track: false },
+  "logo blink": { loops: [], track: false },
+  "working avatar": { loops: ["agent-avatar-breathe", "visor-scan"], track: true },
+  "blinking avatar": { loops: [], track: false },
+  "face-changing avatar": { loops: ["agent-avatar-breathe", "visor-scan"], track: true },
+};
+/** A watch of 10 s that looks every 100 ms looks about 100 times; far fewer could have missed what moved. */
+const SAMPLES_AT_LEAST = 50;
+const sameNames = (seen: readonly string[], expected: readonly string[]) =>
+  seen.length === expected.length && expected.every((name, index) => seen[index] === name);
 
 /** What shows that each item moves; a check that could not see motion would pass anything off screen. */
 const MOVES: Readonly<Record<OffscreenItem["name"], (item: OffscreenItem) => boolean>> = {
@@ -52,6 +75,13 @@ const holdsStill = (item: OffscreenItem) =>
   item.running === 0 && item.blinks === 0 && item.newFaces === 0 && !item.scanMoved;
 
 function wrong(condition: MotionCondition, item: OffscreenItem): string | null {
+  if (item.samples < SAMPLES_AT_LEAST) return "was looked at too few times";
+  const expected = OFFSCREEN_LOOPS[item.name];
+  if (item.track !== expected.track) return expected.track ? "lost its scan line's track" : "has a scan line's track";
+  // Still faces is not asked of the logo, so nothing is expected of its loops there.
+  const loops = condition === "still faces" ? [] : expected.loops;
+  const asked = condition !== "still faces" || !item.name.startsWith("logo");
+  if (asked && !(sameNames(item.loops, loops) && sameNames(item.loopsSeen, loops))) return "has other loops";
   if (condition === "on screen" || condition === "back on screen")
     return MOVES[item.name](item) ? null : "did not move";
   // Only an avatar is asked for a still face; the logo has no such setting.

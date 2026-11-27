@@ -44,7 +44,10 @@ export function headAndTail(text: string): string {
 export function screenshotVerdict(taken: readonly string[]): StepVerdict {
   const missing = VISOR_SCREENSHOTS.filter((name) => !taken.includes(name));
   return missing.length === 0
-    ? { ok: true, detail: `All ${VISOR_SCREENSHOTS.length} Visor screenshots were taken.` }
+    ? {
+        ok: true,
+        detail: `All ${VISOR_SCREENSHOTS.length} Visor screenshots were taken; what they show is not judged.`,
+      }
     : { ok: false, detail: `Screenshots not taken: ${missing.join(", ")}.` };
 }
 
@@ -129,7 +132,12 @@ const SHOWN_PART = `
  * the picture's size as a share of the box, its centre's distance from the box's centre, how far an ancestor cuts what
  * is drawn, and the head's width. Nothing else leaves the page: no text, no name.
  */
-export function framingProbeSource(spec: { root: string; target: VisorTarget }): string {
+export function framingProbeSource(spec: {
+  root: string;
+  /** Only roots that hold these words, all of them: every such root is looked in, not only the first. */
+  containing?: string | undefined;
+  target: VisorTarget;
+}): string {
   return `(() => {
     const spec = ${JSON.stringify(spec)};
     const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
@@ -230,17 +238,30 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       }
       return stood.filter(isMoved).length;
     };
-    const root = document.querySelector(spec.root);
+    // A mask or a clip-path can take away what no rectangle shows: neither is measured, so each is counted.
+    const shapedAbove = (box) => {
+      for (let up = box; up; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if ([style.maskImage, style.webkitMaskImage, style.clipPath].some((value) => value && value !== "none"))
+          return true;
+      }
+      return false;
+    };
+    const roots = spec.containing === undefined
+      ? [document.querySelector(spec.root)].filter(Boolean)
+      : Array.from(document.querySelectorAll(spec.root)).filter((e) => e.textContent.includes(spec.containing));
     const avatars = [];
+    let masked = 0;
     let scrolled = 0;
     let covered = 0;
     let blank = 0;
     let errors = 0;
     let unrestored = 0;
     // One that shows no part where the list stands is not in the picture, and is not counted.
-    for (const box of root ? root.querySelectorAll(spec.target.selector) : []) {
+    for (const box of roots.flatMap((root) => Array.from(root.querySelectorAll(spec.target.selector)))) {
       const part = onScreenPart(box);
       if (!part) continue;
+      if (shapedAbove(box)) masked += 1;
       if (isCovered(box, part)) {
         covered += 1;
         continue;
@@ -284,7 +305,7 @@ export function framingProbeSource(spec: { root: string; target: VisorTarget }):
       // After an error, or with a list still moved, nothing more is scrolled or judged.
       if (errors > 0 || unrestored > 0) break;
     }
-    return { avatars, scrolled, covered, blank, errors, unrestored };
+    return { avatars, scrolled, covered, blank, masked, errors, unrestored, windowWidth: innerWidth };
   })()`;
 }
 
@@ -295,6 +316,9 @@ const FramingSchema = Schema.Struct({
   covered: Schema.Number,
   /** How many boxes are on screen with neither a photo that has loaded nor a Visor head that is drawn. */
   blank: Schema.Number,
+  /** How many on screen have a mask or a clip-path on them or above them, which the check does not measure. */
+  masked: Schema.Number,
+  windowWidth: Schema.Number,
   /** Whether scrolling or measuring one threw, which ends the probe. */
   errors: Schema.Number,
   /** How many scrolled elements did not go back to where they stood. */
@@ -337,7 +361,7 @@ export function framingVerdict(
   expected: { scale: number; atLeast: number },
 ): StepVerdict {
   if (read === null) return { ok: false, detail: `${place}: could not be read.` };
-  const { avatars, scrolled, covered, blank, errors, unrestored } = read;
+  const { avatars, scrolled, covered, blank, masked, errors, unrestored } = read;
   if (unrestored > 0) return { ok: false, detail: `${place}: lists not put back where they stood: ${unrestored}.` };
   if (errors > 0)
     return { ok: false, detail: `${place}: the check threw while it measured; every list is back where it stood.` };
@@ -349,6 +373,8 @@ export function framingVerdict(
     };
   if (covered > 0)
     return { ok: false, detail: `${place}: ${covered} covered by something else, ${avatars.length} clear${after}.` };
+  if (masked > 0)
+    return { ok: false, detail: `${place}: avatars under a mask or a clip-path: ${masked}; neither is measured.` };
   if (avatars.length < expected.atLeast)
     return { ok: false, detail: `${place}: ${avatars.length} shown${after}, at least ${expected.atLeast} expected.` };
   const sized = avatars.filter(
@@ -359,10 +385,63 @@ export function framingVerdict(
   const boxes = [...new Set(avatars.map((a) => a.box))].sort((a, b) => a - b);
   const summary = `${place}: ${avatars.length} shown, boxes ${boxes.join("/")} px${after}`;
   if (sized.length + moved.length + cut.length === 0)
-    return { ok: true, detail: `${summary}, all at ${Math.round(expected.scale * 100)}%, centred and uncut.` };
+    return {
+      ok: true,
+      detail: `${summary}, all at ${Math.round(expected.scale * 100)}% of the box, centred, not cut by the window or a clipping ancestor, each with a painted head or a loaded photo. Geometry and paint only.`,
+    };
   return {
     ok: false,
     detail: `${summary}; wrong size ${sized.length}, off centre ${moved.length}, cut ${cut.length}.`,
+  };
+}
+
+/**
+ * The avatars that a step must find by name, each at the size its design gives it. The counts of a place have avatars to
+ * spare, which cannot stand in for one of these. The preview is 62 px in a window narrower than 801 px; the run's is
+ * wider.
+ */
+export const VISOR_NAMED = {
+  preview: {
+    place: "The first-agent preview",
+    root: ".first-agent-setup-panel .first-agent-live-avatar",
+    selector: ".agent-avatar-visor",
+    px: 72,
+  },
+  header: {
+    place: "The chat header's avatar",
+    root: "header.conversation-header button.conversation-title",
+    selector: ".agent-avatar-visor",
+    px: 18,
+  },
+  settings: {
+    place: "The settings avatar",
+    root: "button.agent-settings-avatar",
+    selector: ".agent-avatar-visor",
+    px: 62,
+  },
+  sentMention: {
+    place: "The mention in the sent message",
+    root: ".message-entry-user",
+    selector: ".message-agent-tag .agent-avatar-visor",
+    px: 16,
+  },
+} as const;
+export type VisorNamed = (typeof VISOR_NAMED)[keyof typeof VISOR_NAMED];
+
+/** A box breathes by a few hundredths while its agent works, and layout rounds. */
+const SIZE_SLACK = 1;
+
+/** Exactly one avatar, at its designed size, that passes every framing check. */
+export function namedFramingVerdict(place: string, read: FramingRead | null, px: number): StepVerdict {
+  const framing = framingVerdict(place, read, { scale: 1.2, atLeast: 1 });
+  if (read === null || !framing.ok) return framing;
+  const [only, ...more] = read.avatars;
+  if (!only || more.length > 0) return { ok: false, detail: `${place}: ${read.avatars.length} shown, one expected.` };
+  if (Math.abs(only.box - px) > SIZE_SLACK)
+    return { ok: false, detail: `${place}: ${only.box} px wide, ${px} px expected.` };
+  return {
+    ok: true,
+    detail: `${framing.detail} One, ${only.box} px wide, ${px} px designed; window ${read.windowWidth} px wide.`,
   };
 }
 
@@ -412,43 +491,68 @@ export function motionPinSource(selector: string): string {
   })()`;
 }
 
-/** Starts counting the chosen avatar's blinks, and notes whether it can be seen now. */
-export function motionStartSource(): string {
+/** Whether the page asks for less motion, as the app's own styles and avatars ask it. */
+const ASKS_FOR_LESS = `matchMedia("(prefers-reduced-motion: reduce)").matches`;
+
+/**
+ * Starts watch number `token`: it counts the chosen avatar's blinks, and notes whether the avatar can be seen and
+ * whether the page asks for less motion. Answers with the number it started, 0 when there is no chosen avatar.
+ */
+export function motionStartSource(token: number): string {
   return `(() => {
     ${SHOWN_PART}
     window.__e6Motion?.observer.disconnect();
     const target = window.__e6MotionTarget;
-    const watch = { target, blinks: 0, shownAtStart: Boolean(target?.isConnected) && shownPart(target) !== null };
+    const watch = { token: ${token}, target, blinks: 0, reducedAtStart: ${ASKS_FOR_LESS},
+      shownAtStart: Boolean(target?.isConnected) && shownPart(target) !== null };
     watch.observer = new MutationObserver((changes) => {
       for (const change of changes) if (change.target.hasAttribute("data-blink")) watch.blinks += 1;
     });
     if (target) watch.observer.observe(target, { attributes: true, attributeFilter: ["data-blink"] });
     window.__e6Motion = watch;
-    return true;
+    return { started: target ? watch.token : 0, reduced: watch.reducedAtStart };
   })()`;
 }
 
 /**
- * Whether the chosen avatar could be seen at the start and still can, how many of its loops run now, and how many blinks
- * were counted since the start.
+ * Which watch this reads; whether the chosen avatar could be seen at its start and still can; how many of its loops run
+ * now; how many blinks the watch counted; and whether the page asked for less motion at the start and asks now.
  */
 export function motionReadSource(): string {
   return `(() => {
     ${SHOWN_PART}
     const watch = window.__e6Motion;
-    if (!watch?.target) return { shown: false, running: 0, blinks: -1 };
+    if (!watch?.target)
+      return { watch: 0, shown: false, running: 0, blinks: -1, reducedAtStart: false, reducedNow: false };
     const shown = watch.shownAtStart && watch.target.isConnected && shownPart(watch.target) !== null;
     const running = watch.target.getAnimations({ subtree: true })
       .filter((animation) => animation.animationName && animation.playState === "running").length;
-    return { shown, running, blinks: watch.blinks };
+    return { watch: watch.token, shown, running, blinks: watch.blinks, reducedAtStart: watch.reducedAtStart,
+      reducedNow: ${ASKS_FOR_LESS} };
   })()`;
 }
 
-const MotionSchema = Schema.Struct({ shown: Schema.Boolean, running: Schema.Number, blinks: Schema.Number });
+const MotionSchema = Schema.Struct({
+  shown: Schema.Boolean,
+  running: Schema.Number,
+  blinks: Schema.Number,
+  reducedAtStart: Schema.Boolean,
+  reducedNow: Schema.Boolean,
+});
 export type MotionRead = typeof MotionSchema.Type;
-const decodeMotion = Schema.decodeUnknownOption(MotionSchema);
-export function decodeMotionRead(value: unknown): MotionRead | null {
-  return Option.getOrNull(decodeMotion(value));
+const decodeStarted = Schema.decodeUnknownOption(Schema.Struct({ started: Schema.Number }));
+const decodeWatched = Schema.decodeUnknownOption(Schema.Struct({ watch: Schema.Number, ...MotionSchema.fields }));
+
+/**
+ * What watch `token` read, or `null` unless the page said that it started that watch and the read is of that watch. A
+ * start that never reached the page leaves the earlier watch there, whose read would say nothing about now.
+ */
+export function boundMotionRead(token: number, start: unknown, read: unknown): MotionRead | null {
+  const started = Option.getOrNull(decodeStarted(start));
+  const watched = Option.getOrNull(decodeWatched(read));
+  if (started?.started !== token || watched?.watch !== token) return null;
+  const { watch: _watch, ...rest } = watched;
+  return rest;
 }
 
 export interface MotionReads {
@@ -465,6 +569,10 @@ export function motionVerdict(reads: MotionReads): StepVerdict {
   const named = Object.entries(reads).map(([condition, read]) => {
     if (read === null || read.blinks < 0) failures.push(`${condition}: nothing could be read`);
     else if (!read.shown) failures.push(`${condition}: the avatar was not shown`);
+    else if (read.reducedAtStart !== (condition === "reduced") || read.reducedNow !== (condition === "reduced"))
+      failures.push(
+        `${condition}: the page ${condition === "reduced" ? "did not ask for less motion" : "asked for less motion"}`,
+      );
     else if (condition === "focused" && read.blinks === 0) failures.push("focused: the avatar did not blink");
     else if (condition !== "focused" && read.running + read.blinks > 0) failures.push(`${condition}: motion went on`);
     return read === null
@@ -473,6 +581,6 @@ export function motionVerdict(reads: MotionReads): StepVerdict {
   });
   return {
     ok: failures.length === 0,
-    detail: `${named.join("; ")}.${failures.length > 0 ? ` Failed: ${failures.join("; ")}.` : ""}`,
+    detail: `Motion state of the settings avatar only: blinks counted in each watch, loops running at its end. ${named.join("; ")}.${failures.length > 0 ? ` Failed: ${failures.join("; ")}.` : ""}`,
   };
 }

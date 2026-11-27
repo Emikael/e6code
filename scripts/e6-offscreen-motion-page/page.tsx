@@ -18,8 +18,9 @@ declare global {
   }
 }
 
-// The planted fault that shows the check can fail: nothing is ever told that it left the screen.
-if (new URLSearchParams(location.search).get("plant") === "never-off-screen")
+// The planted faults that show the check can fail. In this one nothing is ever told that it left the screen.
+const plant = new URLSearchParams(location.search).get("plant");
+if (plant === "never-off-screen")
   window.IntersectionObserver = class extends IntersectionObserver {
     override observe(): void {}
   };
@@ -54,6 +55,31 @@ const spacer = document.createElement("div");
 spacer.style.height = "4000px";
 scroller.append(spacer);
 
+// Two more planted faults, both once the list is scrolled away: a loop that runs for a moment in the middle of a watch
+// and is gone before its end, and a loop of the working avatar that is gone instead of held.
+const styled = (selector: string) => {
+  const element = scroller.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`The page drew no ${selector}.`);
+  return element;
+};
+let away = false;
+scroller.addEventListener("scroll", () => {
+  const nowAway = scroller.scrollTop > 1000;
+  if (nowAway === away) return;
+  away = nowAway;
+  if (plant === "lost-loop") styled(".e6-working").style.animation = away ? "none" : "";
+  if (plant === "brief-motion" && away)
+    window.setTimeout(() => {
+      styled(".e6-blinking").style.animation = "agent-avatar-breathe 0.4s infinite";
+      window.setTimeout(() => {
+        styled(".e6-blinking").style.animation = "";
+      }, 1200);
+    }, 2500);
+});
+
+/** How often a watch looks, so that what starts and stops inside it is seen. */
+const LOOK_EVERY_MS = 100;
+
 async function watch(milliseconds: number): Promise<OffscreenItem[]> {
   const watched = SELECTORS.map(([name, selector]) => {
     const element = document.querySelector(selector);
@@ -68,25 +94,44 @@ async function watch(milliseconds: number): Promise<OffscreenItem[]> {
       }
     });
     observer.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-blink"] });
-    const scan = () => {
+    const look = () => {
+      // The small layer set is not shown at these sizes.
+      const animations = element
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation instanceof CSSAnimation)
+        .filter(({ effect }) => !(effect instanceof KeyframeEffect && effect.target?.closest(".visor-small")));
       const track = element.querySelector(".visor-regular .visor-scan-track");
-      return track ? getComputedStyle(track).translate : "";
+      return {
+        loops: animations
+          .filter(({ effect }) => effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY)
+          .map(({ animationName }) => animationName)
+          .sort(),
+        running: animations.filter((animation) => animation.playState === "running").length,
+        paused: animations.filter((animation) => animation.playState === "paused").length,
+        track: track !== null,
+        scan: track ? getComputedStyle(track).translate : "",
+      };
     };
-    return { name, element, count, observer, scan, scanAtStart: scan() };
+    return { name, count, observer, look, looks: [look()] };
   });
+  const looking = window.setInterval(() => {
+    for (const each of watched) each.looks.push(each.look());
+  }, LOOK_EVERY_MS);
   await new Promise((done) => setTimeout(done, milliseconds));
-  return watched.map(({ name, element, count, observer, scan, scanAtStart }) => {
+  window.clearInterval(looking);
+  return watched.map(({ name, count, observer, look, looks }) => {
     observer.disconnect();
-    // The small layer set is not shown at these sizes.
-    const loops = element
-      .getAnimations({ subtree: true })
-      .filter((animation) => animation instanceof CSSAnimation)
-      .filter(({ effect }) => !(effect instanceof KeyframeEffect && effect.target?.closest(".visor-small")));
+    looks.push(look());
+    const seen = [...new Set(looks.flatMap((each) => each.loops))].sort();
     return {
       name,
-      running: loops.filter((animation) => animation.playState === "running").length,
-      paused: loops.filter((animation) => animation.playState === "paused").length,
-      scanMoved: scan() !== scanAtStart,
+      running: Math.max(...looks.map((each) => each.running)),
+      paused: Math.min(...looks.map((each) => each.paused)),
+      scanMoved: new Set(looks.map((each) => each.scan)).size > 1,
+      loops: seen.filter((loop) => looks.every((each) => each.loops.includes(loop))),
+      loopsSeen: seen,
+      track: looks.every((each) => each.track),
+      samples: looks.length,
       ...count,
     };
   });
