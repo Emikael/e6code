@@ -17,7 +17,7 @@ import { imageHash } from "./e6-image-hash";
  * (`--built <dir>`) requires every file that the Vite config and the built pages name, and searches the whole build
  * the same way, `data:` URIs included. What is not yet replaced is listed exactly in the pending lists, which only
  * shrink; `--final` fails while a list that the mode reads is not empty. A block of `NOTICE` that waits for the legal
- * read (G1) is recorded apart: it must stay as recorded until that read, and `--final` allows it.
+ * read (G1) is recorded apart, whole, by its hash: it must stay as recorded until that read, and `--final` allows it.
  */
 
 export const ROOT = resolve(import.meta.dirname, "..");
@@ -498,7 +498,10 @@ export function builtFindings(files: readonly AssetFile[], deny: Denylists): str
 
 const HeldSchema = Schema.Struct({
   file: Schema.String,
-  text: Schema.String,
+  /** The block's first line. */
+  title: Schema.String,
+  /** Of the whole block, as `heldBlock` reads it. */
+  sha256: Schema.String,
   /** The review that decides about the block. */
   until: Schema.Literal("G1"),
   reason: Schema.String,
@@ -532,17 +535,44 @@ const NOTICE = "NOTICE";
 /** The credit that waits for the legal read; it may not stand unrecorded. */
 const HELD_NAME = "Blobatar";
 
-/** Each recorded block is still there, and `NOTICE` names no held credit that no record covers. */
+/** Where each product's block starts. */
+const BLOCK_START = "This product includes ";
+
+/**
+ * A block runs from its first line up to the next line that starts a product's block, or to the end of the file. Its
+ * trailing blank lines are left out, and it ends with one line break. `null` when no line is that first line.
+ */
+export function heldBlock(content: string, title: string): string | null {
+  const lines = content.split("\n");
+  const start = lines.indexOf(title);
+  if (start < 0) return null;
+  const next = lines.findIndex((line, index) => index > start && line.startsWith(BLOCK_START));
+  return `${lines
+    .slice(start, next < 0 ? lines.length : next)
+    .join("\n")
+    .trimEnd()}\n`;
+}
+
+/**
+ * Each recorded block is still there and whole, to the letter: a title left over without its copyright or licence text
+ * would drop a credit unseen. `NOTICE` also names no held credit that no record covers.
+ */
 export function heldFailures(held: AssetsManifest["held"], read: (file: string) => string): string[] {
-  const failures = held
-    .filter((block) => !read(block.file).includes(block.text))
-    .map(
-      (block) =>
-        `held: ${block.file} no longer holds the block recorded for ${block.until}, so take the record off: ${block.text}`,
-    );
+  const failures = held.flatMap((record) => {
+    const block = heldBlock(read(record.file), record.title);
+    if (block === null)
+      return [
+        `held: ${record.file} no longer holds the block recorded for ${record.until}, so take the record off: ${record.title}`,
+      ];
+    return sha256(Buffer.from(block)) === record.sha256
+      ? []
+      : [
+          `held: ${record.file} has changed the block recorded for ${record.until}, which must stay as recorded until then: ${record.title}`,
+        ];
+  });
   if (
     read(NOTICE).includes(HELD_NAME) &&
-    !held.some((block) => block.file === NOTICE && block.text.includes(HELD_NAME))
+    !held.some((record) => record.file === NOTICE && record.title.includes(HELD_NAME))
   )
     failures.push(`held: ${NOTICE} names ${HELD_NAME} and no record holds the block.`);
   return failures;

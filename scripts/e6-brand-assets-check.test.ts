@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
-  type AssetsManifest,
+  ASSETS_MANIFEST_PATH,
   assetVerdict,
   BLOUB_LIST_PATH,
   BLOUB_LIST_SHA256,
@@ -102,6 +102,9 @@ const bundles = () => [
   file("renderer/assets/styles-a1B2_c-4.css"),
 ];
 const without = (...paths: string[]) => bundles().filter((entry) => !paths.includes(entry.path));
+
+const TITLE = "This product includes Blobatar 0.2.0.";
+const HELD_BLOCK_SHA256 = "3e790dfd0b9301e3638c0b6c3054d93abe82d40868bf4be55c6aa2551a919451";
 
 describe("the denylist", () => {
   const text = readFileSync(join(ROOT, DENYLIST_PATH), "utf8");
@@ -206,24 +209,64 @@ describe("the Bloub list", () => {
 });
 
 describe("the blocks held for the legal read", () => {
-  const held: AssetsManifest["held"] = [
-    { file: "NOTICE", text: "This product includes Blobatar 0.2.0.", until: "G1", reason: "legal read" },
-  ];
-  const read = (content: string) => () => content;
+  const manifest = readAssetsManifest(JSON.parse(readFileSync(join(ROOT, ASSETS_MANIFEST_PATH), "utf8")));
+  const notice = readFileSync(join(ROOT, "NOTICE"), "utf8");
+  /** What the check says of the repository's own records when `NOTICE` reads like this. */
+  const judged = (content: string) => heldFailures(manifest.held, () => content);
+  const without = (part: string) => {
+    expect(notice, part).toContain(part);
+    return notice.replace(part, "");
+  };
+  /** The Blobatar block as it stands, from its first line to the next product's. */
+  const block = notice.slice(notice.indexOf(TITLE), notice.indexOf("This product includes solid-recharts"));
+  const COPYRIGHT = "Copyright (c) 2026 Alain\n";
+  const LICENCE = block.slice(block.indexOf("MIT License"));
 
-  it("pass while the file still holds each recorded block", () => {
-    expect(heldFailures(held, read("A\nThis product includes Blobatar 0.2.0.\nB"))).toEqual([]);
+  it("pass on the repository's NOTICE, whose record pins the whole block", () => {
+    expect(judged(notice)).toEqual([]);
+    expect(manifest.held).toEqual([
+      expect.objectContaining({
+        file: "NOTICE",
+        title: TITLE,
+        sha256: hashOf(Buffer.from(`${block.trimEnd()}\n`)),
+        until: "G1",
+      }),
+    ]);
+    // Written out, so that a change to the block and to its record together does not pass unseen.
+    expect(manifest.held[0]?.sha256).toBe(HELD_BLOCK_SHA256);
   });
 
-  it("fail when a recorded block has gone, so that its record goes too", () => {
-    expect(heldFailures(held, read("A"))).toEqual([
-      "held: NOTICE no longer holds the block recorded for G1, so take the record off: This product includes Blobatar 0.2.0.",
+  it("fail when anything of the block is removed or changed, also with the title left in place", () => {
+    const changes = {
+      "no copyright line": without(COPYRIGHT),
+      "no licence text": without(LICENCE),
+      "only the title": without(block.slice(TITLE.length + 1)),
+      "no warranty paragraph": without(LICENCE.slice(LICENCE.indexOf("THE SOFTWARE IS PROVIDED"))),
+      "another holder": notice.replace("2026 Alain", "2026 Someone"),
+      "one word changed": notice.replace("including without limitation the rights", "including the rights"),
+      "a line added to it": notice.replace(COPYRIGHT, `${COPYRIGHT}All rights reserved.\n`),
+      "another product's line put inside it": notice.replace(COPYRIGHT, `${COPYRIGHT}This product includes X.\n`),
+    };
+    for (const [change, content] of Object.entries(changes))
+      expect(judged(content), change).toEqual([
+        `held: NOTICE has changed the block recorded for G1, which must stay as recorded until then: ${TITLE}`,
+      ]);
+  });
+
+  it("fail when the block has gone, so that its record goes too", () => {
+    expect(judged(without(block))).toEqual([
+      `held: NOTICE no longer holds the block recorded for G1, so take the record off: ${TITLE}`,
     ]);
   });
 
+  it("leave the rest of NOTICE free to change", () => {
+    expect(judged(notice.replace("Copyright (c) 2026 Thomas Guehenneux", "Copyright (c) 2027"))).toEqual([]);
+    expect(judged(`${notice}\nThis product includes another thing.\n`)).toEqual([]);
+  });
+
   it("fail when NOTICE names Blobatar and no record holds it", () => {
-    expect(heldFailures([], read("Blobatar"))).toEqual(["held: NOTICE names Blobatar and no record holds the block."]);
-    expect(heldFailures([], read("A"))).toEqual([]);
+    expect(heldFailures([], () => "Blobatar")).toEqual(["held: NOTICE names Blobatar and no record holds the block."]);
+    expect(heldFailures([], () => "A")).toEqual([]);
   });
 });
 
@@ -711,7 +754,9 @@ describe("the pending list", () => {
     for (const bad of [
       { version: 1, pending: { source: [], packages: [] }, held: [] },
       { version: 1, pending: manifest.pending },
-      { ...manifest, held: [{ file: "NOTICE", text: "Blobatar", until: "never", reason: "x" }] },
+      { ...manifest, held: [{ file: "NOTICE", title: "Blobatar", sha256: "x", until: "never", reason: "x" }] },
+      // A record that does not pin the whole block.
+      { ...manifest, held: [{ file: "NOTICE", title: "Blobatar", until: "G1", reason: "x" }] },
       { ...manifest, allowed: [] },
       { version: 1, pending: { ...manifest.pending, ignore: [] } },
     ])

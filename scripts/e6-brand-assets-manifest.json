@@ -3,7 +3,8 @@
   "held": [
     {
       "file": "NOTICE",
-      "text": "This product includes Blobatar 0.2.0.",
+      "title": "This product includes Blobatar 0.2.0.",
+      "sha256": "3e790dfd0b9301e3638c0b6c3054d93abe82d40868bf4be55c6aa2551a919451",
       "until": "G1",
       "reason": "The block credits another avatar library than the Bloub package that Visor replaced. Nobody has shown that none of its code remains, so the legal read decides (T11 decision, 2026-11-26)."
     }
