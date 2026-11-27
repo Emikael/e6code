@@ -1,6 +1,6 @@
-import { avatarHueSwatch } from "@openbot/brand/bloub-avatar";
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { avatarHueSwatch } from "@openbot/legacy-openbot-art/bloub-avatar";
 
 export interface OnboardingRole {
   id: "builder" | "researcher" | "planner" | "writer" | "helper";

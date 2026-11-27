@@ -5,8 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./bloub-avatar": "./src/bloub-avatar.ts",
-    "./bloub-avatar-motion": "./src/bloub-avatar-motion.ts",
     "./visor-avatar": "./src/visor-avatar.ts",
     "./visor-crew": "./src/visor-crew.ts",
     "./chat-colors": "./src/chat-colors.ts",
@@ -28,7 +26,6 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@norbert_bodziony/bloub": "catalog:",
     "@openbot/contracts": "workspace:*"
   },
   "peerDependencies": {

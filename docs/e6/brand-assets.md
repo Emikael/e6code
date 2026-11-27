@@ -11,7 +11,7 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 | add `--final` | Also fails while a pending list that the run reads is not empty (the release condition) |
 | add `--print-pending` | Prints what is found, read only, for a person to paste into the manifest |
 
-- **Old art** means, in both modes: the contents of a file on the Designer's denylist; another PNG or WebP with the picture of one (below); or one of the shapes and names of section 2.
+- **Old art** means, in both modes: the contents of a file on the Designer's denylist or of one of the Bloub package's 45 pictures; another PNG or WebP with the picture of one (below); or one of the shapes and names of section 2.
 - **Source mode:** no tracked file under `build/`, `src/renderer/src/assets/`, `src/renderer/stories/assets/`, `packages/ui/src/assets/` or `resources/` (which the package takes as its resources; added to the handoff's four) may hold old art, under any name. In a text file (one with no NUL byte) the `data:` URIs are decoded too, and the shapes and names are searched; they are searched in every file name. No desktop package (`package.json` and `packages/*/package.json`) may depend on `@norbert_bodziony/bloub` in any dependency list: a build folder does not show what the package would ship from `node_modules`. The parked apps and the root's version catalog may name it.
 - **Build mode, completeness:** the folder must hold every file that the entries of `electron.vite.config.ts` build (the check reads the config: 5 main, 3 preload, 7 pages), every file that a built page names in a `src` or `href`, and each configured page must load a script. A dev run writes only the main and preload bundles into `out/`.
 - **Build mode, content:** every file is hashed and its picture compared. In every `.js`, `.cjs`, `.mjs`, `.css`, `.html` and `.svg` file, every literal `data:` URI is decoded (base64, also percent-escaped, wrapped or unpadded; percent-encoded text; a URI inside another, three deep), and compared the same way (the build inlines small assets). The shapes and names are searched in file names, in those text files and in the decoded contents.
@@ -21,6 +21,8 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
   - A PNG is hashed by its size and decoded RGBA pixels, so other metadata, compression, row filters or a lossless change of storage (palette, RGB, grey, 16-bit by its high byte) gives the same hash.
   - A WebP is hashed by its compressed picture data (`VP8 `, `VP8L`, `ALPH`, `ANMF`), so a change of metadata or container gives the same hash. **Another encoding of the same picture does not**: that needs a WebP decoder, which is a new dependency. All 28 old WebP files are lossy with alpha.
   - A PNG or WebP that cannot be read fails as `unreadable`. That includes an interlaced PNG and an animated one (any `acTL` chunk), whose other frames the hash would not see: no asset or build file here is either.
+- **The Bloub package's pictures** (added in 11f): `scripts/e6-bloub-art.sha256` is the Designer's `bloub-assets.sha256`, unchanged, the 45 WebP files of the package, 0.7.0. `scripts/e6-bloub-art-pictures.sha256` holds a picture hash for each, made once from the installed files after each matched the Designer's hash. The check reads both lists with the others, and a test pins them.
+- **Held for the legal read** (`held` in the manifest, added in 11f): a block of legal text that waits for G1, with its exact first line and the reason. The check fails when a recorded block is gone (take the record off), and when `NOTICE` names Blobatar without a record. `--final` allows it.
 - **Pending lists** (`scripts/e6-brand-assets-manifest.json`): `source`, `packages` and `built`, each listed exactly. A finding that is not listed fails, and so does a listed one that is no longer found, so each stage must take off what it replaced. No patterns and no allowed list. A shape or name is listed as `signature <file> <id> x<count>`, and denylisted contents in the build carry their count too, so another file or another use fails. In a build path, the content hash at the end of an asset or chunk name is written `*`, so a rebuild keeps the entry; two chunks with one name share an entry, and their counts add.
 
 ## 2. Shapes and names
@@ -35,6 +37,7 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 | `icon title` | `<title>OpenBot</title>` | **never in the desktop build** (same) |
 | `body-lilac`, `fishing-still`, `fishing.webm`, `felt-pill-`, `felt-x-ball`, `ball-lilac`, `ball-mint`, `ball-pink`, `eye-left.webp` | plush asset names | in the renderer (`felt-x-ball`, `ball-mint` and `ball-pink` joined the Designer's list on 2026-11-26 and were added in 11b) |
 | `openbot-logo-production`, `openbot-logo-dev`, `openbot-logo-preview` | the old renderer logo images | not in the build (only stories, previews and a seed script import them) |
+| `bloub` (any case; added in 11f) | the avatar package that Visor replaced: its code, file names and strings | in the main and renderer bundles of the build before 11e |
 
 - The three that the desktop build never held, and the three logo images, are proved by synthetic samples in `scripts/e6-brand-assets-check.test.ts`, not by the real build. They stay as guards.
 - **One exemption from the handoff's strings** (the Designer accepted it; the Reviewer asked to narrow it to CSS uses). The kept colour tokens hold the three logo names: `--openbot-logo-production`, `--openbot-logo-production-eye`, `--openbot-logo-dev` and `--openbot-logo-preview`. Exactly these four are exempt, in file contents only, in three forms: a declaration (`--openbot-logo-dev: …`), a `var()` reference, and a quoted string that is the token and nothing else, but not one that `url(`, `src=` or `href=` takes. The third form is not CSS text: it is how the app sets, removes and reads the property from a script (`setProperty`, `removeProperty`, the share image's colour reader). Without it, the build could never pass. A file name, a `url()`, a longer string, a comment and every other use fail. Three source comments that named a token in backticks were reworded, since a build keeps them.
@@ -53,7 +56,8 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 
 ## 4. Decisions (Manager, 2026-11-26)
 
-- **`NOTICE`, "This product includes Blobatar 0.2.0": the block stays until G1** (the legal read). Extra credit is safer than missing credit. Bloub itself is removed in 11f, and the check will record the block as waiting for G1. **Waiver for QA:** the avatar handoff's QA check 24 and removal-list §6 expect no Blobatar block; both are waived **for that block only**.
+- **`NOTICE`, "This product includes Blobatar 0.2.0": the block stays until G1** (the legal read). Extra credit is safer than missing credit. Bloub itself is gone since 11f, and the check records the block as waiting for G1. `NOTICE` has no Bloub entry: it ships with the desktop app, which no longer ships Bloub. The parked apps still depend on it (MIT, Jérémy Perret), so the Manager added to the G1 read that an app which ships it needs the entry. **Waiver for QA:** the avatar handoff's QA check 24 and removal-list §6 expect no Blobatar block; both are waived **for that block only**.
+- **QA check 23** (Manager, 2026-11-26): its search, `rg -n "@norbert_bodziony/bloub|bloub-avatar" src packages scripts`, may hit **only** `scripts/e6-brand-assets-check.ts` and `scripts/e6-brand-assets-check.test.ts`, which must name the package to forbid it. Any other hit fails.
 - **Parked apps:** the old Bloub modules, the eye points and the wordmark path move to `apps/legacy-openbot-art/`. Only the parked apps and `scripts/marketplace-card-page.ts` import it; it is an excluded root of the brand manifest, and the build check proves that it does not ship.
 - **Visor:** committed tests check data against the fixtures' index. The renderer is compared once with all 1,368 fixtures, without committing that comparison (stage 11d).
 - **Dock and menu bar:** the evidence is the exact image files that the app loads (paths from the app's own functions, hashes matched to the handoff), drawn at Dock and menu-bar size. No screen capture. The real Dock and menu bar stay a manual check for the maintainer at the end of T11.
@@ -113,9 +117,18 @@ Requirements: BRAND-1, LIC-1. Design handoff: `Shared/e6/design/brand/final/` (m
 - **Not changed:** a mention in the composer is the still picture at 100% of its icon box, so it is smaller than the same mention once sent. The workflow presence circle keeps its own 100% rule.
 - **Measured, not committed** (hidden Electron window, real stylesheet): sidebar, conversation, Dynamic Island and agent settings stories, and a page with the mention chip and marketplace places drawn with a pill head and an antenna. Every avatar there is 120%, square, centred, and no ancestor cuts its head or accessory. Evidence: `11f-framing-check/`. The real window is for 11g (QA 14b).
 
-## 10. Asset inventory, old against new
+## 10. Stage 11f, second part: Bloub leaves the desktop app
 
-Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package are added to the check in 11f, when Visor replaces them.
+- **Packages and settings:** the root, brand and ui packages no longer list `@norbert_bodziony/bloub`; the version catalog keeps it for the parked apps. It left `bunfig.toml`'s release-age exclusions, both `optimizeDeps` lists and a sentence of `CONTRIBUTING.md`. `bun.lock` changed only in which packages list it (`bun install --lockfile-only`).
+- **Modules:** `bloub-avatar.ts` and `bloub-avatar-motion.ts` moved to `apps/legacy-openbot-art/`, which now declares Bloub and the contracts. The unused `ui/bloub-avatar.tsx` is deleted. The phone app imports the moved modules.
+- **Parked auth app:** its Vite config lost the Bloub server-build plugin and the `optimizeDeps` list; nothing in it imports Bloub since 11e. It typechecks; it was not built.
+- **A value the phone sees:** the file name of an agent's drawn picture in live activities held `bloub`. The helper is now `liveActivityDrawnAvatarFile` and the name part `drawn`, with the phone app's own use changed together. A phone app built before this change would show no drawn avatar; E6 has released none.
+- **Share card script:** `scripts/marketplace-card-page.ts` draws the agent with Visor. It still draws the old logo's eyes and the old name; the parked art list above covers the eyes.
+- **Proof:** with the new rules, the build from before Visor fails with the 45 files and the name in four bundles, and `--final` failed on the three packages before the removal. Afterwards both pass with empty lists. Evidence: `11f-bloub-removal/`.
+
+## 11. Asset inventory, old against new
+
+Every file of the denylist, with what replaces it and the stage that does it. The 45 files of the Bloub package have been in the check since 11f; Visor replaces them.
 
 | Old OpenBot file | E6 replacement | Stage |
 |---|---|---|

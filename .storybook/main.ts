@@ -26,7 +26,6 @@ const config = {
       },
       optimizeDeps: {
         include: ["solid-recharts"],
-        exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
       },
       resolve: {
         alias: [{ find: "solid-js/web", replacement: "@solidjs/web" }],

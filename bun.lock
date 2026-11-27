@@ -17,7 +17,6 @@
         "@muse-code/sdk": "1.4.12",
         "@noble/curves": "catalog:",
         "@noble/hashes": "catalog:",
-        "@norbert_bodziony/bloub": "catalog:",
         "@openpanel/web": "catalog:",
         "@solidjs/web": "catalog:",
         "async-mutex": "catalog:",
@@ -136,6 +135,10 @@
     "apps/legacy-openbot-art": {
       "name": "@openbot/legacy-openbot-art",
       "version": "0.0.0",
+      "dependencies": {
+        "@norbert_bodziony/bloub": "catalog:",
+        "@openbot/contracts": "workspace:*",
+      },
     },
     "apps/mobile": {
       "name": "@openbot/mobile",
@@ -282,7 +285,6 @@
       "name": "@openbot/brand",
       "version": "0.0.0",
       "dependencies": {
-        "@norbert_bodziony/bloub": "catalog:",
         "@openbot/contracts": "workspace:*",
       },
       "devDependencies": {
@@ -359,7 +361,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@kobalte/core": "catalog:",
-        "@norbert_bodziony/bloub": "catalog:",
         "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
         "@openbot/i18n": "workspace:*",

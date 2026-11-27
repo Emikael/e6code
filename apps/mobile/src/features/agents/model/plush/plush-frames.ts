@@ -6,8 +6,8 @@ import {
   SHAPE_BY_ID,
   type ShapeId,
 } from "@norbert_bodziony/bloub";
-import { bloubAvatarProfile } from "@openbot/brand/bloub-avatar";
-import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
+import { bloubAvatarProfile } from "@openbot/legacy-openbot-art/bloub-avatar";
+import type { AvatarMood } from "@openbot/legacy-openbot-art/bloub-avatar-motion";
 import {
   ballBox,
   type DecorTrack,

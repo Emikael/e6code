@@ -1,8 +1,16 @@
 {
   "version": 1,
+  "held": [
+    {
+      "file": "NOTICE",
+      "text": "This product includes Blobatar 0.2.0.",
+      "until": "G1",
+      "reason": "The block credits another avatar library than the Bloub package that Visor replaced. Nobody has shown that none of its code remains, so the legal read decides (T11 decision, 2026-11-26)."
+    }
+  ],
   "pending": {
     "source": [],
-    "packages": ["package.json", "packages/brand/package.json", "packages/ui/package.json"],
+    "packages": [],
     "built": []
   }
 }

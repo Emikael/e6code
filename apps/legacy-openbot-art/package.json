@@ -2,10 +2,16 @@
   "name": "@openbot/legacy-openbot-art",
   "version": "0.0.0",
   "private": true,
-  "description": "OpenBot art that only the parked apps and one maintenance script still draw. It does not ship in the desktop app.",
+  "description": "OpenBot art and the Bloub avatars that only the parked apps still draw, and the old logo that one maintenance script still draws. It does not ship in the desktop app.",
   "type": "module",
   "exports": {
     "./app-logo-eye-points": "./src/app-logo-eye-points.ts",
+    "./bloub-avatar": "./src/bloub-avatar.ts",
+    "./bloub-avatar-motion": "./src/bloub-avatar-motion.ts",
     "./wordmark-shape": "./src/wordmark-shape.ts"
+  },
+  "dependencies": {
+    "@norbert_bodziony/bloub": "catalog:",
+    "@openbot/contracts": "workspace:*"
   }
 }

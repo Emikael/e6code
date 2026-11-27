@@ -1,4 +1,3 @@
-import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "@openbot/brand/bloub-avatar";
 import {
   type AvatarHue,
   CHANNEL_ICON_NAMES,
@@ -6,6 +5,7 @@ import {
   type ChannelIconName,
   type ChannelSummary,
 } from "@openbot/contracts/ipc";
+import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "@openbot/legacy-openbot-art/bloub-avatar";
 import * as Crypto from "expo-crypto";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";

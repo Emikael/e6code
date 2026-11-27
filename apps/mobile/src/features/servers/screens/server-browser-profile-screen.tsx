@@ -1,10 +1,10 @@
-import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "@openbot/brand/bloub-avatar";
 import {
   type AvatarHue,
   BROWSER_PROFILE_NAME_MAX,
   type BrowserProfileSummary,
   nextBrowserProfileHue,
 } from "@openbot/contracts/ipc";
+import { AVATAR_HUE_CHOICES, avatarHueSwatch } from "@openbot/legacy-openbot-art/bloub-avatar";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import Plus from "lucide-react-native/icons/plus";

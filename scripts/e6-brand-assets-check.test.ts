@@ -4,12 +4,18 @@ import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
+  type AssetsManifest,
   assetVerdict,
+  BLOUB_LIST_PATH,
+  BLOUB_LIST_SHA256,
+  BLOUB_PICTURES_PATH,
+  BLOUB_PICTURES_SHA256,
   builtFindings,
   configuredEntries,
   DENYLIST_PATH,
   DENYLIST_SHA256,
   dataUriContents,
+  heldFailures,
   missingBuildFiles,
   PICTURES_PATH,
   PICTURES_SHA256,
@@ -17,6 +23,7 @@ import {
   parseDenylist,
   ROOT,
   readAssetsManifest,
+  readDenylists,
   SIGNATURES,
   SOURCE_FOLDERS,
   sourceFindings,
@@ -162,6 +169,61 @@ describe("the picture denylist", () => {
     expect(builtFindings([...bundles(), file("renderer/assets/neutral.png", changed)], lists)).toEqual([
       expect.stringMatching(/^image .* x1$/u),
     ]);
+  });
+});
+
+describe("the Bloub list", () => {
+  const text = readFileSync(join(ROOT, BLOUB_LIST_PATH), "utf8");
+  const pictures = readFileSync(join(ROOT, BLOUB_PICTURES_PATH), "utf8");
+  const paths = (list: string) =>
+    list
+      .trim()
+      .split("\n")
+      .map((line) => line.slice(66));
+
+  it("is the Designer's file, unchanged: the 45 pictures that the Bloub package brought", () => {
+    expect(hashOf(Buffer.from(text))).toBe(BLOUB_LIST_SHA256);
+    expect(BLOUB_LIST_SHA256).toBe("5ef6a303fed1ce75ce7f1a118f7cc8b7b84efd79feeb4a6bd0f7ae1a4aa4758c");
+    expect(paths(text)).toHaveLength(45);
+    expect(parseDenylist(text).size).toBe(45);
+    expect(paths(text).filter((path) => !/^node_modules\/@norbert_bodziony\/bloub\/.+\.webp$/u.test(path))).toEqual([]);
+  });
+
+  it("has a picture hash for each, so another file of the same picture is found too", () => {
+    expect(hashOf(Buffer.from(pictures))).toBe(BLOUB_PICTURES_SHA256);
+    expect(paths(pictures)).toEqual(paths(text));
+    expect(parseDenylist(pictures).size).toBe(45);
+  });
+
+  it("is read together with the Designer's list of OpenBot art, as one denylist", () => {
+    const failures: string[] = [];
+    const lists = readDenylists(failures);
+    expect(failures).toEqual([]);
+    for (const hash of parseDenylist(text).keys()) expect(lists.files.get(hash), hash).toContain("bloub");
+    for (const hash of parseDenylist(pictures).keys()) expect(lists.pictures.get(hash), hash).toContain("bloub");
+    expect(lists.files.size).toBe(77 + 45);
+  });
+});
+
+describe("the blocks held for the legal read", () => {
+  const held: AssetsManifest["held"] = [
+    { file: "NOTICE", text: "This product includes Blobatar 0.2.0.", until: "G1", reason: "legal read" },
+  ];
+  const read = (content: string) => () => content;
+
+  it("pass while the file still holds each recorded block", () => {
+    expect(heldFailures(held, read("A\nThis product includes Blobatar 0.2.0.\nB"))).toEqual([]);
+  });
+
+  it("fail when a recorded block has gone, so that its record goes too", () => {
+    expect(heldFailures(held, read("A"))).toEqual([
+      "held: NOTICE no longer holds the block recorded for G1, so take the record off: This product includes Blobatar 0.2.0.",
+    ]);
+  });
+
+  it("fail when NOTICE names Blobatar and no record holds it", () => {
+    expect(heldFailures([], read("Blobatar"))).toEqual(["held: NOTICE names Blobatar and no record holds the block."]);
+    expect(heldFailures([], read("A"))).toEqual([]);
   });
 });
 
@@ -545,6 +607,7 @@ describe("a build", () => {
       "openbot-logo-production",
       "openbot-logo-dev",
       "openbot-logo-preview",
+      "bloub",
     ]);
   });
 
@@ -566,6 +629,7 @@ describe("a build", () => {
       "openbot-logo-production": 'url("./openbot-logo-production-Ab1_-2.png")',
       "openbot-logo-dev": 'const name = "openbot-logo-dev";',
       "openbot-logo-preview": '"assets/openbot-logo-preview-9f.webp"',
+      bloub: "export function liveActivityBloubFile() {}",
     };
     expect(Object.keys(samples)).toEqual(SIGNATURES.map((signature) => signature.id));
     for (const [id, sample] of Object.entries(samples))
@@ -641,11 +705,13 @@ describe("the pending list", () => {
     expect(assetVerdict("built", [], [], true)).toEqual([]);
   });
 
-  it("is a manifest with exactly three lists", () => {
-    const manifest = { version: 1, pending: { source: [], packages: [], built: [] } };
+  it("is a manifest with exactly three lists, and the blocks held for the legal read", () => {
+    const manifest = { version: 1, pending: { source: [], packages: [], built: [] }, held: [] };
     expect(readAssetsManifest(manifest)).toEqual(manifest);
     for (const bad of [
-      { version: 1, pending: { source: [], packages: [] } },
+      { version: 1, pending: { source: [], packages: [] }, held: [] },
+      { version: 1, pending: manifest.pending },
+      { ...manifest, held: [{ file: "NOTICE", text: "Blobatar", until: "never", reason: "x" }] },
       { ...manifest, allowed: [] },
       { version: 1, pending: { ...manifest.pending, ignore: [] } },
     ])

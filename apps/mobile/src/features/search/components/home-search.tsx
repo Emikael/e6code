@@ -1,4 +1,4 @@
-import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { avatarHeadColor } from "@openbot/legacy-openbot-art/bloub-avatar";
 import { isAgentTaskOpen, taskNeedsYou } from "@openbot/team-client/agent-tasks";
 import { type Href, router, useFocusEffect } from "expo-router";
 import { useNavigation } from "expo-router/react-navigation";

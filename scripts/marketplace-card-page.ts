@@ -1,10 +1,7 @@
-import { BloubBot } from "@norbert_bodziony/bloub";
 import { APP_LOGO_CORNER, APP_LOGO_SIZE } from "@openbot/brand/app-logo-shape";
-import { bloubAvatarProfile } from "@openbot/brand/bloub-avatar";
+import { renderVisorSvg } from "@openbot/brand/visor-avatar";
 import type { AvatarHue } from "@openbot/contracts/ipc";
 import { APP_LOGO_EYE_POINTS } from "@openbot/legacy-openbot-art/app-logo-eye-points";
-import { render } from "@solidjs/web";
-import { flush } from "solid-js";
 
 export interface MarketplaceCardJob {
   kind: "agent" | "skill";
@@ -102,24 +99,9 @@ async function drawMedia(context: CanvasRenderingContext2D, job: MarketplaceCard
 }
 
 function staticAvatarSvg(seed: string, hue: AvatarHue | null): SVGSVGElement {
-  const profile = bloubAvatarProfile(seed, hue);
-  const host = document.createElement("span");
-  const dispose = render(
-    () =>
-      BloubBot({
-        size: 100,
-        shape: profile.shape,
-        color: profile.color,
-        expression: profile.expression,
-        frozenAt: 0,
-        ariaLabel: "",
-      }),
-    host,
-  );
-  flush();
-  const svg = host.querySelector("svg")?.cloneNode(true);
-  dispose();
-  if (!(svg instanceof SVGSVGElement)) throw new Error("Bloub did not render an SVG avatar.");
+  const written = renderVisorSvg({ seed, hue, size: AVATAR.size });
+  const svg = document.importNode(new DOMParser().parseFromString(written, "image/svg+xml").documentElement, true);
+  if (!(svg instanceof SVGSVGElement)) throw new Error("The avatar's SVG could not be read.");
   return svg;
 }
 

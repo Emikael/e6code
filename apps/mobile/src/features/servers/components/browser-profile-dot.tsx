@@ -1,5 +1,5 @@
-import { avatarHueSwatch } from "@openbot/brand/bloub-avatar";
 import type { AvatarHue } from "@openbot/contracts/ipc";
+import { avatarHueSwatch } from "@openbot/legacy-openbot-art/bloub-avatar";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 

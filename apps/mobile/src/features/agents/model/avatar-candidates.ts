@@ -7,7 +7,7 @@ import {
   bloubAvatarProfile,
   SUPPORTED_AVATAR_SILHOUETTES,
   type SupportedAvatarSilhouetteId,
-} from "@openbot/brand/bloub-avatar";
+} from "@openbot/legacy-openbot-art/bloub-avatar";
 import * as Crypto from "expo-crypto";
 
 interface AvatarCandidates {

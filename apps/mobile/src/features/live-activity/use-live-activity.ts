@@ -1,4 +1,3 @@
-import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { AgentEvent, DynamicIslandAgentIdentity, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -7,6 +6,7 @@ import {
 } from "@openbot/contracts/team-protocol/live-activity-push-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
+import { avatarHeadColor } from "@openbot/legacy-openbot-art/bloub-avatar";
 import { redactText } from "@openbot/logging";
 import { DynamicIslandCoordinator } from "@openbot/team-client/dynamic-island-coordinator";
 import {
@@ -16,7 +16,7 @@ import {
   LIVE_ACTIVITY_MOODS,
   type LiveActivityAction,
   type LiveActivityMood,
-  liveActivityBloubFile,
+  liveActivityDrawnAvatarFile,
   liveActivityFileName,
   liveActivityIslandText,
   liveActivityView,
@@ -153,7 +153,7 @@ export function useLiveActivity({
   const drawBloub = useCallback(
     async (agent: Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue">, mood: LiveActivityMood) => {
       if (!live) return;
-      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood);
+      const file = liveActivityDrawnAvatarFile(agent.avatarSeed, agent.avatarHue, mood);
       if (avatars.current.has(file)) return;
       if (live.native.hasAvatar(file)) {
         avatars.current.set(file, file);
@@ -164,7 +164,7 @@ export function useLiveActivity({
       try {
         const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood);
         if (disposed.current) return;
-        const base = liveActivityFileName(["bloub", agent.avatarSeed, String(agent.avatarHue ?? ""), mood]);
+        const base = liveActivityFileName(["drawn", agent.avatarSeed, String(agent.avatarHue ?? ""), mood]);
         written = live.native.saveAvatar(base, dataUrl);
       } catch {}
       avatars.current.set(file, written);
@@ -175,7 +175,7 @@ export function useLiveActivity({
 
   const bloubFile = useCallback(
     (agent: Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue">, mood: LiveActivityMood): string => {
-      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood);
+      const file = liveActivityDrawnAvatarFile(agent.avatarSeed, agent.avatarHue, mood);
       const saved = avatars.current.get(file);
       if (saved !== undefined) return saved ?? "";
       void drawBloub(agent, mood);
@@ -498,7 +498,7 @@ export function useLiveActivity({
       for (const agent of serverAgents) {
         if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
         for (const mood of LIVE_ACTIVITY_MOODS) {
-          if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
+          if (avatars.current.has(liveActivityDrawnAvatarFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
           await drawBloub(agent, mood);
           drawn += 1;
           if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));

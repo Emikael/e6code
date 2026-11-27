@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { assertViteHost, mobileLanEnabled, readDevBindHost } from "@openbot/contracts/dev-bind-hosts";
 import solidPlugin from "@solidjs/vite-plugin";
@@ -25,9 +24,6 @@ export default defineConfig(({ command }) => {
         "@openbot/renderer-preview": rendererPreviewAlias,
         "@openbot/renderer-web": rendererWebAlias,
       },
-    },
-    optimizeDeps: {
-      exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
     },
     // in each copy, so the minifier moves `/*!` and `@license` comments to the end of each file.
     esbuild: { legalComments: "eof" },
@@ -57,7 +53,6 @@ export default defineConfig(({ command }) => {
         },
       }),
       lazyLanguageCatalogs({ applyToEnvironment: (environment) => environment.name === "client" }),
-      bloubServerBuild(),
       tanstackStart(),
       solidPlugin({ ssr: true }),
       tailwindcss({ optimize: false }),
@@ -98,35 +93,6 @@ function developmentLanGuard(): Plugin {
         response.statusCode = 404;
         response.end();
       });
-    },
-  };
-}
-
-const BLOUB_ENTRIES = ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"] as const;
-
-const BLOUB_ASSET_URL = /new URL\(`(\.\/assets\/[\w.-]+\.webp)`,\s*import\.meta\.url\)\.href/g;
-
-function bloubServerBuild(): Plugin {
-  const serverEntries = new Map<string, string>(
-    BLOUB_ENTRIES.map((entry) => [entry, fileURLToPath(import.meta.resolve(entry))]),
-  );
-  const serverFiles = new Set(serverEntries.values());
-  return {
-    name: "openbot-bloub-server-build",
-    enforce: "pre",
-    applyToEnvironment: (environment) => environment.name === "ssr",
-    resolveId(source) {
-      return serverEntries.get(source) ?? null;
-    },
-    transform(code, id) {
-      if (!serverFiles.has(id)) return null;
-      const imports: string[] = [];
-      const rewritten = code.replace(BLOUB_ASSET_URL, (_match, path: string) => {
-        const name = `bloubAsset${imports.length}`;
-        imports.push(`import ${name} from ${JSON.stringify(`${path}?url`)};`);
-        return name;
-      });
-      return imports.length === 0 ? null : { code: `${imports.join("\n")}\n${rewritten}`, map: null };
     },
   };
 }

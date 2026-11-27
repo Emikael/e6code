@@ -83,9 +83,6 @@ export default defineConfig(({ command }) => ({
       lazyLanguageCatalogs(),
       devWorktree(resolve(".")),
     ],
-    optimizeDeps: {
-      exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
-    },
     resolve: {
       dedupe: ["solid-js", "@solidjs/web"],
     },

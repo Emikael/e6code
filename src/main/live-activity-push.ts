@@ -8,7 +8,7 @@ import { DynamicIslandCoordinator } from "@openbot/team-client/dynamic-island-co
 import {
   type AgentLiveActivityProps,
   type LiveActivityUnreadAgent,
-  liveActivityBloubFile,
+  liveActivityDrawnAvatarFile,
   liveActivityIslandText,
   liveActivityShorterProps,
   liveActivityView,
@@ -305,7 +305,7 @@ export class LiveActivityPushService {
       t: phoneText(value.locale),
       agentColor: visorHeadColor,
       avatar: (_serverId, agent, mood) =>
-        registration.photos.get(agent.id) ?? liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood),
+        registration.photos.get(agent.id) ?? liveActivityDrawnAvatarFile(agent.avatarSeed, agent.avatarHue, mood),
       unreadAgents,
       actionKey: registration.keys.action,
       threadId: this.#threadId(registration, presentation),

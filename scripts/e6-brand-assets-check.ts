@@ -12,10 +12,12 @@ import { imageHash } from "./e6-image-hash";
  *
  * Source mode (the default, part of `check:assets`) fails when a tracked file in an asset folder holds old art: the
  * contents of a file on the Designer's hash denylist, its picture in another file, or one of the shapes and names of
- * OpenBot art. It also fails when a desktop package depends on Bloub, which a build folder does not show. Build mode
+ * OpenBot art. The pictures that the Bloub avatar package brought are denylisted too, and so is its name. It also
+ * fails when a desktop package depends on Bloub, which a build folder does not show. Build mode
  * (`--built <dir>`) requires every file that the Vite config and the built pages name, and searches the whole build
  * the same way, `data:` URIs included. What is not yet replaced is listed exactly in the pending lists, which only
- * shrink; `--final` fails while a list that the mode reads is not empty.
+ * shrink; `--final` fails while a list that the mode reads is not empty. A block of `NOTICE` that waits for the legal
+ * read (G1) is recorded apart: it must stay as recorded until that read, and `--final` allows it.
  */
 
 export const ROOT = resolve(import.meta.dirname, "..");
@@ -25,6 +27,11 @@ export const DENYLIST_SHA256 = "b7788af2b7f42053f28236b52f2675ea49e638ef0262dcaa
 /** The picture hashes of the PNG and WebP files of the Designer's list (`--print-pictures 567cb1f8` makes them). */
 export const PICTURES_PATH = "scripts/e6-openbot-art-pictures.sha256";
 export const PICTURES_SHA256 = "128187c0e332f4de96ba218fba5de51a266e40ee0b85bc5678cf929f316b28fc";
+/** The Designer's list of the pictures in the Bloub package, 0.7.0, and their picture hashes. */
+export const BLOUB_LIST_PATH = "scripts/e6-bloub-art.sha256";
+export const BLOUB_LIST_SHA256 = "5ef6a303fed1ce75ce7f1a118f7cc8b7b84efd79feeb4a6bd0f7ae1a4aa4758c";
+export const BLOUB_PICTURES_PATH = "scripts/e6-bloub-art-pictures.sha256";
+export const BLOUB_PICTURES_SHA256 = "64d21d5c572b3692886537652ec18891d306c0935cc2c33105f47a5f5d017b75";
 export const ASSETS_MANIFEST_PATH = "scripts/e6-brand-assets-manifest.json";
 
 export const SOURCE_FOLDERS = [
@@ -81,6 +88,8 @@ export const SIGNATURES: readonly Signature[] = [
   logoName("production"),
   logoName("dev"),
   logoName("preview"),
+  // The avatar package that Visor replaced, in a bundled module, a file name or a string.
+  { id: "bloub", pattern: /bloub/iu },
 ];
 
 export interface AssetFile {
@@ -287,6 +296,22 @@ function readDeep(source: string, isMarkup: boolean, depth = URI_DEPTH): Reading
   return found;
 }
 
+/** The pinned lists as one denylist: OpenBot's art and the Bloub package's pictures. A changed list is a failure. */
+export function readDenylists(failures: string[]): Denylists {
+  const pinned = (path: string, hash: string) => {
+    const bytes = readFileSync(join(ROOT, path));
+    if (sha256(bytes) !== hash) failures.push(`${path} is not the pinned file.`);
+    return parseDenylist(bytes.toString("utf8"));
+  };
+  return {
+    files: new Map([...pinned(DENYLIST_PATH, DENYLIST_SHA256), ...pinned(BLOUB_LIST_PATH, BLOUB_LIST_SHA256)]),
+    pictures: new Map([
+      ...pinned(PICTURES_PATH, PICTURES_SHA256),
+      ...pinned(BLOUB_PICTURES_PATH, BLOUB_PICTURES_SHA256),
+    ]),
+  };
+}
+
 /** How a content is old art: as the file that is denylisted, or as another file with its picture. */
 type ArtMatch = { kind: "file" | "picture"; art: string } | { kind: "unreadable" } | null;
 
@@ -471,8 +496,18 @@ export function builtFindings(files: readonly AssetFile[], deny: Denylists): str
   return sorted(Array.from(counted, ([entry, times]) => `${entry} x${times}`));
 }
 
+const HeldSchema = Schema.Struct({
+  file: Schema.String,
+  text: Schema.String,
+  /** The review that decides about the block. */
+  until: Schema.Literal("G1"),
+  reason: Schema.String,
+});
+
 const AssetsManifestSchema = Schema.Struct({
   version: Schema.Literal(1),
+  /** Blocks of legal text that stay until a review, each exactly as recorded. */
+  held: Schema.Array(HeldSchema),
   /** What is not yet replaced, listed exactly. */
   pending: Schema.Struct({
     source: Schema.Array(Schema.String),
@@ -487,8 +522,30 @@ const decodeManifest = Schema.decodeUnknownOption(AssetsManifestSchema, { onExce
 export function readAssetsManifest(raw: unknown): AssetsManifest {
   const manifest = Option.getOrNull(decodeManifest(raw));
   if (manifest === null)
-    throw new Error(`${ASSETS_MANIFEST_PATH} must hold version 1 and the pending lists source, packages and built.`);
+    throw new Error(
+      `${ASSETS_MANIFEST_PATH} must hold version 1, the held blocks and the pending lists source, packages and built.`,
+    );
   return manifest;
+}
+
+const NOTICE = "NOTICE";
+/** The credit that waits for the legal read; it may not stand unrecorded. */
+const HELD_NAME = "Blobatar";
+
+/** Each recorded block is still there, and `NOTICE` names no held credit that no record covers. */
+export function heldFailures(held: AssetsManifest["held"], read: (file: string) => string): string[] {
+  const failures = held
+    .filter((block) => !read(block.file).includes(block.text))
+    .map(
+      (block) =>
+        `held: ${block.file} no longer holds the block recorded for ${block.until}, so take the record off: ${block.text}`,
+    );
+  if (
+    read(NOTICE).includes(HELD_NAME) &&
+    !held.some((block) => block.file === NOTICE && block.text.includes(HELD_NAME))
+  )
+    failures.push(`held: ${NOTICE} names ${HELD_NAME} and no record holds the block.`);
+  return failures;
 }
 
 /** What is found must be exactly what is listed; `--final` also needs an empty list. */
@@ -553,15 +610,7 @@ export function pictureDenylist(revision: string): string {
 
 export async function runAssetCheck(options: { built: string | null; final: boolean }): Promise<AssetRun> {
   const failures: string[] = [];
-  const pinned = (path: string, hash: string) => {
-    const bytes = readFileSync(join(ROOT, path));
-    if (sha256(bytes) !== hash) failures.push(`${path} is not the pinned file.`);
-    return parseDenylist(bytes.toString("utf8"));
-  };
-  const deny: Denylists = {
-    files: pinned(DENYLIST_PATH, DENYLIST_SHA256),
-    pictures: pinned(PICTURES_PATH, PICTURES_SHA256),
-  };
+  const deny = readDenylists(failures);
   const manifest = readAssetsManifest(JSON.parse(readFileSync(join(ROOT, ASSETS_MANIFEST_PATH), "utf8")));
   const tracked = trackedFiles();
   const source = sourceFindings(
@@ -573,6 +622,7 @@ export async function runAssetCheck(options: { built: string | null; final: bool
       .filter((path) => DESKTOP_PACKAGE.test(path))
       .map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") })),
   );
+  failures.push(...heldFailures(manifest.held, (path) => readFileSync(join(ROOT, path), "utf8")));
   failures.push(...assetVerdict("source", source, manifest.pending.source, options.final));
   failures.push(...assetVerdict("packages", packages, manifest.pending.packages, options.final));
   let built: string[] | null = null;

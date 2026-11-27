@@ -568,7 +568,6 @@
     "@muse-code/sdk": "1.4.12",
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
-    "@norbert_bodziony/bloub": "catalog:",
     "@openpanel/web": "catalog:",
     "@solidjs/web": "catalog:",
     "async-mutex": "catalog:",

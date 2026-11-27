@@ -425,8 +425,9 @@ export function liveActivityAgent(presentation: DynamicIslandPresentation): Dyna
   }
 }
 
-export function liveActivityBloubFile(seed: string, hue: AvatarHue | null, mood: LiveActivityMood): string {
-  return `avatar-${liveActivityFileName(["bloub", seed, String(hue ?? ""), mood])}.png`;
+/** The picture the phone draws for an agent with no photo of its own. The phone saves it under this same name. */
+export function liveActivityDrawnAvatarFile(seed: string, hue: AvatarHue | null, mood: LiveActivityMood): string {
+  return `avatar-${liveActivityFileName(["drawn", seed, String(hue ?? ""), mood])}.png`;
 }
 
 export function liveActivityFileName(parts: readonly string[]): string {
