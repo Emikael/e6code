@@ -388,7 +388,10 @@ export function reportLimits(sampleMs: number): string[] {
     "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
     "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. Each is judged when its turn ends, and again from one read of the final log, after the app has stopped and the upload page server has closed; the final verdict counts, and the report keeps both. Whether the turn completed is known only from its end. The read is final only if no process of the app survives, which the stopped step checks. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply.",
+    "Each agent-driven probe is judged when its turn ends, and again from one read of the final log, after the app has stopped and the upload page server has closed; the final verdict counts, and the report keeps both. Whether the turn completed is known only from its end. The read is final only if no process of the app survives, which the stopped step checks.",
+    "A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run.",
+    "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }
@@ -449,7 +452,8 @@ export function exitCodeFor(outcome: RunOutcome | "interrupted"): number {
 const URL_QUERY = /(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]*/gu;
 
 export function redactDiagnostic(text: string, home: string, limit = 240): string {
-  const withoutHome = home === "" ? text : text.split(home).join("~");
+  const homes = home === "" ? [] : [home, home.replace(/[^A-Za-z0-9]/gu, "-")];
+  const withoutHome = homes.reduce((value, written) => value.split(written).join("~"), text);
   return redactText(withoutHome.replace(URL_QUERY, "$1")).replace(/\s+/gu, " ").trim().slice(0, limit);
 }
 

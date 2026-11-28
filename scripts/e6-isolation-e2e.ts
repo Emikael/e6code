@@ -140,6 +140,7 @@ interface Report {
   entries: { before: number; afterControl: number; after: number };
   steps: { name: string; ok: boolean; detail: string }[];
   probes: ProbeResult[];
+  probeReasons: string[];
   schemes: SchemeCheck | null;
   listing: {
     note: string;
@@ -511,6 +512,7 @@ async function main(): Promise<void> {
     entries: { before: 0, afterControl: 0, after: 0 },
     steps: [],
     probes: [],
+    probeReasons: [],
     schemes: null,
     listing: {
       note: "Listing changes in OpenBot's folders are LIVE-OPENBOT NOISE unless attributed to the fork (open by a fork process, or holding the run marker). Every change stays listed; only attributed changes fail the run.",
@@ -785,6 +787,7 @@ async function main(): Promise<void> {
   const probeVerdict = probesRan ? final.verdict : null;
   if (probeVerdict !== null) {
     report.uploadSurface = probeVerdict.uploadSurface;
+    report.probeReasons = probeVerdict.reasons;
     const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
     const changed = report.probes.flatMap((probe) =>
       probe.changedAfterTurnEnd === true

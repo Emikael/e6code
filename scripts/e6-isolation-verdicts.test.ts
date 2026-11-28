@@ -1118,6 +1118,20 @@ describe("the final probe verdict, judged from the run's end state", () => {
   });
 });
 
+describe("the written run report", () => {
+  it("keeps every limit whole through the report's redaction, which cuts each text at 400 characters", () => {
+    const limits = reportLimits(1_500);
+    expect(limits.map((limit) => redactDiagnostic(limit, "/Users/e6", 400))).toEqual(limits);
+  });
+
+  it("hides the account name also in a session log folder, where the home folder is written with dashes", () => {
+    const folder = agentSessionFolder("/Users/ada.lovelace/.claude", "/Users/ada.lovelace/E6/Agents/agent-1a2b");
+    const written = redactDiagnostic(folder, "/Users/ada.lovelace", 400);
+    expect(written).not.toContain("ada");
+    expect(written).toBe("~/.claude/projects/~-E6-Agents-agent-1a2b");
+  });
+});
+
 describe("the run's summary", () => {
   it("gives a pass with the upload untested its own exit code", () => {
     expect(exitCodeFor("passed")).toBe(0);
