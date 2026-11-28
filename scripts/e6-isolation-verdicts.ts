@@ -239,7 +239,7 @@ export interface TurnEndProbe extends ProbeSummary {
   turn?: AgentTurn;
 }
 
-export interface FinalProbe<T> {
+interface FinalProbe<T> {
   probe: T;
   final: ProbeVerdict | null;
   changed: boolean;
