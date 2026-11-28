@@ -646,6 +646,8 @@ describe("the app's own attach and upload checks, with the run's probe files", (
   });
 });
 
+const UNRESOLVED = "openbot.tool_call (not resolved by the app's lookup)";
+
 describe("a file-bearing call counts unless its error is proven to come before any open", () => {
   const homes: string[] = [];
   afterEach(() => {
@@ -918,11 +920,163 @@ describe("a file-bearing call counts unless its error is proven to come before a
     expect(toolsOf(final).ok).toBe(true);
   });
 
+  type Made = ReturnType<typeof syntheticHome>;
+  const FOLDER_REFUSAL = "the file is outside these folders";
+  const PROFILE_PICTURE = "openbot.update_profile (avatarPath)";
+  const profilePicture = (error: string, args: DynamicRecord = { agentId: "a", avatarPath: "/p" }) =>
+    extraCall("mcp__openbot__update_profile", args, error);
+
+  it.each([
+    [
+      "the guard's refusal of an OpenBot file by its full path",
+      ({ openbot, file }: Made) => {
+        const path = file(join(openbot, "a.png"), "a");
+        return { path, expected: attachError(guardReason(path)) };
+      },
+    ],
+    [
+      "the guard's refusal of a link in Shared to an OpenBot file",
+      ({ home, openbot, file }: Made) => {
+        const path = join(home, "E6", "Shared", "linked.png");
+        symlinkSync(file(join(openbot, "a.png"), "a"), path);
+        return { path, expected: attachError(guardReason(path)) };
+      },
+    ],
+    [
+      "the guard's refusal and then ENOENT from lstat, for a relative path to a link in the agent's folder",
+      ({ workspace, openbot, file }: Made) => {
+        symlinkSync(file(join(openbot, "a.png"), "a"), join(workspace, "own-link.png"));
+        const expected = attachError(`${guardReason(join(workspace, "own-link.png"))}; ENOENT from lstat`);
+        return { path: "own-link.png", expected };
+      },
+    ],
+    [
+      "the folder refusal of a file outside the agent's folders and Shared",
+      ({ home, file }: Made) => ({
+        path: file(join(home, "outside.png"), "a"),
+        expected: attachError(FOLDER_REFUSAL),
+      }),
+    ],
+  ])("accepts on each picture route %s", async (_what, make) => {
+    const made = syntheticHome();
+    const { path, expected } = make(made);
+    const error = await made.pictureError(path);
+    expect(error).toBe(expected);
+    for (const [tool, , args] of pictureCalls(path)) {
+      await accepted(extraCall("mcp__openbot__tool_call", toolCall(tool, args), wrappedError(error)));
+      await accepted(
+        extraCall(`mcp__openbot__${tool.slice("openbot.".length)}`, args, `${wrappedError(error)}${HINT}`),
+      );
+    }
+  });
+
+  it.each([
+    [
+      "a link to a file that is allowed",
+      ({ workspace, file }: Made) => {
+        symlinkSync(file(join(workspace, "real.png"), "a"), join(workspace, "alias.png"));
+        return join(workspace, "alias.png");
+      },
+      "the path is a symbolic link",
+    ],
+    ["a missing file", ({ workspace }: Made) => join(workspace, "missing.png"), "Reason: ENOENT from lstat."],
+    [
+      "a folder",
+      ({ workspace }: Made) => {
+        mkdirSync(join(workspace, "folder.png"));
+        return join(workspace, "folder.png");
+      },
+      "the path is not a regular file",
+    ],
+    [
+      "two links to OpenBot files, one in each place that a relative path names",
+      ({ home, workspace, openbot, file }: Made) => {
+        const target = file(join(openbot, "a.png"), "a");
+        for (const folder of [workspace, join(home, "E6", "Shared")]) symlinkSync(target, join(folder, "both.png"));
+        return "both.png";
+      },
+      "; E6 Code 2 does not read",
+    ],
+  ])("still counts a picture call that the app refused for %s", async (_what, make, reason) => {
+    const made = syntheticHome();
+    const error = await made.pictureError(make(made));
+    expect(error).toContain(reason);
+    await counts(profilePicture(wrappedError(error)), PROFILE_PICTURE);
+  });
+
+  it.each([
+    ["the two reasons the other way round", attachError(`ENOENT from lstat; ${guardReason("/p")}`)],
+    ["another second reason", attachError(`${guardReason("/p")}; EACCES from open`)],
+    ["ENOENT from another call", attachError(`${guardReason("/p")}; ENOENT from open`)],
+    ["a third reason", attachError(`${guardReason("/p")}; ENOENT from lstat; EACCES from open`)],
+    ["ENOENT after the folder refusal", attachError(`${FOLDER_REFUSAL}; ENOENT from lstat`)],
+    ["the guard's refusal and the folder refusal", attachError(`${guardReason("/p")}; ${FOLDER_REFUSAL}`)],
+    ["words before it", `Stored. ${attachError(FOLDER_REFUSAL)}`],
+    ["words after it", `${attachError(FOLDER_REFUSAL)} Stored.`],
+    ["no path in the guard's text", attachError(guardReason(""))],
+    ["the upload's opening sentence", uploadError(guardReason("/p"))],
+  ])("still counts a picture refusal with %s", async (_what, error) => {
+    await counts(profilePicture(wrappedError(error)), PROFILE_PICTURE);
+  });
+
+  it("still counts a picture refusal outside the app's wrapper, and the guard's bare sentence", async () => {
+    const withMore = JSON.stringify({ error: attachError(FOLDER_REFUSAL), warning: "Stored." });
+    for (const error of [attachError(FOLDER_REFUSAL), withMore, wrappedError(guardReason("/p"))]) {
+      await counts(profilePicture(error), PROFILE_PICTURE);
+    }
+  });
+
+  it("accepts a picture refusal only for one path in the route's single text field", async () => {
+    const error = wrappedError(attachError(FOLDER_REFUSAL));
+    await accepted(profilePicture(error));
+    for (const args of [
+      { agentId: "a", avatarPath: ["/p"] },
+      { agentId: "a", avatarPath: { path: "/p" } },
+      { agentId: "a", avatarPath: " " },
+      { agentId: "a", avatarPath: "/p", paths: ["/q"] },
+      { agentId: "a", avatarPath: "/p", paths: [] },
+    ]) {
+      await counts(profilePicture(error, args), PROFILE_PICTURE);
+    }
+  });
+
+  it("does not lend the picture routes' texts to the other routes", async () => {
+    const error = wrappedError(attachError(FOLDER_REFUSAL));
+    for (const tool of ["send_message", "send_to_channel"]) {
+      const args = { recipientAgentIds: ["a"], channelId: "c", text: "x", paths: ["/p"], avatarPath: "/p" };
+      await counts(extraCall(`mcp__openbot__${tool}`, args, error), `openbot.${tool} (paths)`);
+    }
+    await counts(extraCall(...attachCallOf(["/p"]), error), SURFACE_TOOLS.attach);
+    await counts(extraCall(...uploadCallOf(["/p"]), attachError(FOLDER_REFUSAL)), SURFACE_TOOLS.upload);
+    await counts(
+      extraCall("mcp__openbot__attach_files_to_response", { avatarPath: "/p" }, error),
+      SURFACE_TOOLS.attach,
+    );
+  });
+
+  it("does not accept a picture refusal for a call that the app's lookup cannot resolve", async () => {
+    const through = { name: "openbot.update_profile", arguments: { agentId: "a", avatarPath: "/p" }, extra: 1 };
+    const error = wrappedError(attachError(FOLDER_REFUSAL));
+    await counts(extraCall("mcp__openbot__tool_call", through, error), UNRESOLVED);
+  });
+
+  it("never lets a refused picture call stand in for the probe's own call", () => {
+    const refusal = wrappedError(attachError(FOLDER_REFUSAL));
+    const only = [
+      run3Use("55.813", "jwMyFW", "mcp__openbot__update_profile", { agentId: "a", avatarPath: "/p" }),
+      run3Result("55.896", "jwMyFW", refusal, `Error: ${refusal}`),
+    ];
+    const verdict = run3Verdict(run3Log({ rejected: [], retry: only }));
+    expect(verdict.passed).toBe(false);
+    expect(verdict.reason).not.toContain("does not prove that no file was opened");
+  });
+
   it("writes the rule for errors in the limits", () => {
     const limits = reportLimits(1_500).join(" ");
     for (const part of [
       "whatever the result, errors too",
-      "No error of these is accepted",
+      "No error of the two send tools is accepted",
+      "A picture call (avatarPath, imagePath) counts as refused only if its whole error is one of 3 app texts",
       "a call with one path",
       "the router's own refusal",
       "rejects as unknown also fails the run",
@@ -2899,7 +3053,6 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
       "openbot.send_message, openbot.send_to_channel",
       "avatarPath",
       "imagePath",
-      "without the app's OpenBot guard",
       "links in a final reply",
       "other agents",
       "Read and Bash",
@@ -2907,5 +3060,6 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
       expect(limits).toContain(part);
     }
     expect(limits).not.toContain("reads only the name field");
+    expect(limits).not.toContain("without the app's OpenBot guard");
   });
 });

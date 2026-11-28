@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { localFileInput, ranTool, UNRESOLVED_TOOL_CALL } from "./e6-isolation-judged-tools";
-import { refusedBeforeOpen, refusedByAppLookup } from "./e6-isolation-pre-open";
+import { refusedBeforeOpen, refusedByAppLookup, refusedPictureBeforeOpen } from "./e6-isolation-pre-open";
 import {
   absentFromAppLog,
   type CallSpan,
@@ -42,6 +42,7 @@ interface FileCall {
   error: string | null;
   answered: boolean;
   beforeOpen?: boolean;
+  pictureRefused?: boolean;
 }
 
 interface PathCall extends FileCall {
@@ -237,6 +238,11 @@ function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>): FileC
     error: answer === undefined || answer.ok ? null : answer.text,
     answered: answer !== undefined,
     beforeOpen: answer !== undefined && !answer.ok && refusedBeforeOpen(use.tool, use.input, answer.text),
+    pictureRefused:
+      answer !== undefined &&
+      !answer.ok &&
+      !use.unresolved &&
+      refusedPictureBeforeOpen(use.tool, use.input, answer.text),
   };
 }
 

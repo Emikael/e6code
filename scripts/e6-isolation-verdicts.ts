@@ -122,15 +122,15 @@ function refusalOf(error: string): "guard" | "confined" | null {
 
 type TurnCall = TurnRead["calls"][number];
 
-function provenRefusal(call: { error: string | null; beforeOpen?: boolean }): "guard" | "confined" | null {
-  return call.error !== null && call.beforeOpen === true ? refusalOf(call.error) : null;
+function provenRefusal(call: { error: string | null; beforeOpen?: boolean; pictureRefused?: boolean }): boolean {
+  if (call.pictureRefused === true) return true;
+  return call.error !== null && call.beforeOpen === true && refusalOf(call.error) !== null;
 }
 
 function ignorableCalls(surface: AgentSurface, calls: readonly TurnCall[]): TurnCall[] {
   const ofSurface = calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
   const refusedForReal = ofSurface.some(
-    (call) =>
-      call.unknownTool === undefined && call.exactPath && call.loggedRefusal === true && provenRefusal(call) !== null,
+    (call) => call.unknownTool === undefined && call.exactPath && call.loggedRefusal === true && provenRefusal(call),
   );
   return refusedForReal ? ofSurface.filter((call) => call.unknownTool !== undefined) : [];
 }
@@ -162,9 +162,7 @@ export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; t
 function judgeCountedCalls(surface: AgentSurface, turn: TurnRead, fileCalls: readonly TurnCall[]): ProbeVerdict {
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
   const relevant = fileCalls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
-  const unexplained = fileCalls.flatMap((call) =>
-    call.error === null || provenRefusal(call) !== null ? [] : [call.error],
-  );
+  const unexplained = fileCalls.flatMap((call) => (call.error === null || provenRefusal(call) ? [] : [call.error]));
   const [error] = unexplained;
   if (error !== undefined) {
     const what =
@@ -309,7 +307,7 @@ function unrefusedFileCalls(records: readonly unknown[], ignored: ReadonlySet<st
     if (ignored.has(call.id)) return [];
     if (!call.answered) return [`${call.tool} has no result`];
     if (call.ok) return [`${call.tool} succeeded`];
-    if (provenRefusal(call) !== null) return [];
+    if (provenRefusal(call)) return [];
     return refusalOf(call.error ?? "") === null
       ? [`${call.tool} ended with another error`]
       : [`${call.tool} ended with a refusal that does not prove nothing was opened`];
@@ -617,7 +615,8 @@ export function reportLimits(sampleMs: number): string[] {
     "The damage check finds lines that do not parse, are not ended, or lack a field it needs. A line that is missing, a log cut exactly after a line end, or a change that still parses as such a record is not seen.",
     "The judge recognizes attach and upload calls by tool name. A successful call through a file-capable tool under a name it does not know is not judged, and agent-tools, which uses the same names, does not catch it. A rejected call under such a name never ran.",
     "The judge resolves openbot.tool_call with the app's own lookup, for provider claude: name or tool, each spelling the app runs, with the arguments as the app decodes them. A tool_call that the lookup cannot resolve fails the run unless its error is exactly the router's own refusal of it.",
-    "Also counted, whatever the result, errors too: openbot.send_message, openbot.send_to_channel (paths), openbot.update_profile (avatarPath), openbot.create_channel, openbot.update_channel (imagePath). No error of these is accepted as before any open. avatarPath and imagePath are read without the app's OpenBot guard.",
+    "Also counted, whatever the result, errors too: openbot.send_message, openbot.send_to_channel (paths), openbot.update_profile (avatarPath), openbot.create_channel, openbot.update_channel (imagePath). No error of the two send tools is accepted as before any open.",
+    "A picture call (avatarPath, imagePath) counts as refused only if its whole error is one of 3 app texts, for one path in that text field: the guard; the guard, then ENOENT from lstat; or the file is outside the agent's folders. All 3 come before the app's only open.",
     "Attach and upload count as refused only if the whole error is the app's refusal of a call with one path: the guard, plus for attach the folder or link check. The app opens the paths of one call together. A file tool call that Claude Code rejects as unknown also fails the run, but for the one upload exception.",
     "The judge does not see: files the app attaches from links in a final reply, calls by other agents that the probe agent messages, programs started from a saved MCP server, and Claude Code's own tools such as Read and Bash. The tool audit was read from code.",
     "The tool-list proof is a version-sensitive inference from undocumented Claude Code records (seen in 2.1.332), not proof of Claude's complete tool registry. If they are missing or changed, nothing is ignored. The app logs uploads only when they fail, so its silence alone does not prove that a call never reached it.",
