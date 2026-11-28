@@ -1983,6 +1983,7 @@ export class OpenBotToolRouter {
         channels: this.#channels,
         listAgents: () => this.#hooks.listAgents(),
         decodeAvatar: this.#avatarDecoder,
+        attachments: this.#attachments,
         taskChannelId: channelId,
       });
     }
@@ -3431,7 +3432,9 @@ export class OpenBotToolRouter {
       const image =
         avatarPath === undefined
           ? undefined
-          : yield* loadAvatarFile(avatarPath, sender.workspacePath, this.#avatarDecoder).pipe(toToolOperationFailed);
+          : yield* loadAvatarFile(this.#attachments, senderAgentId, avatarPath, this.#avatarDecoder).pipe(
+              toToolOperationFailed,
+            );
       const input: UpdateAgentInput = {
         agentId,
         ...(fields.name === undefined ? {} : { name: fields.name }),

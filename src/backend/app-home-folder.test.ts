@@ -11,17 +11,27 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Cause, Effect, Exit } from "effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AttachmentGateway, type AttachmentGatewayOptions } from "./agent/attachment-gateway";
+import { handleChannelAgentTool } from "./agent/channel-agent-tools";
 import {
   authorizedRealPath,
   isInstalledOpenBotPath,
   isInstalledOpenBotPathSync,
   isUnderIdentity,
 } from "./app-home-folder";
+import type { ChannelService } from "./channel-service";
 import { createStagingFile } from "./exclusive-part-file";
 import { isSharedPathReference, sharedPathFromInput, workspacePathFromInput } from "./workspace-paths";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, open: vi.fn(actual.open) };
+});
 
 describe("installed OpenBot guard", () => {
   let root = "";
@@ -256,5 +266,111 @@ describe("authorized real path", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the picture path of an agent tool", () => {
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  let root = "";
+  let workspace = "";
+  let protectedImage = "";
+  let outsideImage = "";
+  let sharedLink = "";
+  let workspaceLink = "";
+  let saved: Uint8Array | null = null;
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "e6-picture-")));
+    const home = join(root, "home");
+    workspace = join(home, "E6", "Agents", "agent-a");
+    const shared = join(home, "E6", "Shared");
+    const openbot = join(home, "OpenBot", "Shared");
+    for (const folder of [workspace, shared, openbot]) mkdirSync(folder, { recursive: true });
+    protectedImage = join(openbot, "protected.png");
+    outsideImage = join(root, "outside.png");
+    sharedLink = join(shared, "linked.png");
+    workspaceLink = join(workspace, "linked.png");
+    for (const path of [protectedImage, outsideImage, join(workspace, "own.png")]) writeFileSync(path, PNG);
+    for (const link of [sharedLink, workspaceLink]) symlinkSync(protectedImage, link);
+    saved = null;
+    vi.stubEnv("HOME", home);
+    vi.mocked(open).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function createChannel(imagePath: string) {
+    const agent = { id: "agent-a", name: "A", workspacePath: workspace };
+    const conversation: AttachmentGatewayOptions["conversation"] = Object.create(null);
+    Object.assign(conversation, { requireKnownAgent: () => agent });
+    const channel = { id: "channel-a", name: "n", members: [], archived: false };
+    const channels: ChannelService = Object.create(null);
+    Object.assign(channels, {
+      agentSave: () => Effect.succeed(channel),
+      setImage: (_id: string, image: { bytes: Uint8Array }) => {
+        saved = image.bytes;
+        return Effect.succeed(channel);
+      },
+    });
+    const listAgents: Parameters<typeof handleChannelAgentTool>[2]["listAgents"] = () => {
+      const summary = Object.assign(Object.create(null), agent);
+      return [summary];
+    };
+    return Effect.runPromiseExit(
+      handleChannelAgentTool(
+        {
+          threadId: "thread",
+          turnId: "turn",
+          callId: "call",
+          namespace: "openbot",
+          tool: "create_channel",
+          arguments: { name: "n", memberAgentIds: [agent.id], imagePath },
+        },
+        agent.id,
+        {
+          channels,
+          listAgents,
+          decodeAvatar: null,
+          attachments: new AttachmentGateway({
+            conversation,
+            mailbox: Object.create(null),
+            sharedRoot: join(root, "home", "E6", "Shared"),
+            hooks: { emit: () => {}, emitError: () => {} },
+          }),
+        },
+      ),
+    );
+  }
+
+  const text = (exit: Exit.Exit<unknown, unknown>) => (Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "succeeded");
+
+  it.each([
+    ["a file under OpenBot's folders", () => protectedImage],
+    ["a link in Shared to it", () => sharedLink],
+    ["a link in the agent's folder to it", () => workspaceLink],
+  ])("refuses %s with the guard, before any open", async (_what, path) => {
+    const exit = await createChannel(path());
+    expect(open).not.toHaveBeenCalled();
+    expect(text(exit)).toContain(`so it refuses ${path()}.`);
+    expect(saved).toBeNull();
+  });
+
+  it("refuses a file outside the agent's folders and Shared, before any open", async () => {
+    const exit = await createChannel(outsideImage);
+    expect(open).not.toHaveBeenCalled();
+    expect(text(exit)).toContain("the file is outside these folders");
+    expect(saved).toBeNull();
+  });
+
+  it("opens and stores a file in the agent's own folder", async () => {
+    expect(text(await createChannel("own.png"))).toBe("succeeded");
+    expect(vi.mocked(open).mock.calls.map(([path]) => path)).toEqual([join(workspace, "own.png")]);
+    expect(saved && Buffer.from(saved)).toEqual(PNG);
   });
 });

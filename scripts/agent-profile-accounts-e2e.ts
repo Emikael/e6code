@@ -677,7 +677,7 @@ try {
       reloaded.list("codex").length > 0,
   );
 
-  const photoSource = join(root, "photo.png");
+  const photoSource = join(storedAgent(coordinator.id).workspacePath, "photo.png");
   await copyFile(resolve(import.meta.dirname, "../apps/auth-api/public/apple-touch-icon.png"), photoSource);
   const photo = await callTool("set photo", coordinator.id, "update_profile", {
     agentId: coordinator.id,

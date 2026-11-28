@@ -90,6 +90,10 @@ export class AttachmentGateway {
     return this.#openSources(agentId, paths, scope);
   }
 
+  openAgentSource(agentId: string, path: string): Effect.Effect<GeneratedAttachmentSource, AttachmentOperationError> {
+    return this.#openSourceEffect(agentId, path, WORKSPACE_OR_SHARED);
+  }
+
   readonly attachAnswerFiles = Effect.fn("AttachmentGateway.attachAnswerFiles")(function* (
     this: AttachmentGateway,
     agentId: string,

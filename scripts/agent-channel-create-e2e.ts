@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
@@ -11,20 +12,28 @@ import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-channel-create-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-channel-create-"));
+const root = process.env.CHANNEL_CREATE_E2E_ROOT ?? (await mkdtemp(join(tmpdir(), "openbot-channel-create-")));
 const userData = join(root, "user-data");
 const home = join(root, "home");
+if (homedir() !== home) {
+  mkdirSync(home, { recursive: true });
+  const run = spawnSync(process.execPath, [import.meta.filename], {
+    stdio: "inherit",
+    env: { ...process.env, HOME: home, CHANNEL_CREATE_E2E_ROOT: root },
+  });
+  await rm(root, { recursive: true, force: true });
+  process.exit(run.status ?? 1);
+}
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
-mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { handleChannelAgentTool } = await import("../src/backend/agent/channel-agent-tools");
+const { authorizedRealPath, InstalledOpenBotPathRefused } = await import("../src/backend/app-home-folder");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -145,6 +154,8 @@ interface ChannelToolArgs {
   leadAgentId?: string;
   icon?: { name: string; hue: number };
   imagePath?: string;
+  agentId?: string;
+  avatarPath?: string;
   archived?: boolean;
   query?: string;
   hue?: number;
@@ -732,7 +743,12 @@ try {
     tool: "create_channel",
     arguments: { name: "retry", memberAgentIds: [lead.id, writer.id], icon: { name: "star", hue: 55 } },
   };
-  const dependencies = { channels: channels(), listAgents: () => agents.listAgents(), decodeAvatar: null };
+  const dependencies = {
+    channels: channels(),
+    listAgents: () => agents.listAgents(),
+    decodeAvatar: null,
+    attachments: { openAgentSource: unused },
+  };
   const first = await runCauseEffect(handleChannelAgentTool(params, lead.id, dependencies));
   const count = channelCount();
   await runCauseEffect(agents.setAgentHidden({ agentId: writer.id, hidden: true }));
@@ -746,6 +762,76 @@ try {
       channelCount() === count &&
       resultChannelId(firstText) === resultChannelId(secondText),
     secondText,
+  );
+
+  const openbotShared = join(home, "OpenBot", "Shared");
+  mkdirSync(openbotShared, { recursive: true });
+  const protectedImage = join(openbotShared, "protected.png");
+  await writeFile(protectedImage, PNG);
+  await assert.rejects(authorizedRealPath(protectedImage), InstalledOpenBotPathRefused);
+  const sharedLink = join(store.sharedRoot, "linked-from-openbot.png");
+  await symlink(protectedImage, sharedLink);
+  await symlink(protectedImage, join(lead.workspacePath, "own-folder-link.png"));
+  const outsideImage = join(root, "outside.png");
+  await writeFile(outsideImage, PNG);
+  const sharedImage = join(store.sharedRoot, "picture.png");
+  await writeFile(sharedImage, PNG);
+
+  const pictured = await callFromChat("create a channel for the picture checks", lead.id, "create_channel", {
+    name: "pictures",
+    memberAgentIds: [lead.id],
+  });
+  const picturedId = resultChannelId(pictured.text);
+  const pictureState = () =>
+    JSON.stringify([
+      channelCount(),
+      channelOf(picturedId).imageUrl ?? null,
+      agents.listAgents().find((agent) => agent.id === lead.id)?.avatarUrl ?? null,
+    ]);
+  const pictureTools = [
+    ["create_channel", (path: string) => ({ name: "from-picture", memberAgentIds: [lead.id], imagePath: path })],
+    ["update_channel", (path: string) => ({ channelId: picturedId, imagePath: path })],
+    ["update_profile", (path: string) => ({ agentId: lead.id, avatarPath: path })],
+  ] as const;
+  const guarded = "does not read or change the installed OpenBot's folders";
+  const refusedPaths = [
+    ["a file under OpenBot's folders", protectedImage, guarded],
+    ["a link in Shared to an OpenBot file", sharedLink, guarded],
+    ["a link in the agent's folder to an OpenBot file", "own-folder-link.png", guarded],
+    ["a file outside the agent's folders and Shared", outsideImage, "the file is outside these folders"],
+  ] as const;
+  const notRefused: string[] = [];
+  for (const [what, path, reason] of refusedPaths) {
+    for (const [tool, args] of pictureTools) {
+      const before = pictureState();
+      const result = await callFromChat(`${tool} with ${what}`, lead.id, tool, args(path));
+      const passed = !result.success && result.text.includes(reason) && pictureState() === before;
+      report.checks.push({ name: `${tool} refuses ${what} and changes nothing`, passed });
+      if (!passed) notRefused.push(`${tool} with ${what}: ${result.text.slice(0, 120)}`);
+    }
+  }
+  pass(
+    "The three picture tools refuse every path outside the guard and the agent's folders",
+    notRefused.length === 0,
+    notRefused.join("\n"),
+  );
+  const ownAvatar = await callFromChat("set a picture from the agent's folder", lead.id, "update_profile", {
+    agentId: lead.id,
+    avatarPath: "channel.png",
+  });
+  pass(
+    "A file in the agent's own folder works as a profile picture",
+    ownAvatar.success && Boolean(agents.listAgents().find((agent) => agent.id === lead.id)?.avatarUrl),
+    ownAvatar.text,
+  );
+  const fromShared = await callFromChat("set a channel picture from Shared", lead.id, "update_channel", {
+    channelId: picturedId,
+    imagePath: sharedImage,
+  });
+  pass(
+    "A file in Shared works as a channel picture",
+    fromShared.success && Boolean(channelOf(picturedId).imageUrl),
+    fromShared.text,
   );
 
   const hiddenMember = await callFromChat("create with a hidden agent", lead.id, "create_channel", {

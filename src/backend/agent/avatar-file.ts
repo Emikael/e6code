@@ -1,9 +1,8 @@
-import { open } from "node:fs/promises";
-import { resolve } from "node:path";
 import { AVATAR_MIME_TYPES, type AvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import { Effect, Schema, Stream } from "effect";
 import { causeHelpers } from "../effect-boundary";
+import type { AttachmentGateway } from "./attachment-gateway";
 
 const SIZE_ERROR =
   "The avatar exceeds 512 KB. Resize or compress a copy with your available tools, then retry with its path. For an animated image, make an animated WebP copy so it keeps moving.";
@@ -13,21 +12,24 @@ class AvatarFileFailed extends Schema.TaggedError<AvatarFileFailed>()("AvatarFil
 }) {}
 
 const DAMAGED_ERROR =
-  "The image file is damaged or incomplete, so OpenBot cannot show it. Make a new PNG, JPEG, or WebP copy with your available tools, then retry with its path.";
+  "The image file is damaged or incomplete, so E6 Code 2 cannot show it. Make a new PNG, JPEG, or WebP copy with your available tools, then retry with its path.";
 
 const GIF_ERROR =
-  "OpenBot stores pictures as PNG, JPEG, or WebP, not GIF. To keep the animation, make an animated WebP copy up to 512 KB with your available tools, then retry with its path. If you cannot, tell the user that the picture will be still, and that Upload image in the app's picture editor keeps a GIF animated.";
+  "E6 Code 2 stores pictures as PNG, JPEG, or WebP, not GIF. To keep the animation, make an animated WebP copy up to 512 KB with your available tools, then retry with its path. If you cannot, tell the user that the picture will be still, and that Upload image in the app's picture editor keeps a GIF animated.";
 
 const { io: avatarIo } = causeHelpers(AvatarFileFailed);
 
 export type AvatarImageDecoder = (bytes: Uint8Array) => boolean;
 
+export type PictureSources = Pick<AttachmentGateway, "openAgentSource">;
+
 export const loadAvatarFile = Effect.fn("AvatarFile.load")(function* (
+  sources: PictureSources,
+  agentId: string,
   path: string,
-  workspacePath: string,
   decode: AvatarImageDecoder | null,
 ) {
-  const source = yield* readSource(resolve(workspacePath, path));
+  const source = yield* readSource(sources.openAgentSource(agentId, path));
   const mimeType = AVATAR_MIME_TYPES.find((type) => isValidAvatarImage(type, source));
   if (!mimeType)
     return yield* new AvatarFileFailed({
@@ -46,27 +48,18 @@ function drawable(mimeType: AvatarMimeType, source: Buffer, decode: AvatarImageD
   return decode === null || decode(source);
 }
 
-const readSource = Effect.fn("AvatarFile.readSource")((path: string) =>
+const readSource = Effect.fn("AvatarFile.readSource")((opened: ReturnType<PictureSources["openAgentSource"]>) =>
   Effect.acquireUseRelease(
-    avatarIo(() => open(path, "r")).pipe(
-      Effect.mapError(
-        () =>
-          new AvatarFileFailed({
-            cause: new Error("OpenBot could not open the avatar file. Use an existing local image path."),
-          }),
-      ),
-    ),
-    (file) =>
+    opened,
+    ({ handle }) =>
       Effect.gen(function* () {
-        const metadata = yield* avatarIo(() => file.stat());
-        if (!metadata.isFile())
-          return yield* new AvatarFileFailed({ cause: new Error("The avatar path must refer to a regular file.") });
+        const metadata = yield* avatarIo(() => handle.stat());
         if (metadata.size > AVATAR_IMAGE_LIMITS.storedBytes)
           return yield* new AvatarFileFailed({ cause: new Error(SIZE_ERROR) });
         const chunks: Buffer[] = [];
         let length = 0;
         yield* Effect.acquireUseRelease(
-          Effect.sync(() => file.createReadStream({ autoClose: false, end: AVATAR_IMAGE_LIMITS.storedBytes })),
+          Effect.sync(() => handle.createReadStream({ autoClose: false, end: AVATAR_IMAGE_LIMITS.storedBytes })),
           (stream) =>
             Stream.fromAsyncIterable<Buffer, AvatarFileFailed>(stream, (cause) => new AvatarFileFailed({ cause })).pipe(
               Stream.runForEach((chunk) =>
@@ -85,6 +78,6 @@ const readSource = Effect.fn("AvatarFile.readSource")((path: string) =>
         );
         return Buffer.concat(chunks, length);
       }),
-    (file) => avatarIo(() => file.close()),
+    ({ handle }) => avatarIo(() => handle.close()),
   ),
 );
