@@ -4,16 +4,22 @@ Provisional exceptions to the recommended test policy (OPEN-5, see [AGENTS.md, T
 
 The policy permits Vitest files for database migrations, the renderer-to-main trust boundary, secret redaction and lint or UI check rules, and for git and checkpoint logic ported from E6 Code 1.
 
-E6 added 179 Vitest files since it imported OpenBot (commit `bfe96ba0`). None of them is ported git or checkpoint logic, a database migration test, or a Biome lint rule or UI check rule fixture. (`src/main/mcp-oauth-store.test.ts` tests a one-time change of a saved file, not of the database. Tests of E6's own check scripts are not lint or UI check rule fixtures. Both are listed.) 2 are inside the policy:
+E6 added 179 Vitest files since it imported OpenBot (commit `bfe96ba0`). None of them is ported git or checkpoint logic, a database migration test, or a Biome lint rule or UI check rule fixture. (`src/main/mcp-oauth-store.test.ts` tests a one-time change of a saved file, not of the database. Tests of E6's own check scripts are not lint or UI check rule fixtures. Both are listed.) None is wholly inside the policy, so all 179 are listed below: 2 mixed files and 177 others. No test was deleted.
 
-- `src/main/request-log.test.ts`: secret redaction on a log path: what the request log writes about a request.
-- `src/main/external-destinations.test.ts`: trust boundary, navigation policy: the addresses that the window can ask the main process to open.
+This list covers added files only. It does not cover tests that E6 changed or added inside a file that came from OpenBot.
 
-The other 177 are listed below. A file is also listed when only a part of it is in a permitted area, or when that is not clear. No test was deleted. Some entries test refusals at the IPC or Team API boundary of a feature that is off: they are listed because they are about the switch, not about the boundary rules that the policy names.
+## Mixed: only a part is inside the policy (2)
 
-This list covers added files only. It does not cover tests that E6 changed or added inside a file that came from OpenBot. The text in the second column is the first test group or test name in the file.
+| File | Inside the policy | Also tests | Added by |
+| --- | --- | --- | --- |
+| `src/main/external-destinations.test.ts` | trust boundary, navigation policy: the addresses that the window can ask the main process to open | the homepage that `package.json` names (line 13) | ENG-352 |
+| `src/main/request-log.test.ts` | secret redaction on a log path: what the request log writes about a request | the header of the log file (line 719) and the wiring to Node's diagnostics channels (line 752) | ENG-343 |
 
-## Scripts: E6 guards, evidence tools, end-to-end verdict logic and development services (46)
+## Other files (177)
+
+A file is also here when it is not clear whether it is in a permitted area. Some entries test refusals at the IPC or Team API boundary of a feature that is off: they are listed because they are about the switch, not about the boundary rules that the policy names. The text in the second column is the first test group or test name in the file.
+
+### Scripts: E6 guards, evidence tools, end-to-end verdict logic and development services (46)
 
 | File | What it starts with | Added by |
 | --- | --- | --- |
@@ -64,7 +70,7 @@ This list covers added files only. It does not cover tests that E6 changed or ad
 | `scripts/install-git-hooks.test.ts` | install-git-hooks | ENG-342 |
 | `scripts/provider-cli-canary-manager.test.ts` | the provider CLI canary's runtime manager | ENG-349 |
 
-## Main process (55)
+### Main process (55)
 
 | File | What it starts with | Added by |
 | --- | --- | --- |
@@ -124,7 +130,7 @@ This list covers added files only. It does not cover tests that E6 changed or ad
 | `src/main/update-policy.test.ts` | the update switch | ENG-349 |
 | `src/main/vault-service-hidden-cards.test.ts` | the Vault service while payment cards are hidden | `15e7b23b` |
 
-## Backend (25)
+### Backend (25)
 
 | File | What it starts with | Added by |
 | --- | --- | --- |
@@ -154,7 +160,7 @@ This list covers added files only. It does not cover tests that E6 changed or ad
 | `src/backend/workflows/workflows-media-concurrency.test.ts` | how many pictures a workflow makes at once | `3051c4bc` |
 | `src/backend/workflows/workflows-webhook-guard.test.ts` | the workflow write path while central services are off | ENG-351 |
 
-## Renderer (50)
+### Renderer (50)
 
 | File | What it starts with | Added by |
 | --- | --- | --- |
@@ -209,7 +215,7 @@ This list covers added files only. It does not cover tests that E6 changed or ad
 | `src/renderer/src/visor-crew.test.ts` | the splash's crew | ENG-345 |
 | `src/renderer/src/visor-svg.dom.test.ts` | a label from a name | ENG-345 |
 
-## Apps (1)
+### Apps (1)
 
 | File | What it starts with | Added by |
 | --- | --- | --- |
