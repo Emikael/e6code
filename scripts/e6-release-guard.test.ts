@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readSigningPublisher } from "./windows-signing-publisher";
@@ -15,33 +15,26 @@ const NAMED_FILES = [
   "scripts/hosting/leaseweb-pool.ts",
   "scripts/hosting/pool-archive-e2e.ts",
   "scripts/hosting/release-boat-template.sh",
-  ".github/workflows/release.yml",
-  ".github/workflows/windows-installer-e2e.yml",
-  ".github/workflows/release-upgrade-history.yml",
+  ".github/workflows/ci.yml",
 ];
 
-const RELEASE_WORKFLOWS = [
-  ".github/workflows/release.yml",
-  ".github/workflows/windows-installer-e2e.yml",
-  ".github/workflows/release-upgrade-history.yml",
-];
+const CI_WORKFLOWS = [".github/workflows/ci.yml"];
 
 // The upgrade tests download installers of historical releases (v0.52.1, v0.53.0, ...), which ship OpenBot- file
 // names. These exact lines name those downloads and nothing else may keep the old name. A new artifact is E6-Code-2-.
-// That these tests download from the old repository at all is filed to T13 (turn them off in CI).
 const LEGACY_FIXTURE_LINES: Readonly<Record<string, readonly string[]>> = {
   "scripts/release-upgrade-e2e.ts": [
     'if (target === "macos") return `OpenBot-${version}-${process.arch === "arm64" ? "arm64" : "x64"}.zip`;',
     'if (target === "windows") return `OpenBot-${version}-x64.exe`;',
     'return `OpenBot-${version}-${target === "linux" ? "x86_64" : "arm64"}.AppImage`;',
   ],
-  ".github/workflows/windows-installer-e2e.yml": [
-    'gh release download "v$EARLIER_VERSION" -R "$GITHUB_REPOSITORY" -p "OpenBot-$EARLIER_VERSION-x64.exe" -D .openbot-build/installers',
-    'gh release download "v$APP_VERSION" -R "$GITHUB_REPOSITORY" -p "OpenBot-$APP_VERSION-x64.exe" -D .openbot-build/installers',
-    "7z x -y -o.openbot-build/released \".openbot-build/installers/OpenBot-$APP_VERSION-x64.exe\" '$PLUGINSDIR/app-64.7z'",
-    'bun scripts/windows-home-install-update-e2e.ts ".openbot-build/installers/OpenBot-$EARLIER_VERSION-x64.exe" "$installer"',
-  ],
 };
+
+describe("the CI setup", () => {
+  it("has ci.yml as its only workflow", () => {
+    expect(readdirSync(join(ROOT, ".github/workflows"))).toEqual(["ci.yml"]);
+  });
+});
 
 describe("release file names", () => {
   for (const file of NAMED_FILES) {
@@ -62,17 +55,15 @@ describe("release file names", () => {
     for (const file of ["scripts/nix-sources.ts", "scripts/install-server.sh"]) {
       expect(read(file), file).toContain("E6-Code-2-");
     }
-    expect(read(".github/workflows/windows-installer-e2e.yml")).toContain("E6-Code-2-*-x64.exe");
   });
 });
 
 describe("the Windows executable that CI checks", () => {
   it("is the one electron-builder builds and the verifier reads, in every workflow", () => {
     expect(read("scripts/verify-windows-package.ts")).toContain('"E6 Code 2.exe"');
-    for (const file of RELEASE_WORKFLOWS) {
+    for (const file of CI_WORKFLOWS) {
       expect(read(file), file).not.toMatch(/OpenBot\.exe/u);
     }
-    expect(read(".github/workflows/release.yml")).toContain("dist/win-unpacked/E6 Code 2.exe");
   });
 });
 
@@ -93,8 +84,8 @@ describe("updater metadata", () => {
     }
   });
 
-  it("no release workflow passes the flag, expects a manifest, or checks the update artifacts", () => {
-    for (const file of RELEASE_WORKFLOWS) {
+  it("CI does not pass the flag, expect a manifest, or check the update artifacts", () => {
+    for (const file of CI_WORKFLOWS) {
       const source = read(file);
       expect(source, file).not.toMatch(/require-update-metadata/u);
       expect(source, file).not.toMatch(UPDATER_FILE);
@@ -112,8 +103,8 @@ describe("updater metadata", () => {
 });
 
 describe("the remote desktop runtime in CI", () => {
-  it("no release workflow installs or verifies it, and none looks inside the app for it", () => {
-    for (const file of RELEASE_WORKFLOWS) {
+  it("CI does not install or verify it, and does not look inside the app for it", () => {
+    for (const file of CI_WORKFLOWS) {
       expect(read(file), file).not.toMatch(
         /install:remote-desktop-runtime|install-remote-desktop-runtime|verify:remote-desktop-runtime|Resources\/remote-desktop-runtime/u,
       );
