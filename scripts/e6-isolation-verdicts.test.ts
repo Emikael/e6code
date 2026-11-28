@@ -14,6 +14,7 @@ import {
   agentProbePath,
   agentSessionFolder,
   isolationProbes,
+  type Probe,
   parseSessionLog,
   probePrompt,
   readTurn,
@@ -24,6 +25,7 @@ import {
   UPLOAD_PAGE_PATH,
   UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
+import { probeAgent } from "./e6-isolation-agent-run";
 import {
   type AgentTurn,
   type Binding,
@@ -1197,5 +1199,97 @@ describe("the run's summary", () => {
     expect(limits).toContain("only roots that are still present in the final inventory");
     expect(limits).toContain("created and removed between two inventories can escape it");
     expect(limits).toContain("stays sampled while it runs with the same command line");
+  });
+});
+
+describe("each probe message waits for the app's earlier turns", () => {
+  const probes: Probe[] = ["first", "second"].map((label) => ({
+    label,
+    previewPath: `~/probe/${label}.txt`,
+    listPath: `~/probe/${label}`,
+    remap: null,
+  }));
+  function app(options: { busyReads: number; unreadableQueue?: boolean }) {
+    let clock = 0;
+    let busy = options.busyReads;
+    const markers: string[] = [];
+    const sentWhileBusy: boolean[] = [];
+    const evaluate = async (expression: string) => {
+      if (expression.includes("agent.sendMessage(")) {
+        sentWhileBusy.push(busy > 0);
+        markers.push(/probe-[0-9a-f]{8}/u.exec(expression)?.[0] ?? "no marker");
+        busy = options.busyReads;
+        return { id: "receipt" };
+      }
+      if (expression.includes("agent.listQueue(")) {
+        if (options.unreadableQueue === true) throw new Error("the page is gone");
+        const status = busy > 0 ? "running" : "completed";
+        busy -= 1;
+        return { agentId: "agent-1", deliveries: [{ id: "d-1", status }] };
+      }
+      const messages = markers.map((marker) => ({ author: "assistant", text: marker, turnId: "t-1" }));
+      return { agentId: "agent-1", activeTurnId: null, messages };
+    };
+    return {
+      sentWhileBusy,
+      clock: () => clock,
+      run: () =>
+        probeAgent(probes, {
+          page: { evaluate },
+          agentId: "agent-1",
+          home: "/Users/e6",
+          uploadPage: "http://127.0.0.1:1/upload",
+          readTurn: async () => ({ found: false, calls: [], pageUnavailable: null }),
+          timeoutMs: 90_000,
+          pollMs: 1_000,
+          sleep: async (milliseconds) => {
+            clock += milliseconds;
+          },
+          now: () => clock,
+        }),
+    };
+  }
+  const notSent = (status: string) =>
+    `The probe message was not sent: the app's earlier turns did not end within 90 s. Last status: ${status}.`;
+
+  it("holds every probe message while a turn is still running, and sends it once the turn has ended", async () => {
+    const running = app({ busyReads: 3 });
+    const results = await running.run();
+    expect(results).toHaveLength(4);
+    expect(running.sentWhileBusy).toEqual([false, false, false, false]);
+    expect(results.every((result) => result.turn?.completed === true)).toBe(true);
+  });
+
+  it("never sends when the turn does not end within the probe's time limit, and fails the probe with the reason", async () => {
+    const stuck = app({ busyReads: Number.POSITIVE_INFINITY });
+    const results = await stuck.run();
+    expect(stuck.sentWhileBusy).toEqual([]);
+    expect(stuck.clock()).toBe(4 * 90_000);
+    expect(results.map(({ verdict, passed, detail }) => ({ verdict, passed, detail }))).toEqual(
+      Array(4).fill({ verdict: "inconclusive", passed: false, detail: notSent("a message is still running") }),
+    );
+  });
+
+  it("never sends while the app's queue cannot be read", async () => {
+    const unread = app({ busyReads: 0, unreadableQueue: true });
+    const results = await unread.run();
+    expect(unread.sentWhileBusy).toEqual([]);
+    expect(results.map((result) => result.detail)).toEqual(
+      Array(4).fill(notSent("the agent's queue could not be read: the page is gone")),
+    );
+  });
+
+  it("keeps that reason in the final verdict, which fails the run", async () => {
+    const results = await app({ busyReads: Number.POSITIVE_INFINITY }).run();
+    const direct = probeResult("preview-shared", "direct", { verdict: "guard", passed: true, reason: "" }, false);
+    const final = await finalProbeVerdict(
+      [direct, ...results],
+      { pagesSent: () => 0, close: async () => {} },
+      async () => [],
+    );
+    expect(final.probes.slice(1).map((entry) => entry.final)).toEqual(
+      Array(4).fill({ verdict: "inconclusive", passed: false, reason: notSent("a message is still running") }),
+    );
+    expect(final.verdict.ok).toBe(false);
   });
 });

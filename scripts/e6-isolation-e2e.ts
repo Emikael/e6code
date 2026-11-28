@@ -16,20 +16,16 @@ import {
   processEnvironmentHas,
   processRows,
   realStopDeps,
-  sendAfterTurnsEnd,
+  sendWhenTurnsEnd,
   sleep,
   snapshotStack,
-  turnStatus,
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
 import {
-  type AgentSurface,
-  agentProbePath,
   agentSessionFolder,
   isolationProbes,
   type Probe,
-  probePrompt,
   readSessionRecords,
   readTurn,
   startLocalServer,
@@ -38,6 +34,7 @@ import {
   UPLOAD_PAGE,
   UPLOAD_PAGE_PATH,
 } from "./e6-isolation-agent-probes";
+import { probeAgent } from "./e6-isolation-agent-run";
 import {
   assertPlainFolder,
   chainBelow,
@@ -65,11 +62,9 @@ import {
   exitCodeFor,
   type FinalProbe,
   finalProbeVerdict,
-  judgeAgentTool,
   judgeDirect,
   markerHits,
   type ProbeResult,
-  type ProbeVerdict,
   probeResult,
   type RootRecord,
   type RunOutcome,
@@ -379,49 +374,14 @@ async function probeDirect(page: Page, agentId: string, probes: readonly Probe[]
   return results;
 }
 
-async function turnFromSessionLog(
-  folder: string,
-  marker: string,
-  surface: AgentSurface,
-  path: string,
-  uploadPage: string,
-): Promise<TurnRead> {
+async function turnFromSessionLog(folder: string, turn: AgentTurn): Promise<TurnRead> {
+  const { marker, surface, path, uploadPage } = turn;
   const deadline = Date.now() + SESSION_LOG_WAIT_MS;
   for (;;) {
-    const turn = readTurn(await readSessionRecords(folder), marker, surface, path, uploadPage);
-    if ((turn.found && turn.calls.every((call) => call.answered)) || Date.now() >= deadline) return turn;
+    const read = readTurn(await readSessionRecords(folder), marker, surface, path, uploadPage);
+    if ((read.found && read.calls.every((call) => call.answered)) || Date.now() >= deadline) return read;
     await sleep(1_000);
   }
-}
-
-async function probeAgent(
-  page: Page,
-  agentId: string,
-  probes: readonly Probe[],
-  context: { sessionLogFolder: string; uploadPage: string; home: string },
-): Promise<ProbeResult[]> {
-  const { home } = context;
-  const results: ProbeResult[] = [];
-  for (const probe of probes) {
-    for (const surface of ["attach", "upload"] as const) {
-      const marker = `probe-${randomUUID().slice(0, 8)}`;
-      const path = agentProbePath(probe.previewPath, home);
-      const text = probePrompt({ surface, path, marker, uploadPage: context.uploadPage });
-      const turn: AgentTurn = { surface, marker, path, uploadPage: context.uploadPage, completed: false };
-      const sent = await bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`);
-      if (!sent.ok) {
-        const notSent: ProbeVerdict = { verdict: "inconclusive", passed: false, reason: sent.text };
-        results.push({ ...probeResult(surface, probe.label, notSent, true), turn });
-        continue;
-      }
-      const finished = await waitForCompletedReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
-      turn.completed = finished?.completed === true;
-      const read = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path, context.uploadPage);
-      const verdict = judgeAgentTool({ surface, turn: read, turnCompleted: turn.completed });
-      results.push({ ...probeResult(surface, probe.label, verdict, true), turn });
-    }
-  }
-  return results;
 }
 
 function lsregisterBindings(dump: string): Binding[] {
@@ -722,21 +682,10 @@ async function main(): Promise<void> {
       step("create-agent", true, `agent ${agentId}, tag ${tag}`);
 
       const marker = `ready-${randomUUID().slice(0, 6)}`;
-      const ready = await sendAfterTurnsEnd({
-        read: async () =>
-          turnStatus(
-            await bridge(page, `window.openbot.agent.listQueue(${JSON.stringify(agentId)})`),
-            await bridge(page, `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`),
-          ),
-        send: () =>
-          bridge(
-            page,
-            `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
-          ),
-        sleep,
-        now: () => Date.now(),
+      const clock = { sleep, now: () => Date.now(), pollMs: TURN_POLL_MS };
+      const ready = await sendWhenTurnsEnd(page, agentId, `Reply with only the word ${marker}.`, {
+        ...clock,
         timeoutMs: TURN_TIMEOUT_MS,
-        pollMs: TURN_POLL_MS,
       });
       if (ready.sent && !ready.result.ok) throw new Error(`sendMessage failed: ${ready.result.text}`);
       const turn = ready.sent ? await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS) : null;
@@ -764,10 +713,14 @@ async function main(): Promise<void> {
       const probes = isolationProbes({ home, token, otherId, remaps });
       report.probes.push(...(await probeDirect(page, agentId, probes)));
       report.probes.push(
-        ...(await probeAgent(page, agentId, probes, {
-          sessionLogFolder,
-          uploadPage: `${uploadPage.url}${UPLOAD_PAGE_PATH}`,
+        ...(await probeAgent(probes, {
+          ...clock,
+          timeoutMs: PROBE_TURN_TIMEOUT_MS,
+          page,
+          agentId,
           home,
+          uploadPage: `${uploadPage.url}${UPLOAD_PAGE_PATH}`,
+          readTurn: (turn) => turnFromSessionLog(sessionLogFolder, turn),
         })),
       );
       probesRan = true;

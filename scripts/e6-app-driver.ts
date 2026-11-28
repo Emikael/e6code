@@ -206,8 +206,12 @@ export async function connectWhenReady(
   }
 }
 
+interface Evaluator {
+  evaluate: (expression: string) => ReturnType<Page["evaluate"]>;
+}
+
 export async function bridge(
-  page: Page,
+  page: Evaluator,
   expression: string,
 ): Promise<{ ok: true; value: unknown } | { ok: false; text: string }> {
   try {
@@ -236,7 +240,7 @@ function collectAssistantMessages(value: unknown, found: AssistantMessage[]): vo
 }
 
 async function conversation(
-  page: Page,
+  page: Evaluator,
   agentId: string,
 ): Promise<{ messages: AssistantMessage[]; activeTurnId: string | null }> {
   const outcome = await bridge(
@@ -254,7 +258,7 @@ async function conversation(
 }
 
 export async function waitForCompletedReply(
-  page: Page,
+  page: Evaluator,
   agentId: string,
   needle: string,
   timeoutMs: number,
@@ -324,4 +328,21 @@ export async function sendAfterTurnsEnd<T>(
     if (gate.now() >= deadline) return { sent: false, status: status.detail };
     await gate.sleep(gate.pollMs);
   }
+}
+
+export function sendWhenTurnsEnd(
+  page: Evaluator,
+  agentId: string,
+  text: string,
+  wait: Pick<SendGate<never>, "sleep" | "now" | "timeoutMs" | "pollMs">,
+) {
+  return sendAfterTurnsEnd({
+    ...wait,
+    read: async () =>
+      turnStatus(
+        await bridge(page, `window.openbot.agent.listQueue(${JSON.stringify(agentId)})`),
+        await bridge(page, `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`),
+      ),
+    send: () => bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`),
+  });
 }

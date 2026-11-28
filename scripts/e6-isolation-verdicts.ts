@@ -202,6 +202,7 @@ export interface AgentTurn {
   path: string;
   uploadPage: string;
   completed: boolean;
+  notSent?: string;
 }
 
 export interface TurnEndProbe extends ProbeSummary {
@@ -226,6 +227,7 @@ function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined)
   if (turn === undefined) {
     return { verdict: "inconclusive", passed: false, reason: "This probe has no turn to judge again." };
   }
+  if (turn.notSent !== undefined) return { verdict: "inconclusive", passed: false, reason: turn.notSent };
   return judgeAgentTool({
     surface: turn.surface,
     turn: readTurn(records, turn.marker, turn.surface, turn.path, turn.uploadPage),
