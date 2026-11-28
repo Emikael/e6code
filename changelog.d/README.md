@@ -29,3 +29,21 @@ files. The pre-commit hook and the Changelog workflow check each file. A pull re
 that a user can see gets the `no-changelog` label.
 
 The notes of the iPhone app go in [`apps/mobile/changelog.d/`](../apps/mobile/changelog.d/README.md).
+
+## What's new translations
+
+The desktop app's What's new notes are in
+`src/renderer/src/features/updates/whats-new-releases.json`, in English. Each other app language has
+`src/renderer/src/features/updates/whats-new/<locale>.json` in the same shape.
+`bun scripts/whats-new-translations.ts` checks these files:
+
+- Each file is a JSON list of releases. A release has a `version` (`x.y.z`), a `date`
+  (`YYYY-MM-DD`), `notices` and `groups`. A group has a `type` (`added`, `changed` or `fixed`) and
+  `items`. No notice or item is empty.
+- A release in a translation is also in the English file, appears one time, and has the same date.
+- It has the same number of notices, the same group types in the same order, and the same number of
+  items in each group.
+- A translation can leave out a release. With a version,
+  `bun scripts/whats-new-translations.ts <version>` also requires each translation to have that
+  release, if the English file has it. `bun run release:preflight` does this check for the version
+  in `package.json`.

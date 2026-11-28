@@ -90,7 +90,7 @@ if (import.meta.main) {
   const problems = whatsNewTranslationProblems(process.argv[2]);
   for (const problem of problems) process.stderr.write(`${problem}\n`);
   if (problems.length > 0) {
-    process.stderr.write("See docs/e6/hidden-features.md#parked-documents.\n");
+    process.stderr.write("See changelog.d/README.md#whats-new-translations.\n");
     process.exit(1);
   }
 }

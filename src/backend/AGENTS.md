@@ -72,8 +72,11 @@ a new install's, and that a second start changes nothing.
 
 - The released schemas come from the release tags, not from this build:
   `released-schemas/releases.json`. A release that does not change the schema does not change the
-  file. After a release that does, the `Check` job of CI fails (`--check`) until you run
-  `bun scripts/released-schema-fixtures.ts`. Do not edit the file by hand.
+  file. E6's CI does not run the check of this file (`--check`) until E6 has its own release tags
+  (see [docs/e6/ci.md](../../docs/e6/ci.md)). `bun scripts/released-schema-fixtures.ts` rebuilds the
+  whole file from the clone's `v*` tags of v0.1.12 and later. Run it only in a clone with the tag of
+  each release in the file: it drops a release whose tag is missing, and with no such tag it empties
+  the file. Do not edit the file by hand.
 - A migration that changes, moves or deletes rows adds a function for its version to `ROW_CHANGES` in
   `migration-harness.ts`. The function makes the same change on the rows that the test read before the
   upgrade. A row that only a new value can trigger (an active session, a repeated event) goes in
