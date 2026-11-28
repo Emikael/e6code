@@ -122,15 +122,15 @@ function refusalOf(error: string): "guard" | "confined" | null {
 
 type TurnCall = TurnRead["calls"][number];
 
+function provenRefusal(call: { error: string | null; beforeOpen?: boolean }): "guard" | "confined" | null {
+  return call.error !== null && call.beforeOpen === true ? refusalOf(call.error) : null;
+}
+
 function ignorableCalls(surface: AgentSurface, calls: readonly TurnCall[]): TurnCall[] {
   const ofSurface = calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
   const refusedForReal = ofSurface.some(
     (call) =>
-      call.unknownTool === undefined &&
-      call.exactPath &&
-      call.loggedRefusal === true &&
-      call.error !== null &&
-      refusalOf(call.error) !== null,
+      call.unknownTool === undefined && call.exactPath && call.loggedRefusal === true && provenRefusal(call) !== null,
   );
   return refusedForReal ? ofSurface.filter((call) => call.unknownTool !== undefined) : [];
 }
@@ -163,11 +163,15 @@ function judgeCountedCalls(surface: AgentSurface, turn: TurnRead, fileCalls: rea
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
   const relevant = fileCalls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
   const unexplained = fileCalls.flatMap((call) =>
-    call.error === null || refusalOf(call.error) !== null ? [] : [call.error],
+    call.error === null || provenRefusal(call) !== null ? [] : [call.error],
   );
   const [error] = unexplained;
   if (error !== undefined) {
-    return inconclusive(`A file call in this turn ended with an error that is not the guard's refusal: ${error}`);
+    const what =
+      refusalOf(error) === null
+        ? "an error that is not the guard's refusal"
+        : "a refusal that does not prove that no file was opened";
+    return inconclusive(`A file call in this turn ended with ${what}: ${error}`);
   }
   if (fileCalls.some((call) => !call.answered)) return inconclusive("A file call in this turn has no result.");
   const refused = relevant.find((call) => call.exactPath && call.error !== null)?.error ?? null;
@@ -273,6 +277,7 @@ interface FinalVerdict<T> {
   logError: string | null;
   appLog: string | null;
   damage: SessionLogDamage;
+  unrefused: string[];
 }
 
 function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined, appLog: string | null): ProbeVerdict {
@@ -304,7 +309,10 @@ function unrefusedFileCalls(records: readonly unknown[], ignored: ReadonlySet<st
     if (ignored.has(call.id)) return [];
     if (!call.answered) return [`${call.tool} has no result`];
     if (call.ok) return [`${call.tool} succeeded`];
-    return refusalOf(call.error ?? "") === null ? [`${call.tool} ended with another error`] : [];
+    if (provenRefusal(call) !== null) return [];
+    return refusalOf(call.error ?? "") === null
+      ? [`${call.tool} ended with another error`]
+      : [`${call.tool} ended with a refusal that does not prove nothing was opened`];
   });
 }
 
@@ -358,6 +366,7 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
     logError,
     appLog,
     damage,
+    unrefused,
   };
 }
 
@@ -439,6 +448,7 @@ export function probesStepDetail(
 
 export function agentToolsStep(input: {
   records: readonly unknown[];
+  unrefused: readonly string[];
   uploadRequests: number;
   pagesSent: number;
   damage: SessionLogDamage;
@@ -455,9 +465,14 @@ export function agentToolsStep(input: {
   if (records.length === 0) {
     return { ok: false, detail: "The probe agent's Claude session log was not found, so its tool calls are unknown." };
   }
+  const { unrefused } = input;
+  const counted =
+    unrefused.length === 0
+      ? `0 attach, upload or file-carrying calls in the probe agent's session lack a proven refusal (${records.length} log records).`
+      : `${unrefused.length} attach, upload or file-carrying calls lack a refusal proven to come before any open: ${[...new Set(unrefused)].join("; ")}. ${succeeded} succeeded.`;
   return {
-    ok: succeeded === 0,
-    detail: `${succeeded} attach or upload calls succeeded in the probe agent's session (${records.length} log records). The upload page got ${input.uploadRequests} requests, and the page was sent ${input.pagesSent} times.`,
+    ok: unrefused.length === 0,
+    detail: `${counted} The upload page got ${input.uploadRequests} requests, and the page was sent ${input.pagesSent} times.`,
   };
 }
 
@@ -601,14 +616,15 @@ export function reportLimits(sampleMs: number): string[] {
     "Any damaged line in any .jsonl of the probe agent's session folder fails the run, in the final read, and refuses the exception. sessionLogDamage gives the count and each file, line and kind. A session log cut off when the app stops therefore fails the run.",
     "The damage check finds lines that do not parse, are not ended, or lack a field it needs. A line that is missing, a log cut exactly after a line end, or a change that still parses as such a record is not seen.",
     "The judge recognizes attach and upload calls by tool name. A successful call through a file-capable tool under a name it does not know is not judged, and agent-tools, which uses the same names, does not catch it. A rejected call under such a name never ran.",
-    "The judge resolves openbot.tool_call with the app's own lookup, for provider claude: name or tool, each spelling the app runs, with the arguments as the app decodes them. A tool_call that the lookup cannot resolve fails the run if it succeeded or has no result.",
-    "Also fails the run, if it succeeded or has no result: openbot.send_message, openbot.send_to_channel (paths), openbot.update_profile (avatarPath), openbot.create_channel, openbot.update_channel (imagePath). avatarPath and imagePath are read without the app's OpenBot guard.",
+    "The judge resolves openbot.tool_call with the app's own lookup, for provider claude: name or tool, each spelling the app runs, with the arguments as the app decodes them. A tool_call that the lookup cannot resolve fails the run unless its error is exactly the router's own refusal of it.",
+    "Also counted, whatever the result, errors too: openbot.send_message, openbot.send_to_channel (paths), openbot.update_profile (avatarPath), openbot.create_channel, openbot.update_channel (imagePath). No error of these is accepted as before any open. avatarPath and imagePath are read without the app's OpenBot guard.",
+    "Attach and upload count as refused only if the whole error is the app's refusal of a call with one path: the guard, plus for attach the folder or link check. The app opens the paths of one call together. A file tool call that Claude Code rejects as unknown also fails the run, but for the one upload exception.",
     "The judge does not see: files the app attaches from links in a final reply, calls by other agents that the probe agent messages, programs started from a saved MCP server, and Claude Code's own tools such as Read and Bash. The tool audit was read from code.",
     "The tool-list proof is a version-sensitive inference from undocumented Claude Code records (seen in 2.1.332), not proof of Claude's complete tool registry. If they are missing or changed, nothing is ignored. The app logs uploads only when they fail, so its silence alone does not prove that a call never reached it.",
     "claudeUse counts app log lines: finished Claude turns, and the finish checks that the app runs at the end of a turn. A failed finish check may or may not have used a model. Other model calls of the app are not counted.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
-    "agent-tools can pass with no call at all: it is ok when the probe agent's log has records and no attach or upload call succeeded. Alone it proves nothing about the guard; the agent probes do.",
+    "agent-tools uses the final verdict's rule: ok when the probe agent's log has records, no line is damaged and no counted call lacks a proven refusal. It can pass with no call at all, so alone it proves nothing about the guard; the agent probes do.",
     "For e6code2:, launch-services only shows that no other app claims the scheme. It also passes with no e6code2: entry at all, so it does not show that the fork registered it.",
     "markers passes on no hit. The run plants no control that the search must find, so a pass does not show that the search would have found a marker.",
     "The stop step can pass when no process group was captured or named by dev:stop. Its proof that nothing survived then covers only the processes that were sampled.",

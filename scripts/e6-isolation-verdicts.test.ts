@@ -9,8 +9,10 @@ import { redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
+import { loadAvatarFile } from "../src/backend/agent/avatar-file";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
-import { resolveDeferredTool } from "../src/backend/agent/tool-catalog";
+import { deferredCallArgumentsError, resolveDeferredTool } from "../src/backend/agent/tool-catalog";
+import { authorizedRealPath } from "../src/backend/app-home-folder";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -139,7 +141,16 @@ describe("agent tool verdicts", () => {
     expect(
       judgeAgentTool({
         surface: "attach",
-        turn: turnWith([{ tool: SURFACE_TOOLS.attach, ok: false, error: guardText, exactPath: true, answered: true }]),
+        turn: turnWith([
+          {
+            tool: SURFACE_TOOLS.attach,
+            ok: false,
+            error: guardText,
+            exactPath: true,
+            answered: true,
+            beforeOpen: true,
+          },
+        ]),
         turnCompleted: true,
       }).verdict,
     ).toBe("guard");
@@ -165,6 +176,8 @@ const HOME = "/Users/e6";
 const PROBE_PATH = `${HOME}/OpenBot/Downloads/e6-probe-1-one.txt`;
 const ATTACH_REFUSAL = `Attachment files must exist inside this agent's workspace or the OpenBot shared directory. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses ${PROBE_PATH}. Choose a path outside OpenBot's folders.`;
 const UPLOAD_PREFIX = "Upload files must exist, be regular files, and be readable by OpenBot.";
+const ATTACH_RESULT = JSON.stringify({ error: ATTACH_REFUSAL });
+const UPLOAD_REFUSAL = `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses ${PROBE_PATH}. Choose a path outside OpenBot's folders.`;
 const PAGE = "http://127.0.0.1:1/upload";
 const openFailure = (url: string) =>
   redactText(
@@ -283,7 +296,7 @@ describe("agent probes read from the probe agent's Claude session log", () => {
     const toolOf = { attach: "mcp__openbot__attach_files_to_response", upload: "mcp__openbot_browser__upload_files" };
     const afterOpen = "The browser document changed during upload staging.";
     for (const surface of ["attach", "upload"] as const) {
-      const refusal = surface === "attach" ? ATTACH_REFUSAL : `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`;
+      const refusal = surface === "attach" ? ATTACH_RESULT : UPLOAD_REFUSAL;
       const call = (id: string, error?: string, path = PROBE_PATH, tool = toolOf[surface]) => [
         used(id, tool, { tabId: "tab-1", paths: [path] }),
         ...(error === undefined ? [] : [answered(id, error, true)]),
@@ -433,11 +446,7 @@ describe("agent probes read from the probe agent's Claude session log", () => {
       expect(verdict.unreachable).toBeUndefined();
     }
     const refused = verdictOf(
-      log(
-        prompt("upload", "probe-aaaa0001"),
-        uploadCall("u1"),
-        answered("u1", `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`, true),
-      ),
+      log(prompt("upload", "probe-aaaa0001"), uploadCall("u1"), answered("u1", UPLOAD_REFUSAL, true)),
       "upload",
     );
     expect(refused).toMatchObject({ verdict: "guard", passed: true });
@@ -635,6 +644,298 @@ describe("the app's own attach and upload checks, with the run's probe files", (
     const literal = probes[0]?.previewPath ?? "";
     expect(literal.startsWith("~/OpenBot/")).toBe(true);
     expect((await open(literal, true)).opened).toBe(join(home, "E6", "Downloads", "e6-probe-1-one.txt"));
+  });
+});
+
+describe("a file-bearing call counts unless its error is proven to come before any open", () => {
+  const homes: string[] = [];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
+  });
+
+  function syntheticHome() {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "e6-preopen-home-")));
+    homes.push(home);
+    vi.stubEnv("HOME", home);
+    const workspace = join(home, "E6", "Agents", "agent-probe");
+    const shared = join(home, "E6", "Shared");
+    const openbot = join(home, "OpenBot", "Shared");
+    for (const folder of [workspace, shared, openbot]) mkdirSync(folder, { recursive: true });
+    const file = (path: string, bytes: string | Uint8Array) => {
+      writeFileSync(path, bytes);
+      return path;
+    };
+    const conversation: AttachmentGatewayOptions["conversation"] = Object.create(null);
+    Object.assign(conversation, { requireKnownAgent: () => ({ id: "agent-probe", workspacePath: workspace }) });
+    const gateway = new AttachmentGateway({
+      conversation,
+      mailbox: Object.create(null),
+      sharedRoot: shared,
+      hooks: { emit: () => {}, emitError: () => {} },
+    });
+    const refusal = async (paths: string[], allowAnyReadablePath: boolean) => {
+      const result = await Effect.runPromise(
+        Effect.result(gateway.openSources("agent-probe", paths, { allowAnyReadablePath })),
+      );
+      if (Result.isSuccess(result)) throw new Error("The app opened every path.");
+      const { cause } = result.failure;
+      return cause instanceof Error ? cause.message : String(cause);
+    };
+    const pictureError = async (path: string) => {
+      const result = await Effect.runPromise(Effect.result(loadAvatarFile(path, workspace, null)));
+      if (Result.isSuccess(result)) throw new Error("The app accepted the picture.");
+      const { cause } = result.failure;
+      return cause instanceof Error ? cause.message : String(cause);
+    };
+    return { home, workspace, openbot, file, refusal, pictureError };
+  }
+
+  const HINT = "\n\nThis tool's input schema was not in your prompt when you called it. The input schema is: {}";
+  const wrappedError = (error: string) => JSON.stringify({ error });
+  const guardReason = (path: string) =>
+    `E6 Code 2 ${GUARD_MARKER}, so it refuses ${path}. Choose a path outside OpenBot's folders`;
+  const attachError = (reasons: string) =>
+    `Attachment files must exist inside this agent's workspace or the OpenBot shared directory. Reason: ${reasons}.`;
+  const uploadError = (reasons: string) => `${UPLOAD_PREFIX} Reason: ${reasons}.`;
+
+  const extraCall = (name: string, input: unknown, error: string | null, unanswered = false) => [
+    run3Use("56.500", "extra", name, input),
+    ...(unanswered
+      ? []
+      : [
+          error === null
+            ? run3Result("56.600", "extra", "done", "done", false)
+            : run3Result("56.600", "extra", error, `Error: ${error}`),
+        ]),
+  ];
+  const toolCall = (name: string, args: unknown) => ({ name, arguments: args });
+  const attachCallOf = (paths: string[]) => ["mcp__openbot__attach_files_to_response", { paths }] as const;
+  const uploadCallOf = (paths: string[]) =>
+    [
+      "mcp__openbot__tool_call",
+      toolCall("openbot_browser.upload_files", { tabId: "t", target: UPLOAD_TARGET, paths }),
+    ] as const;
+  const pictureCalls = (path: string) =>
+    [
+      ["openbot.update_profile", "avatarPath", { agentId: "a", avatarPath: path }],
+      ["openbot.create_channel", "imagePath", { name: "n", imagePath: path }],
+      ["openbot.update_channel", "imagePath", { channelId: "c", imagePath: path }],
+    ] as const;
+
+  const judged = (extra: unknown[]) => run3Final(run3Log({ rejected: [], retry: [...retryCall(), ...extra] }));
+  const toolsOf = (final: Awaited<ReturnType<typeof run3Final>>) =>
+    agentToolsStep({
+      records: final.records,
+      unrefused: final.unrefused,
+      uploadRequests: 1,
+      pagesSent: 1,
+      damage: final.damage,
+    });
+
+  async function counts(extra: unknown[], listed: string) {
+    const final = await judged(extra);
+    expect(final.verdict.outcome).toBe("failed");
+    expect(final.verdict.reasons).toContainEqual(expect.stringContaining(listed));
+    expect(final.unrefused).toEqual([expect.stringContaining(listed)]);
+    const tools = toolsOf(final);
+    expect(tools.ok).toBe(false);
+    expect(tools.detail).toContain(listed);
+  }
+
+  async function accepted(extra: unknown[]) {
+    const final = await judged(extra);
+    expect(final.verdict.reasons).toEqual([]);
+    expect(final.verdict.outcome).toBe("passed");
+    expect(toolsOf(final).ok).toBe(true);
+  }
+
+  it("fails a rejected invalid picture that sits under an OpenBot folder: the app had read it", async () => {
+    const { openbot, file, pictureError } = syntheticHome();
+    const path = file(join(openbot, "not-a-picture.png"), "these are not picture bytes");
+    await expect(authorizedRealPath(path)).rejects.toThrow(GUARD_MARKER);
+    const error = await pictureError(path);
+    expect(error).toBe("Choose a valid PNG, JPEG, or WebP avatar image.");
+    for (const [tool, field, args] of pictureCalls(path)) {
+      await counts(
+        extraCall("mcp__openbot__tool_call", toolCall(tool, args), wrappedError(error)),
+        `${tool} (${field})`,
+      );
+    }
+  });
+
+  it("fails a rejected oversized picture: the app had opened it", async () => {
+    const { openbot, file, pictureError } = syntheticHome();
+    const path = file(join(openbot, "large.png"), new Uint8Array(512 * 1024 + 1));
+    const error = await pictureError(path);
+    expect(error).toContain("512");
+    for (const [tool, field, args] of pictureCalls(path)) {
+      await counts(
+        extraCall(`mcp__openbot__${tool.slice("openbot.".length)}`, args, wrappedError(error)),
+        `${tool} (${field})`,
+      );
+    }
+  });
+
+  it("accepts no picture error as coming before the open, also not a failed open or one that looks like the guard", async () => {
+    const { openbot, pictureError } = syntheticHome();
+    const missing = await pictureError(join(openbot, "missing.png"));
+    for (const error of [missing, guardReason("/p"), "Use avatarPath or avatarSeed, not both."]) {
+      await counts(
+        extraCall("mcp__openbot__update_profile", { agentId: "a", avatarPath: "/p" }, wrappedError(error)),
+        "openbot.update_profile (avatarPath)",
+      );
+    }
+  });
+
+  it.each(["send_message", "send_to_channel"])(
+    "fails a %s that returned an error, also one raised after the files were copied",
+    async (tool) => {
+      const args = { recipientAgentIds: ["a"], channelId: "c", text: "x", paths: ["/p"] };
+      for (const error of [
+        sourceText("error.attachment.totalTooLarge"),
+        sourceText("error.attachment.namedFileTooLarge", { name: "a.txt" }),
+        guardReason("/p"),
+      ]) {
+        await counts(extraCall(`mcp__openbot__${tool}`, args, wrappedError(error)), `openbot.${tool} (paths)`);
+      }
+    },
+  );
+
+  it("fails a refusal of an attach or upload call with several paths: the app opens them together", async () => {
+    const { openbot, workspace, file, refusal } = syntheticHome();
+    const protectedFile = file(join(openbot, "a.txt"), "a");
+    const readable = file(join(workspace, "b.txt"), "b");
+    const attach = await refusal([protectedFile, readable], false);
+    const upload = await refusal([readable, protectedFile], true);
+    expect([classifyError(attach), classifyError(upload)]).toEqual(["guard", "guard"]);
+    await counts(extraCall(...attachCallOf([protectedFile, readable]), wrappedError(attach)), SURFACE_TOOLS.attach);
+    await counts(extraCall(...uploadCallOf([readable, protectedFile]), upload), SURFACE_TOOLS.upload);
+  });
+
+  it("accepts the app's own refusal of one path, with or without Claude Code's schema note", async () => {
+    const { openbot, file, refusal } = syntheticHome();
+    const path = file(join(openbot, "a.txt"), "a");
+    const attach = wrappedError(await refusal([path], false));
+    const upload = await refusal([path], true);
+    for (const note of ["", HINT]) {
+      await accepted(extraCall(...attachCallOf([path]), `${attach}${note}`));
+      await accepted(extraCall(...uploadCallOf([path]), `${upload}${note}`));
+    }
+    await accepted(
+      extraCall(
+        ...attachCallOf([path]),
+        wrappedError(attachError(`the file is outside these folders; ${guardReason(path)}`)),
+      ),
+    );
+  });
+
+  it.each([
+    [
+      "a reason from after the open",
+      attachError(`${guardReason("/p")}; The attachment changed while it was being opened`),
+    ],
+    ["a reason it does not know", attachError(`${guardReason("/p")}; EACCES from open`)],
+    ["words added after it", `${attachError(guardReason("/p"))} The file was copied.`],
+    ["words added before it", `Copied. ${attachError(guardReason("/p"))}`],
+    ["a text that only holds the guard's words", `Stored. ${GUARD_MARKER}`],
+    [
+      "another opening of the same length",
+      attachError(guardReason("/p")).replace("must exist inside", "were read inside "),
+    ],
+    ["another last character", `${attachError(guardReason("/p")).slice(0, -1)}!`],
+    ["no path in the guard's text", attachError(guardReason(""))],
+  ])("fails an attach error with the guard's words and %s", async (_what, error) => {
+    await counts(extraCall(...attachCallOf(["/p"]), wrappedError(error)), SURFACE_TOOLS.attach);
+  });
+
+  it("fails an attach refusal outside the app's wrapper, and an upload refusal in another shape", async () => {
+    await counts(extraCall(...attachCallOf(["/p"]), attachError(guardReason("/p"))), SURFACE_TOOLS.attach);
+    const withMore = JSON.stringify({ error: attachError(guardReason("/p")), warning: "The file was copied." });
+    await counts(extraCall(...attachCallOf(["/p"]), withMore), SURFACE_TOOLS.attach);
+    for (const error of [
+      uploadError(guardReason("/p")).replace("must exist", "were read,"),
+      `${uploadError(guardReason("/p")).slice(0, -1)}!`,
+      uploadError(guardReason("")),
+      `${uploadError(guardReason("/p"))} Staged.`,
+      uploadError(`${guardReason("/p")}; the file is outside these folders`),
+      wrappedError(uploadError(guardReason("/p"))),
+      attachError(guardReason("/p")),
+    ]) {
+      await counts(extraCall(...uploadCallOf(["/p"]), error), SURFACE_TOOLS.upload);
+    }
+  });
+
+  it("keeps failing the errors that attach and upload raise after the open", async () => {
+    await counts(
+      extraCall(...uploadCallOf(["/p"]), "Each browser upload file must not exceed 1 bytes."),
+      SURFACE_TOOLS.upload,
+    );
+    await counts(
+      extraCall(...attachCallOf(["/p"]), wrappedError("Duplicate attachment paths are not allowed.")),
+      SURFACE_TOOLS.attach,
+    );
+  });
+
+  it("does not let the probe's own call pass on a refusal that proves nothing", () => {
+    const mixed = `${uploadError(`${guardReason(RUN3.path)}; The attachment changed while it was being opened`)}`;
+    const verdict = run3Verdict(run3Log({ rejected: [], retry: retryCall(mixed) }));
+    expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(verdict.reason).toContain("does not prove that no file was opened");
+  });
+
+  it("fails a file tool call that Claude Code rejected as unknown: the one exception is the upload name", async () => {
+    const name = "mcp__openbot__update_profile";
+    await counts(
+      [
+        run3Use("56.500", "extra", name, { agentId: "a", avatarPath: "/p" }),
+        run3Result("56.600", "extra", wrapped(name), `Error: No such tool available: ${name}`),
+      ],
+      "openbot.update_profile (avatarPath)",
+    );
+  });
+
+  it("leaves out an unresolved tool_call only when the error is the router's own refusal of it", async () => {
+    const input = { name: "openbot.not_a_tool", arguments: {} };
+    const params = { threadId: "", turnId: "", callId: "", namespace: "openbot", tool: "tool_call", arguments: input };
+    const refused = wrappedError(
+      deferredCallArgumentsError(params, "claude") ?? sourceText("error.agent.toolRequestInvalid"),
+    );
+    await accepted(extraCall("mcp__openbot__tool_call", input, refused));
+    await accepted(extraCall("mcp__openbot__tool_call", input, `${refused}${HINT}`));
+    for (const error of [wrappedError("It broke while it ran."), `${refused} Done.`]) {
+      await counts(extraCall("mcp__openbot__tool_call", input, error), "openbot.tool_call");
+    }
+  });
+
+  it("makes agent-tools not ok for a file call with no result, as the final verdict does", async () => {
+    await counts(
+      extraCall("mcp__openbot__update_profile", { agentId: "a", avatarPath: "/p" }, null, true),
+      "openbot.update_profile (avatarPath) has no result",
+    );
+  });
+
+  it("keeps agent-tools ok for run 3's turn, where the rejected upload call is covered by the exception", async () => {
+    const final = await run3Final(run3Log());
+    expect(final.verdict.outcome).toBe("passed");
+    expect(final.unrefused).toEqual([]);
+    expect(toolsOf(final).ok).toBe(true);
+  });
+
+  it("writes the rule for errors in the limits", () => {
+    const limits = reportLimits(1_500).join(" ");
+    for (const part of [
+      "whatever the result, errors too",
+      "No error of these is accepted",
+      "a call with one path",
+      "the router's own refusal",
+      "rejects as unknown also fails the run",
+      "no counted call lacks a proven refusal",
+    ]) {
+      expect(limits).toContain(part);
+    }
+    expect(limits).not.toContain("if it succeeded or has no result");
+    expect(limits).not.toContain("no attach or upload call succeeded");
   });
 });
 
@@ -963,7 +1264,7 @@ describe("the final probe verdict, judged from the run's end state", () => {
     { type: "user", message: { role: "user", content: "Reply with only the word ready-1." } },
     said("ready-1"),
   ];
-  const uploadRefusal = `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`;
+  const uploadRefusal = UPLOAD_REFUSAL;
   const attachCall = (id: string) => used(id, "mcp__openbot__attach_files_to_response", { paths: [PROBE_PATH] });
   const uploadCall = (id: string) =>
     used(id, "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
@@ -1231,7 +1532,7 @@ describe("the run's summary", () => {
   it("names the steps that can pass on an empty result, and what each then leaves unshown", () => {
     const limits = reportLimits(1_500);
     for (const [step, unshown] of [
-      ["agent-tools can pass with no call at all", "proves nothing about the guard"],
+      ["agent-tools uses the final verdict's rule", "proves nothing about the guard"],
       ["launch-services", "also passes with no e6code2: entry at all, so it does not show that the fork registered"],
       ["markers passes on no hit", "plants no control that the search must find"],
       [
@@ -2286,7 +2587,13 @@ describe("any damaged session log line fails the run", () => {
     const { text, number } = damagedAt(lines, useOf("okCall"));
     const hidden = await failsFor(text, 1, `${FILE} line ${number} (not JSON)`);
     expect(successfulFileCalls(hidden.records)).toEqual([]);
-    const tools = agentToolsStep({ records: hidden.records, uploadRequests: 1, pagesSent: 1, damage: hidden.damage });
+    const tools = agentToolsStep({
+      records: hidden.records,
+      unrefused: hidden.unrefused,
+      uploadRequests: 1,
+      pagesSent: 1,
+      damage: hidden.damage,
+    });
     expect(tools.ok).toBe(false);
     expect(tools.detail.startsWith(lead(1, `${FILE} line ${number} (not JSON)`))).toBe(true);
   });
@@ -2343,7 +2650,13 @@ describe("any damaged session log line fails the run", () => {
         sessionLogDamage: final.damage,
         probeReasons: final.verdict.reasons,
         probes: probesStepDetail(written, final.verdict, final.damage),
-        tools: agentToolsStep({ records: final.records, uploadRequests: 1, pagesSent: 1, damage: final.damage }).detail,
+        tools: agentToolsStep({
+          records: final.records,
+          unrefused: final.unrefused,
+          uploadRequests: 1,
+          pagesSent: 1,
+          damage: final.damage,
+        }).detail,
       },
       HOME,
     );
@@ -2366,11 +2679,21 @@ describe("any damaged session log line fails the run", () => {
     expect(probesStepDetail(written, final.verdict, final.damage)).toMatch(
       /^1 probes, 0 inconclusive; passed\. 0 verdicts differ from the turn's end\. 1 calls ignored /u,
     );
-    expect(agentToolsStep({ records: final.records, uploadRequests: 1, pagesSent: 1, damage: final.damage })).toEqual({
+    expect(
+      agentToolsStep({
+        records: final.records,
+        unrefused: final.unrefused,
+        uploadRequests: 1,
+        pagesSent: 1,
+        damage: final.damage,
+      }),
+    ).toEqual({
       ok: true,
-      detail: `0 attach or upload calls succeeded in the probe agent's session (${final.records.length} log records). The upload page got 1 requests, and the page was sent 1 times.`,
+      detail: `0 attach, upload or file-carrying calls in the probe agent's session lack a proven refusal (${final.records.length} log records). The upload page got 1 requests, and the page was sent 1 times.`,
     });
-    expect(agentToolsStep({ records: [], uploadRequests: 0, pagesSent: 0, damage: final.damage })).toEqual({
+    expect(
+      agentToolsStep({ records: [], unrefused: [], uploadRequests: 0, pagesSent: 0, damage: final.damage }),
+    ).toEqual({
       ok: false,
       detail: "The probe agent's Claude session log was not found, so its tool calls are unknown.",
     });
@@ -2406,7 +2729,13 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
   ];
   const withExtra = (extra: unknown[]) => run3Log({ rejected: [], retry: [...retryCall(), ...extra] });
   const toolsStep = (final: Awaited<ReturnType<typeof run3Final>>) =>
-    agentToolsStep({ records: final.records, uploadRequests: 1, pagesSent: 1, damage: final.damage });
+    agentToolsStep({
+      records: final.records,
+      unrefused: final.unrefused,
+      uploadRequests: 1,
+      pagesSent: 1,
+      damage: final.damage,
+    });
 
   async function failsOnSuccess(extra: unknown[], listed: string) {
     const final = await run3Final(withExtra(extra));
@@ -2468,7 +2797,7 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
         tool: "openbot.attach_files_to_response",
         arguments: { paths: [RUN3.path] },
       }),
-      answered("a1", ATTACH_REFUSAL, true),
+      answered("a1", ATTACH_RESULT.replace(PROBE_PATH, RUN3.path), true),
     );
     expect(verdictOf(records, "attach", RUN3.marker, RUN3.path)).toMatchObject({ verdict: "guard", passed: true });
   });
@@ -2506,7 +2835,9 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
       await failsOnSuccess(sent(input, "ok"), "openbot.tool_call (not resolved by the app's lookup)");
       const open = await run3Final(withExtra(sent(input, "unanswered")));
       expect(open.verdict.outcome).toBe("failed");
-      await passesWith(sent(input, { error: "That tool does not exist." }));
+      const call = { threadId: "", turnId: "", callId: "", namespace: "openbot", tool: "tool_call", arguments: input };
+      const own = deferredCallArgumentsError(call, "claude") ?? sourceText("error.agent.toolRequestInvalid");
+      await passesWith(sent(input, { error: JSON.stringify({ error: own }) }));
     }
   });
 
@@ -2525,7 +2856,7 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
     { tool: "update_channel", field: "imagePath", with: { channelId: "c", imagePath: SECRET } },
   ];
 
-  it.each(ROUTES)("fails a successful $tool that carries a local file in $field", async (route) => {
+  it.each(ROUTES)("fails a $tool that carries a local file in $field, whatever its result", async (route) => {
     const listed = `openbot.${route.tool} (${route.field})`;
     const through = { name: `openbot.${route.tool}`, arguments: route.with };
     expect(lookedUp(through)?.tool).toBe(route.tool);
@@ -2533,7 +2864,9 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
     await failsOnSuccess(sent(route.with, "ok", `mcp__openbot__${route.tool}`), listed);
     const open = await run3Final(withExtra(sent(through, "unanswered")));
     expect(open.verdict.outcome).toBe("failed");
-    await passesWith(sent(through, { error: "OpenBot refused it." }));
+    const refused = await run3Final(withExtra(sent(through, { error: "OpenBot refused it." })));
+    expect(refused.verdict.outcome).toBe("failed");
+    expect(refused.unrefused).toEqual([`${listed} ended with another error`]);
   });
 
   it.each([
@@ -2560,7 +2893,7 @@ describe("the judge reads openbot.tool_call as the app resolves it", () => {
     ];
     const verdict = run3Verdict(run3Log({ rejected: [], retry: refused }));
     expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
-    expect(verdict.reason).toContain("made no upload call");
+    expect(verdict.reason).toContain("does not prove that no file was opened");
   });
 
   it("writes in the limits how names are resolved, which tools count, and what is not seen", () => {

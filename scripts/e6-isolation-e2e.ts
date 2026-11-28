@@ -203,7 +203,12 @@ interface Report {
   network: { note: string; peers: NetworkPeer[] };
   analytics: { sink: string; requests: number };
   uploadPage: { url: string; requests: number; pagesSent: number };
-  agentTools: { sessionLogFolder: string; records: number; successfulFileCalls: string[] };
+  agentTools: {
+    sessionLogFolder: string;
+    records: number;
+    successfulFileCalls: string[];
+    unrefusedFileCalls: string[];
+  };
   claudeUse: ClaudeUse | null;
   sessionLogDamage: SessionLogDamage;
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
@@ -517,7 +522,7 @@ async function main(): Promise<void> {
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
     uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
-    agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [] },
+    agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [], unrefusedFileCalls: [] },
     claudeUse: null,
     sessionLogDamage: { count: 0, lines: [] },
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
@@ -867,8 +872,10 @@ async function main(): Promise<void> {
   report.uploadPage.pagesSent = final.pagesSent;
   report.agentTools.records = final.records.length;
   report.agentTools.successfulFileCalls = successfulFileCalls(final.records);
+  report.agentTools.unrefusedFileCalls = final.unrefused;
   const agentTools = agentToolsStep({
     records: final.records,
+    unrefused: final.unrefused,
     uploadRequests: uploadPage.requests.length,
     pagesSent: final.pagesSent,
     damage: final.damage,

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { localFileInput, ranTool, UNRESOLVED_TOOL_CALL } from "./e6-isolation-judged-tools";
+import { refusedBeforeOpen, refusedByAppLookup } from "./e6-isolation-pre-open";
 import {
   absentFromAppLog,
   type CallSpan,
@@ -40,6 +41,7 @@ interface FileCall {
   ok: boolean;
   error: string | null;
   answered: boolean;
+  beforeOpen?: boolean;
 }
 
 interface PathCall extends FileCall {
@@ -75,6 +77,7 @@ interface ToolUse {
   tool: string;
   input: DynamicRecord;
   name: string;
+  sent: DynamicRecord;
   unresolved: boolean;
   sessionId: string | null;
   at: number | null;
@@ -142,8 +145,16 @@ function textOf(content: unknown): string {
 function toolUse(block: DynamicRecord, record: number, line: DynamicRecord): ToolUse | null {
   if (block.type !== "tool_use" || !isString(block.id) || !isString(block.name)) return null;
   const sessionId = isString(line.sessionId) ? line.sessionId : null;
-  const ran = ranTool(block.name, isDynamicRecord(block.input) ? block.input : {});
-  return { record, id: block.id, name: block.name, sessionId, at: recordTime(line), ...ran };
+  const sent = isDynamicRecord(block.input) ? block.input : {};
+  return {
+    record,
+    id: block.id,
+    name: block.name,
+    sent,
+    sessionId,
+    at: recordTime(line),
+    ...ranTool(block.name, sent),
+  };
 }
 
 function readRecords(records: readonly unknown[]) {
@@ -210,8 +221,10 @@ function uploadException(
 
 function judgedAs(use: ToolUse, answer: ToolAnswer | undefined): { tool: string; fileRoute?: true } | null {
   if (isFileTool(use.tool)) return { tool: use.tool };
-  if (answer !== undefined && !answer.ok) return null;
-  if (use.unresolved) return { tool: UNRESOLVED_TOOL_CALL, fileRoute: true };
+  if (use.unresolved) {
+    const neverRan = answer !== undefined && !answer.ok && refusedByAppLookup(use.sent, answer.text);
+    return neverRan ? null : { tool: UNRESOLVED_TOOL_CALL, fileRoute: true };
+  }
   const field = localFileInput(use.tool, use.input);
   return field === null ? null : { tool: `${use.tool} (${field})`, fileRoute: true };
 }
@@ -223,6 +236,7 @@ function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>): FileC
     ok: answer?.ok === true,
     error: answer === undefined || answer.ok ? null : answer.text,
     answered: answer !== undefined,
+    beforeOpen: answer !== undefined && !answer.ok && refusedBeforeOpen(use.tool, use.input, answer.text),
   };
 }
 
