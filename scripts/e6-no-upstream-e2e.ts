@@ -1285,7 +1285,6 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
       { sampled: report.survivors.checked, alive: report.survivors.pids },
       stop.detail,
     );
-    // The step keeps the summary; everything that dev:stop printed goes to a file of the run.
     const devStopLog = stopResult?.log ?? [];
     const file = devStopLog.some((entry) => entry.trim() !== "")
       ? writeNewFile(runDirectory, "dev-stop", serializeDiagnosticFile({ runs: devStopLog, stop: judged.record }, home))

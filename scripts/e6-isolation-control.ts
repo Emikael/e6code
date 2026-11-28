@@ -179,10 +179,6 @@ export class RunLifecycle {
   }
 }
 
-/**
- * What git lists as untracked and not ignored, with a whole untracked folder as one entry, or null when git cannot say.
- * It only reads: no lock is taken and nothing in the worktree changes.
- */
 export function untrackedPaths(root: string): string[] | null {
   try {
     const listing = execFileSync(
@@ -203,7 +199,6 @@ export interface WorktreeLeftovers {
   ok: boolean;
   detail: string;
   atStart: string[] | null;
-  /** Untracked at the end and not at the start; null when either listing failed. */
   newInRun: string[] | null;
 }
 

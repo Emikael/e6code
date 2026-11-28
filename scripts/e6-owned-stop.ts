@@ -37,12 +37,10 @@ export type RunnerEnd =
 export interface ObservedGroup {
   pgid: number;
   from: ("captured before the stop" | "named by dev:stop")[];
-  /** The members left after the grace period; "not checked" when the runner never went away. */
   left: number[] | "unknown" | "not checked";
 }
 
 export interface StopObserved {
-  /** One entry for each dev:stop run, with the lines it printed about errors and left-over groups. */
   devStops: { exit: number | null; lines: string[] }[];
   runner: RunnerEnd;
   groups: ObservedGroup[];
@@ -290,11 +288,6 @@ function survivorSentence(survivors: Survivors | null): string {
   return `Survivors: ${alive.length} of ${sampled} sampled processes${named}.`;
 }
 
-/**
- * The stop step, judged once the sampled processes have been checked. It is ok only when the shared stop passed, the
- * runner is gone, every group is empty and at least one process was sampled and none survived. The detail starts with
- * what dev:stop exited with, so a pass never hides a non-zero exit.
- */
 export function judgeStop(
   result: StopResult | null,
   survivors: Survivors | null,
