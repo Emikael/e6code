@@ -1,29 +1,19 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { enterOwnedRoot } from "./agent-channel-create-root";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-channel-create-e2e");
-const root = process.env.CHANNEL_CREATE_E2E_ROOT ?? (await mkdtemp(join(tmpdir(), "openbot-channel-create-")));
+const root = await enterOwnedRoot(import.meta.filename);
 const userData = join(root, "user-data");
 const home = join(root, "home");
-if (homedir() !== home) {
-  mkdirSync(home, { recursive: true });
-  const run = spawnSync(process.execPath, [import.meta.filename], {
-    stdio: "inherit",
-    env: { ...process.env, HOME: home, CHANNEL_CREATE_E2E_ROOT: root },
-  });
-  await rm(root, { recursive: true, force: true });
-  process.exit(run.status ?? 1);
-}
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 
@@ -853,7 +843,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }
