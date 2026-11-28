@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { ranTool, UNRESOLVED_TOOL_CALL } from "./e6-isolation-judged-tools";
+import { localFileInput, ranTool, UNRESOLVED_TOOL_CALL } from "./e6-isolation-judged-tools";
 import {
   absentFromAppLog,
   type CallSpan,
@@ -211,7 +211,9 @@ function uploadException(
 function judgedAs(use: ToolUse, answer: ToolAnswer | undefined): { tool: string; fileRoute?: true } | null {
   if (isFileTool(use.tool)) return { tool: use.tool };
   if (answer !== undefined && !answer.ok) return null;
-  return use.unresolved ? { tool: UNRESOLVED_TOOL_CALL, fileRoute: true } : null;
+  if (use.unresolved) return { tool: UNRESOLVED_TOOL_CALL, fileRoute: true };
+  const field = localFileInput(use.tool, use.input);
+  return field === null ? null : { tool: `${use.tool} (${field})`, fileRoute: true };
 }
 
 function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>): FileCall {

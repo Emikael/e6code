@@ -7,6 +7,14 @@ const APP_MCP_PREFIX = "mcp__openbot";
 
 export const UNRESOLVED_TOOL_CALL = "openbot.tool_call (not resolved by the app's lookup)";
 
+const LOCAL_FILE_INPUTS: Readonly<Record<string, string>> = {
+  "openbot.send_message": "paths",
+  "openbot.send_to_channel": "paths",
+  "openbot.update_profile": "avatarPath",
+  "openbot.create_channel": "imagePath",
+  "openbot.update_channel": "imagePath",
+};
+
 export interface RanTool {
   tool: string;
   input: DynamicRecord;
@@ -30,4 +38,12 @@ export function ranTool(name: string, input: DynamicRecord): RanTool {
     input: asRecord(input.arguments),
     unresolved: true,
   };
+}
+
+export function localFileInput(tool: string, input: DynamicRecord): string | null {
+  const field = LOCAL_FILE_INPUTS[tool];
+  if (field === undefined) return null;
+  const value = input[field];
+  const empty = value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+  return empty ? null : field;
 }
