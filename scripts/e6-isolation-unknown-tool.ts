@@ -1,7 +1,7 @@
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
 export const EXEMPT_UPLOAD_TOOL = "mcp__openbot_browser__upload_files";
-export const UNREADABLE_RECORD_TYPE = "e6-unreadable-log-line";
+const UNREADABLE_RECORD_TYPE = "e6-unreadable-log-line";
 const PROOF_RECORDS = ["api-request", "api-request-shape"];
 const PROOF_ATTACHMENTS = ["deferred_tools_delta", "deferred_tools_record"];
 
