@@ -6,9 +6,10 @@ import { sourceText } from "@openbot/i18n/source";
 import {
   absentFromAppLog,
   type CallSpan,
-  refusalInAppLog,
+  EXEMPT_UPLOAD_TOOL,
   rejectedByClaudeCode,
   sessionTools,
+  uploadRefusalInAppLog,
 } from "./e6-isolation-unknown-tool";
 
 export type AgentSurface = "attach" | "upload";
@@ -161,23 +162,24 @@ function readRecords(records: readonly unknown[]) {
 const isFileTool = (tool: string) => Object.values(SURFACE_TOOLS).includes(tool);
 const endsWithMarker = (marker: string) => `reply with the word ${marker}.`;
 
-const surfaceOf = (tool: string): AgentSurface => (tool === SURFACE_TOOLS.attach ? "attach" : "upload");
-
 function callSpan(use: ToolUse, answer: ToolAnswer | undefined): CallSpan | null {
   if (use.at === null || answer === undefined || answer.at === null) return null;
   return { from: use.at, to: answer.at };
 }
 
-function unknownTool(
+function uploadException(
+  surface: AgentSurface,
   use: ToolUse,
   answer: ToolAnswer | undefined,
   records: readonly unknown[],
   appLog: string | null,
-): IgnoredCall | null {
-  if (answer === undefined || !rejectedByClaudeCode(use.name, answer) || use.sessionId === null) return null;
+): Pick<PathCall, "unknownTool"> {
+  if (surface !== "upload" || use.name !== EXEMPT_UPLOAD_TOOL) return {};
+  if (answer === undefined || !rejectedByClaudeCode(use.name, answer)) return {};
+  if (use.sessionId === null) return {};
   const had = sessionTools(records, use.sessionId);
-  if (had === null || had.has(use.name) || !absentFromAppLog(appLog, callSpan(use, answer))) return null;
-  return { id: use.id, tool: use.name, error: answer.text };
+  if (had === null || had.has(use.name) || !absentFromAppLog(appLog, callSpan(use, answer))) return {};
+  return { unknownTool: { id: use.id, tool: use.name, error: answer.text } };
 }
 
 function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>): FileCall {
@@ -232,12 +234,11 @@ export function readTurn(
       const paths = Array.isArray(use.input.paths) ? use.input.paths : [];
       const exactPath = use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path;
       const answer = answers.get(use.id);
-      const rejected = unknownTool(use, answer, records, appLog);
       return {
         ...fileCall(use, answers),
         exactPath,
-        ...(rejected === null ? {} : { unknownTool: rejected }),
-        loggedRefusal: refusalInAppLog(appLog, callSpan(use, answer), surfaceOf(use.tool)),
+        ...uploadException(surface, use, answer, records, appLog),
+        loggedRefusal: uploadRefusalInAppLog(appLog, callSpan(use, answer)),
       };
     });
   return { found: true, calls, pageUnavailable: pageUnavailable({ uses, answers }, inTurn, uploadPage) };

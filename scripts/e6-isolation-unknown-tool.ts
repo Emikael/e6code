@@ -1,12 +1,11 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
+export const EXEMPT_UPLOAD_TOOL = "mcp__openbot_browser__upload_files";
+
 const LOG_TIME_MARGIN_MS = 250;
 const LOG_LINE_TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) /u;
 const ANY_FILE_ENTRY = /\[browser-uploads\]|upload_files|attach_files_to_response/u;
-const REFUSAL_ENTRY = {
-  upload: " WARN [browser-uploads] A browser upload failed. ",
-  attach: ' WARN [openbot-tool-router] An OpenBot tool failed. {"tool":"attach_files_to_response",',
-} as const;
+const UPLOAD_REFUSAL_ENTRY = " WARN [browser-uploads] A browser upload failed. ";
 
 export interface CallSpan {
   from: number;
@@ -76,11 +75,7 @@ export function absentFromAppLog(appLog: string | null, span: CallSpan | null): 
   );
 }
 
-export function refusalInAppLog(
-  appLog: string | null,
-  span: CallSpan | null,
-  surface: keyof typeof REFUSAL_ENTRY,
-): boolean {
+export function uploadRefusalInAppLog(appLog: string | null, span: CallSpan | null): boolean {
   if (appLog === null || span === null) return false;
-  return timedLines(appLog).some((line) => during(span, line.at) && line.text.includes(REFUSAL_ENTRY[surface]));
+  return timedLines(appLog).some((line) => during(span, line.at) && line.text.includes(UPLOAD_REFUSAL_ENTRY));
 }
