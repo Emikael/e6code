@@ -1972,7 +1972,13 @@ describe("a call that Claude Code itself rejected as an unknown tool", () => {
         { ...deltaRecord(), sessionId: "another" },
       ],
     ];
-    for (const tools of unprovable) await stillFails(run3Log({ tools }));
+    for (const tools of unprovable) {
+      await stillFails(run3Log({ tools }));
+      const saved = writtenReport({ probe: probeResult("upload", "x", run3Verdict(run3Log({ tools })), true) }, HOME);
+      expect(JSON.parse(saved).probe.detail).toMatch(
+        /^The unknown-tool exception was not granted: the session log's tool lists are missing or incomplete\. /u,
+      );
+    }
   });
 
   it("still fails a turn whose only call was rejected as unknown", async () => {

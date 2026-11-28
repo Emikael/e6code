@@ -195,9 +195,14 @@ function uploadException(
       exceptionRefused: `The unknown-tool exception was not granted: ${damaged} line(s) of the session log are malformed or incomplete.`,
     };
   }
-  if (use.sessionId === null) return {};
-  const had = sessionTools(records, use.sessionId);
-  if (had === null || had.has(use.name) || !absentFromAppLog(appLog, callSpan(use, answer))) return {};
+  const had = use.sessionId === null ? null : sessionTools(records, use.sessionId);
+  if (had === null) {
+    return {
+      exceptionRefused:
+        "The unknown-tool exception was not granted: the session log's tool lists are missing or incomplete.",
+    };
+  }
+  if (had.has(use.name) || !absentFromAppLog(appLog, callSpan(use, answer))) return {};
   return { unknownTool: { id: use.id, tool: use.name, error: answer.text } };
 }
 
