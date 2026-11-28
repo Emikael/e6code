@@ -172,12 +172,16 @@ These files keep their comments: vendored code, fixtures, released schemas, rele
 
 ## Motion
 
-- Animation durations that the code already declares stay, up to 500 ms.
-- A new animation outside a 3D scene lasts at most 300 ms.
-- A longer new animation is allowed only inside a 3D scene that uses the shared `Scene3D` host in
-  `packages/ui` (MOTION-3). The host is not built yet: add it before the first scene. It renders no
-  frame while the scene is hidden, paused (`AmbientMotion`), idle or under reduced motion, where it
-  shows a still. Without WebGL it shows a static image.
+- Transition and feedback animations longer than 300 ms are allowed only inside a scene (MOTION-3).
+  A new one outside a 3D scene lasts at most 300 ms.
+- The transition and feedback durations that the code already declares stay, also those above
+  300 ms.
+- Every 3D scene uses the shared `Scene3D` host in `packages/ui`. The host is not built yet: add it
+  before the first scene.
+- A scene renders no frame while it is hidden, paused (`AmbientMotion`), idle or under reduced
+  motion, where it shows a still. Without WebGL it shows a static image.
+- The ambient loops that the code already has, such as spinners and the avatar scan, stay. MOTION-3
+  does not name ambient loops, and this section does not say how long a new one may be.
 
 ## Interface text
 
