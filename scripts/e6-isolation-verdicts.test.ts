@@ -1374,6 +1374,11 @@ describe("the send wait on the app's real mailbox store", () => {
     value: { activeTurnId: null, messages: [{ author: "assistant", turnId: "t-open", text: "ok" }] },
   };
 
+  const opened: (() => void)[] = [];
+  afterEach(() => {
+    for (const close of opened.splice(0)) close();
+  });
+
   async function store() {
     const root = mkdtempSync(join(tmpdir(), "e6-real-mailbox-"));
     const database = new OpenBotDatabase(join(root, "user-data"));
@@ -1390,8 +1395,11 @@ describe("the send wait on the app's real mailbox store", () => {
       );
       return receipt.deliveries[0]?.id ?? "no delivery";
     };
+    opened.push(() => {
+      database.close();
+      rmSync(root, { recursive: true, force: true });
+    });
     return {
-      mailbox,
       send,
       start: async (id: string) => {
         await runCauseEffect(mailbox.markStarting(id));
@@ -1403,10 +1411,6 @@ describe("the send wait on the app's real mailbox store", () => {
         await runCauseEffect(mailbox.markTerminal(id, status, status === "failed" ? "The turn failed." : null));
       },
       queue: () => decodeQueue(structuredClone(mailbox.listQueue(AGENT))),
-      close: () => {
-        database.close();
-        rmSync(root, { recursive: true, force: true });
-      },
     };
   }
 
@@ -1417,7 +1421,6 @@ describe("the send wait on the app's real mailbox store", () => {
     await app.run(opening);
     await app.end(opening, "completed");
     expect(turnStatus({ ok: true, value: app.queue() }, mostPermissivePage)).toMatchObject({ ended: true });
-    app.close();
   });
 
   it("holds while the opening message is queued, starting and running, and opens once it has completed", async () => {
@@ -1433,7 +1436,6 @@ describe("the send wait on the app's real mailbox store", () => {
     await app.end(opening, "completed");
     expect(listed()).toEqual([]);
     expect(status()).toMatchObject({ ended: true });
-    app.close();
   });
 
   it("reports nothing about a failed opening message, so only the conversation can hold then", async () => {
@@ -1445,7 +1447,6 @@ describe("the send wait on the app's real mailbox store", () => {
     expect(app.queue()).toEqual({ agentId: AGENT, deliveries: [] });
     const empty = { ok: true as const, value: { activeTurnId: null, messages: [] } };
     expect(turnStatus({ ok: true, value: app.queue() }, empty)).toEqual(NO_AGENT_TURN);
-    app.close();
   });
 
   it("lists a normal message sent while the opening one runs, and holds until both are finished", async () => {
@@ -1469,7 +1470,6 @@ describe("the send wait on the app's real mailbox store", () => {
     await app.end(next, "completed");
     expect(app.queue().deliveries.map((delivery) => delivery.status)).toEqual(["completed"]);
     expect(status()).toMatchObject({ ended: true });
-    app.close();
   });
 });
 
