@@ -6,11 +6,12 @@ import { sourceText } from "@openbot/i18n/source";
 import {
   absentFromAppLog,
   type CallSpan,
-  damagedLogLines,
+  damagedLines,
   EXEMPT_UPLOAD_TOOL,
+  recordDamage,
   rejectedByClaudeCode,
   sessionTools,
-  UNREADABLE_RECORD_TYPE,
+  unreadableLine,
   uploadRefusalInAppLog,
 } from "./e6-isolation-unknown-tool";
 
@@ -105,14 +106,24 @@ export function parseLogRecord(text: string): DynamicRecord | null {
   }
 }
 
-export function parseSessionLog(text: string): unknown[] {
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function parseSessionLog(text: string, file = "session log"): unknown[] {
   const lines = text.split("\n");
-  return lines.flatMap((line, index) => {
+  return lines.flatMap((line, index): unknown[] => {
     if (line.trim() === "") return [];
     const record = parseLogRecord(line);
-    const unreadable = { type: UNREADABLE_RECORD_TYPE };
-    if (record === null) return [unreadable];
-    return index === lines.length - 1 ? [record, unreadable] : [record];
+    const damage = record === null ? (isJson(line) ? "JSON that is not an object" : "not JSON") : recordDamage(record);
+    if (index < lines.length - 1) return damage === null ? [record] : [unreadableLine(file, index + 1, damage)];
+    const marker = unreadableLine(file, index + 1, "last line not ended");
+    return damage === null ? [record, marker] : [marker];
   });
 }
 
@@ -189,7 +200,7 @@ function uploadException(
 ): Pick<PathCall, "unknownTool" | "exceptionRefused"> {
   if (surface !== "upload" || use.name !== EXEMPT_UPLOAD_TOOL) return {};
   if (answer === undefined || !rejectedByClaudeCode(use.name, answer)) return {};
-  const damaged = damagedLogLines(records);
+  const damaged = damagedLines(records).length;
   if (damaged > 0) {
     return {
       exceptionRefused: `The unknown-tool exception was not granted: ${damaged} line(s) of the session log are malformed or incomplete.`,
@@ -291,7 +302,7 @@ export async function readSessionRecords(folder: string): Promise<unknown[]> {
   }
   const logs = names.filter((name) => name.endsWith(".jsonl")).sort();
   const texts = await Promise.all(logs.map((name) => readFile(join(folder, name), "utf8")));
-  return texts.flatMap(parseSessionLog);
+  return texts.flatMap((text, index) => parseSessionLog(text, logs[index]));
 }
 
 export function agentProbePath(path: string, home: string): string {

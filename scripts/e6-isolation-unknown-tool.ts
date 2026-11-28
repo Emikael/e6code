@@ -1,4 +1,4 @@
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
 export const EXEMPT_UPLOAD_TOOL = "mcp__openbot_browser__upload_files";
 export const UNREADABLE_RECORD_TYPE = "e6-unreadable-log-line";
@@ -30,18 +30,49 @@ export function rejectedByClaudeCode(
 export const isUnreadable = (record: unknown): boolean =>
   isDynamicRecord(record) && record.type === UNREADABLE_RECORD_TYPE;
 
-function isDamaged(record: unknown): boolean {
-  if (!isDynamicRecord(record) || !isString(record.type) || isUnreadable(record)) return true;
-  if (record.type === "attachment" && !isDynamicRecord(record.attachment)) return true;
+export interface DamagedLine {
+  file: string | null;
+  line: number | null;
+  kind: string;
+}
+
+export const unreadableLine = (file: string, line: number, kind: string) => ({
+  type: UNREADABLE_RECORD_TYPE,
+  file,
+  line,
+  kind,
+});
+
+export function recordDamage(record: DynamicRecord): string | null {
+  if (!isString(record.type)) return "record without a type";
+  if (record.type === "attachment" && !isDynamicRecord(record.attachment)) return "attachment without an object";
   const proof =
     PROOF_RECORDS.includes(record.type) ||
     (isDynamicRecord(record.attachment) &&
       isString(record.attachment.type) &&
       PROOF_ATTACHMENTS.includes(record.attachment.type));
-  return proof && !isString(record.sessionId);
+  return proof && !isString(record.sessionId) ? "proof record without a session ID" : null;
 }
 
-export const damagedLogLines = (records: readonly unknown[]): number => records.filter(isDamaged).length;
+const unplaced = (kind: string): DamagedLine => ({ file: null, line: null, kind });
+
+export function damagedLines(records: readonly unknown[]): DamagedLine[] {
+  return records.flatMap((record) => {
+    if (!isDynamicRecord(record)) return [unplaced("JSON that is not an object")];
+    if (!isUnreadable(record)) {
+      const kind = recordDamage(record);
+      return kind === null ? [] : [unplaced(kind)];
+    }
+    const { file, line, kind } = record;
+    return [
+      {
+        file: isString(file) ? file : null,
+        line: typeof line === "number" ? line : null,
+        kind: isString(kind) ? kind : "unreadable line",
+      },
+    ];
+  });
+}
 
 const names = (value: unknown): string[] | null => (Array.isArray(value) && value.every(isString) ? value : null);
 

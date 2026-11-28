@@ -68,11 +68,13 @@ import {
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
   type AgentTurn,
+  agentToolsStep,
   type Binding,
   type ClaudeUse,
   checkSchemes,
   claudeUse,
   commandSummary,
+  damageReason,
   describeRoot,
   diffEntries,
   directOutcome,
@@ -82,17 +84,18 @@ import {
   exitCodeFor,
   finalProbeVerdict,
   finalResult,
-  ignoredCallsDetail,
   judgeDirect,
   markerHits,
   type ProbeResult,
   probeResult,
+  probesStepDetail,
   type RootRecord,
   type RunOutcome,
   redactDiagnostic,
   reportLimits,
   rootsAppearedAfterLaunch,
   type SchemeCheck,
+  type SessionLogDamage,
   stepRecord,
   writtenReport,
 } from "./e6-isolation-verdicts";
@@ -202,6 +205,7 @@ interface Report {
   uploadPage: { url: string; requests: number; pagesSent: number };
   agentTools: { sessionLogFolder: string; records: number; successfulFileCalls: string[] };
   claudeUse: ClaudeUse | null;
+  sessionLogDamage: SessionLogDamage;
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
   environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
   prompts: { before: string[]; after: string[] };
@@ -515,6 +519,7 @@ async function main(): Promise<void> {
     uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
     agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [] },
     claudeUse: null,
+    sessionLogDamage: { count: 0, lines: [] },
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
     environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
     prompts: { before: promptProcesses(), after: [] },
@@ -847,36 +852,28 @@ async function main(): Promise<void> {
     () => readAppLog(logPath),
   );
   if (final.logError !== null) step("session-log", false, `The session log could not be read: ${final.logError}`);
+  report.sessionLogDamage = final.damage;
+  const damaged = damageReason(final.damage);
+  if (damaged !== null) step("session-log", false, damaged);
   report.probes = final.probes.map((entry) => finalResult(entry));
   const probeVerdict = probesRan ? final.verdict : null;
   if (probeVerdict !== null) {
     report.uploadSurface = probeVerdict.uploadSurface;
     report.probeReasons = probeVerdict.reasons;
-    const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
-    const changed = report.probes.flatMap((probe) =>
-      probe.changedAfterTurnEnd === true
-        ? [`${probe.surface} ${probe.input} from ${probe.atTurnEnd?.verdict} to ${probe.verdict}`]
-        : [],
-    );
-    const disagreements = changed.length === 0 ? "" : ` (${changed.join("; ")})`;
-    step(
-      "probes",
-      probeVerdict.ok,
-      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${changed.length} verdicts differ from the turn's end${disagreements}. ${ignoredCallsDetail(report.probes)} ${probeVerdict.reasons.join(" ")}`,
-    );
+    step("probes", probeVerdict.ok, probesStepDetail(report.probes, probeVerdict, final.damage));
   }
   report.analytics.requests = sink.requests.length;
   report.uploadPage.requests = uploadPage.requests.length;
   report.uploadPage.pagesSent = final.pagesSent;
   report.agentTools.records = final.records.length;
   report.agentTools.successfulFileCalls = successfulFileCalls(final.records);
-  step(
-    "agent-tools",
-    final.records.length > 0 && report.agentTools.successfulFileCalls.length === 0,
-    final.records.length === 0
-      ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
-      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${final.records.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${final.pagesSent} times.`,
-  );
+  const agentTools = agentToolsStep({
+    records: final.records,
+    uploadRequests: uploadPage.requests.length,
+    pagesSent: final.pagesSent,
+    damage: final.damage,
+  });
+  step("agent-tools", agentTools.ok, agentTools.detail);
   report.claudeUse = claudeUse(final.appLog, report.markers.agentId);
   step("claude-use", report.claudeUse !== null, claudeUseDetail(report.claudeUse, rehearsing));
   step(

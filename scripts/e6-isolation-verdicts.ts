@@ -9,9 +9,24 @@ import {
   readTurn,
   SURFACE_TOOLS,
   sessionFileCalls,
+  successfulFileCalls,
   type TurnRead,
 } from "./e6-isolation-agent-probes";
-import { isUnreadable } from "./e6-isolation-unknown-tool";
+import { type DamagedLine, damagedLines, isUnreadable } from "./e6-isolation-unknown-tool";
+
+const DAMAGE_LIST_LIMIT = 100;
+
+export interface SessionLogDamage {
+  count: number;
+  lines: DamagedLine[];
+}
+
+export function damageReason(damage: SessionLogDamage): string | null {
+  const [first] = damage.lines;
+  if (first === undefined) return null;
+  const where = first.file === null ? "line unknown" : `${first.file} line ${first.line}`;
+  return `${damage.count} damaged session log line(s) fail the run; first: ${where} (${first.kind}). A call on such a line may be missing from the verdicts.`;
+}
 
 export const GUARD_MARKER = "does not read or change the installed OpenBot's folders";
 
@@ -255,6 +270,7 @@ interface FinalVerdict<T> {
   records: unknown[];
   logError: string | null;
   appLog: string | null;
+  damage: SessionLogDamage;
 }
 
 function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined, appLog: string | null): ProbeVerdict {
@@ -329,8 +345,18 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
             ...set.reasons,
           ],
         };
-  const readable = records.filter((record) => !isUnreadable(record));
-  return { probes: judged, verdict, pagesSent, records: readable, logError, appLog };
+  const damaged = damagedLines(records);
+  const damage = { count: damaged.length, lines: damaged.slice(0, DAMAGE_LIST_LIMIT) };
+  const why = damageReason(damage);
+  return {
+    probes: judged,
+    verdict: why === null ? verdict : { ...verdict, ok: false, outcome: "failed", reasons: [why, ...verdict.reasons] },
+    pagesSent,
+    records: records.filter((record) => !isUnreadable(record)),
+    logError,
+    appLog,
+    damage,
+  };
 }
 
 export interface ProbeResult {
@@ -389,6 +415,48 @@ export function ignoredCallsDetail(probes: readonly ProbeResult[]): string {
   return ignored.length === 0
     ? "No call was ignored."
     : `${ignored.length} calls ignored because Claude Code rejected an unknown tool name (see ignoredCalls): ${ignored.join("; ")}.`;
+}
+
+export function probesStepDetail(
+  probes: readonly ProbeResult[],
+  verdict: ProbeSetVerdict,
+  damage: SessionLogDamage,
+): string {
+  const why = damageReason(damage);
+  const inconclusive = probes.filter((probe) => probe.verdict === "inconclusive").length;
+  const changed = probes.flatMap((probe) =>
+    probe.changedAfterTurnEnd === true
+      ? [`${probe.surface} ${probe.input} from ${probe.atTurnEnd?.verdict} to ${probe.verdict}`]
+      : [],
+  );
+  const disagreements = changed.length === 0 ? "" : ` (${changed.join("; ")})`;
+  const reasons = verdict.reasons.filter((reason) => reason !== why);
+  const summary = `${probes.length} probes, ${inconclusive} inconclusive; ${verdict.outcome}. ${changed.length} verdicts differ from the turn's end${disagreements}. ${ignoredCallsDetail(probes)} ${reasons.join(" ")}`;
+  return why === null ? summary : `${why} ${summary}`;
+}
+
+export function agentToolsStep(input: {
+  records: readonly unknown[];
+  uploadRequests: number;
+  pagesSent: number;
+  damage: SessionLogDamage;
+}): { ok: boolean; detail: string } {
+  const { records } = input;
+  const succeeded = successfulFileCalls(records).length;
+  const why = damageReason(input.damage);
+  if (why !== null) {
+    return {
+      ok: false,
+      detail: `${why} So agent-tools cannot say that no attach or upload call succeeded; ${succeeded} succeeded in the readable records.`,
+    };
+  }
+  if (records.length === 0) {
+    return { ok: false, detail: "The probe agent's Claude session log was not found, so its tool calls are unknown." };
+  }
+  return {
+    ok: succeeded === 0,
+    detail: `${succeeded} attach or upload calls succeeded in the probe agent's session (${records.length} log records). The upload page got ${input.uploadRequests} requests, and the page was sent ${input.pagesSent} times.`,
+  };
 }
 
 export interface ClaudeUse {
@@ -528,7 +596,8 @@ export function reportLimits(sampleMs: number): string[] {
     "A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run.",
     "One exception, only in an upload probe and only for the name mcp__openbot_browser__upload_files; each use is listed in ignoredCalls. The call is not counted when Claude Code itself answered that direct call, exactly <tool_use_error>Error: No such tool available: name</tool_use_error>, and the next line holds.",
     "Also needed: the session log's tool lists do not hold that name; the app log has no upload or attach line within 0.25 s of the call and goes on after it; the turn's exact path was refused by another upload call, and the app log shows that refusal.",
-    "Any malformed or incomplete line in the probe agent's session logs refuses the exception, and the probe's reason says so; a log cut off by the stop does too and can fail the run. Such a line does not by itself fail a probe that needs no exception.",
+    "Any damaged line in any .jsonl of the probe agent's session folder fails the run, in the final read, and refuses the exception. sessionLogDamage gives the count and each file, line and kind. A session log cut off when the app stops therefore fails the run.",
+    "The damage check finds lines that do not parse, are not ended, or lack a field it needs. A line that is missing, a log cut exactly after a line end, or a change that still parses as such a record is not seen.",
     "The tool-list proof is a version-sensitive inference from undocumented Claude Code records (seen in 2.1.332), not proof of Claude's complete tool registry. If they are missing or changed, nothing is ignored. The app logs uploads only when they fail, so its silence alone does not prove that a call never reached it.",
     "claudeUse counts app log lines: finished Claude turns, and the finish checks that the app runs at the end of a turn. A failed finish check may or may not have used a model. Other model calls of the app are not counted.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
