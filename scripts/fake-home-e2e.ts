@@ -1,0 +1,466 @@
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { createOwnedTempFolder, OWNER_FILE, ROOT_PREFIX, ROOT_VARIABLE, TOKEN_VARIABLE } from "./fake-home";
+
+const OUT = resolve(import.meta.dirname, "../.openbot-build/fake-home-e2e");
+const HELPER = resolve(import.meta.dirname, "fake-home");
+const ENTER = resolve(import.meta.dirname, "fake-home-enter");
+const BACKEND = resolve(import.meta.dirname, "../src/backend");
+const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
+const EXPECTED_CHECKS = 21;
+
+const sandboxFolder = createOwnedTempFolder("fake-home-check-");
+const sandbox = realpathSync(sandboxFolder.path);
+
+const MARKER = `import { appendFileSync } from "node:fs";
+import { homedir } from "node:os";
+
+appendFileSync(process.env.CHECK_MARKS ?? "", homedir() + "\\n");
+export const marked = true;
+`;
+
+const PRELOAD = `import { appendFileSync } from "node:fs";
+import { homedir } from "node:os";
+
+const seen = ${JSON.stringify(OVERRIDES)}.filter((name) => process.env[name] !== undefined);
+appendFileSync(process.env.CHECK_MARKS + ".preload", JSON.stringify({ home: homedir(), seen }) + "\\n");
+`;
+
+const STAND_IN = `import ${JSON.stringify(ENTER)};
+import { copyFileSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { OWNER_FILE } from ${JSON.stringify(HELPER)};
+import "./marker";
+import { fakeHome } from ${JSON.stringify(ENTER)};
+
+const { root, home } = fakeHome;
+const seen = {
+  root,
+  home,
+  homedir: homedir(),
+  argv: process.argv.slice(2),
+  authority: Object.keys(process.env).filter((name) => name.startsWith("E6_FAKE_HOME_")),
+  overrides: ${JSON.stringify(OVERRIDES)}.filter((name) => process.env[name] !== undefined),
+};
+writeFileSync(process.env.CHECK_SEEN ?? "", JSON.stringify(seen));
+writeFileSync(join(root, "child-file"), "written by the child");
+const mode = process.env.CHECK_MODE;
+if (mode === "change-owner") writeFileSync(join(root, OWNER_FILE), "someone else");
+if (mode === "link-root") {
+  renameSync(root, root + "-moved");
+  symlinkSync(process.env.CHECK_TARGET ?? "", root);
+}
+if (mode === "replace-root") {
+  renameSync(root, root + "-moved");
+  mkdirSync(root);
+  copyFileSync(join(root + "-moved", OWNER_FILE), join(root, OWNER_FILE));
+}
+if (mode === "exit-7") process.exit(7);
+if (mode === "kill-self") process.kill(process.pid, "SIGKILL");
+if (mode === "wait") {
+  await new Promise((done) => setTimeout(done, 1_500));
+  writeFileSync((process.env.CHECK_SEEN ?? "") + ".finished", "the child finished its work");
+}
+`;
+
+const APP_STAND_IN = `import ${JSON.stringify(ENTER)};
+import { writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fakeHome } from ${JSON.stringify(ENTER)};
+
+const backend = ${JSON.stringify(BACKEND)};
+const { homeSkillRoot } = await import(backend + "/home-skills");
+const { codexHomeDirectory, grokHomeDirectory } = await import(backend + "/process-confinement");
+const { workspacePathFromInput } = await import(backend + "/workspace-paths");
+const { isInstalledOpenBotPath, isInstalledOpenBotPathSync } = await import(backend + "/app-home-folder");
+const { home } = fakeHome;
+const answers = {
+  "os.homedir()": homedir(),
+  "homeSkillRoot()": homeSkillRoot(),
+  "codexHomeDirectory()": codexHomeDirectory(),
+  "grokHomeDirectory()": grokHomeDirectory(),
+  "the ~/E6 lookup": workspacePathFromInput(join(home, "E6", "Agents", "agent-a"), "agent-a", "~/E6/Downloads/a.txt"),
+};
+const guard = {
+  madeUpOpenBot: isInstalledOpenBotPathSync(join(home, "OpenBot", "Shared", "a.txt")),
+  madeUpOpenBotAsync: await isInstalledOpenBotPath(join(home, "OpenBot", "Shared", "a.txt")),
+  madeUpE6: isInstalledOpenBotPathSync(join(home, "E6", "Shared", "a.txt")),
+};
+const left = ${JSON.stringify(OVERRIDES)}.filter((name) => process.env[name] !== undefined);
+const result = { home, answers, guard, overridesLeft: left, userProfile: process.env.USERPROFILE };
+writeFileSync(process.env.CHECK_SEEN ?? "", JSON.stringify(result));
+`;
+
+const OWNED_STAND_IN = `import { copyFileSync, existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createOwnedTempFolder, OWNER_FILE } from ${JSON.stringify(`${HELPER}.ts`)};
+
+const temp = process.env.TMPDIR;
+const external = process.env.CHECK_TARGET;
+const results = {};
+const make = () => {
+  const folder = createOwnedTempFolder("owned-");
+  writeFileSync(join(folder.path, "made.txt"), "made here");
+  return folder;
+};
+const neighbour = join(temp, "owned-neighbour");
+mkdirSync(neighbour);
+writeFileSync(join(neighbour, "keep.txt"), "keep me");
+
+let folder = make();
+results.removesItsOwn = folder.remove() === true && !existsSync(folder.path);
+results.removesOnce = folder.remove() === false;
+results.keepsNeighbour = existsSync(join(neighbour, "keep.txt"));
+
+folder = make();
+writeFileSync(join(folder.path, OWNER_FILE), "someone else");
+results.keepsChangedOwner = folder.remove() === false && existsSync(join(folder.path, "made.txt"));
+
+folder = make();
+renameSync(folder.path, folder.path + "-moved");
+results.keepsMoved = folder.remove() === false && existsSync(join(folder.path + "-moved", "made.txt"));
+
+folder = make();
+renameSync(folder.path, folder.path + "-moved");
+mkdirSync(folder.path);
+copyFileSync(join(folder.path + "-moved", OWNER_FILE), join(folder.path, OWNER_FILE));
+writeFileSync(join(folder.path, "theirs.txt"), "theirs");
+results.keepsReplacement = folder.remove() === false && existsSync(join(folder.path, "theirs.txt"));
+
+folder = make();
+renameSync(folder.path, folder.path + "-moved");
+symlinkSync(external, folder.path);
+results.keepsLinkAndTarget = folder.remove() === false && existsSync(join(external, "keep.txt")) && existsSync(folder.path);
+
+folder = make();
+const elsewhere = join(temp, "elsewhere");
+mkdirSync(elsewhere);
+process.env.TMPDIR = elsewhere;
+results.keepsOutsideTempFolder = folder.remove() === false && existsSync(join(folder.path, "made.txt"));
+
+writeFileSync(process.env.CHECK_SEEN, JSON.stringify(results));
+`;
+
+const checks: { name: string; passed: boolean; detail: string }[] = [];
+
+function snapshot(folder: string): string {
+  try {
+    return readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .sort()
+      .map((entry) => {
+        const path = join(folder, entry);
+        return statSync(path).isDirectory() ? `${entry}/` : `${entry}=${readFileSync(path, "utf8")}`;
+      })
+      .join("\n");
+  } catch {
+    return "(gone)";
+  }
+}
+
+function setUp(name: string) {
+  const base = join(sandbox, name);
+  const temp = join(base, "temp");
+  const userFolder = join(base, "user-folder");
+  mkdirSync(temp, { recursive: true });
+  mkdirSync(join(userFolder, "photos"), { recursive: true });
+  writeFileSync(join(userFolder, "keep.txt"), "keep me");
+  writeFileSync(join(userFolder, "photos", "one.txt"), "and me");
+  return { temp, userFolder, seen: join(base, "seen.json"), marks: join(base, "marks.txt") };
+}
+
+type Place = ReturnType<typeof setUp>;
+
+function environment(place: Place, extra: Record<string, string>) {
+  const env: Record<string, string | undefined> = { ...process.env };
+  delete env[ROOT_VARIABLE];
+  delete env[TOKEN_VARIABLE];
+  return {
+    ...env,
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
+    TMPDIR: place.temp,
+    CHECK_SEEN: place.seen,
+    CHECK_MARKS: place.marks,
+    ...extra,
+  };
+}
+
+function read<T>(path: string): T | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+interface Seen {
+  root: string;
+  home: string;
+  homedir: string;
+  argv: string[];
+  authority: string[];
+  overrides: string[];
+}
+
+function launch(place: Place, extra: Record<string, string>, script = "stand-in.ts", args: string[] = []) {
+  const run = spawnSync(process.execPath, [join(sandbox, script), ...args], {
+    encoding: "utf8",
+    env: environment(place, extra),
+  });
+  return { status: run.status, stderr: run.stderr, seen: read<Seen>(place.seen) };
+}
+
+function forge(place: Place, wrong: { name?: string; outside?: boolean; owner?: string | null; home?: boolean }) {
+  const folder = join(wrong.outside ? dirname(place.temp) : place.temp, wrong.name ?? `${ROOT_PREFIX}forged`);
+  mkdirSync(join(folder, "home"), { recursive: true });
+  writeFileSync(join(folder, "keep.txt"), "keep me");
+  const owner = wrong.owner === undefined ? `${process.pid}:made-up` : wrong.owner;
+  if (owner !== null) writeFileSync(join(folder, OWNER_FILE), owner);
+  const env: Record<string, string> = { [ROOT_VARIABLE]: folder, [TOKEN_VARIABLE]: "made-up" };
+  if (wrong.home !== false) env.HOME = join(folder, "home");
+  return { folder, env };
+}
+
+function check(name: string, problems: (string | false)[]) {
+  const found = problems.filter((problem) => problem !== false);
+  checks.push({ name, passed: found.length === 0, detail: found.join("; ") });
+}
+
+function refused(name: string, prepare: (userFolder: string) => Record<string, string>) {
+  const place = setUp(`refused-${checks.length}`);
+  const extra = prepare(place.userFolder);
+  const before = snapshot(place.userFolder);
+  const run = launch(place, extra);
+  const after = snapshot(place.userFolder);
+  check(name, [
+    after !== before && `the folder changed: ${after === "(gone)" ? "it was removed" : "entries differ"}`,
+    run.status === 0 && "the run did not fail",
+    run.seen !== null && "the script ran past the helper",
+    !run.stderr.includes("Refusing to start") && "no refusal message",
+  ]);
+}
+
+const isRoot = (place: Place, root: string) => dirname(root) === place.temp && basename(root).startsWith(ROOT_PREFIX);
+
+try {
+  writeFileSync(join(sandbox, "marker.ts"), MARKER);
+  writeFileSync(join(sandbox, "stand-in.ts"), STAND_IN);
+  writeFileSync(join(sandbox, "preload.ts"), PRELOAD);
+  writeFileSync(join(sandbox, "app-stand-in.ts"), APP_STAND_IN);
+  writeFileSync(join(sandbox, "owned-stand-in.ts"), OWNED_STAND_IN);
+
+  refused("an inherited root that names an existing folder is never removed or written", (userFolder) => ({
+    [ROOT_VARIABLE]: userFolder,
+  }));
+  refused("an inherited root and token without an owner file are refused", (userFolder) => ({
+    [ROOT_VARIABLE]: userFolder,
+    [TOKEN_VARIABLE]: "made-up",
+  }));
+  refused("a token without a root is refused", () => ({ [TOKEN_VARIABLE]: "made-up" }));
+
+  const wrongInOneThing = [
+    ["a folder name that is not the helper's", { name: "someone-elses-folder" }],
+    ["a folder outside the temp folder", { outside: true }],
+    ["an owner file that names another process", { owner: "1:made-up" }],
+    ["no owner file", { owner: null }],
+    ["a process that does not run in the root's home", { home: false }],
+  ] as const;
+  for (const [what, wrong] of wrongInOneThing) {
+    const place = setUp(`forged-${checks.length}`);
+    const forged = forge(place, wrong);
+    const before = snapshot(forged.folder);
+    const run = launch(place, forged.env);
+    check(`a forged root with everything right but ${what} is refused and left as it was`, [
+      snapshot(forged.folder) !== before &&
+        `the folder changed: ${snapshot(forged.folder)
+          .split("\n")
+          .filter((line) => !before.split("\n").includes(line))
+          .map((line) => line.split("=")[0])
+          .slice(0, 4)
+          .join(", ")}`,
+      run.status === 0 && "the run did not fail",
+      run.seen !== null && "the script ran past the helper",
+      !run.stderr.includes("Refusing to start") && "no refusal message",
+    ]);
+  }
+
+  {
+    const place = setUp("forged-all-right");
+    const forged = forge(place, {});
+    const overrides = Object.fromEntries(OVERRIDES.map((name) => [name, place.userFolder]));
+    const run = launch(place, { ...forged.env, ...overrides });
+    check("a child never removes its root, also when every proof was forged, and still drops folder variables", [
+      run.seen === null && "the child did not run, so this case proves nothing",
+      run.seen?.overrides.length !== 0 && "the child kept an inherited folder variable",
+      !snapshot(forged.folder).includes("keep.txt=keep me") && "the folder or its file is gone",
+    ]);
+  }
+
+  {
+    const place = setUp("normal");
+    const bystander = join(place.temp, `${ROOT_PREFIX}bystander`);
+    mkdirSync(bystander);
+    writeFileSync(join(bystander, "keep.txt"), "keep me");
+    const run = launch(place, {});
+    const root = run.seen?.root ?? "";
+    check("a normal run creates its own root in the temp folder and removes exactly that one", [
+      run.status !== 0 && `exit ${run.status}: ${run.stderr.slice(0, 300)}`,
+      run.seen === null && "the child did not run",
+      !isRoot(place, root) && "unexpected root",
+      (run.seen?.home !== join(root, "home") || run.seen?.homedir !== join(root, "home")) &&
+        "the child's home is not inside the root",
+      run.seen?.authority.length !== 0 && "the child passes the root or token on",
+      snapshot(root) !== "(gone)" && "the root was not removed",
+      snapshot(bystander) !== "keep.txt=keep me" && "a neighbour folder changed",
+      readdirSync(place.temp).join() !== `${ROOT_PREFIX}bystander` && "the temp folder has other leftovers",
+    ]);
+  }
+
+  for (const [mode, name] of [
+    ["change-owner", "the parent keeps a root whose owner file changed"],
+    ["link-root", "the parent keeps a root that was swapped for a link, and the link's target"],
+    ["replace-root", "the parent keeps another folder put at the root's path, also with a copied owner file"],
+  ] as const) {
+    const place = setUp(mode);
+    const before = snapshot(place.userFolder);
+    const run = launch(place, { CHECK_MODE: mode, CHECK_TARGET: place.userFolder });
+    const root = run.seen?.root ?? "";
+    check(name, [
+      run.seen === null && "the child did not run",
+      run.status === 0 && "the run did not fail",
+      !readdirSync(place.temp).includes(basename(root)) && "the entry at the root's path was removed",
+      snapshot(place.userFolder) !== before && "the other folder changed",
+      !run.stderr.includes("Left ") && "no message that the folder was left",
+    ]);
+  }
+
+  {
+    const place = setUp("arguments");
+    const args = ["--model=one", "two words", "--", "-x"];
+    const run = launch(place, { CHECK_MODE: "exit-7" }, "stand-in.ts", args);
+    check("the script gets its arguments, the caller gets its exit code, and the root is removed", [
+      JSON.stringify(run.seen?.argv) !== JSON.stringify(args) && `arguments: ${JSON.stringify(run.seen?.argv)}`,
+      run.status !== 7 && `exit ${run.status}`,
+      readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
+    ]);
+  }
+
+  {
+    const place = setUp("killed");
+    const run = launch(place, { CHECK_MODE: "kill-self" });
+    check("a script that a signal kills is reported as failed, and the root is removed", [
+      run.seen === null && "the child did not run",
+      run.status !== 137 && `exit ${run.status}`,
+      readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
+    ]);
+  }
+
+  {
+    const place = setUp("signalled-parent");
+    const parent = spawn(process.execPath, [join(sandbox, "stand-in.ts")], {
+      stdio: "ignore",
+      env: environment(place, { CHECK_MODE: "wait" }),
+    });
+    const ended = new Promise<number | null>((done) => parent.once("exit", (code) => done(code)));
+    const deadline = Date.now() + 20_000;
+    while (!existsSync(place.seen) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 25));
+    parent.kill("SIGTERM");
+    const code = await ended;
+    check("a stop signal to the first process alone leaves no orphan and no root", [
+      !existsSync(`${place.seen}.finished`) && "the first process ended before its child",
+      code !== 0 && `exit ${code}`,
+      readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
+    ]);
+  }
+
+  {
+    const place = setUp("static-imports");
+    const run = launch(place, {});
+    const marks = existsSync(place.marks) ? readFileSync(place.marks, "utf8").trim().split("\n") : [];
+    check("a module imported after the helper is loaded only in the child, with the made-up home", [
+      run.status !== 0 && `exit ${run.status}`,
+      marks.length !== 1 && `loaded ${marks.length} times`,
+      marks[0] !== run.seen?.home && "loaded with another home",
+    ]);
+  }
+
+  {
+    const place = setUp("preload");
+    const overrides = Object.fromEntries(OVERRIDES.map((name) => [name, place.userFolder]));
+    const run = spawnSync(process.execPath, ["--preload", join(sandbox, "preload.ts"), join(sandbox, "stand-in.ts")], {
+      encoding: "utf8",
+      env: environment(place, overrides),
+    });
+    const loads: { home: string; seen: string[] }[] = existsSync(`${place.marks}.preload`)
+      ? readFileSync(`${place.marks}.preload`, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line))
+      : [];
+    const child = loads.at(-1);
+    check("Bun's own options are kept, and nothing in the child ever sees an inherited folder variable", [
+      run.status !== 0 && `exit ${run.status}: ${run.stderr.slice(0, 300)}`,
+      loads.length !== 2 && `the preload ran ${loads.length} times`,
+      child?.home !== read<Seen>(place.seen)?.home && "the preload did not run with the made-up home",
+      child?.seen.length !== 0 && `the child's preload saw: ${child?.seen.join(", ")}`,
+    ]);
+  }
+
+  {
+    const place = setUp("app-home");
+    const overrides = Object.fromEntries(OVERRIDES.map((name) => [name, place.userFolder]));
+    const run = launch(place, overrides, "app-stand-in.ts");
+    const result = read<{
+      home: string;
+      answers: Record<string, string>;
+      guard: Record<string, boolean>;
+      overridesLeft: string[];
+      userProfile: string;
+    }>(place.seen);
+    const outside = Object.entries(result?.answers ?? {}).filter(([, path]) => !path.startsWith(`${result?.home}/`));
+    const wrong = outside.filter(([name, path]) => !(name === "os.homedir()" && path === result?.home));
+    check("under the helper, the app's home-folder functions and its guard use the made-up home", [
+      run.status !== 0 && `exit ${run.status}: ${run.stderr.slice(0, 600)}`,
+      Object.keys(result?.answers ?? {}).length !== 5 && "the functions did not all answer",
+      wrong.length > 0 && `outside the made-up home: ${wrong.map(([name]) => name).join(", ")}`,
+      !result?.guard.madeUpOpenBot && "the guard does not refuse the made-up OpenBot folder",
+      !result?.guard.madeUpOpenBotAsync && "the async guard does not refuse the made-up OpenBot folder",
+      result?.guard.madeUpE6 !== false && "the guard refuses the made-up E6 folder",
+      result?.overridesLeft.length !== 0 && `inherited folder variables left: ${result?.overridesLeft.join(", ")}`,
+      result?.userProfile !== result?.home && "USERPROFILE is not the made-up home",
+    ]);
+  }
+
+  for (const [runtime, program] of [
+    ["Bun", process.execPath],
+    ["Node", "node"],
+  ] as const) {
+    const place = setUp(`owned-${runtime}`);
+    const before = snapshot(place.userFolder);
+    const run = spawnSync(program, [join(sandbox, "owned-stand-in.ts")], {
+      encoding: "utf8",
+      env: environment(place, { CHECK_TARGET: place.userFolder }),
+    });
+    const results = read<Record<string, boolean>>(place.seen) ?? {};
+    const failed = Object.entries(results).filter(([, ok]) => !ok);
+    check(`under ${runtime}, an owned temp folder removes only the folder that it created`, [
+      run.status !== 0 && `exit ${run.status}: ${run.stderr.slice(0, 600)}`,
+      Object.keys(results).length !== 8 && `${Object.keys(results).length} of 8 results`,
+      failed.length > 0 && failed.map(([name]) => name).join(", "),
+      snapshot(place.userFolder) !== before && "the outside folder changed",
+    ]);
+  }
+} finally {
+  const passed = checks.length === EXPECTED_CHECKS && checks.every((entry) => entry.passed);
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ checks, passed }, null, 2)}\n`);
+  for (const entry of checks)
+    process.stdout.write(
+      `${entry.passed ? "ok  " : "FAIL"} ${entry.name}${entry.passed ? "" : ` -> ${entry.detail}`}\n`,
+    );
+  if (!sandboxFolder.remove()) process.stderr.write(`Left ${sandbox} in place.\n`);
+  process.stdout.write(`${passed ? "PASS" : "FAIL"} ${checks.length} checks, ${join(OUT, "report.json")}\n`);
+  if (!passed) process.exitCode = 1;
+}

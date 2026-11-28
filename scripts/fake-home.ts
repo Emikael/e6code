@@ -1,0 +1,130 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { constants, homedir, tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+
+export const OWNER_FILE = ".e6-owner";
+export const ROOT_PREFIX = "e6-home-";
+export const ROOT_VARIABLE = "E6_FAKE_HOME_ROOT";
+export const TOKEN_VARIABLE = "E6_FAKE_HOME_TOKEN";
+
+const HOME_OVERRIDES: ReadonlySet<string> = new Set([
+  "APPDATA",
+  "CFFIXED_USER_HOME",
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "COPILOT_HOME",
+  "CURSOR_CONFIG_DIR",
+  "CURSOR_DATA_DIR",
+  "GEMINI_HOME",
+  "GH_CONFIG_DIR",
+  "GROK_CONFIG_PATH",
+  "GROK_HOME",
+  "HERMES_HOME",
+  "HERMES_MANAGED_DIR",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "KIMI_CODE_HOME",
+  "KIMI_SHARE_DIR",
+  "LOCALAPPDATA",
+  "OPENCODE_CONFIG_DIR",
+  "PI_CODING_AGENT_DIR",
+  "VIBE_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+]);
+
+const overridesHome = (name: string) => HOME_OVERRIDES.has(name) || name.startsWith("CLINE_");
+
+export interface OwnedTempFolder {
+  path: string;
+  token: string;
+  remove(): boolean;
+}
+
+function isOwnTempFolder(path: string, prefix: string, owner: string): boolean {
+  try {
+    return (
+      basename(path).startsWith(prefix) &&
+      dirname(realpathSync(path)) === realpathSync(tmpdir()) &&
+      readFileSync(join(path, OWNER_FILE), "utf8") === owner
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function createOwnedTempFolder(prefix: string): OwnedTempFolder {
+  const path = mkdtempSync(join(tmpdir(), prefix));
+  const created = lstatSync(path);
+  const token = randomUUID();
+  const owner = `${process.pid}:${token}`;
+  writeFileSync(join(path, OWNER_FILE), owner, { flag: "wx" });
+  return {
+    path,
+    token,
+    remove() {
+      const found = lstatSync(path, { throwIfNoEntry: false });
+      const sameEntry = found?.isDirectory() === true && found.dev === created.dev && found.ino === created.ino;
+      if (!sameEntry || !isOwnTempFolder(path, prefix, owner)) return false;
+      rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+      return true;
+    },
+  };
+}
+
+function restartInFakeHome(script: string): never {
+  const root = createOwnedTempFolder(ROOT_PREFIX);
+  const home = join(root.path, "home");
+  mkdirSync(home);
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    [ROOT_VARIABLE]: root.path,
+    [TOKEN_VARIABLE]: root.token,
+  };
+  for (const name of Object.keys(env)) if (overridesHome(name)) delete env[name];
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => {});
+  const run = spawnSync(process.execPath, [...process.execArgv, script, ...process.argv.slice(2)], {
+    stdio: "inherit",
+    env,
+  });
+  if (!root.remove()) {
+    process.stderr.write(`Left ${root.path} in place: it is not provably the folder that this run created.\n`);
+    process.exit(1);
+  }
+  if (run.error) {
+    process.stderr.write(`The script did not start again in its made-up home: ${run.error.message}\n`);
+    process.exit(1);
+  }
+  process.exit(run.status ?? 128 + (run.signal ? constants.signals[run.signal] : 0));
+}
+
+export interface FakeHome {
+  root: string;
+  home: string;
+}
+
+export function enterFakeHome(script: string): FakeHome {
+  const root = process.env[ROOT_VARIABLE];
+  const token = process.env[TOKEN_VARIABLE];
+  if (root === undefined && token === undefined) restartInFakeHome(script);
+  if (
+    root === undefined ||
+    token === undefined ||
+    homedir() !== join(root, "home") ||
+    !isOwnTempFolder(root, ROOT_PREFIX, `${process.ppid}:${token}`)
+  ) {
+    throw new Error(
+      `Refusing to start: ${ROOT_VARIABLE} or ${TOKEN_VARIABLE} is set, but not by this script's own parent run. Unset both. Nothing was changed or removed.`,
+    );
+  }
+  delete process.env[ROOT_VARIABLE];
+  delete process.env[TOKEN_VARIABLE];
+  for (const name of Object.keys(process.env)) if (overridesHome(name)) delete process.env[name];
+  return { root, home: join(root, "home") };
+}
