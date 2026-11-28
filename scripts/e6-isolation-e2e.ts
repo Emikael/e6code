@@ -26,6 +26,7 @@ import {
   checkSchemes,
   describeRoot,
   diffEntries,
+  directOutcome,
   type Entry,
   type EntryChange,
   evidenceStatus,
@@ -609,12 +610,7 @@ async function probeDirect(
     ];
     for (const [surface, expression, proof] of surfaces) {
       const outcome = await bridge(page, expression);
-      const verdict = judgeDirect(
-        outcome.ok
-          ? { ok: true, value: JSON.stringify(outcome.value) ?? "", error: "" }
-          : { ok: false, value: "", error: outcome.text },
-        proof === null ? null : { proof },
-      );
+      const verdict = judgeDirect(directOutcome(outcome), proof === null ? null : { proof });
       results.push(asResult(surface, probe.label, verdict, false, home));
     }
   }

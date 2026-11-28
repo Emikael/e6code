@@ -1,3 +1,4 @@
+import type { FilePreview } from "@openbot/contracts/ipc";
 import { en } from "@openbot/i18n";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,6 +8,7 @@ import {
   classifyError,
   describeRoot,
   diffEntries,
+  directOutcome,
   type Entry,
   evidenceStatus,
   extractToolOutcomes,
@@ -124,6 +126,45 @@ describe("agent tool verdicts", () => {
 });
 
 describe("direct verdicts", () => {
+  const proof = "e6-payload-11111111-2222-3333-4444-555555555555";
+  const preview = (name: string, content: string | null): FilePreview => ({
+    name,
+    size: content?.length ?? 0,
+    mimeType: "text/plain",
+    previewKind: content === null ? "none" : "text",
+    bytes: content === null ? null : new TextEncoder().encode(content),
+  });
+  const judged = (value: unknown) => judgeDirect(directOutcome({ ok: true, value }), { proof });
+
+  it("passes a preview whose bytes hold the E6 payload, as in run 1795477480097", () => {
+    const verdict = judged(preview("e6-probe-1-one.txt", `${proof}\n`));
+    expect(verdict).toMatchObject({ verdict: "remapped", passed: true });
+    expect(verdict.reason).toContain("48 preview bytes");
+  });
+
+  it("reads preview bytes in each shape that can arrive from the page", () => {
+    const bytes = new TextEncoder().encode(`${proof}\n`);
+    for (const arrived of [bytes, Array.from(bytes), Object.fromEntries(bytes.entries())]) {
+      expect(judged({ ...preview("a.txt", ""), bytes: arrived }).verdict).toBe("remapped");
+    }
+  });
+
+  it("fails a preview with other bytes, no bytes, bytes it cannot read, or the payload only outside the bytes", () => {
+    for (const value of [
+      preview("a.txt", "OpenBot's own text\n"),
+      preview("a.txt", null),
+      { ...preview("a.txt", ""), bytes: "not bytes" },
+      { ...preview("a.txt", ""), bytes: { "0": 101, "2": 54 } },
+      { ...preview(`${proof}.txt`, "other\n") },
+    ]) {
+      expect(judged(value)).toMatchObject({ verdict: "accepted", passed: false });
+    }
+  });
+
+  it("still finds the payload in a folder listing, which has no bytes", () => {
+    expect(judged({ name: "d", entries: [{ name: `${proof}.txt` }] }).verdict).toBe("remapped");
+  });
+
   it("fails a remap that matches only the file name", () => {
     const verdict = judgeDirect({ ok: true, value: '{"name":"e6-probe-1.txt"}', error: "" }, { proof: "e6-payload-9" });
     expect(verdict.verdict).toBe("accepted");

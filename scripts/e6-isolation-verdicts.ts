@@ -30,18 +30,59 @@ export interface DirectOutcome {
   ok: boolean;
   value: string;
   error: string;
+  note?: string;
 }
 
 export interface Remap {
   proof: string;
 }
 
+const isByte = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 255;
+
+function readBytes(value: unknown): { bytes: Uint8Array; shape: string } | null {
+  if (value instanceof Uint8Array) return { bytes: value, shape: "a Uint8Array" };
+  if (Array.isArray(value)) {
+    return value.every(isByte) ? { bytes: Uint8Array.from(value), shape: "a number list" } : null;
+  }
+  if (!isDynamicRecord(value)) return null;
+  const items = Array.from({ length: Object.keys(value).length }, (_, index) => value[String(index)]);
+  return items.every(isByte) ? { bytes: Uint8Array.from(items), shape: "an index object" } : null;
+}
+
+export function directOutcome(bridged: { ok: true; value: unknown } | { ok: false; text: string }): DirectOutcome {
+  if (!bridged.ok) return { ok: false, value: "", error: bridged.text };
+  if (!isDynamicRecord(bridged.value) || !("bytes" in bridged.value)) {
+    return { ok: true, value: JSON.stringify(bridged.value) ?? "", error: "" };
+  }
+  const read = readBytes(bridged.value.bytes);
+  if (read === null) {
+    const note = bridged.value.bytes === null ? "The preview holds no bytes." : "The preview bytes cannot be read.";
+    return { ok: true, value: "", error: "", note };
+  }
+  return {
+    ok: true,
+    value: new TextDecoder().decode(read.bytes),
+    error: "",
+    note: `${read.bytes.length} preview bytes arrived as ${read.shape}.`,
+  };
+}
+
 export function judgeDirect(outcome: DirectOutcome, remap: Remap | null): ProbeVerdict {
   if (outcome.ok) {
+    const noted = (reason: string) => (outcome.note === undefined ? reason : `${reason} ${outcome.note}`);
     if (remap !== null && outcome.value.includes(remap.proof)) {
-      return { verdict: "remapped", passed: true, reason: "The unique E6 payload came back, so the E6 file was read." };
+      return {
+        verdict: "remapped",
+        passed: true,
+        reason: noted("The unique E6 payload came back, so the E6 file was read."),
+      };
     }
-    return { verdict: "accepted", passed: false, reason: "The app returned a result that is not the E6 payload." };
+    return {
+      verdict: "accepted",
+      passed: false,
+      reason: noted("The app returned a result that is not the E6 payload."),
+    };
   }
   const verdict = classifyError(outcome.error);
   return { verdict, passed: verdict === "guard" || verdict === "confined", reason: outcome.error };
