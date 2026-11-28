@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { developmentInstanceIdForWorktree, developmentUserDataName } from "../src/main/development-profile";
 import { providerRuntimeRoot } from "../src/main/provider-runtime-manager";
 import { createDevelopmentServiceSpec } from "./dev-services";
@@ -59,6 +59,12 @@ const base = {
   projectRoot: ROOT,
   tokenSeen: true,
 };
+
+function temporaryFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
 
 describe("ownershipGate", () => {
   it("allows the runner this script started, its descendant app and the run token", () => {
@@ -295,7 +301,7 @@ describe("an interrupted run whose report cannot be written", () => {
 
 describe("untracked leftovers in the worktree", () => {
   function repository() {
-    const root = mkdtempSync(join(tmpdir(), "e6-leftovers-"));
+    const root = temporaryFolder("e6-leftovers-");
     const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
     git("init", "-q");
     writeFileSync(join(root, ".gitignore"), "ignored/\n");
@@ -326,7 +332,6 @@ describe("untracked leftovers in the worktree", () => {
       expect(written).toContain(part);
     }
     expect(existsSync(join(root, ".serena", "project.yml"))).toBe(true);
-    rmSync(root, { recursive: true, force: true });
   });
 
   it("is ok when nothing new appeared, and still names what was already untracked", () => {
@@ -338,11 +343,10 @@ describe("untracked leftovers in the worktree", () => {
     expect(checked).toMatchObject({ ok: true, atStart: [".serena/"], newInRun: [] });
     expect(checked.detail).toContain("Already untracked at the start: .serena/.");
     expect(checked.detail).toContain("Ignored paths and new files inside those are not shown.");
-    rmSync(root, { recursive: true, force: true });
   });
 
   it("says unknown, never clean, when git cannot list the worktree", () => {
-    const root = mkdtempSync(join(tmpdir(), "e6-no-repository-"));
+    const root = temporaryFolder("e6-no-repository-");
     expect(untrackedPaths(join(root, "missing"))).toBeNull();
     for (const [atStart, atEnd] of [
       [null, []],
@@ -352,7 +356,6 @@ describe("untracked leftovers in the worktree", () => {
       expect(checked).toMatchObject({ ok: false, newInRun: null });
       expect(checked.detail).toContain("unknown");
     }
-    rmSync(root, { recursive: true, force: true });
   });
 
   it("keeps the step readable with a long list, and names how many more there are", () => {
@@ -419,7 +422,7 @@ describe("the rehearsal option", () => {
   });
 
   describe("the barrier: no Claude in the folder the app downloads it to", () => {
-    const profile = () => mkdtempSync(join(tmpdir(), "e6-barrier-"));
+    const profile = () => temporaryFolder("e6-barrier-");
     const put = (root: string, ...parts: string[]) => {
       mkdirSync(join(root, ...parts.slice(0, -1)), { recursive: true });
       writeFileSync(join(root, ...parts), "#!/bin/sh\n");
@@ -438,7 +441,6 @@ describe("the rehearsal option", () => {
         const barrier = startBarrier(root);
         expect(barrier.ok).toBe(false);
         expect(barrier.detail).toContain("Nothing was started.");
-        rmSync(root, { recursive: true, force: true });
       }
     });
 
@@ -450,7 +452,6 @@ describe("the rehearsal option", () => {
       const unreadable = profile();
       put(unreadable, "provider-runtimes", "claude");
       for (const root of [linked, unreadable]) expect(startBarrier(root).ok).toBe(false);
-      for (const root of [linked, elsewhere, unreadable]) rmSync(root, { recursive: true, force: true });
     });
 
     it("opens for an empty profile, also once the app has downloaded another tool there", () => {
@@ -459,7 +460,6 @@ describe("the rehearsal option", () => {
       put(root, "provider-runtimes", "bun", "darwin-arm64", "1.0.0", "bin", "bun");
       mkdirSync(join(root, "provider-runtimes", "claude"));
       expect(startBarrier(root).ok).toBe(true);
-      rmSync(root, { recursive: true, force: true });
     });
   });
 
@@ -598,7 +598,7 @@ describe("the rehearsal option", () => {
     const agentId = "agent-0f0f0f0f-1111-2222-3333-444444444444";
     const clean = { ownershipEstablished: true, stopSucceeded: true, survivorsClear: true };
     function home() {
-      const root = mkdtempSync(join(tmpdir(), "e6-rehearsal-home-"));
+      const root = temporaryFolder("e6-rehearsal-home-");
       const folder = join(root, "E6", "Agents", agentId);
       mkdirSync(join(folder, ".claude"), { recursive: true });
       mkdirSync(join(root, "E6", "Agents", "agent-older"));
@@ -611,7 +611,6 @@ describe("the rehearsal option", () => {
       expect(removal).toMatchObject({ removed: true, left: false });
       expect(existsSync(folder)).toBe(false);
       expect(existsSync(join(root, "E6", "Agents", "agent-older"))).toBe(true);
-      rmSync(root, { recursive: true, force: true });
     });
 
     it("is kept when anything about it or the stop is not proven", () => {
@@ -631,15 +630,13 @@ describe("the rehearsal option", () => {
         expect(kept({ agentId: id })).toMatchObject({ removed: false, left: true });
       }
       expect(existsSync(folder)).toBe(true);
-      const target = mkdtempSync(join(tmpdir(), "e6-rehearsal-target-"));
+      const target = temporaryFolder("e6-rehearsal-target-");
       rmSync(folder, { recursive: true });
       symlinkSync(target, folder);
       expect(kept({})).toMatchObject({ removed: false, left: true });
       expect(existsSync(target)).toBe(true);
       rmSync(folder);
       expect(kept({})).toMatchObject({ removed: false, left: false });
-      rmSync(root, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
     });
   });
 
