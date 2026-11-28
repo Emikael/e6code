@@ -5,6 +5,8 @@ for the answer of each real model. It shows that a user of the desktop app can g
 provider. The provider fakes and the `Provider CLI canary` do not show this: they use no provider
 account.
 
+E6's CI does not run it; see [docs/e6/ci.md](e6/ci.md).
+
 The runner is the [e2e](https://e2e.com/docs) framework. The files are in `scripts/provider-live/`.
 
 ## What a run does
