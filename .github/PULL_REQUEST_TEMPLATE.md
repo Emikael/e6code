@@ -1,41 +1,24 @@
 ## Linked issue
 
-<!-- `Closes #123`. A new feature or a change to how OpenBot works needs an issue with the `approved` label first: see https://github.com/nightly-labs/openbot/blob/main/CONTRIBUTING.md#what-you-can-send -->
+Write `Closes #123`. A new feature, a change to how something works or looks, a new dependency, or a change to migrations, IPC contracts, security boundaries or CI needs an issue that a maintainer agreed to first. See "Before you start" in `CONTRIBUTING.md`.
 
-## Type of change
+## What changed for the user
 
-- [ ] Bug fix
-- [ ] Small improvement or alignment, with no change to how a feature works
-- [ ] New provider, MCP app, or connector
-- [ ] Translation or documentation
-- [ ] New feature or change to existing behavior (needs an approved issue)
+## How you checked it
 
-## What changed
+- [ ] I ran only the checks for what I changed, one at a time. See "Checks" in `CONTRIBUTING.md`.
+- [ ] I named the surfaces that this change touches. See "Surfaces to check" in `AGENTS.md`.
+- [ ] The release notes are in `changelog.d/<branch name>.md`, or a user sees no change and the pull request has the `no-changelog` label.
+- [ ] The change has no credentials, private data, generated output, or real user files.
 
-<!-- Describe the user-visible outcome and why this is the smallest useful change. -->
+## Risks
 
-## Verification
+Note changes to permissions, IPC, the file system, stored data, the browser, or network access. A change near a rule that protects users needs a short threat note. Write "None" when there is no risk.
 
-- [ ] Narrow checks for what changed: `biome check <paths>`, a targeted `tsc`, and the affected test files — CI owns the full suite
-- [ ] Surfaces touched are named under "What changed": renderer, mobile, `apps/auth-api`, the three `--openbot-*` palettes, IPC contracts and `mock-openbot.ts`, reverse states, migrations, documentation
-- [ ] A feature for agents, chats, channels, routines or server settings also works on a joined server (desktop, `openbot.run/app`, mobile when it fits a phone), or "What changed" says why it is local only
-- [ ] Relevant manual smoke test completed, or not applicable
-- [ ] No credentials, private data, generated output, or real user files are included
+## Screenshots, model and harness
 
-## Failure modes
-
-<!-- Remove this section unless the PR adds or changes a vitest file. Write the list before the code: one line per way the system can fail, with the test that covers it. -->
-
-- 
-
-## Risk and security impact
-
-<!-- Note changes to permissions, IPC, filesystem access, persistence, browser behavior, or network access. Write "None" when not applicable. -->
-
-## Screenshots
-
-<!-- Include before/after screenshots for visual changes. Remove this section when not applicable. -->
+For a change that you can see, add screenshots from before and after, and name the model and the harness. Remove this section when it does not apply.
 
 ## Approvability
 
-<!-- Remove this section unless the PR adds a `biome-ignore`, `@ts-expect-error`, `@ts-ignore`, a rule-disabling `biome.json` override, or a widening to `any`/`unknown` or a type assertion at a boundary. Otherwise name the reason each one is there. -->
+Remove this section unless the change adds `biome-ignore`, `@ts-expect-error` or `@ts-ignore`, turns a rule off, widens a boundary to `any` or `unknown`, or uses an assertion to pass a checker. Otherwise give the reason for each one.

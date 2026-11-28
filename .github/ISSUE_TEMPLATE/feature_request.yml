@@ -1,14 +1,14 @@
 name: Feature request
-description: Propose a change to OpenBot. A maintainer must approve it before anyone writes code.
+description: Propose a new feature, or a change to how E6 Code 2 works or looks.
 title: "[Feature]: "
-labels: [enhancement, needs-triage]
+labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        OpenBot is a local-first app: workspaces, conversations, and files stay on the user's computer. We accept requests that fit this product and solve a real problem for many users.
+        E6 Code 2 is a local-first desktop app for developers who run and supervise AI coding agents on one computer.
 
-        Do not open a pull request for a new feature or a change to existing behavior until a maintainer adds the `approved` label to this issue. We close such pull requests. Read [What you can send](https://github.com/nightly-labs/openbot/blob/main/CONTRIBUTING.md#what-you-can-send) first. For questions and open ideas, use [Discussions](https://github.com/nightly-labs/openbot/discussions).
+        For a new feature, or a change to how a feature works or looks, wait for a maintainer to agree before you write code. Read "Before you start" in `CONTRIBUTING.md`. To ask a question, open a blank issue and say that it is a question.
 
   - type: dropdown
     id: type
@@ -17,7 +17,7 @@ body:
       options:
         - Small improvement to an existing feature
         - New provider
-        - New MCP app or connector
+        - New MCP app
         - New feature
         - Change to existing behavior
     validations:
@@ -27,15 +27,7 @@ body:
     id: problem
     attributes:
       label: Problem
-      description: Which user problem does this solve? Describe what you tried to do and what stopped you.
-    validations:
-      required: true
-
-  - type: textarea
-    id: audience
-    attributes:
-      label: Who has this problem?
-      description: Which users have it, and how often. Give examples or links when you have them.
+      description: Which problem does this solve? Describe what you tried to do and what stopped you.
     validations:
       required: true
 
@@ -56,14 +48,6 @@ body:
       required: true
 
   - type: textarea
-    id: fit
-    attributes:
-      label: Fit with OpenBot
-      description: Why does this belong in OpenBot and not in a plugin, an MCP app, or a separate tool? See the README for what OpenBot is.
-    validations:
-      required: true
-
-  - type: textarea
     id: non-goals
     attributes:
       label: Out of scope
@@ -77,24 +61,12 @@ body:
     validations:
       required: true
 
-  - type: dropdown
-    id: contribution
-    attributes:
-      label: Do you plan to send a pull request?
-      options:
-        - "No"
-        - Yes, after a maintainer approves this issue
-    validations:
-      required: true
-
   - type: checkboxes
     id: checks
     attributes:
       label: Checklist
       options:
-        - label: I searched the existing issues and discussions, and this is not a duplicate.
+        - label: I searched the existing issues, and this is not a duplicate.
           required: true
-        - label: I read CONTRIBUTING.md.
-          required: true
-        - label: I will not open a pull request for a feature or a behavior change before a maintainer adds the `approved` label.
+        - label: I will wait for a maintainer to agree before I write code.
           required: true

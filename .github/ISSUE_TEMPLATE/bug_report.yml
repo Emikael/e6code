@@ -1,51 +1,33 @@
 name: Bug report
-description: Report a problem that you can reproduce in OpenBot.
+description: Report a problem that you can reproduce in E6 Code 2.
 title: "[Bug]: "
-labels: [bug, needs-triage]
+labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Complete all required fields: we close reports that do not have enough data to reproduce the problem.
+        Do not include credentials, private files, conversations, the folders `~/.codex` or `~/.claude`, the data folder of the app, or logs that you did not read first.
 
-        Do not include credentials, private files, conversation contents, or unreviewed diagnostics. Report vulnerabilities through the private security process.
+        Do not report a security problem here. Report it privately: `<E6 repository URL>/security/advisories/new`.
 
-        For a problem in the iPhone or Android app, use the **Mobile app bug report** form.
+        E6 Code 2 is a fork of OpenBot. Report problems with E6 Code 2 here, not to OpenBot.
 
   - type: dropdown
     id: platform
     attributes:
       label: Platform
-      description: Where does the problem occur?
       options:
         - macOS
         - Windows
         - Linux
-        - Web client
-        - Docker
-        - Self-hosted server
-        - Hosted server
-    validations:
-      required: true
-
-  - type: dropdown
-    id: install-source
-    attributes:
-      label: Installation source
-      options:
-        - Release download from GitHub or openbot.run
-        - In-app update
-        - Built from source
-        - Other
     validations:
       required: true
 
   - type: input
-    id: version
+    id: commit
     attributes:
-      label: OpenBot version
-      description: "Desktop: Settings → Updates. From source: the commit SHA."
-      placeholder: 0.42.0
+      label: E6 Code 2 commit
+      description: The output of `git rev-parse --short HEAD`.
     validations:
       required: true
 
@@ -72,6 +54,10 @@ body:
         - Gemini (Antigravity)
         - Cursor
         - Cline
+        - Kimi
+        - Devin
+        - GitHub Copilot
+        - Mistral
         - Pi
         - Muse
         - Custom agent (ACP)
@@ -82,9 +68,8 @@ body:
   - type: input
     id: provider-version
     attributes:
-      label: Provider CLI version
+      label: Provider tool version
       description: The output of `codex --version`, `claude --version`, or the version that the provider row shows. Write "n/a" when no provider is related.
-      placeholder: codex-cli 0.150.0
     validations:
       required: true
 
@@ -95,20 +80,18 @@ body:
       options:
         - Conversations and messages
         - Agents and providers
-        - Routines and schedules
-        - Team and shared agents
+        - Channels
+        - Routines and workflows
         - Browser
-        - Computer use
-        - Connectors and channels (Slack, Discord, Telegram, GitHub)
+        - Computer Use
         - MCP apps
         - Skills
         - Memory
         - Files and attachments
-        - Remote servers and remote desktop
-        - Phone app and pairing
+        - Local servers
+        - Settings transfer
         - Voice
-        - Updates and installation
-        - Sign-in and account
+        - Installation and build
         - Other
     validations:
       required: true
@@ -137,30 +120,11 @@ body:
     validations:
       required: true
 
-  - type: dropdown
-    id: regression
-    attributes:
-      label: Did this work in an earlier version?
-      options:
-        - "Yes"
-        - "No"
-        - I do not know
-    validations:
-      required: true
-
   - type: input
-    id: last-good-version
+    id: last-good-commit
     attributes:
-      label: Last version that worked
-      placeholder: 0.41.3
-
-  - type: textarea
-    id: description
-    attributes:
-      label: What happened?
-      description: A short summary of the problem.
-    validations:
-      required: true
+      label: Last commit that worked
+      description: Leave empty when you do not know, or when it never worked.
 
   - type: textarea
     id: reproduction
@@ -194,14 +158,14 @@ body:
     id: provider-diagnostics
     attributes:
       label: Provider diagnostics
-      description: When a provider row shows an error, open its ⋯ menu, select "Copy diagnostics", and paste the result. Examine it before you submit.
+      description: When a provider row shows an error, open its ⋯ menu, select "Copy diagnostics", and paste the result. Read it before you submit.
       render: json
 
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Only the relevant lines. Remove tokens, email addresses, and private paths.
+      description: Only the lines that show the problem. Remove tokens, email addresses, and private paths.
       render: shell
 
   - type: textarea
@@ -214,7 +178,7 @@ body:
     id: setup
     attributes:
       label: Setup
-      description: Anything else that can change the result, for example a team, a paired phone, a remote server, a custom agent, a proxy, or a VPN.
+      description: Anything else that can change the result, for example a local server, a custom agent, a proxy, or a VPN.
 
   - type: checkboxes
     id: checks
@@ -223,9 +187,7 @@ body:
       options:
         - label: I searched the existing issues, and this is not a duplicate.
           required: true
-        - label: I can reproduce this in the latest release.
-          required: true
         - label: I removed secrets, tokens, private paths, and personal data.
           required: true
-        - label: This is not a vulnerability report.
+        - label: This is not a security report.
           required: true
