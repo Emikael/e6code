@@ -42,7 +42,7 @@ export async function probeAgent(probes: readonly Probe[], run: AgentRun): Promi
         results.push({ ...probeResult(surface, probe.label, unanswered(gated.result.text), true), turn });
         continue;
       }
-      const finished = await waitForCompletedReply(page, agentId, marker, run.timeoutMs);
+      const finished = await waitForCompletedReply(page, agentId, marker, run.timeoutMs, run);
       turn.completed = finished?.completed === true;
       const read = await run.readTurn(turn);
       const verdict = judgeAgentTool({ surface, turn: read, turnCompleted: turn.completed });

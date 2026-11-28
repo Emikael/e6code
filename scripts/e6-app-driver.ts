@@ -239,22 +239,26 @@ function collectAssistantMessages(value: unknown, found: AssistantMessage[]): vo
   for (const child of Object.values(value)) collectAssistantMessages(child, found);
 }
 
+function reportedTurn(page: Extract<Bridged, { ok: true }>): "idle" | "active" | "unreported" {
+  const active = isDynamicRecord(page.value) ? page.value.activeTurnId : undefined;
+  if (active === null) return "idle";
+  return typeof active === "string" ? "active" : "unreported";
+}
+
 async function conversation(
   page: Evaluator,
   agentId: string,
-): Promise<{ messages: AssistantMessage[]; activeTurnId: string | null }> {
+): Promise<{ messages: AssistantMessage[]; turn: "idle" | "active" } | null> {
   const outcome = await bridge(
     page,
     `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`,
   );
+  if (!outcome.ok || !isDynamicRecord(outcome.value) || !Array.isArray(outcome.value.messages)) return null;
+  const turn = reportedTurn(outcome);
+  if (turn === "unreported") return null;
   const messages: AssistantMessage[] = [];
-  if (!outcome.ok) return { messages, activeTurnId: null };
   collectAssistantMessages(outcome.value, messages);
-  const active =
-    isDynamicRecord(outcome.value) && typeof outcome.value.activeTurnId === "string"
-      ? outcome.value.activeTurnId
-      : null;
-  return { messages, activeTurnId: active };
+  return { messages, turn };
 }
 
 export async function waitForCompletedReply(
@@ -262,19 +266,20 @@ export async function waitForCompletedReply(
   agentId: string,
   needle: string,
   timeoutMs: number,
+  clock: Pick<SendGate<never>, "sleep" | "now"> = { sleep, now: () => Date.now() },
 ): Promise<{ completed: boolean } | null> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  const deadline = clock.now() + timeoutMs;
+  while (clock.now() < deadline) {
     const state = await conversation(page, agentId);
-    if (state.messages.some((message) => message.text.includes(needle))) {
-      let completed = state.activeTurnId === null;
+    if (state?.messages.some((message) => message.text.includes(needle))) {
+      let completed = state.turn === "idle";
       for (let wait = 0; wait < 15 && !completed; wait += 1) {
-        await sleep(2_000);
-        completed = (await conversation(page, agentId)).activeTurnId === null;
+        await clock.sleep(2_000);
+        completed = (await conversation(page, agentId))?.turn === "idle";
       }
       return { completed };
     }
-    await sleep(2_000);
+    await clock.sleep(2_000);
   }
   return null;
 }
@@ -300,9 +305,9 @@ export function turnStatus(queue: Bridged, page: Bridged): TurnStatus {
   );
   const unfinished = statuses.find((status) => !FINISHED_DELIVERIES.has(status));
   if (unfinished !== undefined) return held(`a message is still ${unfinished}`);
-  const active = isDynamicRecord(page.value) ? page.value.activeTurnId : undefined;
-  if (typeof active === "string") return held("a turn is still active");
-  if (active !== null) return held("the conversation reports no turn state");
+  const turn = reportedTurn(page);
+  if (turn === "active") return held("a turn is still active");
+  if (turn === "unreported") return held("the conversation reports no turn state");
   return {
     ended: true,
     detail: `every message is finished (${[...new Set(statuses)].join(", ")}) and no turn is active`,

@@ -1293,3 +1293,63 @@ describe("each probe message waits for the app's earlier turns", () => {
     expect(final.verdict.ok).toBe(false);
   });
 });
+
+describe("a probe whose turn cannot be seen to end", () => {
+  const probe: Probe = {
+    label: "one",
+    previewPath: "~/OpenBot/Downloads/e6-probe-1-one.txt",
+    listPath: "~/x",
+    remap: null,
+  };
+  const refusedUpload = (marker: string) => [
+    prompt("upload", marker),
+    used(`call-${marker}`, "mcp__openbot_browser__upload_files", { paths: [PROBE_PATH] }),
+    answered(`call-${marker}`, `${UPLOAD_PREFIX} ${ATTACH_REFUSAL}`, true),
+  ];
+
+  it("is not completed when the last probe's reads fail during its turn, so the run fails", async () => {
+    let clock = 0;
+    const markers: string[] = [];
+    let lastReads = 0;
+    const sessionLog = () => {
+      const [first = "", last = ""] = markers;
+      return log(...attachTurn(first), ...(last === "" ? [] : refusedUpload(last)));
+    };
+    const results = await probeAgent([probe], {
+      page: {
+        evaluate: async (expression: string) => {
+          if (expression.includes("agent.sendMessage(")) {
+            markers.push(/probe-[0-9a-f]{8}/u.exec(expression)?.[0] ?? "no marker");
+            return { id: "receipt" };
+          }
+          if (expression.includes("agent.listQueue(")) return { deliveries: [{ status: "completed" }] };
+          const lastTurn = markers.length === 2;
+          if (lastTurn) lastReads += 1;
+          if (lastReads > 1) throw new Error("the page is gone");
+          const messages = markers.map((marker) => ({ author: "assistant", text: marker, turnId: "t-1" }));
+          return { activeTurnId: lastTurn ? "t-2" : null, messages };
+        },
+      },
+      agentId: "agent-1",
+      home: HOME,
+      uploadPage: PAGE,
+      readTurn: async (turn) => readTurn(sessionLog(), turn.marker, turn.surface, turn.path, turn.uploadPage),
+      timeoutMs: 90_000,
+      pollMs: 1_000,
+      sleep: async (milliseconds) => {
+        clock += milliseconds;
+      },
+      now: () => clock,
+    });
+    expect(results.map((result) => result.turn?.completed)).toEqual([true, false]);
+    expect(results[1]).toMatchObject({ verdict: "inconclusive", passed: false, detail: "The turn did not complete." });
+    const direct = probeResult("preview-shared", "direct", { verdict: "guard", passed: true, reason: "" }, false);
+    const final = await finalProbeVerdict(
+      [direct, ...results],
+      { pagesSent: () => 0, close: async () => {} },
+      async () => sessionLog(),
+    );
+    expect(final.probes.slice(1).map((entry) => entry.final?.verdict)).toEqual(["guard", "inconclusive"]);
+    expect(final.verdict.ok).toBe(false);
+  });
+});

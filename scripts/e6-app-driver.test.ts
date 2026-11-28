@@ -7,6 +7,7 @@ import {
   sendAfterTurnsEnd,
   type TurnStatus,
   turnStatus,
+  waitForCompletedReply,
 } from "./e6-app-driver";
 
 describe("the members of a process group, read with ps", () => {
@@ -147,5 +148,75 @@ describe("the ready message waits for the opening turn", () => {
     const unread = gate([{ ended: false, detail: "the agent's queue could not be read: x" }]);
     expect(await unread.run(2_000)).toMatchObject({ sent: false });
     expect(unread.events).not.toContain("sent");
+  });
+});
+
+describe("the wait for a reply never takes an unreadable conversation for an idle one", () => {
+  const messages = [{ author: "assistant", text: "marker-1", turnId: "t-1" }];
+  const withReply = (activeTurnId: string | null) => ({ agentId: "agent-1", activeTurnId, messages });
+  const lost = new Error("the page is gone");
+  function wait(reads: readonly (object | null | Error)[]) {
+    let clock = 0;
+    let count = 0;
+    return {
+      reads: () => count,
+      waitedMs: () => clock,
+      run: () =>
+        waitForCompletedReply(
+          {
+            evaluate: async () => {
+              const next = reads[Math.min(count, reads.length - 1)] ?? null;
+              count += 1;
+              if (next instanceof Error) throw next;
+              return next;
+            },
+          },
+          "agent-1",
+          "marker-1",
+          10_000,
+          {
+            sleep: async (milliseconds) => {
+              clock += milliseconds;
+            },
+            now: () => clock,
+          },
+        ),
+    };
+  }
+
+  it("keeps waiting after a failed read during an active turn, until a read shows no active turn", async () => {
+    const waiting = wait([withReply("t-1"), lost, lost, withReply(null)]);
+    expect(await waiting.run()).toEqual({ completed: true });
+    expect(waiting.reads()).toBe(4);
+  });
+
+  it("is not completed when every later read fails, after the same 15 polls", async () => {
+    const waiting = wait([withReply("t-1"), lost]);
+    expect(await waiting.run()).toEqual({ completed: false });
+    expect(waiting.reads()).toBe(16);
+    expect(waiting.waitedMs()).toBe(30_000);
+  });
+
+  it("never completes on a page whose turn state or message list cannot be read", async () => {
+    for (const broken of [
+      { messages },
+      { activeTurnId: 7, messages },
+      { activeTurnId: null },
+      { activeTurnId: null, messages: "none" },
+      null,
+    ]) {
+      expect(await wait([withReply("t-1"), broken]).run()).toEqual({ completed: false });
+    }
+  });
+
+  it("does not take the reply from a first page without a turn state", async () => {
+    const waiting = wait([{ messages }]);
+    expect(await waiting.run()).toBeNull();
+    expect(waiting.waitedMs()).toBe(10_000);
+  });
+
+  it("still finds the reply when reads fail before it, and gives up when none succeeds", async () => {
+    expect(await wait([lost, lost, withReply(null)]).run()).toEqual({ completed: true });
+    expect(await wait([lost]).run()).toBeNull();
   });
 });
