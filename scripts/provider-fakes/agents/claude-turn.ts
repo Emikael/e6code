@@ -10,17 +10,12 @@ function write<Message extends { type: string }>(message: Message): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
-function note(call: string): void {
-  if (control !== "") appendFileSync(join(control, "calls.jsonl"), `${JSON.stringify({ call })}\n`);
-}
-
 if (args.includes("--version")) {
-  note("--version");
-  process.stdout.write("2.1.302 (Claude Code)\n");
+  if (control !== "" && existsSync(join(control, "version-broken"))) process.exit(1);
+  process.stdout.write("9999.0.0 (Claude Code)\n");
   process.exit(0);
 }
 if (args[0] === "auth" && args[1] === "status") {
-  note("auth status");
   process.stdout.write(
     `${JSON.stringify({ loggedIn: true, authMethod: "claude.ai", email: "stand-in@example.invalid" })}\n`,
   );

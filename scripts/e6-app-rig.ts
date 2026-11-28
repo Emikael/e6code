@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -29,7 +29,16 @@ const NO_BROWSER: AgentBrowserHost = {
 
 type TurnOutcome = "ok" | "fail-after-message" | "fail-before-message" | "crash";
 
-export async function startAppRig(root: string, setEnv: (name: string, value: string) => void) {
+interface RigOptions {
+  managedCopy?: boolean;
+  brokenStandIn?: boolean;
+}
+
+export async function startAppRig(
+  root: string,
+  setEnv: (name: string, value: string) => void,
+  options: RigOptions = {},
+) {
   const home = join(root, "home");
   const userData = join(root, "user-data");
   const control = join(root, "stand-in");
@@ -41,6 +50,13 @@ export async function startAppRig(root: string, setEnv: (name: string, value: st
   setEnv("OPENBOT_CLAUDE_PATH", executable);
   setEnv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9");
   await installFakeAgent(executable, "claude-turn", { CLAUDE_STAND_IN_DIR: control });
+  if (options.brokenStandIn) await writeFile(join(control, "version-broken"), "");
+  const managedCopy = options.managedCopy ? join(root, "managed", "bin", "claude") : null;
+  if (managedCopy !== null) {
+    await mkdir(join(root, "managed", "bin"), { recursive: true });
+    await writeFile(managedCopy, '#!/bin/sh\necho "2.1.332 (Claude Code)"\n');
+    await chmod(managedCopy, 0o755);
+  }
 
   const { AgentService } = await import("../src/backend/agent-service");
   const { AgentStore } = await import("../src/backend/agent-store");
@@ -52,18 +68,22 @@ export async function startAppRig(root: string, setEnv: (name: string, value: st
     "../src/main/ipc/agent-inputs"
   );
   const { decodeConversationPageFromMain, decodeQueue } = await import("../src/preload/conversation-decoding");
+  const { decodeAgentStatusFromMain } = await import("../src/preload/agent-decoding");
 
   const database = new OpenBotDatabase(userData);
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
   const launched: string[] = [];
+  const requested: string[] = [];
   const agents = new AgentService({
     store,
     mailbox,
     browser: NO_BROWSER,
     preferredProvider: "claude",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
+    ...(managedCopy === null ? {} : { bundledExecutables: { claude: managedCopy } }),
     clientFactory: (_provider, cli) => {
+      requested.push(cli.executable);
       if (cli.executable !== executable) throw new Error(`The app rig refuses to run ${cli.executable}.`);
       launched.push(cli.executable);
       return new ClaudeAgentClient(cli);
@@ -75,6 +95,7 @@ export async function startAppRig(root: string, setEnv: (name: string, value: st
   const window = {
     openbot: {
       agent: {
+        getStatus: async () => decodeAgentStatusFromMain(crossed(agents.getStatus())),
         createAgent: async (input: unknown) =>
           crossed(
             await runCauseEffect(agents.createAgent(parseCreateAgent(input), undefined, undefined, undefined, true)),
@@ -95,8 +116,9 @@ export async function startAppRig(root: string, setEnv: (name: string, value: st
   return {
     executable,
     launched,
+    requested,
+    managedCopy,
     page: { evaluate: async (expression: string) => new Function("window", `return ${expression}`)(window) },
-    calls: async () => (await readJsonl<{ call: string }>(join(control, "calls.jsonl"))).map((entry) => entry.call),
     turns: async () => (await readJsonl<{ word: string }>(join(control, "turns.jsonl"))).map((turn) => turn.word),
     hold: () => writeFile(join(control, "hold"), ""),
     release: async (outcome: TurnOutcome = "ok") => {

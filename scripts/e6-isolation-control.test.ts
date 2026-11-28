@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { developmentInstanceIdForWorktree, developmentUserDataName } from "../src/main/development-profile";
+import { providerRuntimeRoot } from "../src/main/provider-runtime-manager";
 import { createDevelopmentServiceSpec } from "./dev-services";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { isolationProbes } from "./e6-isolation-agent-probes";
@@ -22,9 +23,22 @@ import {
   untrackedPaths,
   worktreeLeftovers,
 } from "./e6-isolation-control";
-import { rehearsalRequested, rehearsalTurns, runEnvironment, runVerdict, standInInUse } from "./e6-isolation-rehearsal";
+import {
+  guardedPage,
+  otherClaudePrograms,
+  REHEARSAL_LIMITS,
+  rehearsalAfter,
+  rehearsalBinding,
+  rehearsalRequested,
+  rehearsalTurns,
+  removeRehearsalWorkspace,
+  runEnvironment,
+  runVerdict,
+  standInProof,
+  startBarrier,
+} from "./e6-isolation-rehearsal";
 import { forkProcesses } from "./e6-isolation-sampler";
-import { exitCodeFor, stepRecord, writtenReport } from "./e6-isolation-verdicts";
+import { exitCodeFor, redactDiagnostic, stepRecord, writtenReport } from "./e6-isolation-verdicts";
 
 const ROOT = "/work/e6code-wt/eng-342";
 const rows: ProcessRow[] = [
@@ -357,9 +371,16 @@ describe("the rehearsal option", () => {
     ANTHROPIC_API_KEY: "not-a-real-key",
     ANTHROPIC_BASE_URL: "https://elsewhere.invalid",
     CLAUDE_CODE_ENTRYPOINT: "x",
+    E6_DEV_USER_DATA_DIR: "/somewhere/else",
   };
   const overrides = { E6_ISOLATION_RUN: "run-1" };
-  const files = { executable: "/tmp/rehearsal/claude", configFolder: "/tmp/rehearsal/config" };
+  const instanceId = developmentInstanceIdForWorktree("/work/rehearsal-env");
+  const userDataDir = join(resolveDevelopmentAppDataRoot("darwin"), developmentUserDataName("app", instanceId));
+  const files = {
+    executable: "/tmp/rehearsal/claude",
+    configFolder: "/tmp/rehearsal/config",
+    profile: { userDataDir, env: { OPENBOT_DEV_INSTANCE_ID: instanceId, OPENBOT_DEV_SKIP_SEED: "1" } },
+  };
 
   it("is off without the flag, and on with exactly the flag", () => {
     expect(rehearsalRequested([])).toBe(false);
@@ -372,26 +393,271 @@ describe("the rehearsal option", () => {
     }
   });
 
-  it("leaves the app's environment unchanged without the flag", () => {
-    expect(runEnvironment(environment, overrides, null)).toEqual(runnerEnvironment(environment, overrides));
+  it("never passes an inherited profile folder switch to the app, so a paid run keeps its own profile", () => {
+    const rest = Object.fromEntries(Object.entries(environment).filter(([name]) => name !== "E6_DEV_USER_DATA_DIR"));
+    expect(runEnvironment(environment, overrides, null)).toEqual(runnerEnvironment(rest, overrides));
   });
 
-  it("points the app at the stand-in, a spare config folder and a closed model address, with no key", () => {
+  it("points the app at the stand-in and its own new profile, with no key and a closed model address", () => {
     expect(runEnvironment(environment, overrides, files)).toEqual({
       PATH: "/usr/bin",
       E6_ISOLATION_RUN: "run-1",
       OPENBOT_CLAUDE_PATH: files.executable,
       CLAUDE_CONFIG_DIR: files.configFolder,
       ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+      OPENBOT_DEV_INSTANCE_ID: instanceId,
+      OPENBOT_DEV_SKIP_SEED: "1",
+      E6_DEV_USER_DATA_DIR: userDataDir,
     });
   });
 
-  it("counts the stand-in as in use only once the app has asked it whether it is signed in", () => {
-    for (const calls of [[], ["--version"]]) {
-      expect(standInInUse(calls)).toMatchObject({ ok: false });
-      expect(standInInUse(calls).detail).toContain("Nothing was sent.");
+  it("makes the real launcher put that profile folder on the app's command line", () => {
+    expect(createDevelopmentServiceSpec("app", runEnvironment(environment, overrides, files)).args.slice(-2)).toEqual([
+      "--",
+      `--user-data-dir=${userDataDir}`,
+    ]);
+  });
+
+  describe("the barrier: no Claude in the folder the app downloads it to", () => {
+    const profile = () => mkdtempSync(join(tmpdir(), "e6-barrier-"));
+    const put = (root: string, ...parts: string[]) => {
+      mkdirSync(join(root, ...parts.slice(0, -1)), { recursive: true });
+      writeFileSync(join(root, ...parts), "#!/bin/sh\n");
+    };
+
+    it("looks where the app itself looks when it gets that profile folder", () => {
+      expect(providerRuntimeRoot({ appData: "/app-data", userDataOverride: userDataDir })).toBe(
+        join(userDataDir, "provider-runtimes"),
+      );
+    });
+
+    it("refuses to start while a real copy is there, at any version", () => {
+      for (const version of ["2.1.332", "0.0.1"]) {
+        const root = profile();
+        put(root, "provider-runtimes", "claude", "darwin-arm64", version, "bin", "claude");
+        const barrier = startBarrier(root);
+        expect(barrier.ok).toBe(false);
+        expect(barrier.detail).toContain("Nothing was started.");
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("refuses a linked or unreadable download folder", () => {
+      const linked = profile();
+      const elsewhere = profile();
+      put(elsewhere, "claude", "bin", "claude");
+      symlinkSync(elsewhere, join(linked, "provider-runtimes"));
+      const unreadable = profile();
+      put(unreadable, "provider-runtimes", "claude");
+      for (const root of [linked, unreadable]) expect(startBarrier(root).ok).toBe(false);
+      for (const root of [linked, elsewhere, unreadable]) rmSync(root, { recursive: true, force: true });
+    });
+
+    it("opens for an empty profile, also once the app has downloaded another tool there", () => {
+      const root = profile();
+      expect(startBarrier(root).ok).toBe(true);
+      put(root, "provider-runtimes", "bun", "darwin-arm64", "1.0.0", "bin", "bun");
+      mkdirSync(join(root, "provider-runtimes", "claude"));
+      expect(startBarrier(root).ok).toBe(true);
+      rmSync(root, { recursive: true, force: true });
+    });
+  });
+
+  describe("the proof before every send", () => {
+    const standIn = { version: "9999.0.0", cliSource: "system", email: "stand-in@example.invalid" };
+    const good: Parameters<typeof rehearsalBinding>[0] = {
+      appCommand: `/x/Electron out-dev-app/main/start.js --user-data-dir=${userDataDir} --remote-debugging-port=9333`,
+      appHasStandInVariable: true,
+      copies: [],
+      claude: standIn,
+    };
+
+    it("holds when the app has the profile, the stand-in, no copy, and reports the stand-in itself", () => {
+      expect(rehearsalBinding(good, userDataDir)).toMatchObject({
+        ok: true,
+        detail: expect.stringContaining("9999.0.0"),
+      });
+    });
+
+    it("fails on each missing part, and names it", () => {
+      const cases: [Partial<Parameters<typeof rehearsalBinding>[0]>, string][] = [
+        [{ appCommand: "/x/Electron out-dev-app/main/start.js" }, "command line"],
+        [{ appCommand: `/x/Electron --user-data-dir=${userDataDir}-other` }, "command line"],
+        [{ appCommand: `/x/Electron --user-data-dir=${userDataDir}/..` }, "command line"],
+        [{ appCommand: null }, "command line"],
+        [{ appHasStandInVariable: false }, "environment"],
+        [{ copies: ["darwin-arm64"] }, "a Claude copy"],
+        [{ copies: "unreadable" as const }, "cannot be read"],
+        [{ claude: null }, "does not report the stand-in"],
+        [{ claude: { ...standIn, version: "2.1.332", cliSource: "managed" } }, "does not report"],
+        [{ claude: { version: "2.1.332", cliSource: "system", email: "stand-in@example.invalid" } }, "does not report"],
+        [
+          { claude: { version: "9999.0.0", cliSource: "managed", email: "stand-in@example.invalid" } },
+          "does not report",
+        ],
+        [{ claude: { version: "9999.0.0", cliSource: "system", email: "someone@example.com" } }, "does not report"],
+      ];
+      for (const [broken, reason] of cases) {
+        const judged = rehearsalBinding({ ...good, ...broken }, userDataDir);
+        expect(judged.ok).toBe(false);
+        expect(judged.detail).toContain(reason);
+        expect(judged.detail).toContain("Nothing was sent.");
+        expect(judged.detail).not.toContain("someone@");
+      }
+    });
+
+    it("reads the app's own process, not the build tool that the dev launch records as the app", async () => {
+      const profileSwitch = `--user-data-dir=${userDataDir}`;
+      const asked: number[] = [];
+      const proofWith = (appCommand: string, appPid: number | null) =>
+        standInProof(
+          {
+            appPid: async () => appPid,
+            processes: () => [
+              { pid: 10, parent: 1, command: `node electron-vite dev -- ${profileSwitch}` },
+              { pid: 20, parent: 10, command: appCommand },
+            ],
+            environmentHas: (pid, needle) => {
+              asked.push(pid);
+              return needle === `OPENBOT_CLAUDE_PATH=${files.executable}`;
+            },
+            copies: () => [],
+            status: async () => ({
+              ok: true,
+              value: { providers: [{ id: "claude", ...standIn }] },
+            }),
+          },
+          { ...files, profile: { userDataDir, env: {} } },
+        )();
+      expect(await proofWith(`/x/Electron out-dev-app/main/start.js ${profileSwitch}`, 20)).toMatchObject({ ok: true });
+      expect(asked).toEqual([20]);
+      expect((await proofWith("/x/Electron out-dev-app/main/start.js", 20)).detail).toContain("command line");
+      for (const missing of [null, 99]) {
+        expect((await proofWith(`/x/Electron ${profileSwitch}`, missing)).ok).toBe(false);
+      }
+    });
+
+    it("runs before every message and every new agent, and stops them when it fails", async () => {
+      const forwarded: string[] = [];
+      let proofs = 0;
+      let ok = true;
+      const page = guardedPage(
+        {
+          evaluate: async (expression: string) => {
+            forwarded.push(expression);
+          },
+        },
+        async () => {
+          proofs += 1;
+          return { ok, detail: "The proof failed. Nothing was sent." };
+        },
+      );
+      const sends = ["window.openbot.agent.createAgent({})", "window.openbot.agent.sendMessage({})"];
+      for (const expression of [...sends, ...sends, "window.openbot.agent.listQueue(1)"]) {
+        await page.evaluate(`(async () => (${expression}))()`);
+      }
+      expect([proofs, forwarded.length]).toEqual([4, 5]);
+      ok = false;
+      for (const expression of sends) await expect(page.evaluate(expression)).rejects.toThrow("Nothing was sent.");
+      expect(forwarded).toHaveLength(5);
+    });
+  });
+
+  it("flags any other Claude program among the sampled processes", () => {
+    const standIn = "/tmp/e6-rehearsal-1/bin/claude";
+    const ours = {
+      1: `/bin/sh ${standIn} --version`,
+      2: "/opt/bun /work/scripts/provider-fakes/agents/claude-turn.ts auth status",
+      3: "/x/Electron out-dev-app/main/start.js",
+    };
+    expect(otherClaudePrograms(ours, standIn)).toEqual([]);
+    for (const command of [
+      "/Users/e6/Library/Application Support/E6 Code 2/provider-runtimes/claude/darwin-arm64/2.1.332/bin/claude -p",
+      "/opt/homebrew/bin/claude --version",
+      "/work/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude",
+      "claude",
+    ]) {
+      expect(otherClaudePrograms({ ...ours, 4: command }, standIn)).toEqual([command]);
     }
-    expect(standInInUse(["--version", "auth status"])).toMatchObject({ ok: true });
+  });
+
+  it("passes the check after the run only with no downloaded copy and no other Claude seen", () => {
+    expect(rehearsalAfter([], [])).toMatchObject({ ok: true });
+    for (const [copies, others] of [
+      [["claude"], []],
+      ["unreadable", []],
+      [[], ["/opt/homebrew/bin/claude"]],
+    ] as const) {
+      const seen = rehearsalAfter(copies === "unreadable" ? copies : [...copies], others);
+      expect(seen.ok).toBe(false);
+      expect(seen.detail).not.toContain("/opt/homebrew");
+    }
+  });
+
+  describe("the rehearsal agent's folder under ~/E6", () => {
+    const agentId = "agent-0f0f0f0f-1111-2222-3333-444444444444";
+    const clean = { ownershipEstablished: true, stopSucceeded: true, survivorsClear: true };
+    function home() {
+      const root = mkdtempSync(join(tmpdir(), "e6-rehearsal-home-"));
+      const folder = join(root, "E6", "Agents", agentId);
+      mkdirSync(join(folder, ".claude"), { recursive: true });
+      mkdirSync(join(root, "E6", "Agents", "agent-older"));
+      return { root, folder };
+    }
+
+    it("is removed after a proven stop, and nothing else is", () => {
+      const { root, folder } = home();
+      const removal = removeRehearsalWorkspace({ home: root, agentId, existedBefore: ["agent-older"], state: clean });
+      expect(removal).toMatchObject({ removed: true, left: false });
+      expect(existsSync(folder)).toBe(false);
+      expect(existsSync(join(root, "E6", "Agents", "agent-older"))).toBe(true);
+      rmSync(root, { recursive: true, force: true });
+    });
+
+    it("is kept when anything about it or the stop is not proven", () => {
+      const { root, folder } = home();
+      const kept = (input: Partial<Parameters<typeof removeRehearsalWorkspace>[0]>) =>
+        removeRehearsalWorkspace({ home: root, agentId, existedBefore: [], state: clean, ...input });
+      for (const state of [
+        { ...clean, ownershipEstablished: false },
+        { ...clean, stopSucceeded: false },
+        { ...clean, survivorsClear: false },
+      ]) {
+        expect(kept({ state })).toMatchObject({ removed: false, left: true });
+      }
+      expect(kept({ existedBefore: [agentId] })).toMatchObject({ removed: false, left: true });
+      expect(kept({ existedBefore: null })).toMatchObject({ removed: false, left: true });
+      for (const id of [null, "", "agent-older", "..", `${agentId}/..`]) {
+        expect(kept({ agentId: id })).toMatchObject({ removed: false, left: true });
+      }
+      expect(existsSync(folder)).toBe(true);
+      const target = mkdtempSync(join(tmpdir(), "e6-rehearsal-target-"));
+      rmSync(folder, { recursive: true });
+      symlinkSync(target, folder);
+      expect(kept({})).toMatchObject({ removed: false, left: true });
+      expect(existsSync(target)).toBe(true);
+      rmSync(folder);
+      expect(kept({})).toMatchObject({ removed: false, left: false });
+      rmSync(root, { recursive: true, force: true });
+      rmSync(target, { recursive: true, force: true });
+    });
+  });
+
+  it("states what a rehearsal can still reach and how its profile differs, each line whole in the report", () => {
+    const text = REHEARSAL_LIMITS.join(" ");
+    for (const part of [
+      "does not restrict the network",
+      "not a barrier",
+      "codex",
+      "opencode",
+      "git and ssh",
+      "not seeded",
+      "tool-runtime downloads",
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain("no network");
+    expect(REHEARSAL_LIMITS.map((limit) => redactDiagnostic(limit, "/Users/e6", 400))).toEqual(REHEARSAL_LIMITS);
   });
 
   it("expects every message to reach the stand-in: the opening one, ready, and each agent probe", () => {

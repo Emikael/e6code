@@ -13,7 +13,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { decodeQueue } from "../src/preload/conversation-decoding";
-import { sendWhenTurnsEnd, sleep, turnReads, turnStatus, waitForCompletedReply } from "./e6-app-driver";
+import { bridge, sendWhenTurnsEnd, sleep, turnReads, turnStatus, waitForCompletedReply } from "./e6-app-driver";
 import { startAppRig } from "./e6-app-rig";
 import {
   type AgentSurface,
@@ -32,7 +32,7 @@ import {
   UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
 import { probeAgent } from "./e6-isolation-agent-run";
-import { standInInUse } from "./e6-isolation-rehearsal";
+import { CLAUDE_STATUS_EXPRESSION, claudeStatus, guardedPage, rehearsalBinding } from "./e6-isolation-rehearsal";
 import {
   type AgentTurn,
   type Binding,
@@ -1539,8 +1539,6 @@ describe("the send wait on the app's real service, with a stand-in Claude and no
 
   it("holds through the real opening turn, then opens for ready and for every probe message", async () => {
     const { rig, wait, createAgent, status, send } = await app();
-    expect(standInInUse(await rig.calls()).ok).toBe(true);
-    expect(await rig.turns()).toEqual([]);
     await rig.hold();
     const agentId = await createAgent();
     const atCreate = await status(agentId);
@@ -1630,5 +1628,76 @@ describe("the send wait on the app's real service, with a stand-in Claude and no
     expect(queueAtSend).toEqual([{ ok: true, value: { agentId, deliveries: [] } }]);
     await vi.waitFor(async () => expect(await rig.turns()).toHaveLength(3), { timeout: 20_000 });
     expect(new Set(rig.launched)).toEqual(new Set([rig.executable]));
+  }, 60_000);
+});
+
+describe("the rehearsal's binding to the stand-in, on the app's real service", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0)) await cleanup();
+    vi.unstubAllEnvs();
+  });
+  const userDataDir = "/Users/e6/Library/Application Support/E6 Code 2 Dev wt-rehearsal";
+
+  async function app(options: { managedCopy?: boolean; brokenStandIn?: boolean }) {
+    const root = mkdtempSync(join(tmpdir(), "e6-real-service-"));
+    const rig = await startAppRig(
+      root,
+      (name, value) => {
+        vi.stubEnv(name, value);
+      },
+      options,
+    );
+    cleanups.push(async () => {
+      await rig.stop();
+      rmSync(root, { recursive: true, force: true });
+    });
+    const proof = async () => {
+      const read = await bridge(rig.page, CLAUDE_STATUS_EXPRESSION);
+      return rehearsalBinding(
+        {
+          appCommand: `/x/Electron main.js --user-data-dir=${userDataDir}`,
+          appHasStandInVariable: true,
+          copies: [],
+          claude: read.ok ? claudeStatus(read.value) : null,
+        },
+        userDataDir,
+      );
+    };
+    const create = `window.openbot.agent.createAgent(${JSON.stringify({
+      name: "E6 isolation probe",
+      description: "Throwaway agent for the isolation check.",
+      avatarSeed: "e6-isolation",
+      avatarHue: null,
+      initialMessage: "Reply with only the word ok.",
+      provider: "claude",
+    })}).then((value) => value.id)`;
+    return { rig, proof, create };
+  }
+
+  it("holds on the status that the real service reports for the stand-in", async () => {
+    const { rig, proof, create } = await app({});
+    expect(await proof()).toMatchObject({ ok: true });
+    expect(await bridge(guardedPage(rig.page, proof), create)).toMatchObject({ ok: true });
+    expect(rig.requested).toEqual([rig.executable]);
+  }, 60_000);
+
+  it("refuses when a downloaded copy exists and the stand-in fails its version check: the app turns to the copy", async () => {
+    const { rig, proof, create } = await app({ managedCopy: true, brokenStandIn: true });
+    expect(rig.requested.length).toBeGreaterThan(0);
+    expect(new Set(rig.requested)).toEqual(new Set([rig.managedCopy]));
+    const judged = await proof();
+    expect(judged.ok).toBe(false);
+    expect(judged.detail).toContain("does not report the stand-in");
+    expect(await bridge(guardedPage(rig.page, proof), create)).toMatchObject({ ok: false });
+    expect(await rig.turns()).toEqual([]);
+  }, 60_000);
+
+  it("leaves the app no Claude at all when there is no copy and the stand-in fails", async () => {
+    const { rig, proof, create } = await app({ brokenStandIn: true });
+    expect(rig.requested).toEqual([]);
+    expect((await proof()).ok).toBe(false);
+    expect(await bridge(guardedPage(rig.page, proof), create)).toMatchObject({ ok: false });
+    expect(await rig.turns()).toEqual([]);
   }, 60_000);
 });

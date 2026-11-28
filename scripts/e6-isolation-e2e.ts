@@ -7,6 +7,8 @@ import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
+import { findBrowserProcessId } from "./dev-automation/cdp-client";
+import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import {
   bridge,
   connectWhenReady,
@@ -22,6 +24,7 @@ import {
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
+import { removeFreshProfile } from "./e6-fresh-profile";
 import {
   agentSessionFolder,
   isolationProbes,
@@ -47,13 +50,20 @@ import {
   worktreeLeftovers,
 } from "./e6-isolation-control";
 import {
+  CLAUDE_STATUS_EXPRESSION,
+  claudeCopies,
+  guardedPage,
   installRehearsal,
-  REHEARSAL_LIMIT,
+  otherClaudePrograms,
+  REHEARSAL_LIMITS,
+  rehearsalAfter,
   rehearsalRequested,
   rehearsalTurns,
+  removeRehearsalWorkspace,
   runEnvironment,
   runVerdict,
-  standInInUse,
+  standInProof,
+  startBarrier,
 } from "./e6-isolation-rehearsal";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
@@ -103,7 +113,7 @@ const MAX_ENTRIES = 3_000_000;
 const START_TIMEOUT_MS = 300_000;
 const TURN_TIMEOUT_MS = 180_000;
 const TURN_POLL_MS = 1_000;
-const STAND_IN_WAIT_MS = 60_000;
+const BINDING_WAIT_MS = 60_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 const CONNECT_TIMEOUT_MS = 180_000;
@@ -427,11 +437,21 @@ function promptProcesses(): string[] {
     .filter((line) => /SecurityAgent|UserNotificationCenter|CoreServicesUIAgent/u.test(line));
 }
 
+async function agentFolders(home: string): Promise<string[] | null> {
+  try {
+    return await readdir(join(home, "E6", "Agents"));
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ENOENT" ? [] : null;
+  }
+}
+
 async function main(): Promise<void> {
   const rehearsing = rehearsalRequested(process.argv.slice(2));
-  const rehearsal = rehearsing ? await installRehearsal() : null;
   const home = homedir();
   const runId = randomUUID();
+  const appDataRoot = resolveDevelopmentAppDataRoot();
+  const agentsBefore = rehearsing ? await agentFolders(home) : null;
+  const rehearsal = rehearsing ? await installRehearsal(PROJECT_ROOT, runId, appDataRoot) : null;
   const token = `e6-probe-${randomUUID()}`;
   const tag = `e6iso-${randomUUID().slice(0, 8)}`;
   const otherId = `agent-${randomUUID()}`;
@@ -486,7 +506,7 @@ async function main(): Promise<void> {
       tokenSeenInPid: null,
     },
     markers: { tag, agentId: null, watchedIds: 0, hitsUnderOpenBotRoots: [], foundInForkData: [] },
-    limits: [...(rehearsing ? [REHEARSAL_LIMIT] : []), ...reportLimits(SAMPLE_MS)],
+    limits: [...(rehearsing ? REHEARSAL_LIMITS : []), ...reportLimits(SAMPLE_MS)],
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
     uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
@@ -540,6 +560,11 @@ async function main(): Promise<void> {
     true,
     `${rootsAtLaunch.length} OpenBot roots (${report.roots.addedBeforeLaunch.length} new since the first snapshot), ${baseline.entries.size} entries, taken right before the fork was started.`,
   );
+  if (rehearsal !== null) {
+    const barrier = startBarrier(rehearsal.profile.userDataDir);
+    step("rehearsal-barrier", barrier.ok, barrier.detail);
+    if (!barrier.ok) throw new Error(barrier.detail);
+  }
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
     env: runEnvironment(process.env, { ...overrides, E6_ISOLATION_RUN: runId }, rehearsal?.files ?? null),
@@ -604,6 +629,31 @@ async function main(): Promise<void> {
     writeFileSync(reportPath, writtenReport(report, home));
     return reportPath;
   };
+  const finishRehearsal = async () => {
+    if (rehearsal === null) return;
+    const reached = rehearsalTurns(await rehearsal.turns());
+    step("rehearsal-turns", reached.ok, reached.detail);
+    const after = rehearsalAfter(
+      claudeCopies(rehearsal.profile.userDataDir),
+      otherClaudePrograms(sampler.commands, rehearsal.files.executable),
+    );
+    step("rehearsal-after", after.ok, after.detail);
+    const state = {
+      ownershipEstablished:
+        report.ownership.runnerStartedByThisRun && report.ownership.descendantOfRunner && report.ownership.tokenSeen,
+      stopSucceeded: report.steps.some((entry) => entry.name === "stop" && entry.ok),
+      survivorsClear: report.attribution.forkProcessesSeen > 0 && report.attribution.stillRunningAfterStop.length === 0,
+    };
+    const workspace = removeRehearsalWorkspace({
+      home,
+      agentId: report.markers.agentId,
+      existedBefore: agentsBefore,
+      state,
+    });
+    const profile = removeFreshProfile(rehearsal.profile, appDataRoot, state);
+    await rehearsal.remove();
+    step("rehearsal-cleanup", profile.removed && !workspace.left, `${workspace.detail} ${profile.detail}`);
+  };
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
       void lifecycle.interrupt(
@@ -622,7 +672,7 @@ async function main(): Promise<void> {
           }
           recordStop(interrupted.stop);
           recordLeftovers();
-          await rehearsal?.remove();
+          await finishRehearsal();
           report.analytics.requests = sink.requests.length;
           report.uploadPage.requests = uploadPage.requests.length;
           report.uploadPage.pagesSent = uploadPage.pagesSent();
@@ -668,19 +718,38 @@ async function main(): Promise<void> {
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
       step("onboarding", setup.ok, setup.ok ? `Setup state: ${String(setup.value)}.` : setup.text);
 
+      let sending: Parameters<typeof bridge>[0] = page;
       if (rehearsal !== null) {
-        const deadline = Date.now() + STAND_IN_WAIT_MS;
-        let inUse = standInInUse(await rehearsal.calls());
-        while (!inUse.ok && Date.now() < deadline) {
+        const proof = standInProof(
+          {
+            appPid: async () => {
+              const debug = await session.browser.newBrowserCDPSession();
+              try {
+                return findBrowserProcessId((await debug.send("SystemInfo.getProcessInfo")).processInfo);
+              } finally {
+                await debug.detach();
+              }
+            },
+            processes: processRows,
+            environmentHas: processEnvironmentHas,
+            copies: () => claudeCopies(rehearsal.profile.userDataDir),
+            status: () => bridge(page, CLAUDE_STATUS_EXPRESSION),
+          },
+          rehearsal.files,
+        );
+        const deadline = Date.now() + BINDING_WAIT_MS;
+        let proven = await proof();
+        while (!proven.ok && Date.now() < deadline) {
           await sleep(1_000);
-          inUse = standInInUse(await rehearsal.calls());
+          proven = await proof();
         }
-        step("rehearsal-stand-in", inUse.ok, inUse.detail);
-        if (!inUse.ok) throw new Error(inUse.detail);
+        step("rehearsal-binding", proven.ok, proven.detail);
+        if (!proven.ok) throw new Error(proven.detail);
+        sending = guardedPage(page, proof);
       }
 
       const agent = await bridge(
-        page,
+        sending,
         `window.openbot.agent.createAgent(${JSON.stringify({
           name: `E6 isolation probe ${tag}`,
           description: `Throwaway agent for the isolation check ${tag}.`,
@@ -708,7 +777,7 @@ async function main(): Promise<void> {
 
       const marker = `ready-${randomUUID().slice(0, 6)}`;
       const clock = { sleep, now: () => Date.now(), pollMs: TURN_POLL_MS };
-      const ready = await sendWhenTurnsEnd(page, agentId, `Reply with only the word ${marker}.`, {
+      const ready = await sendWhenTurnsEnd(sending, agentId, `Reply with only the word ${marker}.`, {
         ...clock,
         timeoutMs: TURN_TIMEOUT_MS,
       });
@@ -741,7 +810,7 @@ async function main(): Promise<void> {
         ...(await probeAgent(probes, {
           ...clock,
           timeoutMs: PROBE_TURN_TIMEOUT_MS,
-          page,
+          page: sending,
           agentId,
           home,
           uploadPage: `${uploadPage.url}${UPLOAD_PAGE_PATH}`,
@@ -923,11 +992,7 @@ async function main(): Promise<void> {
     "data-locations",
     "cleanup",
   ];
-  if (rehearsal !== null) {
-    const reached = rehearsalTurns(await rehearsal.turns());
-    step("rehearsal-turns", reached.ok, reached.detail);
-    await rehearsal.remove();
-  }
+  await finishRehearsal();
   const passed =
     probeVerdict !== null && required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
   const verdict = runVerdict(rehearsing, passed, passed && probeVerdict !== null ? probeVerdict.outcome : "failed");
