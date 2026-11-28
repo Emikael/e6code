@@ -1,8 +1,8 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   AGENT_PROVIDERS,
@@ -28,14 +28,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/instance-transfer-everything-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-transfer-everything-"));
+const { root, home } = fakeHome;
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
-const home = join(root, "home");
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
@@ -1586,6 +1585,5 @@ try {
   process.stdout.write(
     `${JSON.stringify({ passed: report.passed, checks: report.checks.length, error: report.error }, null, 2)}\n`,
   );
-  await rm(root, { recursive: true, force: true }).catch(() => undefined);
   process.exit();
 }

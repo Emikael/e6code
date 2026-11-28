@@ -1,7 +1,8 @@
+import "./fake-home-enter";
 import { setSystemTime } from "bun:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, type HiddenAgentsSnapshot } from "@openbot/contracts/ipc";
@@ -28,6 +29,7 @@ import type { AgentService as AgentServiceType } from "../src/backend/agent-serv
 import type { MailboxStore as MailboxStoreType } from "../src/backend/mailbox-store";
 import type { OpenBotDatabase as OpenBotDatabaseType } from "../src/backend/openbot-database";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-hide-restore-e2e");
 const HOST_VERSION = "0.0.0-e2e";
@@ -37,13 +39,11 @@ const STEP_DEADLINE_MS = 30_000;
 const DAY = "2031-05-05";
 const at = (time: string) => new Date(`${DAY}T${time}:00.000Z`);
 
-const root = await mkdtemp(join(tmpdir(), "openbot-agent-hide-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
@@ -625,7 +625,6 @@ try {
   setSystemTime();
   for (const socket of sockets) socket.close();
   await stopHost();
-  await rm(root, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);

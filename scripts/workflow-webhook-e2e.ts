@@ -1,18 +1,16 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type WorkflowGraph, type WorkflowNode } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-webhook-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-workflow-webhook-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 mkdirSync(home, { recursive: true });
 
@@ -214,13 +212,9 @@ try {
   report.failure = error instanceof Error ? error.message : String(error);
   process.exitCode = 1;
 } finally {
-  try {
-    if (closeWorkflows) await closeWorkflows();
-    await runCauseEffect(agents.stop()).catch(() => {});
-    database.close();
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  if (closeWorkflows) await closeWorkflows();
+  await runCauseEffect(agents.stop()).catch(() => {});
+  database.close();
   mkdirSync(OUT, { recursive: true });
   const artifact = join(OUT, "report.json");
   writeFileSync(artifact, `${JSON.stringify(report, null, 2)}\n`);

@@ -1,16 +1,15 @@
+import "./fake-home-enter";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/usage-limit-idle-recheck-e2e");
 const MODEL = "gpt-5.5";
-const root = await mkdtemp(join(tmpdir(), "openbot-usage-limit-idle-recheck-"));
-const home = join(root, "home");
+const { root, home } = fakeHome;
 const logPath = join(root, "protocol.jsonl");
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
 delete process.env.OPENBOT_CODEX_PATH;
@@ -179,7 +178,6 @@ try {
   for (const client of await runCauseEffect(providers.dispose())) await runCauseEffect(client.stop());
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }
