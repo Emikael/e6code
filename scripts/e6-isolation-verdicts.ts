@@ -481,14 +481,15 @@ export function checkSchemes(
   return { ok: problems.length === 0, problems, before: snapshot(before), after: snapshot(after) };
 }
 
-const EXIT_CODES: Record<RunOutcome | "interrupted", number> = {
+const EXIT_CODES: Record<RunOutcome | "interrupted" | "rehearsal", number> = {
   passed: 0,
   "passed with upload untested": 2,
   failed: 1,
   interrupted: 1,
+  rehearsal: 3,
 };
 
-export function exitCodeFor(outcome: RunOutcome | "interrupted"): number {
+export function exitCodeFor(outcome: RunOutcome | "interrupted" | "rehearsal"): number {
   return EXIT_CODES[outcome];
 }
 

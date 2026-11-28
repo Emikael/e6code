@@ -32,6 +32,7 @@ import {
   UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
 import { probeAgent } from "./e6-isolation-agent-run";
+import { standInInUse } from "./e6-isolation-rehearsal";
 import {
   type AgentTurn,
   type Binding,
@@ -1526,6 +1527,7 @@ describe("the send wait on the app's real service, with a stand-in Claude and no
     await rig.hold();
     const agentId = await createAgent();
     const atCreate = await status(agentId);
+    await vi.waitFor(async () => expect(standInInUse(await rig.calls()).ok).toBe(true), { timeout: 20_000 });
     expect(atCreate.queue).toEqual({ ok: true, value: { agentId, deliveries: [], welcome: true } });
     expect(atCreate.status).toEqual(OPENING_PENDING);
     expect(await send(agentId, "early", 600)).toEqual({ sent: false, status: OPENING_PENDING.detail });

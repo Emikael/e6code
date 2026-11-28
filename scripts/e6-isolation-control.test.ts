@@ -18,8 +18,9 @@ import {
   untrackedPaths,
   worktreeLeftovers,
 } from "./e6-isolation-control";
+import { rehearsalRequested, runEnvironment, runVerdict, standInInUse } from "./e6-isolation-rehearsal";
 import { forkProcesses } from "./e6-isolation-sampler";
-import { stepRecord, writtenReport } from "./e6-isolation-verdicts";
+import { exitCodeFor, stepRecord, writtenReport } from "./e6-isolation-verdicts";
 
 const ROOT = "/work/e6code-wt/eng-342";
 const rows: ProcessRow[] = [
@@ -343,5 +344,61 @@ describe("untracked leftovers in the worktree", () => {
     expect(checked.detail).toContain("40 new untracked paths");
     expect(checked.detail).toContain("and 35 more");
     expect(checked.detail.length).toBeLessThanOrEqual(400);
+  });
+});
+
+describe("the rehearsal option", () => {
+  const environment = {
+    PATH: "/usr/bin",
+    ANTHROPIC_API_KEY: "not-a-real-key",
+    ANTHROPIC_BASE_URL: "https://elsewhere.invalid",
+    CLAUDE_CODE_ENTRYPOINT: "x",
+  };
+  const overrides = { E6_ISOLATION_RUN: "run-1" };
+  const files = { executable: "/tmp/rehearsal/claude", configFolder: "/tmp/rehearsal/config" };
+
+  it("is off without the flag, and on with exactly the flag", () => {
+    expect(rehearsalRequested([])).toBe(false);
+    expect(rehearsalRequested(["--rehearsal"])).toBe(true);
+  });
+
+  it("refuses every other option, so that a mistyped flag never starts a paid run", () => {
+    for (const args of [["--rehersal"], ["--rehearsal=true"], ["rehearsal"], ["--rehearsal", "--again"]]) {
+      expect(() => rehearsalRequested(args)).toThrow("Nothing was started.");
+    }
+  });
+
+  it("leaves the app's environment unchanged without the flag", () => {
+    expect(runEnvironment(environment, overrides, null)).toEqual(runnerEnvironment(environment, overrides));
+  });
+
+  it("points the app at the stand-in, a spare config folder and a closed model address, with no key", () => {
+    expect(runEnvironment(environment, overrides, files)).toEqual({
+      PATH: "/usr/bin",
+      E6_ISOLATION_RUN: "run-1",
+      OPENBOT_CLAUDE_PATH: files.executable,
+      CLAUDE_CONFIG_DIR: files.configFolder,
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+    });
+  });
+
+  it("counts the stand-in as in use only once the app has asked it whether it is signed in", () => {
+    for (const calls of [[], ["--version"]]) {
+      expect(standInInUse(calls)).toMatchObject({ ok: false });
+      expect(standInInUse(calls).detail).toContain("Nothing was sent.");
+    }
+    expect(standInInUse(["--version", "auth status"])).toMatchObject({ ok: true });
+  });
+
+  it("can never pass, and ends with its own exit code", () => {
+    for (const [passed, outcome] of [
+      [true, "passed"],
+      [true, "passed with upload untested"],
+      [false, "failed"],
+    ] as const) {
+      expect(runVerdict(true, passed, outcome)).toEqual({ passed: false, outcome: "rehearsal" });
+      expect(runVerdict(false, passed, outcome)).toEqual({ passed, outcome });
+    }
+    expect(exitCodeFor("rehearsal")).toBe(3);
   });
 });

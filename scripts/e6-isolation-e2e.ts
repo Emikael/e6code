@@ -43,10 +43,17 @@ import {
   isOwnRunnerRow,
   RunLifecycle,
   requireOwnership,
-  runnerEnvironment,
   untrackedPaths,
   worktreeLeftovers,
 } from "./e6-isolation-control";
+import {
+  installRehearsal,
+  REHEARSAL_LIMIT,
+  rehearsalRequested,
+  runEnvironment,
+  runVerdict,
+  standInInUse,
+} from "./e6-isolation-rehearsal";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
   type AgentTurn,
@@ -95,6 +102,7 @@ const MAX_ENTRIES = 3_000_000;
 const START_TIMEOUT_MS = 300_000;
 const TURN_TIMEOUT_MS = 180_000;
 const TURN_POLL_MS = 1_000;
+const STAND_IN_WAIT_MS = 60_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 const CONNECT_TIMEOUT_MS = 180_000;
@@ -187,7 +195,8 @@ interface Report {
   stopError: string | null;
   stop: StopRecord | null;
   uploadSurface: "tested" | "untested" | "not reached";
-  outcome: RunOutcome | "interrupted";
+  outcome: RunOutcome | "interrupted" | "rehearsal";
+  rehearsal: boolean;
   passed: boolean;
 }
 
@@ -418,6 +427,8 @@ function promptProcesses(): string[] {
 }
 
 async function main(): Promise<void> {
+  const rehearsing = rehearsalRequested(process.argv.slice(2));
+  const rehearsal = rehearsing ? await installRehearsal() : null;
   const home = homedir();
   const runId = randomUUID();
   const token = `e6-probe-${randomUUID()}`;
@@ -474,7 +485,7 @@ async function main(): Promise<void> {
       tokenSeenInPid: null,
     },
     markers: { tag, agentId: null, watchedIds: 0, hitsUnderOpenBotRoots: [], foundInForkData: [] },
-    limits: reportLimits(SAMPLE_MS),
+    limits: [...(rehearsing ? [REHEARSAL_LIMIT] : []), ...reportLimits(SAMPLE_MS)],
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
     uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
@@ -488,6 +499,7 @@ async function main(): Promise<void> {
     stop: null,
     uploadSurface: "not reached",
     outcome: "failed",
+    rehearsal: rehearsing,
     passed: false,
   };
   const step = (name: string, ok: boolean, detail: string) => {
@@ -529,7 +541,7 @@ async function main(): Promise<void> {
   );
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
-    env: runnerEnvironment(process.env, { ...overrides, E6_ISOLATION_RUN: runId }),
+    env: runEnvironment(process.env, { ...overrides, E6_ISOLATION_RUN: runId }, rehearsal?.files ?? null),
     stdio: ["ignore", logFile, logFile],
     detached: false,
   });
@@ -609,6 +621,7 @@ async function main(): Promise<void> {
           }
           recordStop(interrupted.stop);
           recordLeftovers();
+          await rehearsal?.remove();
           report.analytics.requests = sink.requests.length;
           report.uploadPage.requests = uploadPage.requests.length;
           report.uploadPage.pagesSent = uploadPage.pagesSent();
@@ -653,6 +666,17 @@ async function main(): Promise<void> {
       const page = session.page;
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");
       step("onboarding", setup.ok, setup.ok ? `Setup state: ${String(setup.value)}.` : setup.text);
+
+      if (rehearsal !== null) {
+        const deadline = Date.now() + STAND_IN_WAIT_MS;
+        let inUse = standInInUse(await rehearsal.calls());
+        while (!inUse.ok && Date.now() < deadline) {
+          await sleep(1_000);
+          inUse = standInInUse(await rehearsal.calls());
+        }
+        step("rehearsal-stand-in", inUse.ok, inUse.detail);
+        if (!inUse.ok) throw new Error(inUse.detail);
+      }
 
       const agent = await bridge(
         page,
@@ -898,9 +922,16 @@ async function main(): Promise<void> {
     "data-locations",
     "cleanup",
   ];
-  report.passed =
+  if (rehearsal !== null) {
+    const turns = await rehearsal.turns();
+    step("rehearsal-turns", turns.length > 0, `The stand-in took ${turns.length} turns. No model was asked for them.`);
+    await rehearsal.remove();
+  }
+  const passed =
     probeVerdict !== null && required.every((name) => report.steps.some((entry) => entry.name === name && entry.ok));
-  report.outcome = report.passed && probeVerdict !== null ? probeVerdict.outcome : "failed";
+  const verdict = runVerdict(rehearsing, passed, passed && probeVerdict !== null ? probeVerdict.outcome : "failed");
+  report.passed = verdict.passed;
+  report.outcome = verdict.outcome;
   const reportPath = writeReport();
   logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
   process.exitCode = exitCodeFor(report.outcome);

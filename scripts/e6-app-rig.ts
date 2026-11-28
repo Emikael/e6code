@@ -96,6 +96,7 @@ export async function startAppRig(root: string, setEnv: (name: string, value: st
     executable,
     launched,
     page: { evaluate: async (expression: string) => new Function("window", `return ${expression}`)(window) },
+    calls: async () => (await readJsonl<{ call: string }>(join(control, "calls.jsonl"))).map((entry) => entry.call),
     turns: async () => (await readJsonl<{ word: string }>(join(control, "turns.jsonl"))).map((turn) => turn.word),
     hold: () => writeFile(join(control, "hold"), ""),
     release: async (outcome: TurnOutcome = "ok") => {
