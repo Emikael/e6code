@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export const MIGRATIONS_DIR = "src/backend/migrations";
 
 const FIRST_VERSION = 8;
@@ -8,10 +10,41 @@ const TYPE_ONLY_IMPORTS: ReadonlySet<string> = new Set(["./migration"]);
 
 const MIGRATION_FILE = /^(\d{4})-([a-z0-9]+(?:-[a-z0-9]+)*)\.ts$/;
 const MIGRATION_DECLARATION = "export const migration: OpenBotMigration = {";
+const SHA_256 = /^[0-9a-f]{64}$/;
 
 export interface ReleasedMigrations {
-  readonly tag: string;
   readonly files: ReadonlyMap<string, string>;
+}
+
+const digest = (content: string) => createHash("sha256").update(content).digest("hex");
+
+export function migrationBaseline(current: ReadonlyMap<string, string>): ReleasedMigrations {
+  const files = [...current]
+    .filter(([file]) => !UNFROZEN_FILES.has(file))
+    .sort(([left], [right]) => (left < right ? -1 : 1))
+    .map(([file, content]) => [file, digest(content)] as const);
+  return { files: new Map(files) };
+}
+
+export function serializeMigrationBaseline(baseline: ReleasedMigrations): string {
+  return `${JSON.stringify({ files: Object.fromEntries(baseline.files) }, null, 2)}\n`;
+}
+
+export function parseMigrationBaseline(text: string): ReleasedMigrations | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const listed = value instanceof Object && "files" in value ? value.files : null;
+  if (!(listed instanceof Object)) return null;
+  const files = new Map<string, string>();
+  for (const [file, hash] of Object.entries(listed)) {
+    if (typeof hash !== "string" || !SHA_256.test(hash)) return null;
+    files.set(file, hash);
+  }
+  return files.size > 0 ? { files } : null;
 }
 
 function fileVersion(file: string): number {
@@ -25,16 +58,15 @@ function declaredField(content: string, pattern: RegExp): string | undefined {
 
 export function frozenMigrationProblems(current: ReadonlyMap<string, string>, released: ReleasedMigrations): string[] {
   const problems: string[] = [];
-  const { tag } = released;
   const releasedNewest = Math.max(0, ...[...released.files.keys()].map(fileVersion));
 
-  for (const [file, content] of released.files) {
+  for (const [file, hash] of released.files) {
     if (UNFROZEN_FILES.has(file)) continue;
     const now = current.get(file);
     if (now === undefined) {
-      problems.push(`${file}: ${tag} released this file, and it is gone or renamed. Restore it.`);
-    } else if (now !== content) {
-      problems.push(`${file}: changed after ${tag} released it. Restore it, and fix the bug in a new migration.`);
+      problems.push(`${file}: the baseline has this file, and it is gone or renamed. Restore it.`);
+    } else if (digest(now) !== hash) {
+      problems.push(`${file}: changed since the baseline. Restore it, and fix the bug in a new migration.`);
     }
   }
 
@@ -57,7 +89,7 @@ export function frozenMigrationProblems(current: ReadonlyMap<string, string>, re
       problems.push(`${file}: declares no \`name: "${name}",\` in \`${MIGRATION_DECLARATION}\`.`);
     }
     if (version <= releasedNewest && !released.files.has(file)) {
-      problems.push(`${file}: ${tag} released version ${version}. Use version ${releasedNewest + 1} or above.`);
+      problems.push(`${file}: version ${version} is released. Use version ${releasedNewest + 1} or above.`);
     }
     for (const [, keyword = "", from = "", bare = ""] of content.matchAll(
       /^(import\s+type\b|import|export)\b[^;]*?\bfrom\s+"([^"]+)"|^import\s+"([^"]+)"/gm,

@@ -416,12 +416,13 @@ CI runs it in the `check` job.
 
 ### Frozen migrations
 
-`bun run check:migrations` compares `src/backend/migrations/` with the newest `v*` tag on origin.
-CI checks out one commit and no tags, so the script fetches only that tag commit (`--depth=1`).
-`--tag <tag>` compares with another tag. The rules and the fix for a released bug are in
-[src/backend/AGENTS.md](../src/backend/AGENTS.md#frozen-migrations); the rule fixtures are in
-`scripts/check-frozen-migrations.test.ts`. A tag from before the folder (v0.72.0 and earlier) has
-no frozen files, so only the rules on the current folder apply.
+`bun run check:migrations` compares `src/backend/migrations/` with
+`scripts/frozen-migrations-baseline.json`, a committed list of the protected files and their SHA-256.
+It reads no git data and uses no network, so it runs the same in a shallow checkout with no tags.
+`bun run check:migrations --write-baseline` adds new files to the list, and refuses to change or drop
+a line. The rules, when to refresh the list, and the fix for a released bug are in
+[src/backend/AGENTS.md](../src/backend/AGENTS.md#frozen-migrations); the tests are in
+`scripts/check-frozen-migrations.test.ts`.
 
 ### Plugin cost
 

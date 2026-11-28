@@ -27,15 +27,23 @@ of something remote — which is what makes the first section below non-negotiab
 
 Each migration is one file in `migrations/`: `<4-digit version>-<name>.ts`, which exports
 `migration` with the same `version` and `name`. `migrations/registry.ts` lists them in order.
-`bun run check:migrations` (CI job Check) compares the folder with the newest `v*` release tag:
+`bun run check:migrations` (CI job Check) compares the folder with the committed baseline,
+`scripts/frozen-migrations-baseline.json`, which lists each protected file with its SHA-256. It reads
+no git data and uses no network.
 
-- A file that the tag has must not change, move or go away. `registry.ts` and the `migration.ts`
+- A file in the baseline must not change, move or go away. `registry.ts` and the `migration.ts`
   type are the only exceptions. This includes helpers in a migration file and `runtime-values.ts`.
-- A new migration takes a version above the newest released one. Versions are contiguous from 8,
-  and names are unique.
+- A new migration takes a version above the newest one in the baseline. Versions are contiguous from
+  8, and names are unique.
 - A migration file imports only `node:*`, `@openbot/logging`, `./runtime-values`, earlier migrations,
   and types (`import type`) from `./migration`. Copy any other code into the file, so a change to live
   code cannot change a released migration.
+
+The baseline holds the migrations that count as released: those of the commit that gate G1 pushes,
+and then those of each release. Refresh it at those two moments with
+`bun run check:migrations --write-baseline`. A refresh only adds files: when a listed file changed or
+is gone, it fails and writes nothing. Do not edit the file by hand. Review a changed or removed line
+in it as a change to a released migration.
 
 To fix a bug in a released migration, do not edit it. Add a new migration that repairs each
 database that the bad one made, and keep it safe for databases that the bad one did not touch. Give

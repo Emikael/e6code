@@ -154,8 +154,7 @@ All are in commit `f66cbe17`.
 
 ## Known gaps
 
-- **`check:migrations` compares no released migration.** It takes the newest `vX.Y.Z` tag on `origin`. `origin` is E6 Code 1's repository, and the newest such tag in this clone is `v0.0.48`, which has no file under `src/backend/migrations/`. So the three rules that need a release check nothing: a released migration stays unchanged, it is not removed or renamed, and a new one has a higher version. A test on the real files, changed in memory, passed an edit of a released migration, a rename of the newest one and the removal of the newest one. The other rules still run: file names, declared version and name, versions from 8 with no gap or repeat, unique names, allowed imports, and the registry. Removing a migration from the middle is still caught.
-- **`check:migrations` needs some `vX.Y.Z` tag.** In a repository with none, it stops with "No v* release tag", and `check` fails. It also reads `origin` over the network and fetches the tag.
+- **`check:migrations` protects what its baseline lists** (`scripts/frozen-migrations-baseline.json`, ENG-380). It reads no tag and uses no network. A migration added after the last refresh is not protected until the next one. A change that edits a protected migration and its line in the baseline together passes, so review a changed or removed line in that file as a change to a released migration.
 - **No end-to-end step has its own time limit.** One hang uses up the job's time, and the log does not name it as a time-out.
 - **`bun run marketplace:build:plugins -- --check` fails** since T8. No job of `ci.yml` runs it, so T13 did not change it.
 - **`verify-linux-package.ts` and `verify-windows-package.ts`** run in no job of `ci.yml`. They have not run on their own systems since T7.
@@ -172,6 +171,7 @@ All are in commit `f66cbe17`.
 - Fill `<E6 repository URL>` in `.github/ISSUE_TEMPLATE/`. Until then, the link in `config.yml` is not a web address. Check the issue chooser after the push.
 - The labels `bug`, `enhancement` and `no-changelog` must exist in the repository.
 - The removed workflows stay in the git history that the push publishes, with the names of their secrets. The branch's files no longer hold them.
+- Refresh the migration baseline from the commit that you push: `bun run check:migrations --write-baseline`, and commit the file if it changed. Do it again at each release (E10).
 - Run the list below on a Mac.
 
 ## G1 Mac run
@@ -193,7 +193,7 @@ On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says 
 | `check` | Check image asset directories | `bun run check:assets` |  |
 | `check` | Check Markdown links and anchors | `bun run check:doc-links` |  |
 | `check` | Check desktop application | `bun run check:desktop:static` |  |
-| `check` | Check frozen migrations | `bun run check:migrations` | Reads `origin` over the network and may fetch a tag. Without network access: `bun run check:migrations --tag v0.0.48`, with the tag in the clone; the same comparison while that is the newest tag on `origin`. See Known gaps. |
+| `check` | Check frozen migrations | `bun run check:migrations` |  |
 | `check` | Check translation catalogs | `bun run i18n:check` |  |
 | `check` | Check ratcheted TypeScript options | `bun run types:ratchet` |  |
 | `check` | Check agent context budget | `bun run check:agent-context` | Expected to fail on macOS: the budgets are Linux's (ENG-374; it passed with the platform reported as Linux). Confirm on T13b. |

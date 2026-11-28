@@ -1,53 +1,58 @@
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { frozenMigrationProblems, MIGRATIONS_DIR } from "./frozen-migrations";
+import {
+  frozenMigrationProblems,
+  MIGRATIONS_DIR,
+  migrationBaseline,
+  parseMigrationBaseline,
+  type ReleasedMigrations,
+  serializeMigrationBaseline,
+} from "./frozen-migrations";
 
-function git(...args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
+const BASELINE = "scripts/frozen-migrations-baseline.json";
+const WRITE_FLAG = "--write-baseline";
+
+function fail(lines: readonly string[]): never {
+  process.stderr.write(`${lines.join("\n")}\n`);
+  process.exit(1);
 }
 
-function newestReleaseTag(): string {
-  let tags: string;
-  try {
-    tags = git("ls-remote", "--tags", "--refs", "--sort=-v:refname", "origin", "v*");
-  } catch {
-    tags = git("tag", "--list", "--sort=-v:refname", "v*");
+function readBaseline(writing: boolean): ReleasedMigrations {
+  if (!existsSync(BASELINE)) {
+    if (writing) return { files: new Map() };
+    fail([`${BASELINE} is missing. Restore it from git: without it, no released migration is protected.`]);
   }
-  const newest = /(?:^|\/)(v\d+\.\d+\.\d+)$/m.exec(tags)?.[1];
-  if (!newest) throw new Error("No v* release tag on origin or in this checkout.");
-  return newest;
+  const baseline = parseMigrationBaseline(readFileSync(BASELINE, "utf8"));
+  if (!baseline) fail([`${BASELINE} is not a list of file names with their SHA-256. Restore it from git.`]);
+  return baseline;
 }
 
-const tagFlag = process.argv.indexOf("--tag");
-const tag = tagFlag === -1 ? newestReleaseTag() : (process.argv[tagFlag + 1] ?? "");
-try {
-  git("rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`);
-} catch {
-  git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", `refs/tags/${tag}:refs/tags/${tag}`);
-}
+const args = process.argv.slice(2);
+const unknownArgs = args.filter((argument) => argument !== WRITE_FLAG);
+if (unknownArgs.length > 0) fail([`Unknown argument: ${unknownArgs.join(" ")}`, `The only argument is ${WRITE_FLAG}.`]);
+const writing = args.includes(WRITE_FLAG);
 
-const releasedFiles = new Map<string, string>();
-for (const path of git("ls-tree", "--name-only", tag, "--", `${MIGRATIONS_DIR}/`).split("\n").filter(Boolean)) {
-  releasedFiles.set(path.slice(MIGRATIONS_DIR.length + 1), git("show", `${tag}:${path}`));
-}
+const released = readBaseline(writing);
 const current = new Map(
   readdirSync(MIGRATIONS_DIR).map((file) => [file, readFileSync(join(MIGRATIONS_DIR, file), "utf8")]),
 );
 
-const problems = frozenMigrationProblems(current, { tag, files: releasedFiles });
+const problems = frozenMigrationProblems(current, released);
 if (problems.length > 0) {
-  process.stderr.write(
-    [
-      `These migrations break the frozen-migration rules (compared with ${tag}):`,
-      ...problems.map((problem) => `- ${MIGRATIONS_DIR}/${problem}`),
-      "",
-      "See src/backend/AGENTS.md#frozen-migrations.",
-      "",
-    ].join("\n"),
-  );
-  process.exit(1);
+  fail([
+    `These migrations break the frozen-migration rules (compared with ${BASELINE}):`,
+    ...problems.map((problem) => `- ${MIGRATIONS_DIR}/${problem}`),
+    "",
+    ...(writing ? ["The baseline was not written. A refresh only adds new files."] : []),
+    "See src/backend/AGENTS.md#frozen-migrations.",
+  ]);
 }
-const scope =
-  releasedFiles.size > 0 ? `${releasedFiles.size} released files unchanged` : "no frozen files in the tag yet";
-process.stdout.write(`Migrations are frozen: ${tag}, ${scope}.\n`);
+
+const next = migrationBaseline(current);
+const added = next.files.size - released.files.size;
+if (writing) {
+  writeFileSync(BASELINE, serializeMigrationBaseline(next));
+  process.stdout.write(`Wrote ${next.files.size} files to ${BASELINE}, ${added} of them new.\n`);
+} else {
+  process.stdout.write(`Migrations are frozen: ${released.files.size} files match ${BASELINE}, ${added} newer.\n`);
+}
