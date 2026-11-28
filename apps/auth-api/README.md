@@ -25,7 +25,7 @@ Worker. The boat key creates real VMs, but only when the Worker also has
 `HOSTED_SERVERS_ENABLED` to `true` and `HOSTED_SERVERS_ALLOWED_USER_IDS` to `*`, so a local Worker
 with a template lets each local account create one. Set `HOSTED_SERVERS_ALLOWED_USER_IDS` in the
 shell to limit access. A VM cannot reach a local Worker, so use `bun run dev --hosting=test` for a real server (see
-[Real servers from a development build](../../docs/hosted-servers.md#real-servers-from-a-development-build)).
+Real servers from a development build (`docs/hosted-servers.md`, [parked](../../docs/e6/hidden-features.md#parked-documents))).
 Set `DOTENV_PRIVATE_KEY_DEV` in your shell profile to load the shared values in every worktree.
 Without this key, the Worker starts with generated local defaults and no Stripe or boat keys. Shell
 values override shared values. Development commands do not read the root `.env.keys`; production
@@ -41,7 +41,7 @@ It is safe to run again: a changed amount makes a new Price and moves the lookup
 has no plan change (`subscription_update` is off); it cancels plans and updates payment methods.
 `POST /v1/me/billing/storage` (and `/api/browser/v1/me/billing/storage`) with
 `{subscriptionId, tier}` buys a storage tier for a server on a VPS of the operator. See
-[Hosted servers](../../docs/hosted-servers.md#storage-tiers).
+Hosted servers (`docs/hosted-servers.md`, [parked](../../docs/e6/hidden-features.md#parked-documents)).
 The bootstrap also creates the `openbot_credits` Product and one Price for each credit amount
 (`openbot_credits_<n>`). `GET /v1/me/credits` returns the balance of the account and of its servers,
 `POST /v1/me/credits/checkout` with `{credits, currency, serverId?}` opens a Checkout, and

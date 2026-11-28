@@ -297,7 +297,7 @@ connection that needs a relay fails. The `signal_capacity` analytics event shows
 each relay every 5 minutes.
 
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
-[the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
+the deployment procedure (`docs/remote-session-deployment.md`, [parked](../docs/e6/hidden-features.md#parked-documents)).
 
 Current hosts advertise `multiplex: true` and support independent device sessions at the same time.
 Reconnecting one session replaces only that session's Signal socket. Disconnecting or revoking one device
@@ -318,7 +318,7 @@ Production deployments keep `/opt/openbot/remote/.env.production`. A value in th
 the default, even when a release changes the repository's environment file. Check the running
 container's effective limit after a configuration change and Signal restart.
 
-See [the issue #325 deployment procedure](../docs/remote-session-deployment.md) for the production evidence,
+See the issue #325 deployment procedure (`docs/remote-session-deployment.md`, [parked](../docs/e6/hidden-features.md#parked-documents)) for the production evidence,
 a Signal-only update, rollback commands, and the required desktop/mobile checks.
 
 To run Signal with your own account service, see `docs/self-hosting.md` ([parked](../docs/e6/hidden-features.md#parked-documents)).

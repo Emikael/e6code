@@ -852,7 +852,7 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   because the install returns to the host's own browser. A live connection does not count as use:
   a hosted server sleeps, and Signal starts it for the next message that addresses OpenBot and keeps
   that message, sealed to the host, until the host connects
-  ([Connector events](../hosted-servers.md#connector-events)). **Apps → Discord** is the same page for Discord
+  (Connector events (`docs/hosted-servers.md`, [parked](../e6/hidden-features.md#parked-documents))). **Apps → Discord** is the same page for Discord
   (`SlackIntegrationPanel` with `platform="discord"`). **Apps → Telegram** has its own page
   (`TelegramIntegrationPanel`), with one row per chat and one orchestrator for all chats.
 

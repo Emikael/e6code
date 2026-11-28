@@ -1,5 +1,7 @@
 # Analytics
 
+Analytics are off in this build (T8, ENG-352). The code stays until the mobile work.
+
 ## Mobile product analytics
 
 `apps/mobile/src/features/analytics` owns the React Native OpenPanel client, typed event allowlists,

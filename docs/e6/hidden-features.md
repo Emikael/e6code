@@ -987,9 +987,9 @@ KEY FACTS FOR THE PLAN
 
 T12 (ENG-346) removed these pages because their subject is not in this build. Git keeps them:
 `git show bfe96ba0:<path>` shows a page as E6 imported it from OpenBot. After the import E6 changed
-only `docs/RELEASING.md`: `git log -p bfe96ba0.. -- docs/RELEASING.md` shows those changes. When a
-page returns, check it against the E6 build before you restore it: it names OpenBot's services,
-images and repository.
+only `docs/RELEASING.md` and `docs/hosted-servers.md`: `git log -p bfe96ba0.. -- <path>` shows those
+changes. When a page returns, check it against the E6 build before you restore it: it names
+OpenBot's services, images and repository.
 
 | Page | What it described | Returns in |
 | --- | --- | --- |
@@ -999,6 +999,8 @@ images and repository.
 | `docs/umbrel.md` | The Umbrel app | Servers phase |
 | `docs/aws-ecs.md` | A server on AWS ECS | Servers phase |
 | `docs/status-webhooks.md` | Webhooks of OpenBot's status page | Servers phase |
+| `docs/hosted-servers.md` | OpenBot's hosted servers: how they run, their billing and their pool | Servers phase |
+| `docs/remote-session-deployment.md` | Deployment of OpenBot's relay services for concurrent remote sessions | Servers phase |
 | `docs/RELEASING.md` | OpenBot's release pipeline | Release phase: E10 writes E6's |
 
 `docs/RELEASING.md` also held steps that E6 still needs when it writes its own: how to pin each
