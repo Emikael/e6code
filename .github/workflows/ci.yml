@@ -91,10 +91,6 @@ jobs:
     # Ubuntu runner, so the two run side by side. The install here is the full
     # one: this job builds with electron-vite, which resolves the `electron`
     # package.
-    #
-    # Branch protection requires this job, and a skipped required check counts as passed. So it
-    # runs when `detect` did not succeed, and it skips only when `detect` found no code change and
-    # no Markdown change. A Markdown-only change runs only the link check.
     name: Check
     needs: detect
     if: ${{ !cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true') }}
@@ -1223,17 +1219,18 @@ jobs:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           BRANCH: ${{ github.head_ref }}
         run: |
+          if git diff --name-only --diff-filter=ACMR HEAD^1 HEAD |
+            grep -vFx -e changelog.d/README.md -e apps/mobile/changelog.d/README.md |
+            grep -E '^((apps/mobile/)?changelog\.d/.+\.md|(apps/mobile/)?CHANGELOG\.md)$' >/dev/null; then
+            exit 0
+          fi
           labels="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PULL_REQUEST/labels" --jq '.[].name')"
           if grep -Fxq no-changelog <<<"$labels"; then
             echo "The pull request has the no-changelog label."
             exit 0
           fi
-          if ! git diff --name-only --diff-filter=ACMR HEAD^1 HEAD |
-            grep -vFx -e changelog.d/README.md -e apps/mobile/changelog.d/README.md |
-            grep -E '^((apps/mobile/)?changelog\.d/.+\.md|(apps/mobile/)?CHANGELOG\.md)$' >/dev/null; then
-            echo "::error::Write the release notes in changelog.d/${BRANCH//\//-}.md, or in apps/mobile/changelog.d/${BRANCH//\//-}.md for the iPhone app (see changelog.d/README.md). Add the no-changelog label when a user sees no change."
-            exit 1
-          fi
+          echo "::error::Write the release notes in changelog.d/${BRANCH//\//-}.md, or in apps/mobile/changelog.d/${BRANCH//\//-}.md for the iPhone app (see changelog.d/README.md). Add the no-changelog label when a user sees no change."
+          exit 1
 
       - name: Check changelog fragments
         shell: bash
@@ -1264,9 +1261,6 @@ jobs:
           OPENBOT_STORYBOOK_CHECK: "true"
 
   all-checks-pass:
-    # A summary of every job. Branch protection requires `Check`, not this job. A lane that
-    # `detect` skipped counts as passed; a failed or cancelled job, including `detect` itself,
-    # fails this one.
     name: All required checks pass
     if: always()
     needs: [detect, check, browser, tests-desktop, signal-e2e, automation-cli-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, surfaces, changelog, storybook]
