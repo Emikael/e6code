@@ -2,8 +2,16 @@
 
 The IPC channel list, the IPC payload types, and the Team API wire protocol. Everything here is a
 contract someone else already implements — a shipped desktop build, a remote host, a renderer mock —
-so the cost of a change is paid by code you cannot edit, for as long as the support window (root
-`AGENTS.md`) covers that build.
+so the cost of a change is paid by code you cannot edit, for as long as the
+[support window](#support-window) covers that build.
+
+## Support window
+
+Hosts and clients support the releases of the last 2 months (60 days); mobile has at least 2 months.
+Do not change the meaning of a wire protocol that a release in the window speaks. A peer outside the
+window gets "update required", and its adapter, capabilities and fixtures can be deleted. The minimum
+app version does not move by itself: the PR that needs it raises it, and
+`bun run check:app-minimum-version` refuses a minimum that was released less than 60 days ago.
 
 ## Team API protocol compatibility
 

@@ -41,7 +41,7 @@ if (fragmentsFlag !== -1) {
     );
   if (problems.length > 0) {
     process.stderr.write(
-      ["These release notes are not ready:", ...problems, "", "See docs/RELEASING.md#release-notes.", ""].join("\n"),
+      ["These release notes are not ready:", ...problems, "", "See changelog.d/README.md.", ""].join("\n"),
     );
     process.exit(1);
   }
@@ -92,7 +92,7 @@ if (problems.length > 0) {
       `The release notes for ${product} ${nextVersion} are not ready:`,
       ...problems.map((problem) => `- ${problem}`),
       "",
-      `Write them in ${changelogFile} before the release. See docs/RELEASING.md#release-notes.`,
+      `Write them in ${changelogFile} before the release. See changelog.d/README.md.`,
       "",
     ].join("\n"),
   );

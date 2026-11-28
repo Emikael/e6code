@@ -100,7 +100,7 @@ if (problems.length > 0) {
     [
       `Write the release notes for ${nextVersion} in ${target.fragmentDir}/ first:`,
       ...problems.map((problem) => `- ${problem}`),
-      "See docs/RELEASING.md#release-notes.",
+      "See changelog.d/README.md.",
     ].join("\n"),
   );
 }
