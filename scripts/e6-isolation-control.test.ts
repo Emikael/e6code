@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { developmentInstanceIdForWorktree, developmentUserDataName } from "../src/main/development-profile";
+import { createDevelopmentServiceSpec } from "./dev-services";
+import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { isolationProbes } from "./e6-isolation-agent-probes";
 import {
   assertPlainFolder,
@@ -427,5 +430,44 @@ describe("the rehearsal option", () => {
       expect(runVerdict(false, passed, outcome)).toEqual({ passed, outcome });
     }
     expect(exitCodeFor("rehearsal")).toBe(3);
+  });
+});
+
+describe("the dev launch's profile folder switch", () => {
+  const instanceId = developmentInstanceIdForWorktree("/work/launch-check");
+  const own = join(resolveDevelopmentAppDataRoot("darwin"), developmentUserDataName("app", instanceId));
+  const today = ["dev", "--watch", "--outDir", "out-dev-app", "--entry", join("out-dev-app", "main", "start.js")];
+  const launch = (environment: NodeJS.ProcessEnv, service: "app" | "test-client" = "app") =>
+    createDevelopmentServiceSpec(service, { OPENBOT_DEV_INSTANCE_ID: instanceId, ...environment }).args;
+
+  it("leaves the arguments exactly as they were when the variable is unset or empty", () => {
+    expect(launch({})).toEqual(today);
+    expect(launch({ E6_DEV_USER_DATA_DIR: "" })).toEqual(today);
+  });
+
+  it("hands Electron the profile folder of this launch's instance after '--'", () => {
+    expect(launch({ E6_DEV_USER_DATA_DIR: own })).toEqual([...today, "--", `--user-data-dir=${own}`]);
+  });
+
+  it("refuses every other folder, so it can never point the app at other data", () => {
+    const other = join(
+      resolveDevelopmentAppDataRoot("darwin"),
+      developmentUserDataName("app", developmentInstanceIdForWorktree("/work/other")),
+    );
+    for (const folder of [
+      join(resolveDevelopmentAppDataRoot("darwin"), "E6 Code 2"),
+      resolveDevelopmentAppDataRoot("darwin"),
+      `${own}/..`,
+      `${own}/`,
+      developmentUserDataName("app", instanceId),
+      other,
+    ]) {
+      expect(() => launch({ E6_DEV_USER_DATA_DIR: folder })).toThrow("Nothing was started.");
+    }
+    expect(() => launch({ E6_DEV_USER_DATA_DIR: own, OPENBOT_DEV_INSTANCE_ID: "" })).toThrow("Nothing was started.");
+  });
+
+  it("never changes the test client", () => {
+    expect(launch({ E6_DEV_USER_DATA_DIR: own }, "test-client")).toEqual(launch({}, "test-client"));
   });
 });

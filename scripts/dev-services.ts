@@ -104,6 +104,27 @@ export function servicesForTarget(target: DevelopmentTarget): DevelopmentService
   return ["api", "remote", "app"];
 }
 
+export const USER_DATA_DIRECTORY_ENV = "E6_DEV_USER_DATA_DIR";
+
+function userDataDirectoryArguments(environment: NodeJS.ProcessEnv): string[] {
+  const requested = environment[USER_DATA_DIRECTORY_ENV];
+  if (!requested) return [];
+  const instanceId = readDevelopmentInstanceId(environment.OPENBOT_DEV_INSTANCE_ID);
+  const own =
+    instanceId === null
+      ? null
+      : resolve(
+          resolveDevelopmentAppDataRoot(process.platform, environment),
+          developmentUserDataName("app", instanceId),
+        );
+  if (requested !== own) {
+    throw new Error(
+      `${USER_DATA_DIRECTORY_ENV} may only name the dev profile folder of this launch's own instance. Nothing was started.`,
+    );
+  }
+  return ["--", `--user-data-dir=${requested}`];
+}
+
 export function createDevelopmentServiceSpec(
   name: DevelopmentService,
   environment: NodeJS.ProcessEnv = process.env,
@@ -135,7 +156,15 @@ export function createDevelopmentServiceSpec(
   return {
     name,
     executable: electronVite,
-    args: ["dev", "--watch", "--outDir", outputDirectory, "--entry", join(outputDirectory, "main", "start.js")],
+    args: [
+      "dev",
+      "--watch",
+      "--outDir",
+      outputDirectory,
+      "--entry",
+      join(outputDirectory, "main", "start.js"),
+      ...(isTestClient ? [] : userDataDirectoryArguments(childEnvironment)),
+    ],
     cwd: projectRoot,
     env: {
       ...childEnvironment,
