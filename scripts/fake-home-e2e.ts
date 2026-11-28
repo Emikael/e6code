@@ -2,13 +2,14 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createOwnedTempFolder, OWNER_FILE, ROOT_PREFIX, ROOT_VARIABLE, TOKEN_VARIABLE } from "./fake-home";
+import { helperUseProblems, runtimeHomeWrites, type WriteForm } from "./fake-home-scan";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/fake-home-e2e");
 const HELPER = resolve(import.meta.dirname, "fake-home");
 const ENTER = resolve(import.meta.dirname, "fake-home-enter");
 const BACKEND = resolve(import.meta.dirname, "../src/backend");
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
-const EXPECTED_CHECKS = 21;
+const EXPECTED_CHECKS = 23;
 
 const sandboxFolder = createOwnedTempFolder("fake-home-check-");
 const sandbox = realpathSync(sandboxFolder.path);
@@ -430,6 +431,77 @@ try {
       result?.guard.madeUpE6 !== false && "the guard refuses the made-up E6 folder",
       result?.overridesLeft.length !== 0 && `inherited folder variables left: ${result?.overridesLeft.join(", ")}`,
       result?.userProfile !== result?.home && "USERPROFILE is not the made-up home",
+    ]);
+  }
+
+  {
+    const writes: [string, WriteForm][] = [
+      ["process.env.HOME = x;", "assigns HOME"],
+      ['process.env["USERPROFILE"] ??= x;', "assigns HOME"],
+      ["const env = process.env; env.HOME = x;", "assigns HOME"],
+      ["const { env } = process; env.HOME = x;", "assigns HOME"],
+      ["Bun.env.HOME = x;", "assigns HOME"],
+      ["process.env = {};", "replaces process.env"],
+      ["Object.assign(process.env, { HOME: x });", "assigns HOME"],
+      ["Object.assign(process.env, make());", "copies into process.env"],
+      ["Object.assign(process.env, { A: 1, ...saved });", "copies into process.env"],
+      ['Reflect.set(process.env, "HOME", x);', "assigns HOME"],
+      ['Object.defineProperty(process.env, "HOME", {});', "assigns HOME"],
+      ["process.env[name] = x;", "assigns a computed variable name"],
+      [`process.env[\`HO\${rest}\`] = x;`, "assigns a computed variable name"],
+      [
+        'for (const [name] of [["HOME", "h"], ["XDG_CONFIG_HOME", "c"]] as const) process.env[name] = x;',
+        "assigns HOME",
+      ],
+      [
+        "const saved = { HOME: 1 }; for (const [key, value] of Object.entries(saved)) process.env[key] = value;",
+        "assigns HOME",
+      ],
+      ['const KEY = "HOME"; process.env[KEY] = x;', "assigns HOME"],
+      ['import { env } from "node:process"; env.HOME = x;', "assigns HOME"],
+      ['import { env as variables } from "process"; variables.HOME = x;', "assigns HOME"],
+      ["globalThis.process.env.HOME = x;", "assigns HOME"],
+      ["globalThis.process.env = {};", "replaces process.env"],
+    ];
+    const missed = writes.filter(([source, form]) => {
+      const found = runtimeHomeWrites(source, "sample.ts");
+      return found.length !== 1 || found[0]?.form !== form;
+    });
+    check("the guard finds each form of a HOME change in the running script", [
+      missed.length > 0 && `missed: ${missed.map(([source]) => source).join(" | ")}`,
+    ]);
+  }
+
+  {
+    const harmless = [
+      "const env = { ...process.env }; env.HOME = x;",
+      'spawn("a", [], { env: { ...process.env, HOME: x } });',
+      "Object.assign(process.env, { CODEX_HOME: x });",
+      "delete process.env.HOME;",
+      'const saved = { GEMINI_HOME: 1 }; for (const [key] of Object.entries(saved)) process.env[key] = "1";',
+      'const names = ["A_PATH", "B_PATH"]; const saved = names.map((name) => [name, 1] as const); for (const [name] of saved) process.env[name] = "1";',
+      'process.env[codex ? "A_PATH" : "B_PATH"] = x;',
+      `process.env[\`OPENBOT_\${provider}_PATH\`] = x;`,
+      'const text = "process.env.HOME = 1";',
+    ];
+    const flagged = harmless.filter((source) => runtimeHomeWrites(source, "sample.ts").length > 0);
+    const first = 'import "./fake-home-enter";\nimport { fakeHome } from "./fake-home-enter";\n';
+    const uses: [string, number][] = [
+      [`${first}await rm(join(fakeHome.root, "cache"));`, 0],
+      ["await rm(root, { recursive: true });", 0],
+      ['import { fakeHome } from "./fake-home-enter";\n', 1],
+      ['import { join } from "node:path";\nimport "./fake-home-enter";\n', 1],
+      [`const early = 1;\n${first}`, 1],
+      [`${first}const { root } = fakeHome;\nawait rm(root, { recursive: true, force: true });`, 1],
+      [`${first}rmSync(fakeHome.home, { recursive: true });`, 1],
+      [`${first}const root = await mkdtemp(prefix);\nawait rm(root, { recursive: true });`, 0],
+      [`${first}const folder = await realpath(fakeHome.home);\nawait rm(folder, { recursive: true });`, 1],
+      [`${first}const { root: folder } = fakeHome;\nrmSync(folder, { recursive: true });`, 1],
+    ];
+    const wrong = uses.filter(([source, count]) => helperUseProblems(source, "sample.ts").length !== count);
+    check("the guard leaves other variables and child environments alone, and holds the helper's two rules", [
+      flagged.length > 0 && `flagged: ${flagged.join(" | ")}`,
+      wrong.length > 0 && `wrong helper-use result: ${wrong.map(([source]) => source).join(" | ")}`,
     ]);
   }
 

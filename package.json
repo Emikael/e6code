@@ -520,6 +520,7 @@
     "desktop:typecheck": "bun run --parallel typecheck:node typecheck:renderer typecheck:contracts typecheck:brand typecheck:storybook",
     "api:build:check": "CLOUDFLARE_ENV=preview bun run api:build",
     "check:brand": "bun scripts/e6-brand-check.ts",
+    "check:fake-home": "bun scripts/check-fake-home.ts",
     "check:ui": "bun scripts/ui-foundation-check.ts",
     "check:assets": "bun scripts/check-image-assets.ts && bun scripts/e6-brand-assets-check.ts",
     "check:doc-links": "bun scripts/check-doc-links.ts",
