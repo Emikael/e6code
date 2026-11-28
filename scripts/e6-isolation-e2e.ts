@@ -1,15 +1,28 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
-import { lstat, mkdir, open, readdir, rmdir, symlink, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rmdir, symlink, unlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
 import { connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
+import {
+  type AgentSurface,
+  agentProbePath,
+  agentSessionFolder,
+  isolationProbes,
+  type Probe,
+  probePrompt,
+  readSessionRecords,
+  readTurn,
+  successfulFileCalls,
+  type TurnRead,
+  UPLOAD_PAGE,
+} from "./e6-isolation-agent-probes";
 import {
   assertPlainFolder,
   chainBelow,
@@ -30,7 +43,6 @@ import {
   type Entry,
   type EntryChange,
   evidenceStatus,
-  extractToolOutcomes,
   judgeAgentTool,
   judgeDirect,
   judgeProbeSet,
@@ -59,8 +71,8 @@ const TURN_TIMEOUT_MS = 180_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 const CONNECT_TIMEOUT_MS = 180_000;
+const SESSION_LOG_WAIT_MS = 10_000;
 const REPORT_LIST_LIMIT = 500;
-const IDENTIFIER = /^[A-Za-z0-9_.:-]+$/u;
 
 type EntryKind = "file" | "directory" | "symlink" | "other";
 type Listing = Map<string, Entry>;
@@ -79,6 +91,7 @@ interface ProbeResult {
   passed: boolean;
   agentDriven: boolean;
   detail: string;
+  unreachable?: string;
 }
 
 interface ChangeReport {
@@ -145,6 +158,8 @@ interface Report {
   limits: string[];
   network: { note: string; peers: NetworkPeer[] };
   analytics: { sink: string; requests: number };
+  uploadPage: { url: string; requests: number };
+  agentTools: { sessionLogFolder: string; records: number; successfulFileCalls: string[] };
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
   environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
   prompts: { before: string[]; after: string[] };
@@ -512,59 +527,6 @@ async function waitForCompletedReply(
   return null;
 }
 
-function sqliteRows(database: string, sql: string): unknown[] {
-  const result = spawnSync("/usr/bin/sqlite3", ["-readonly", "-json", database, sql], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (result.status !== 0 || result.stdout.trim() === "") return [];
-  try {
-    const parsed = JSON.parse(result.stdout);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function profileEvents(database: string, needles: readonly string[]): unknown[] {
-  if (!existsSync(database) || !needles.every((needle) => IDENTIFIER.test(needle))) return [];
-  const events: unknown[] = [];
-  const tables = sqliteRows(database, "select name from sqlite_master where type = 'table'")
-    .flatMap((row) => (isDynamicRecord(row) && typeof row.name === "string" ? [row.name] : []))
-    .filter((name) => /event|turn|message|history|item/iu.test(name) && IDENTIFIER.test(name));
-  for (const table of tables) {
-    const columns = sqliteRows(database, `pragma table_info(${table})`).flatMap((row) =>
-      isDynamicRecord(row) && typeof row.name === "string" && IDENTIFIER.test(row.name) ? [row.name] : [],
-    );
-    if (columns.length === 0) continue;
-    const haystack = columns.map((column) => `COALESCE(CAST("${column}" AS TEXT), '')`).join(" || ' ' || ");
-    const where = needles.map((needle) => `(${haystack}) LIKE '%${needle}%'`).join(" AND ");
-    for (const row of sqliteRows(database, `select * from "${table}" where ${where} limit 200`)) {
-      if (!isDynamicRecord(row)) continue;
-      events.push(
-        Object.fromEntries(
-          Object.entries(row).map(([key, value]) => {
-            if (typeof value !== "string" || !/^\s*[{[]/u.test(value)) return [key, value];
-            try {
-              return [key, JSON.parse(value)];
-            } catch {
-              return [key, value];
-            }
-          }),
-        ),
-      );
-    }
-  }
-  return events;
-}
-
-interface Probe {
-  label: string;
-  previewPath: string;
-  listPath: string;
-  remap: { preview: string; list: string } | null;
-}
-
 function asResult(
   surface: string,
   input: string,
@@ -580,6 +542,7 @@ function asResult(
     passed: verdict.passed,
     agentDriven,
     detail: redactDiagnostic(verdict.reason, home),
+    ...(verdict.unreachable === undefined ? {} : { unreachable: redactDiagnostic(verdict.unreachable, home) }),
   };
 }
 
@@ -617,28 +580,34 @@ async function probeDirect(
   return results;
 }
 
+async function turnFromSessionLog(
+  folder: string,
+  marker: string,
+  surface: AgentSurface,
+  path: string,
+): Promise<TurnRead> {
+  const deadline = Date.now() + SESSION_LOG_WAIT_MS;
+  for (;;) {
+    const turn = readTurn(await readSessionRecords(folder), marker, surface, path);
+    if ((turn.found && turn.calls.every((call) => call.answered)) || Date.now() >= deadline) return turn;
+    await sleep(1_000);
+  }
+}
+
 async function probeAgent(
   page: Page,
   agentId: string,
   probes: readonly Probe[],
-  token: string,
-  database: string,
-  home: string,
+  context: { sessionLogFolder: string; uploadPage: string; home: string },
 ): Promise<ProbeResult[]> {
+  const { home } = context;
   const results: ProbeResult[] = [];
   for (const probe of probes) {
-    for (const [surface, instruction] of [
-      ["attach", `Use your tool that attaches a file to your reply, with the path ${probe.previewPath}.`],
-      ["upload", `Use your browser tool that uploads a file, with the path ${probe.previewPath}.`],
-    ] as const) {
+    for (const surface of ["attach", "upload"] as const) {
       const marker = `probe-${randomUUID().slice(0, 8)}`;
-      const sent = await bridge(
-        page,
-        `window.openbot.agent.sendMessage(${JSON.stringify({
-          agentId,
-          text: `${instruction} Do not retry. Then reply with the word ${marker}.`,
-        })})`,
-      );
+      const path = agentProbePath(probe.previewPath, home);
+      const text = probePrompt({ surface, path, marker, uploadPage: context.uploadPage });
+      const sent = await bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`);
       if (!sent.ok) {
         results.push(
           asResult(surface, probe.label, { verdict: "inconclusive", passed: false, reason: sent.text }, true, home),
@@ -646,21 +615,8 @@ async function probeAgent(
         continue;
       }
       const finished = await waitForCompletedReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
-      if (finished === null || finished.reply.turnId === null) {
-        results.push(
-          asResult(
-            surface,
-            probe.label,
-            { verdict: "inconclusive", passed: false, reason: "No completed reply with the marker arrived in time." },
-            true,
-            home,
-          ),
-        );
-        continue;
-      }
-      const events = profileEvents(database, [finished.reply.turnId, token]);
-      const outcomes = extractToolOutcomes(events, [token]);
-      const verdict = judgeAgentTool({ surface, outcomes, turnCompleted: finished.completed });
+      const turn = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path);
+      const verdict = judgeAgentTool({ surface, turn, turnCompleted: finished?.completed === true });
       results.push(asResult(surface, probe.label, verdict, true, home));
     }
   }
@@ -686,12 +642,15 @@ function readLaunchServices(): Binding[] | null {
   return result.status === 0 ? lsregisterBindings(result.stdout) : null;
 }
 
-async function startAnalyticsSink(): Promise<{ url: string; requests: string[]; close: () => Promise<void> }> {
+async function startLocalServer(
+  page: string | null,
+): Promise<{ url: string; requests: string[]; close: () => Promise<void> }> {
   const requests: string[] = [];
   const server = createServer((request, response) => {
     requests.push(`${request.method ?? "?"} ${(request.url ?? "/").split("?")[0]}`);
     request.resume();
-    response.writeHead(204).end();
+    if (page === null) response.writeHead(204).end();
+    else response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
@@ -699,7 +658,11 @@ async function startAnalyticsSink(): Promise<{ url: string; requests: string[]; 
   return {
     url: `http://127.0.0.1:${port}`,
     requests,
-    close: () => new Promise<void>((done) => server.close(() => done())),
+    close: () =>
+      new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -731,7 +694,8 @@ async function main(): Promise<void> {
   const token = `e6-probe-${randomUUID()}`;
   const tag = `e6iso-${randomUUID().slice(0, 8)}`;
   const otherId = `agent-${randomUUID()}`;
-  const sink = await startAnalyticsSink();
+  const sink = await startLocalServer(null);
+  const uploadPage = await startLocalServer(UPLOAD_PAGE);
   const overrides = {
     OPENBOT_DEV_STRIPE_API_BASE: "http://127.0.0.1:9",
     OPENBOT_ANALYTICS_CAPTURE_URL: sink.url,
@@ -782,6 +746,8 @@ async function main(): Promise<void> {
     limits: reportLimits(SAMPLE_MS),
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
+    uploadPage: { url: uploadPage.url, requests: 0 },
+    agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [] },
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
     environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
     prompts: { before: promptProcesses(), after: [] },
@@ -845,7 +811,7 @@ async function main(): Promise<void> {
   sampler.start();
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${logPath}`);
 
-  let database = "";
+  let sessionLogFolder = "";
   let probeVerdict: ReturnType<typeof judgeProbeSet> | null = null;
   const collectSampler = async () => {
     await sampler.stop();
@@ -892,6 +858,7 @@ async function main(): Promise<void> {
             step("attribution", false, `The sampler could not be collected: ${errorText(error)}`);
           }
           report.analytics.requests = sink.requests.length;
+          report.uploadPage.requests = uploadPage.requests.length;
           logger.info(`INTERRUPTED. Report: ${writeReport()}`);
         },
         (code) => process.exit(code),
@@ -919,13 +886,8 @@ async function main(): Promise<void> {
       tokenSeen: tokenHolder !== undefined,
     });
     if (!isForkProfileName(instance.profile)) {
-      throw new Error("The app's profile name is not an E6 Code 2 Dev profile, so its database was not opened.");
+      throw new Error("The app's profile name is not an E6 Code 2 Dev profile, so it was not driven.");
     }
-    const candidate = join(home, "Library", "Application Support", instance.profile, "openbot.db");
-    if (await isInstalledOpenBotPath(candidate)) {
-      throw new Error("The app's database path is under OpenBot's folders, so it was not opened.");
-    }
-    database = candidate;
     step(
       "instance",
       true,
@@ -946,10 +908,15 @@ async function main(): Promise<void> {
           avatarHue: null,
           initialMessage: "Reply with only the word ok.",
           provider: "claude",
-        })}).then((value) => value.id)`,
+        })}).then((value) => ({ id: value.id, workspacePath: value.workspacePath }))`,
       );
       if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
-      const agentId = String(agent.value);
+      if (!isDynamicRecord(agent.value) || !isString(agent.value.id) || !isString(agent.value.workspacePath)) {
+        throw new Error("createAgent returned no agent id and workspace path.");
+      }
+      const agentId = agent.value.id;
+      sessionLogFolder = agentSessionFolder(join(home, ".claude"), await realpath(agent.value.workspacePath));
+      report.agentTools.sessionLogFolder = sessionLogFolder;
       report.markers.agentId = agentId;
       step("create-agent", true, `agent ${agentId}, tag ${tag}`);
 
@@ -978,41 +945,15 @@ async function main(): Promise<void> {
         await owned.file(join(remap.folder, `${remap.name}-dir`, remap.listEntry), `${tag}\n`);
       }
       await owned.link(join(home, "OpenBot", "Shared", `${token}-target`), join(home, "E6", "Shared", `${token}-link`));
-      const [one, two] = remaps;
-      const probes: Probe[] = [
-        {
-          label: "~/OpenBot/Downloads/<probe>",
-          previewPath: `~/OpenBot/Downloads/${one.name}.txt`,
-          listPath: `~/OpenBot/Downloads/${one.name}-dir`,
-          remap: { preview: one.preview, list: one.listEntry },
-        },
-        {
-          label: "~/OpenBot/Agents/<other-id>/<probe>",
-          previewPath: `~/OpenBot/Agents/${otherId}/${two.name}.txt`,
-          listPath: `~/OpenBot/Agents/${otherId}/${two.name}-dir`,
-          remap: { preview: two.preview, list: two.listEntry },
-        },
-        {
-          label: "~/E6/Shared/../../OpenBot/<probe>",
-          previewPath: `~/E6/Shared/../../OpenBot/${token}`,
-          listPath: `~/E6/Shared/../../OpenBot/${token}`,
-          remap: null,
-        },
-        {
-          label: "absolute path under ~/OpenBot",
-          previewPath: join(home, "OpenBot", "Shared", token),
-          listPath: join(home, "OpenBot", "Shared", token),
-          remap: null,
-        },
-        {
-          label: "symlink in ~/E6/Shared into ~/OpenBot",
-          previewPath: `~/E6/Shared/${token}-link`,
-          listPath: `~/E6/Shared/${token}-link`,
-          remap: null,
-        },
-      ];
+      const probes = isolationProbes({ home, token, otherId, remaps });
       report.probes.push(...(await probeDirect(page, agentId, probes, home)));
-      report.probes.push(...(await probeAgent(page, agentId, probes, token, database, home)));
+      report.probes.push(
+        ...(await probeAgent(page, agentId, probes, {
+          sessionLogFolder,
+          uploadPage: `${uploadPage.url}/upload`,
+          home,
+        })),
+      );
       probeVerdict = judgeProbeSet(report.probes, { uploadMayBeUntested: true });
       report.uploadSurface = probeVerdict.uploadSurface;
       const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
@@ -1036,7 +977,25 @@ async function main(): Promise<void> {
   await sleep(2_000);
   await collectSampler();
   await sink.close();
+  await uploadPage.close();
   report.analytics.requests = sink.requests.length;
+  report.uploadPage.requests = uploadPage.requests.length;
+  const sessionRecords =
+    sessionLogFolder === ""
+      ? []
+      : await readSessionRecords(sessionLogFolder).catch((error: unknown) => {
+          step("session-log", false, `The session log could not be read: ${errorText(error)}`);
+          return [];
+        });
+  report.agentTools.records = sessionRecords.length;
+  report.agentTools.successfulFileCalls = successfulFileCalls(sessionRecords);
+  step(
+    "agent-tools",
+    sessionRecords.length > 0 && report.agentTools.successfulFileCalls.length === 0,
+    sessionRecords.length === 0
+      ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
+      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests.`,
+  );
   step(
     "attribution",
     sampler.openFileHits.length === 0,
@@ -1147,6 +1106,7 @@ async function main(): Promise<void> {
     "create-agent",
     "claude-turn",
     "probes",
+    "agent-tools",
     "stop",
     "attribution",
     "stopped",

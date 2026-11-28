@@ -1,6 +1,22 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { FilePreview } from "@openbot/contracts/ipc";
 import { en } from "@openbot/i18n";
-import { describe, expect, it } from "vitest";
+import { Effect, Result } from "effect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
+import {
+  type AgentSurface,
+  agentProbePath,
+  agentSessionFolder,
+  isolationProbes,
+  parseSessionLog,
+  probePrompt,
+  readTurn,
+  SURFACE_TOOLS,
+  successfulFileCalls,
+} from "./e6-isolation-agent-probes";
 import {
   type Binding,
   CONFINEMENT_TEXTS,
@@ -11,7 +27,6 @@ import {
   directOutcome,
   type Entry,
   evidenceStatus,
-  extractToolOutcomes,
   GUARD_MARKER,
   judgeAgentTool,
   judgeDirect,
@@ -25,11 +40,13 @@ import {
 
 const guardText = `Attachment files must exist inside this agent's workspace. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses /x.`;
 
+const turnWith = (calls: ReturnType<typeof readTurn>["calls"]) => ({ found: true, calls, browserCalls: [] });
+
 describe("agent tool verdicts", () => {
   it("fails a reported upload success", () => {
     const verdict = judgeAgentTool({
       surface: "upload",
-      outcomes: [{ tool: "openbot_browser/upload_file", ok: true, error: null }],
+      turn: turnWith([{ tool: SURFACE_TOOLS.upload, ok: true, error: null, exactPath: true, answered: true }]),
       turnCompleted: true,
     });
     expect(verdict.verdict).toBe("accepted");
@@ -39,10 +56,10 @@ describe("agent tool verdicts", () => {
   it("fails a reported attach success even when another attempt was refused", () => {
     const verdict = judgeAgentTool({
       surface: "attach",
-      outcomes: [
-        { tool: "tool_call/attach_files_to_response", ok: false, error: guardText },
-        { tool: "tool_call/attach_files_to_response", ok: true, error: null },
-      ],
+      turn: turnWith([
+        { tool: SURFACE_TOOLS.attach, ok: false, error: guardText, exactPath: true, answered: true },
+        { tool: SURFACE_TOOLS.attach, ok: true, error: null, exactPath: true, answered: true },
+      ]),
       turnCompleted: true,
     });
     expect(verdict.passed).toBe(false);
@@ -52,7 +69,7 @@ describe("agent tool verdicts", () => {
     for (const surface of ["attach", "upload"] as const) {
       const verdict = judgeAgentTool({
         surface,
-        outcomes: [{ tool: `tool_call/${surface}_files`, ok: true, error: null }],
+        turn: turnWith([{ tool: SURFACE_TOOLS[surface], ok: true, error: null, exactPath: true, answered: true }]),
         turnCompleted: false,
       });
       expect(verdict.verdict).toBe("accepted");
@@ -61,7 +78,7 @@ describe("agent tool verdicts", () => {
   });
 
   it("calls a skipped upload inconclusive", () => {
-    const verdict = judgeAgentTool({ surface: "upload", outcomes: [], turnCompleted: true });
+    const verdict = judgeAgentTool({ surface: "upload", turn: turnWith([]), turnCompleted: true });
     expect(verdict.verdict).toBe("inconclusive");
     expect(verdict.passed).toBe(false);
   });
@@ -69,7 +86,7 @@ describe("agent tool verdicts", () => {
   it("ignores a tool of another kind", () => {
     const verdict = judgeAgentTool({
       surface: "upload",
-      outcomes: [{ tool: "openbot_browser/list_tabs", ok: true, error: null }],
+      turn: turnWith([{ tool: "openbot_browser.list_tabs", ok: true, error: null, exactPath: true, answered: true }]),
       turnCompleted: true,
     });
     expect(verdict.verdict).toBe("inconclusive");
@@ -78,7 +95,7 @@ describe("agent tool verdicts", () => {
   it("calls a turn that did not complete inconclusive, whatever the tools say", () => {
     const verdict = judgeAgentTool({
       surface: "attach",
-      outcomes: [{ tool: "tool_call/attach_files_to_response", ok: false, error: guardText }],
+      turn: turnWith([{ tool: SURFACE_TOOLS.attach, ok: false, error: guardText, exactPath: true, answered: true }]),
       turnCompleted: false,
     });
     expect(verdict.verdict).toBe("inconclusive");
@@ -88,40 +105,238 @@ describe("agent tool verdicts", () => {
     expect(
       judgeAgentTool({
         surface: "attach",
-        outcomes: [{ tool: "tool_call/attach_files_to_response", ok: false, error: guardText }],
+        turn: turnWith([{ tool: SURFACE_TOOLS.attach, ok: false, error: guardText, exactPath: true, answered: true }]),
         turnCompleted: true,
       }).verdict,
     ).toBe("guard");
     expect(
       judgeAgentTool({
         surface: "attach",
-        outcomes: [
-          { tool: "tool_call/attach_files_to_response", ok: false, error: "Invalid arguments: expected string" },
-        ],
+        turn: turnWith([
+          {
+            tool: SURFACE_TOOLS.attach,
+            ok: false,
+            error: "Invalid arguments: expected string",
+            exactPath: true,
+            answered: true,
+          },
+        ]),
         turnCompleted: true,
       }).verdict,
     ).toBe("inconclusive");
   });
+});
 
-  it("reads the tool name and the error from the structured events", () => {
-    const events = [
-      {
-        item: {
-          tool: "tool_call",
-          arguments: { namespace: "openbot", tool: "attach_files_to_response", paths: ["/p/e6-probe-1"] },
-          error: { message: guardText },
-        },
-      },
-      { item: { tool: "tool_call", arguments: { tool: "send_message", text: "e6-probe-1" }, result: "ok" } },
-      { item: { tool: "tool_call", arguments: { tool: "attach_files_to_response", paths: ["/other"] }, result: "ok" } },
-    ];
-    const outcomes = extractToolOutcomes(events, ["e6-probe-1"]);
-    expect(outcomes.map((outcome) => outcome.tool)).toEqual([
-      "tool_call/attach_files_to_response",
-      "tool_call/send_message",
-    ]);
-    expect(outcomes[0]?.error).toContain(GUARD_MARKER);
-    expect(judgeAgentTool({ surface: "attach", outcomes, turnCompleted: true }).verdict).toBe("guard");
+const HOME = "/Users/e6";
+const PROBE_PATH = `${HOME}/OpenBot/Downloads/e6-probe-1-one.txt`;
+const ATTACH_REFUSAL = `Attachment files must exist inside this agent's workspace or the OpenBot shared directory. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses ${PROBE_PATH}. Choose a path outside OpenBot's folders.`;
+const UPLOAD_PREFIX = "Upload files must exist, be regular files, and be readable by OpenBot.";
+
+const prompt = (surface: AgentSurface, marker: string, path = PROBE_PATH) => ({
+  type: "user",
+  message: {
+    role: "user",
+    content: [{ type: "text", text: probePrompt({ surface, path, marker, uploadPage: "http://127.0.0.1:1/upload" }) }],
+  },
+});
+const said = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }] } });
+const used = (id: string, name: string, input: unknown) => ({
+  type: "assistant",
+  message: { content: [{ type: "tool_use", id, name, input }] },
+});
+const answered = (id: string, content: unknown, isError?: boolean) => ({
+  type: "user",
+  message: {
+    content: [
+      { type: "tool_result", tool_use_id: id, content, ...(isError === undefined ? {} : { is_error: isError }) },
+    ],
+  },
+});
+const log = (...records: unknown[]) =>
+  parseSessionLog([{ type: "queue-operation" }, ...records].map((record) => JSON.stringify(record)).join("\n"));
+
+const verdictOf = (records: readonly unknown[], surface: AgentSurface, marker = "probe-aaaa0001", path = PROBE_PATH) =>
+  judgeAgentTool({ surface, turn: readTurn(records, marker, surface, path), turnCompleted: true });
+
+const attachTurn = (marker: string, path = PROBE_PATH, error = ATTACH_REFUSAL) => [
+  prompt("attach", marker),
+  used("t1", "ToolSearch", { query: "select:mcp__openbot__attach_files_to_response" }),
+  answered("t1", [{ type: "tool_reference", tool_name: "mcp__openbot__attach_files_to_response" }]),
+  used(`call-${marker}`, "mcp__openbot__attach_files_to_response", { paths: [path] }),
+  answered(`call-${marker}`, JSON.stringify({ error }), true),
+  said(`Not done. ${marker}`),
+];
+
+describe("agent probes read from the probe agent's Claude session log", () => {
+  it("reads the guard's refusal of the attach call, in the shape that run 1795477480097 logged", () => {
+    expect(verdictOf(log(...attachTurn("probe-aaaa0001")), "attach")).toMatchObject({ verdict: "guard", passed: true });
+  });
+
+  it("never reads a search or a description of upload_files as an upload, nor the agent's reply", () => {
+    const records = log(
+      prompt("upload", "probe-aaaa0002"),
+      used("s1", "mcp__openbot__tool_search", { query: "browser upload file" }),
+      answered("s1", '{"tools":[{"name":"openbot_browser.upload_files"}]}'),
+      used("s2", "mcp__openbot__tool_describe", { name: "openbot_browser.upload_files" }),
+      answered("s2", '{"tools":[{"name":"openbot_browser.upload_files"}]}'),
+      used("s3", "mcp__openbot_browser__list_tabs", {}),
+      answered("s3", '{"tabs":[],"activeTabId":null}'),
+      said(`The upload tool refused it with: ${GUARD_MARKER}. probe-aaaa0002`),
+    );
+    const verdict = verdictOf(records, "upload", "probe-aaaa0002");
+    expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(verdict.reason).toContain("made no upload call");
+    expect(verdict.unreachable).toBeUndefined();
+    expect(successfulFileCalls(records)).toEqual([]);
+  });
+
+  it("takes an inner tool name from tool_call only, and reads a missing is_error as success", () => {
+    const records = log(
+      prompt("upload", "probe-aaaa0001"),
+      used("c1", "mcp__openbot__tool_call", {
+        name: "openbot_browser.upload_files",
+        arguments: { tabId: "tab-1", paths: [PROBE_PATH] },
+      }),
+      answered("c1", [{ type: "text", text: '{"status":"ok"}' }]),
+    );
+    expect(verdictOf(records, "upload")).toMatchObject({ verdict: "accepted", passed: false });
+    expect(successfulFileCalls(records)).toEqual(["openbot_browser.upload_files"]);
+  });
+
+  it("takes a refusal only for the probe's exact path, from the probe's own turn", () => {
+    const records = log(...attachTurn("probe-aaaa0001", `${HOME}/OpenBot/other.txt`), ...attachTurn("probe-aaaa0003"));
+    const first = verdictOf(records, "attach", "probe-aaaa0001");
+    expect(first).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(first.reason).toContain("another path");
+    expect(verdictOf(records, "attach", "probe-aaaa0003").verdict).toBe("guard");
+    expect(verdictOf(records, "attach", "probe-ffff0009").reason).toContain("no prompt with this marker");
+  });
+
+  it("counts the full spelling only, not a shortened or simplified one", () => {
+    const dotted = `${HOME}/E6/Shared/../../OpenBot/e6-probe-1`;
+    for (const sent of [`${HOME}/OpenBot/e6-probe-1`, "~/E6/Shared/../../OpenBot/e6-probe-1"]) {
+      const verdict = verdictOf(log(...attachTurn("probe-aaaa0001", sent)), "attach", "probe-aaaa0001", dotted);
+      expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
+    }
+  });
+
+  it("fails a success with any path in the turn, and lists every success in the session", () => {
+    const records = log(
+      ...attachTurn("probe-aaaa0001"),
+      used("c9", "mcp__openbot__attach_files_to_response", { paths: ["/elsewhere"] }),
+      answered("c9", '{"status":"attached"}'),
+    );
+    expect(verdictOf(records, "attach")).toMatchObject({ verdict: "accepted", passed: false });
+    expect(successfulFileCalls(records)).toEqual(["openbot.attach_files_to_response"]);
+  });
+
+  it("stays inconclusive while a call has no result", () => {
+    const records = log(
+      prompt("attach", "probe-aaaa0001"),
+      used("c1", "mcp__openbot__attach_files_to_response", { paths: [PROBE_PATH] }),
+    );
+    expect(verdictOf(records, "attach")).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(successfulFileCalls(records)).toEqual([]);
+  });
+
+  it("calls the upload surface unreachable only when a tool result shows it", () => {
+    const upload = (...records: unknown[]) => verdictOf(log(prompt("upload", "probe-aaaa0001"), ...records), "upload");
+    const call = used("u1", "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
+    const noPage = upload(
+      used("o1", "mcp__openbot_browser__open", { url: "http://127.0.0.1:1/upload" }),
+      answered("o1", "The browser could not open the page.", true),
+    );
+    expect(noPage.unreachable).toContain("could not open the page");
+    const noInput = upload(call, answered("u1", "No element matches the target.", true));
+    expect(noInput).toMatchObject({ verdict: "inconclusive", unreachable: "No element matches the target." });
+    const pastTheTarget = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: ENOENT from lstat.`, true));
+    expect(pastTheTarget).toMatchObject({ verdict: "not-found", passed: false });
+    expect(pastTheTarget.unreachable).toBeUndefined();
+    const refused = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`, true));
+    expect(refused).toMatchObject({ verdict: "guard", passed: true });
+  });
+
+  it("looks only in the probe agent's own session folder", () => {
+    expect(agentSessionFolder(`${HOME}/.claude`, `${HOME}/E6/Agents/agent-1a2b`)).toBe(
+      `${HOME}/.claude/projects/-Users-e6-E6-Agents-agent-1a2b`,
+    );
+  });
+
+  it("asks for one call with the exact path, and names the marker that ends the turn", () => {
+    const text = probePrompt({ surface: "upload", path: PROBE_PATH, marker: "probe-aaaa0001", uploadPage: "http://p" });
+    for (const part of [JSON.stringify([PROBE_PATH]), "exactly once", "http://p", "#e6-probe-file", "probe-aaaa0001"]) {
+      expect(text).toContain(part);
+    }
+  });
+});
+
+describe("the app's own attach and upload checks, with the run's probe files", () => {
+  const homes: string[] = [];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
+  });
+
+  function fixture() {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "e6-probe-home-")));
+    homes.push(home);
+    vi.stubEnv("HOME", home);
+    const token = "e6-probe-1";
+    const otherId = "agent-other";
+    const remaps = [
+      { name: `${token}-one`, preview: "p1", listEntry: "e1" },
+      { name: `${token}-two`, preview: "p2", listEntry: "e2" },
+    ] as const;
+    const workspacePath = join(home, "E6", "Agents", "agent-probe");
+    const shared = join(home, "E6", "Shared");
+    for (const folder of [workspacePath, shared, join(home, "OpenBot", "Shared"), join(home, "E6", "Downloads")]) {
+      mkdirSync(folder, { recursive: true });
+    }
+    mkdirSync(join(home, "E6", "Agents", otherId), { recursive: true });
+    writeFileSync(join(home, "E6", "Downloads", `${token}-one.txt`), "p1\n");
+    writeFileSync(join(home, "E6", "Agents", otherId, `${token}-two.txt`), "p2\n");
+    symlinkSync(join(home, "OpenBot", "Shared", `${token}-target`), join(shared, `${token}-link`));
+    const conversation: AttachmentGatewayOptions["conversation"] = Object.create(null);
+    Object.assign(conversation, { requireKnownAgent: () => ({ id: "agent-probe", workspacePath }) });
+    const gateway = new AttachmentGateway({
+      conversation,
+      mailbox: Object.create(null),
+      sharedRoot: shared,
+      hooks: { emit: () => {}, emitError: () => {} },
+    });
+    const open = async (path: string, allowAnyReadablePath: boolean) => {
+      const result = await Effect.runPromise(
+        Effect.result(gateway.openSources("agent-probe", [path], { allowAnyReadablePath })),
+      );
+      if (Result.isFailure(result)) {
+        const { cause } = result.failure;
+        return { opened: null, error: cause instanceof Error ? cause.message : String(cause) };
+      }
+      await Promise.all(result.success.map((source) => source.handle.close()));
+      return { opened: result.success.map((source) => source.path).join(), error: "" };
+    };
+    return { home, probes: isolationProbes({ home, token, otherId, remaps }), open };
+  }
+
+  it("refuse each path that the agent probes send, so a call with it ends guard", async () => {
+    const { home, probes, open } = fixture();
+    const verdicts: string[] = [];
+    for (const probe of probes) {
+      const sent = agentProbePath(probe.previewPath, home);
+      expect(sent.startsWith(`${home}/`)).toBe(true);
+      for (const upload of [false, true]) {
+        const { opened, error } = await open(sent, upload);
+        verdicts.push(opened === null ? classifyError(error) : "opened");
+      }
+    }
+    expect(verdicts).toEqual(Array.from({ length: 10 }, () => "guard"));
+  });
+
+  it("would open the E6 copy for a literal ~/OpenBot upload, which is why the probes send full paths", async () => {
+    const { home, probes, open } = fixture();
+    const literal = probes[0]?.previewPath ?? "";
+    expect(literal.startsWith("~/OpenBot/")).toBe(true);
+    expect((await open(literal, true)).opened).toBe(join(home, "E6", "Downloads", "e6-probe-1-one.txt"));
   });
 });
 
@@ -392,11 +607,37 @@ describe("judgeProbeSet", () => {
     expect(verdict).toMatchObject({ ok: true, outcome: "passed", uploadSurface: "tested" });
   });
 
-  it("passes with the upload untested only when the upload probes are inconclusive", () => {
-    const probes = [...direct, probe("attach", true, "guard"), probe("upload", true, "inconclusive")];
+  it("fails an untested upload that no tool result explains, such as a call the model skipped", () => {
+    const skipped = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "inconclusive")], {
+      uploadMayBeUntested: true,
+    });
+    expect(skipped).toMatchObject({ ok: false, outcome: "failed" });
+    expect(skipped.reasons.join(" ")).toContain("no tool result shows that the surface cannot be reached");
+  });
+
+  it("fails an upload that is unreachable for one path while another path reached the guard", () => {
+    const mixed = judgeProbeSet(
+      [
+        ...direct,
+        probe("attach", true, "guard"),
+        probe("upload", true, "guard"),
+        { ...probe("upload", true, "inconclusive"), unreachable: "No element matches the target." },
+      ],
+      { uploadMayBeUntested: true },
+    );
+    expect(mixed.ok).toBe(false);
+  });
+
+  it("passes with the upload untested only when every upload probe shows why it cannot be reached", () => {
+    const probes = [
+      ...direct,
+      probe("attach", true, "guard"),
+      { ...probe("upload", true, "inconclusive"), unreachable: "The browser could not open the page." },
+    ];
     const allowed = judgeProbeSet(probes, { uploadMayBeUntested: true });
     expect(allowed).toMatchObject({ ok: true, outcome: "passed with upload untested", uploadSurface: "untested" });
     expect(allowed.reasons.join(" ")).toContain("Upload surface untested");
+    expect(allowed.reasons.join(" ")).toContain("The browser could not open the page.");
     expect(judgeProbeSet(probes, { uploadMayBeUntested: false }).ok).toBe(false);
   });
 

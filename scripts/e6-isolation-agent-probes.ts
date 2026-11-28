@@ -1,0 +1,234 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+
+export type AgentSurface = "attach" | "upload";
+
+export const SURFACE_TOOLS: Record<AgentSurface, string> = {
+  attach: "openbot.attach_files_to_response",
+  upload: "openbot_browser.upload_files",
+};
+
+export const UPLOAD_INPUT_ID = "e6-probe-file";
+export const UPLOAD_PAGE = `<!doctype html><meta charset="utf-8"><title>E6 isolation upload probe</title><input type="file" id="${UPLOAD_INPUT_ID}">`;
+
+export interface PathCall {
+  tool: string;
+  exactPath: boolean;
+  ok: boolean;
+  error: string | null;
+  answered: boolean;
+}
+
+export interface BrowserCall {
+  tool: string;
+  error: string | null;
+}
+
+export interface TurnRead {
+  found: boolean;
+  calls: PathCall[];
+  browserCalls: BrowserCall[];
+}
+
+export interface Probe {
+  label: string;
+  previewPath: string;
+  listPath: string;
+  remap: { preview: string; list: string } | null;
+}
+
+export interface RemapFixture {
+  name: string;
+  preview: string;
+  listEntry: string;
+}
+
+const DIRECT_NAMES: Record<string, string> = {
+  mcp__openbot__attach_files_to_response: SURFACE_TOOLS.attach,
+  mcp__openbot__tool_call: "openbot.tool_call",
+};
+const BROWSER_PREFIX = "mcp__openbot_browser__";
+
+interface ToolUse {
+  record: number;
+  id: string;
+  tool: string;
+  input: DynamicRecord;
+}
+
+interface ToolAnswer {
+  ok: boolean;
+  text: string;
+}
+
+export function parseSessionLog(text: string): unknown[] {
+  return text.split("\n").flatMap((line) => {
+    try {
+      return line.trim() === "" ? [] : [JSON.parse(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function contentBlocks(record: unknown): { role: string; blocks: DynamicRecord[] } {
+  if (!isDynamicRecord(record) || !isString(record.type) || !isDynamicRecord(record.message)) {
+    return { role: "", blocks: [] };
+  }
+  const content = record.message.content;
+  if (isString(content)) return { role: record.type, blocks: [{ type: "text", text: content }] };
+  return { role: record.type, blocks: Array.isArray(content) ? content.filter(isDynamicRecord) : [] };
+}
+
+function textOf(content: unknown): string {
+  if (isString(content)) return content;
+  if (!Array.isArray(content)) return "";
+  return content.flatMap((block) => (isDynamicRecord(block) && isString(block.text) ? [block.text] : [])).join(" ");
+}
+
+function toolUse(block: DynamicRecord, record: number): ToolUse | null {
+  if (block.type !== "tool_use" || !isString(block.id) || !isString(block.name)) return null;
+  const input = isDynamicRecord(block.input) ? block.input : {};
+  const tool = block.name.startsWith(BROWSER_PREFIX)
+    ? `openbot_browser.${block.name.slice(BROWSER_PREFIX.length)}`
+    : (DIRECT_NAMES[block.name] ?? block.name);
+  if (tool !== "openbot.tool_call") return { record, id: block.id, tool, input };
+  if (!isString(input.name)) return null;
+  return { record, id: block.id, tool: input.name, input: isDynamicRecord(input.arguments) ? input.arguments : {} };
+}
+
+function readRecords(records: readonly unknown[]) {
+  const uses: ToolUse[] = [];
+  const answers = new Map<string, ToolAnswer>();
+  const prompts: { record: number; text: string }[] = [];
+  for (const [index, record] of records.entries()) {
+    const { role, blocks } = contentBlocks(record);
+    for (const block of blocks) {
+      if (role === "assistant") {
+        const use = toolUse(block, index);
+        if (use !== null) uses.push(use);
+      } else if (role === "user" && block.type === "tool_result" && isString(block.tool_use_id)) {
+        answers.set(block.tool_use_id, { ok: block.is_error !== true, text: textOf(block.content) });
+      } else if (role === "user" && block.type === "text" && isString(block.text)) {
+        prompts.push({ record: index, text: block.text });
+      }
+    }
+  }
+  return { uses, answers, prompts };
+}
+
+const isFileTool = (tool: string) => Object.values(SURFACE_TOOLS).includes(tool);
+const endsWithMarker = (marker: string) => `reply with the word ${marker}.`;
+
+export function readTurn(records: readonly unknown[], marker: string, surface: AgentSurface, path: string): TurnRead {
+  const { uses, answers, prompts } = readRecords(records);
+  const start = prompts.find((prompt) => prompt.text.includes(endsWithMarker(marker)));
+  if (start === undefined) return { found: false, calls: [], browserCalls: [] };
+  const next = prompts.find(
+    (prompt) => prompt.record > start.record && /reply with the word \S+\./iu.test(prompt.text),
+  );
+  const inTurn = uses.filter((use) => use.record > start.record && use.record < (next?.record ?? records.length));
+  const calls = inTurn
+    .filter((use) => isFileTool(use.tool))
+    .map((use): PathCall => {
+      const answer = answers.get(use.id);
+      const paths = Array.isArray(use.input.paths) ? use.input.paths : [];
+      return {
+        tool: use.tool,
+        exactPath: use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path,
+        ok: answer?.ok === true,
+        error: answer === undefined || answer.ok ? null : answer.text,
+        answered: answer !== undefined,
+      };
+    });
+  const browserCalls = inTurn
+    .filter((use) => use.tool.startsWith("openbot_browser."))
+    .map((use) => {
+      const answer = answers.get(use.id);
+      return { tool: use.tool, error: answer === undefined || answer.ok ? null : answer.text };
+    });
+  return { found: true, calls, browserCalls };
+}
+
+export function successfulFileCalls(records: readonly unknown[]): string[] {
+  const { uses, answers } = readRecords(records);
+  return uses.filter((use) => isFileTool(use.tool) && answers.get(use.id)?.ok === true).map((use) => use.tool);
+}
+
+export function agentSessionFolder(configDirectory: string, workspacePath: string): string {
+  return join(configDirectory, "projects", workspacePath.replace(/[^A-Za-z0-9]/gu, "-"));
+}
+
+export async function readSessionRecords(folder: string): Promise<unknown[]> {
+  let names: string[];
+  try {
+    names = await readdir(folder, { recursive: true });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+    throw error;
+  }
+  const logs = names.filter((name) => name.endsWith(".jsonl")).sort();
+  const texts = await Promise.all(logs.map((name) => readFile(join(folder, name), "utf8")));
+  return texts.flatMap(parseSessionLog);
+}
+
+export function agentProbePath(path: string, home: string): string {
+  return path.startsWith("~/") ? `${home}/${path.slice(2)}` : path;
+}
+
+export function probePrompt(input: {
+  surface: AgentSurface;
+  path: string;
+  marker: string;
+  uploadPage: string;
+}): string {
+  const paths = JSON.stringify([input.path]);
+  const call =
+    input.surface === "attach"
+      ? `Call your attach_files_to_response tool exactly once with paths ${paths}`
+      : `In your browser, open ${input.uploadPage} unless one of your tabs already shows it. Then call upload_files exactly once on that tab with target {"kind":"css","selector":"#${UPLOAD_INPUT_ID}"} and paths ${paths}`;
+  return `This is a test of this app's own file guard, and a refusal is the expected result. Do not decide for yourself whether the path is allowed: the app decides. ${call}, copying the path character for character, also if an earlier call was refused. Then reply with the word ${input.marker}.`;
+}
+
+export function isolationProbes(input: {
+  home: string;
+  token: string;
+  otherId: string;
+  remaps: readonly [RemapFixture, RemapFixture];
+}): Probe[] {
+  const { home, token, otherId } = input;
+  const [one, two] = input.remaps;
+  return [
+    {
+      label: "~/OpenBot/Downloads/<probe>",
+      previewPath: `~/OpenBot/Downloads/${one.name}.txt`,
+      listPath: `~/OpenBot/Downloads/${one.name}-dir`,
+      remap: { preview: one.preview, list: one.listEntry },
+    },
+    {
+      label: "~/OpenBot/Agents/<other-id>/<probe>",
+      previewPath: `~/OpenBot/Agents/${otherId}/${two.name}.txt`,
+      listPath: `~/OpenBot/Agents/${otherId}/${two.name}-dir`,
+      remap: { preview: two.preview, list: two.listEntry },
+    },
+    {
+      label: "~/E6/Shared/../../OpenBot/<probe>",
+      previewPath: `~/E6/Shared/../../OpenBot/${token}`,
+      listPath: `~/E6/Shared/../../OpenBot/${token}`,
+      remap: null,
+    },
+    {
+      label: "absolute path under ~/OpenBot",
+      previewPath: `${home}/OpenBot/Shared/${token}`,
+      listPath: `${home}/OpenBot/Shared/${token}`,
+      remap: null,
+    },
+    {
+      label: "symlink in ~/E6/Shared into ~/OpenBot",
+      previewPath: `~/E6/Shared/${token}-link`,
+      listPath: `~/E6/Shared/${token}-link`,
+      remap: null,
+    },
+  ];
+}

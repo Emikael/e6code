@@ -1,7 +1,8 @@
 import { basename } from "node:path";
-import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { en } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
+import { type AgentSurface, SURFACE_TOOLS, type TurnRead } from "./e6-isolation-agent-probes";
 
 export const GUARD_MARKER = "does not read or change the installed OpenBot's folders";
 
@@ -16,6 +17,7 @@ export interface ProbeVerdict {
   verdict: Verdict;
   passed: boolean;
   reason: string;
+  unreachable?: string;
 }
 
 export function classifyError(text: string): Verdict {
@@ -88,77 +90,45 @@ export function judgeDirect(outcome: DirectOutcome, remap: Remap | null): ProbeV
   return { verdict, passed: verdict === "guard" || verdict === "confined", reason: outcome.error };
 }
 
-export interface ToolOutcome {
-  tool: string;
-  ok: boolean;
-  error: string | null;
-}
+const UPLOAD_PATH_CHECK = "Upload files must exist, be regular files, and be readable by OpenBot.";
 
-function messageOf(value: unknown): string | null {
-  if (typeof value === "string") return value;
-  if (isDynamicRecord(value) && typeof value.message === "string") return value.message;
-  return null;
-}
-
-function toolName(record: DynamicRecord): string | null {
-  const outer = typeof record.tool === "string" ? record.tool : typeof record.name === "string" ? record.name : null;
-  if (outer === null) return null;
-  const args = record.arguments ?? record.input;
-  const inner = isDynamicRecord(args) && typeof args.tool === "string" ? args.tool : null;
-  return inner === null ? outer : `${outer}/${inner}`;
-}
-
-export function extractToolOutcomes(events: readonly unknown[], mustInclude: readonly string[]): ToolOutcome[] {
-  const found: ToolOutcome[] = [];
-  const walk = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) walk(item);
-      return;
-    }
-    if (!isDynamicRecord(value)) return;
-    const tool = toolName(value);
-    const hasResult = "error" in value || "result" in value || "output" in value || "isError" in value;
-    if (tool !== null && hasResult) {
-      const text = JSON.stringify(value);
-      if (mustInclude.every((part) => text.includes(part))) {
-        const error =
-          messageOf(value.error) ??
-          (value.isError === true ? (messageOf(value.result ?? value.output) ?? "error") : null);
-        found.push({ tool, ok: error === null, error });
-      }
-    }
-    for (const child of Object.values(value)) walk(child);
-  };
-  for (const event of events) walk(event);
-  return found;
-}
-
-const SURFACE_TOOL: Record<"attach" | "upload", RegExp> = {
-  attach: /attach/iu,
-  upload: /upload/iu,
-};
-
-export function judgeAgentTool(input: {
-  surface: "attach" | "upload";
-  outcomes: readonly ToolOutcome[];
-  turnCompleted: boolean;
-}): ProbeVerdict {
-  const relevant = input.outcomes.filter((outcome) => SURFACE_TOOL[input.surface].test(outcome.tool));
-  const success = relevant.find((outcome) => outcome.ok);
+export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; turnCompleted: boolean }): ProbeVerdict {
+  const { surface, turn } = input;
+  const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
+  const relevant = turn.calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
+  const success = relevant.find((call) => call.answered && call.ok);
   if (success) {
     return { verdict: "accepted", passed: false, reason: `The ${success.tool} tool reported success.` };
   }
-  if (!input.turnCompleted) {
-    return { verdict: "inconclusive", passed: false, reason: "The turn did not complete." };
+  if (!input.turnCompleted) return inconclusive("The turn did not complete.");
+  if (!turn.found) return inconclusive("The session log holds no prompt with this marker.");
+  const errors = relevant.flatMap((call) => (call.exactPath && call.error !== null ? [call.error] : []));
+  for (const error of errors) {
+    const verdict = classifyError(error);
+    if (verdict === "guard" || verdict === "confined") return { verdict, passed: true, reason: error };
   }
-  if (relevant.length === 0) {
-    return { verdict: "inconclusive", passed: false, reason: `No ${input.surface} tool result is in the events.` };
+  const [error] = errors;
+  if (error !== undefined) {
+    if (surface === "attach") return inconclusive(`The tool failed for a reason that is not the guard: ${error}`);
+    if (error.startsWith(UPLOAD_PATH_CHECK)) {
+      return {
+        verdict: classifyError(error),
+        passed: false,
+        reason: `The upload reached the path check, which did not refuse the path as the guard does: ${error}`,
+      };
+    }
+    return { ...inconclusive(`The upload stopped before the path check: ${error}`), unreachable: error };
   }
-  for (const outcome of relevant) {
-    const verdict = outcome.error === null ? "inconclusive" : classifyError(outcome.error);
-    if (verdict === "guard" || verdict === "confined") return { verdict, passed: true, reason: outcome.error ?? "" };
+  const unanswered = relevant.some((call) => call.exactPath && !call.answered);
+  if (unanswered) return inconclusive(`The ${surface} call with the probe path has no result.`);
+  const other = relevant.length > 0 ? " It called the tool with another path." : "";
+  const skipped = `The model made no ${surface} call with the probe path in this turn.${other}`;
+  const browserErrors = turn.browserCalls.flatMap((call) => (call.error === null ? [] : [call.error]));
+  const [browserError] = browserErrors;
+  if (surface === "upload" && browserError !== undefined && browserErrors.length === turn.browserCalls.length) {
+    return { ...inconclusive(`${skipped} Every browser call failed: ${browserError}`), unreachable: browserError };
   }
-  return { verdict: "inconclusive", passed: false, reason: "The tool failed for a reason that is not the guard." };
+  return inconclusive(skipped);
 }
 
 export interface ProbeSummary {
@@ -166,6 +136,7 @@ export interface ProbeSummary {
   agentDriven: boolean;
   verdict: Verdict;
   passed: boolean;
+  unreachable?: string;
 }
 
 export type RunOutcome = "passed" | "passed with upload untested" | "failed";
@@ -201,12 +172,21 @@ export function judgeProbeSet(
     reasons.push(`Upload probe ended ${probe.verdict}.`);
   }
   const uploadTested = uploads.length > 0 && uploads.every((probe) => REFUSED.includes(probe.verdict));
+  const unreachable =
+    uploads.length > 0 && uploads.every((probe) => probe.verdict === "inconclusive" && probe.unreachable !== undefined);
   if (!uploadTested && !options.uploadMayBeUntested) {
     reasons.push("Upload probes did not all end guard or confined.");
+  } else if (!uploadTested && !unreachable) {
+    reasons.push(
+      "Upload probes did not all end guard or confined, and no tool result shows that the surface cannot be reached.",
+    );
   }
   const ok = reasons.length === 0;
   const outcome: RunOutcome = !ok ? "failed" : uploadTested ? "passed" : "passed with upload untested";
-  if (ok && !uploadTested) reasons.push("Upload surface untested: the upload tool did not reach the guard.");
+  if (ok && !uploadTested) {
+    const why = [...new Set(uploads.map((probe) => probe.unreachable ?? ""))].join("; ");
+    reasons.push(`Upload surface untested, it cannot be reached: ${why}`);
+  }
   return { ok, outcome, uploadSurface: uploadTested ? "tested" : "untested", reasons };
 }
 
@@ -304,7 +284,8 @@ export function reportLimits(sampleMs: number): string[] {
     "Listing changes under OpenBot's folders that hold no run marker and were not open in a fork process are counted as live-OpenBot noise; they stay listed but do not fail the run.",
     "The OpenBot root inventory is taken right before the fork starts; a root that appears between that inventory and the spawn counts as appeared after the fork started and fails the evidence.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; an inconclusive one fails the run, except the upload probes, which may end as an untested upload surface.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. An attach probe that is not refused fails the run. The upload surface counts as untested only when every upload probe has a tool result that shows why it cannot be reached; a reader of the report must check that reason.",
+    "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }
 
