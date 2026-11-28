@@ -15,7 +15,7 @@ const LOCAL_FILE_INPUTS: Readonly<Record<string, string>> = {
   "openbot.update_channel": "imagePath",
 };
 
-export interface RanTool {
+interface RanTool {
   tool: string;
   input: DynamicRecord;
   unresolved: boolean;
