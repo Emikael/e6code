@@ -1,6 +1,13 @@
 import { spawn } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
-import { pidState, processGroupMembers, processGroupOf } from "./e6-app-driver";
+import {
+  pidState,
+  processGroupMembers,
+  processGroupOf,
+  sendAfterTurnsEnd,
+  type TurnStatus,
+  turnStatus,
+} from "./e6-app-driver";
 
 describe("the members of a process group, read with ps", () => {
   it("lists a real group's processes, and none once the group is gone", async () => {
@@ -38,5 +45,107 @@ describe("what kill(pid, 0) says about a process", () => {
     expect(pidState(process.pid)).toBe("alive");
     expect(pidState(999_999)).toBe("gone");
     expect(pidState(1)).toBe("unknown");
+  });
+});
+
+const read = (value: unknown) => ({ ok: true as const, value });
+const delivery = (status: string) => ({ id: `d-${status}`, status, turnId: null });
+const queue = (...statuses: string[]) => read({ agentId: "agent-1", deliveries: statuses.map(delivery) });
+const page = (activeTurnId: string | null) => read({ agentId: "agent-1", activeTurnId, messages: [] });
+
+describe("whether the agent's opening turn has ended, from the app's own queue and conversation", () => {
+  it("has ended when every message is finished and no turn is active", () => {
+    expect(turnStatus(queue("completed"), page(null))).toEqual({
+      ended: true,
+      detail: "every message is finished (completed) and no turn is active",
+    });
+  });
+
+  it("counts a turn that ended as failed as ended, and says so", () => {
+    expect(turnStatus(queue("failed"), page(null))).toMatchObject({ ended: true });
+    expect(turnStatus(queue("failed"), page(null)).detail).toContain("(failed)");
+  });
+
+  it("has not ended while a turn is active", () => {
+    expect(turnStatus(queue("completed"), page("turn-1"))).toEqual({ ended: false, detail: "a turn is still active" });
+  });
+
+  it("has not ended while a message waits or runs, although no turn is reported active", () => {
+    for (const status of ["queued", "starting", "running"]) {
+      expect(turnStatus(queue(status), page(null))).toEqual({ ended: false, detail: `a message is still ${status}` });
+    }
+    expect(turnStatus(queue("completed", "queued"), page(null)).ended).toBe(false);
+  });
+
+  it("has not ended before the app lists a message, or on a status it does not know", () => {
+    expect(turnStatus(queue(), page(null))).toEqual({
+      ended: false,
+      detail: "the app lists no message for the agent yet",
+    });
+    expect(turnStatus(queue("paused"), page(null))).toEqual({ ended: false, detail: "a message is still paused" });
+  });
+
+  it("has not ended when a status cannot be read, and says which one", () => {
+    const broken = { ok: false as const, text: "the page is gone" };
+    for (const [first, second, reason] of [
+      [broken, page(null), "the agent's queue could not be read: the page is gone"],
+      [queue("completed"), broken, "the conversation could not be read: the page is gone"],
+      [read({}), page(null), "the agent's queue has no message list"],
+      [read({ deliveries: [{}] }), page(null), "a message is still without a status"],
+      [queue("completed"), read({}), "the conversation reports no turn state"],
+    ] as const) {
+      expect(turnStatus(first, second)).toEqual({ ended: false, detail: reason });
+    }
+  });
+});
+
+describe("the ready message waits for the opening turn", () => {
+  function gate(statuses: TurnStatus[]) {
+    let clock = 0;
+    let reads = 0;
+    const events: string[] = [];
+    return {
+      events,
+      run: (timeoutMs = 10_000) =>
+        sendAfterTurnsEnd({
+          read: async () => {
+            const status = statuses[Math.min(reads, statuses.length - 1)] ?? { ended: false, detail: "none" };
+            reads += 1;
+            events.push(status.detail);
+            return status;
+          },
+          send: async () => {
+            events.push("sent");
+            return "receipt";
+          },
+          sleep: async (milliseconds) => {
+            clock += milliseconds;
+          },
+          now: () => clock,
+          timeoutMs,
+          pollMs: 1_000,
+        }),
+    };
+  }
+  const active = { ended: false, detail: "a turn is still active" };
+  const over = { ended: true, detail: "ended" };
+
+  it("is held while a turn is active, and sent once it has ended", async () => {
+    const waiting = gate([active, active, over]);
+    expect(await waiting.run()).toEqual({ sent: true, result: "receipt", status: "ended" });
+    expect(waiting.events).toEqual(["a turn is still active", "a turn is still active", "ended", "sent"]);
+  });
+
+  it("is never sent when the turn does not end within the time limit, and gives the last reason", async () => {
+    const stuck = gate([active]);
+    expect(await stuck.run(3_000)).toEqual({ sent: false, status: "a turn is still active" });
+    expect(stuck.events).not.toContain("sent");
+    expect(stuck.events).toHaveLength(4);
+  });
+
+  it("is never sent while the status cannot be read", async () => {
+    const unread = gate([{ ended: false, detail: "the agent's queue could not be read: x" }]);
+    expect(await unread.run(2_000)).toMatchObject({ sent: false });
+    expect(unread.events).not.toContain("sent");
   });
 });

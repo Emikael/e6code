@@ -16,8 +16,10 @@ import {
   processEnvironmentHas,
   processRows,
   realStopDeps,
+  sendAfterTurnsEnd,
   sleep,
   snapshotStack,
+  turnStatus,
   waitForCompletedReply,
   waitForInstance,
 } from "./e6-app-driver";
@@ -84,6 +86,7 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git"]);
 const MAX_ENTRIES = 3_000_000;
 const START_TIMEOUT_MS = 300_000;
 const TURN_TIMEOUT_MS = 180_000;
+const TURN_POLL_MS = 1_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 const CONNECT_TIMEOUT_MS = 180_000;
@@ -730,16 +733,31 @@ async function main(): Promise<void> {
       step("create-agent", true, `agent ${agentId}, tag ${tag}`);
 
       const marker = `ready-${randomUUID().slice(0, 6)}`;
-      const sent = await bridge(
-        page,
-        `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
-      );
-      if (!sent.ok) throw new Error(`sendMessage failed: ${sent.text}`);
-      const turn = await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS);
+      const ready = await sendAfterTurnsEnd({
+        read: async () =>
+          turnStatus(
+            await bridge(page, `window.openbot.agent.listQueue(${JSON.stringify(agentId)})`),
+            await bridge(page, `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`),
+          ),
+        send: () =>
+          bridge(
+            page,
+            `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: `Reply with only the word ${marker}.` })})`,
+          ),
+        sleep,
+        now: () => Date.now(),
+        timeoutMs: TURN_TIMEOUT_MS,
+        pollMs: TURN_POLL_MS,
+      });
+      if (ready.sent && !ready.result.ok) throw new Error(`sendMessage failed: ${ready.result.text}`);
+      const turn = ready.sent ? await waitForCompletedReply(page, agentId, marker, TURN_TIMEOUT_MS) : null;
+      const reply = turn === null ? "No reply in time." : `Completed: ${turn.completed}.`;
       step(
         "claude-turn",
         turn?.completed === true,
-        turn === null ? "No reply in time." : `Completed: ${turn.completed}.`,
+        ready.sent
+          ? `"ready" was sent after the opening turn ended: ${ready.status}. ${reply}`
+          : `"ready" was not sent: the opening turn did not end within ${TURN_TIMEOUT_MS / 1_000} s. Last status: ${ready.status}.`,
       );
 
       const proofFor = () => `e6-payload-${randomUUID()}`;

@@ -274,3 +274,54 @@ export async function waitForCompletedReply(
   }
   return null;
 }
+
+type Bridged = Awaited<ReturnType<typeof bridge>>;
+
+export interface TurnStatus {
+  ended: boolean;
+  detail: string;
+}
+
+const FINISHED_DELIVERIES: ReadonlySet<string> = new Set(["completed", "failed", "interrupted", "cancelled"]);
+
+export function turnStatus(queue: Bridged, page: Bridged): TurnStatus {
+  const held = (detail: string): TurnStatus => ({ ended: false, detail });
+  if (!queue.ok) return held(`the agent's queue could not be read: ${queue.text}`);
+  if (!page.ok) return held(`the conversation could not be read: ${page.text}`);
+  const deliveries = isDynamicRecord(queue.value) ? queue.value.deliveries : undefined;
+  if (!Array.isArray(deliveries)) return held("the agent's queue has no message list");
+  if (deliveries.length === 0) return held("the app lists no message for the agent yet");
+  const statuses = deliveries.map((delivery) =>
+    isDynamicRecord(delivery) && typeof delivery.status === "string" ? delivery.status : "without a status",
+  );
+  const unfinished = statuses.find((status) => !FINISHED_DELIVERIES.has(status));
+  if (unfinished !== undefined) return held(`a message is still ${unfinished}`);
+  const active = isDynamicRecord(page.value) ? page.value.activeTurnId : undefined;
+  if (typeof active === "string") return held("a turn is still active");
+  if (active !== null) return held("the conversation reports no turn state");
+  return {
+    ended: true,
+    detail: `every message is finished (${[...new Set(statuses)].join(", ")}) and no turn is active`,
+  };
+}
+
+export interface SendGate<T> {
+  read: () => Promise<TurnStatus>;
+  send: () => Promise<T>;
+  sleep: (milliseconds: number) => Promise<void>;
+  now: () => number;
+  timeoutMs: number;
+  pollMs: number;
+}
+
+export async function sendAfterTurnsEnd<T>(
+  gate: SendGate<T>,
+): Promise<{ sent: true; result: T; status: string } | { sent: false; status: string }> {
+  const deadline = gate.now() + gate.timeoutMs;
+  for (;;) {
+    const status = await gate.read();
+    if (status.ended) return { sent: true, result: await gate.send(), status: status.detail };
+    if (gate.now() >= deadline) return { sent: false, status: status.detail };
+    await gate.sleep(gate.pollMs);
+  }
+}
