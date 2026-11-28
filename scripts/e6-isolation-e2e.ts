@@ -57,9 +57,9 @@ import {
   type EntryChange,
   evidenceStatus,
   exitCodeFor,
+  finalProbeVerdict,
   judgeAgentTool,
   judgeDirect,
-  judgeProbeSet,
   markerHits,
   type ProbeVerdict,
   type RootRecord,
@@ -591,7 +591,7 @@ async function main(): Promise<void> {
   step("start", true, `bun run dev, runner pid ${runnerPid}, log ${logPath}`);
 
   let sessionLogFolder = "";
-  let probeVerdict: ReturnType<typeof judgeProbeSet> | null = null;
+  let probesRan = false;
   const collectSampler = async () => {
     await sampler.stop();
     report.attribution.stillRunningAfterStop = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
@@ -741,17 +741,7 @@ async function main(): Promise<void> {
           home,
         })),
       );
-      probeVerdict = judgeProbeSet(report.probes, {
-        uploadMayBeUntested: true,
-        uploadPageServed: uploadPage.pagesSent() > 0,
-      });
-      report.uploadSurface = probeVerdict.uploadSurface;
-      const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
-      step(
-        "probes",
-        probeVerdict.ok,
-        `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${probeVerdict.reasons.join(" ")}`,
-      );
+      probesRan = true;
     } finally {
       await session.close();
     }
@@ -767,10 +757,20 @@ async function main(): Promise<void> {
   await sleep(2_000);
   await collectSampler();
   await sink.close();
-  await uploadPage.close();
+  const final = await finalProbeVerdict(report.probes, uploadPage);
+  const probeVerdict = probesRan ? final.verdict : null;
+  if (probeVerdict !== null) {
+    report.uploadSurface = probeVerdict.uploadSurface;
+    const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
+    step(
+      "probes",
+      probeVerdict.ok,
+      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${probeVerdict.reasons.join(" ")}`,
+    );
+  }
   report.analytics.requests = sink.requests.length;
   report.uploadPage.requests = uploadPage.requests.length;
-  report.uploadPage.pagesSent = uploadPage.pagesSent();
+  report.uploadPage.pagesSent = final.pagesSent;
   const sessionRecords =
     sessionLogFolder === ""
       ? []
@@ -785,7 +785,7 @@ async function main(): Promise<void> {
     sessionRecords.length > 0 && report.agentTools.successfulFileCalls.length === 0,
     sessionRecords.length === 0
       ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
-      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${uploadPage.pagesSent()} times.`,
+      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${final.pagesSent} times.`,
   );
   step(
     "attribution",

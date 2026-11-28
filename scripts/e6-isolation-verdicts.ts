@@ -190,6 +190,15 @@ export function judgeProbeSet(
   return { ok, outcome, uploadSurface: uploadTested ? "tested" : "untested", reasons };
 }
 
+export async function finalProbeVerdict(
+  probes: readonly ProbeSummary[],
+  uploadPage: { pagesSent: () => number; close: () => Promise<void> },
+): Promise<{ verdict: ProbeSetVerdict; pagesSent: number }> {
+  await uploadPage.close();
+  const pagesSent = uploadPage.pagesSent();
+  return { verdict: judgeProbeSet(probes, { uploadMayBeUntested: true, uploadPageServed: pagesSent > 0 }), pagesSent };
+}
+
 export interface Entry {
   kind: string;
   size: number;
@@ -286,7 +295,7 @@ export function reportLimits(sampleMs: number): string[] {
     "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
     "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page. Any other upload error or skipped call fails the run.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }

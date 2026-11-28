@@ -35,6 +35,7 @@ import {
   type Entry,
   evidenceStatus,
   exitCodeFor,
+  finalProbeVerdict,
   GUARD_MARKER,
   judgeAgentTool,
   judgeDirect,
@@ -910,6 +911,64 @@ describe("judgeProbeSet", () => {
       uploadPageServed: false,
     });
     expect(verdict.ok).toBe(false);
+  });
+});
+
+describe("the final probe verdict, judged on what the upload page sent in the whole run", () => {
+  const probe = (surface: string, verdict: ProbeSummary["verdict"], unreachable?: string): ProbeSummary => ({
+    surface,
+    agentDriven: surface !== "preview-shared",
+    verdict,
+    passed: verdict === "guard",
+    ...(unreachable === undefined ? {} : { unreachable }),
+  });
+  const probes = [
+    probe("preview-shared", "guard"),
+    probe("attach", "guard"),
+    probe("upload", "inconclusive", "Unable to open the page."),
+  ];
+  const sendPage = async (url: string) => (await fetch(`${url}${UPLOAD_PAGE_PATH}`)).text();
+
+  it("fails when the page is sent after a first look found none", async () => {
+    let sent = 0;
+    const uploadPage = {
+      pagesSent: () => sent,
+      close: async () => {
+        sent += 1;
+      },
+    };
+    const first = judgeProbeSet(probes, { uploadMayBeUntested: true, uploadPageServed: uploadPage.pagesSent() > 0 });
+    expect(first.outcome).toBe("passed with upload untested");
+    const final = await finalProbeVerdict(probes, uploadPage);
+    expect(final).toMatchObject({ pagesSent: 1, verdict: { ok: false, outcome: "failed" } });
+    expect(final.verdict.reasons.join(" ")).toContain("The upload page was sent to the browser");
+  });
+
+  it("fails when the real server sends the page to a request that arrives while the run shuts down", async () => {
+    const server = await startLocalServer(UPLOAD_PAGE);
+    const final = await finalProbeVerdict(probes, {
+      pagesSent: server.pagesSent,
+      close: async () => {
+        await sendPage(server.url);
+        await server.close();
+      },
+    });
+    expect(final).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+  });
+
+  it("fails when the page was sent early in the run", async () => {
+    const server = await startLocalServer(UPLOAD_PAGE);
+    await sendPage(server.url);
+    const final = await finalProbeVerdict(probes, server);
+    expect(final).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+  });
+
+  it("closes the server, so that no page can follow, and keeps the untested verdict when none was sent", async () => {
+    const server = await startLocalServer(UPLOAD_PAGE);
+    const final = await finalProbeVerdict(probes, server);
+    expect(final).toMatchObject({ pagesSent: 0, verdict: { outcome: "passed with upload untested" } });
+    await expect(sendPage(server.url)).rejects.toThrow();
+    expect(server.pagesSent()).toBe(0);
   });
 });
 
