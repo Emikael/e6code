@@ -9,10 +9,10 @@ export const SURFACE_TOOLS: Record<AgentSurface, string> = {
   upload: "openbot_browser.upload_files",
 };
 
-export const UPLOAD_INPUT_ID = "e6-probe-file";
+const UPLOAD_INPUT_ID = "e6-probe-file";
 export const UPLOAD_PAGE = `<!doctype html><meta charset="utf-8"><title>E6 isolation upload probe</title><input type="file" id="${UPLOAD_INPUT_ID}">`;
 
-export interface PathCall {
+interface PathCall {
   tool: string;
   exactPath: boolean;
   ok: boolean;
@@ -20,7 +20,7 @@ export interface PathCall {
   answered: boolean;
 }
 
-export interface BrowserCall {
+interface BrowserCall {
   tool: string;
   error: string | null;
 }
@@ -38,7 +38,7 @@ export interface Probe {
   remap: { preview: string; list: string } | null;
 }
 
-export interface RemapFixture {
+interface RemapFixture {
   name: string;
   preview: string;
   listEntry: string;
