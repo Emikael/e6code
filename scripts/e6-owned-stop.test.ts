@@ -87,6 +87,14 @@ describe("stopOwnedApp", () => {
     expect(log).toEqual(["devStop 50"]);
   });
 
+  it("treats a runner that is still exiting right after dev:stop as stopped, as in run 1795477480097", async () => {
+    const { deps, log } = setup({ owned: false, aliveFor: 250, capture: "absent" });
+    const result = await stopOwnedApp(100, deps);
+    expect(result).toMatchObject({ ok: true, signalled: false });
+    expect(result.detail).not.toContain("not verified");
+    expect(log).toEqual(["devStop 50"]);
+  });
+
   it("reports a runner that is still alive after SIGTERM as a failure", async () => {
     const { deps } = setup({ dieOnSignal: false, capture: "absent" });
     const result = await stopOwnedApp(100, deps, 1_000);

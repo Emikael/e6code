@@ -18,6 +18,14 @@ export function assertPlainFolder(path: string): void {
   if (!info.isDirectory()) throw new Error(`${path} is not a folder, so the run will not write under it.`);
 }
 
+export function runnerEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+  overrides: Readonly<Record<string, string>>,
+): Record<string, string | undefined> {
+  const inherited = Object.entries(environment).filter(([name]) => !/^CLAUDE|^AI_AGENT$/u.test(name));
+  return { ...Object.fromEntries(inherited), ...overrides };
+}
+
 export interface ProcessRow {
   pid: number;
   parent: number;

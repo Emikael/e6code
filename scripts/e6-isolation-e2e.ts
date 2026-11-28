@@ -8,8 +8,20 @@ import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { installedOpenBotLocations, isInstalledOpenBotPath } from "../src/backend/app-home-folder";
-import { connectToDevApp } from "./dev-automation/cdp-client";
-import { readDevInstanceRecords, selectDevInstance } from "./dev-automation/instance-registry";
+import {
+  bridge,
+  connectWhenReady,
+  errorText,
+  type Page,
+  PROJECT_ROOT,
+  processEnvironmentHas,
+  processRows,
+  realStopDeps,
+  sleep,
+  snapshotStack,
+  waitForCompletedReply,
+  waitForInstance,
+} from "./e6-app-driver";
 import {
   type AgentSurface,
   agentProbePath,
@@ -29,9 +41,9 @@ import {
   isDescendant,
   isForkProfileName,
   isOwnRunnerRow,
-  type ProcessRow,
   RunLifecycle,
   requireOwnership,
+  runnerEnvironment,
 } from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
@@ -57,10 +69,10 @@ import {
   summarizeCommand,
   type Verdict,
 } from "./e6-isolation-verdicts";
+import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
 
 const logger = createOpenBotLogger("e6-isolation", (line) => process.stderr.write(`${line}\n`), "info");
 
-const PROJECT_ROOT = resolve(import.meta.dirname, "..");
 const REPORT_ROOT = join(PROJECT_ROOT, ".openbot-build", "e6-isolation");
 const LSREGISTER =
   "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
@@ -71,6 +83,7 @@ const TURN_TIMEOUT_MS = 180_000;
 const PROBE_TURN_TIMEOUT_MS = 90_000;
 const CONTROL_SECONDS = 30;
 const CONNECT_TIMEOUT_MS = 180_000;
+const STOP_WAIT_MS = 15_000;
 const SESSION_LOG_WAIT_MS = 10_000;
 const REPORT_LIST_LIMIT = 500;
 
@@ -171,23 +184,6 @@ interface Report {
   passed: boolean;
 }
 
-function sleep(milliseconds: number): Promise<void> {
-  return new Promise((done) => setTimeout(done, milliseconds));
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function listRoots(): Promise<string[]> {
   const roots = new Set<string>();
   for (const location of installedOpenBotLocations({ home: homedir(), platform: process.platform, env: process.env })) {
@@ -255,93 +251,6 @@ function liveOpenBotProcessCount(): number {
   const result = spawnSync("ps", ["-axo", "comm="], { encoding: "utf8" });
   if (result.status !== 0) return -1;
   return result.stdout.split("\n").filter((line) => /\/OpenBot(?: Helper.*)?$/u.test(line.trim())).length;
-}
-
-function processRows(): ProcessRow[] {
-  const result = spawnSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const rows: ProcessRow[] = [];
-  for (const line of result.stdout.split("\n")) {
-    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line);
-    if (match) rows.push({ pid: Number(match[1]), parent: Number(match[2]), command: match[3] ?? "" });
-  }
-  return rows;
-}
-
-function isOwnRunner(pid: number): boolean {
-  return isOwnRunnerRow(processRows(), pid, process.pid);
-}
-
-function processEnvironmentHas(pid: number, needle: string): boolean {
-  return spawnSync("ps", ["eww", "-p", String(pid)], { encoding: "utf8" }).stdout.includes(needle);
-}
-
-function collectSupervisorPids(value: unknown, found: Set<number>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectSupervisorPids(item, found);
-    return;
-  }
-  if (!isDynamicRecord(value)) return;
-  if (typeof value.supervisorPid === "number") found.add(value.supervisorPid);
-  for (const child of Object.values(value)) collectSupervisorPids(child, found);
-}
-
-function ownSupervisorPid(runnerPid: number): number | null {
-  const result = spawnSync("bun", ["scripts/dev-stack.ts", "status"], { cwd: PROJECT_ROOT, encoding: "utf8" });
-  const found = new Set<number>();
-  try {
-    collectSupervisorPids(JSON.parse(result.stdout), found);
-  } catch {
-    return null;
-  }
-  const rows = processRows();
-  for (const pid of found) if (pid !== process.pid && isDescendant(pid, runnerPid, rows)) return pid;
-  return null;
-}
-
-async function waitUntilGone(pids: readonly number[], timeoutMs: number): Promise<number[]> {
-  const deadline = Date.now() + timeoutMs;
-  let remaining = pids.filter(isAlive);
-  while (remaining.length > 0 && Date.now() < deadline) {
-    await sleep(500);
-    remaining = remaining.filter(isAlive);
-  }
-  return remaining;
-}
-
-async function stopApp(runnerPid: number): Promise<{ ok: boolean; detail: string }> {
-  const notes: string[] = [];
-  let ok = true;
-  const supervisor = ownSupervisorPid(runnerPid);
-  if (supervisor === null) {
-    notes.push("No supervisor of this run was found (the stack had already stopped).");
-  } else {
-    const stopped = spawnSync("bun", ["run", "dev:stop", `--pid=${supervisor}`], {
-      cwd: PROJECT_ROOT,
-      stdio: "inherit",
-    });
-    notes.push(`dev:stop --pid=${supervisor} exited with ${stopped.status ?? "no status"}.`);
-    if (stopped.status !== 0) ok = false;
-  }
-  if (isAlive(runnerPid)) {
-    if (isOwnRunner(runnerPid)) {
-      try {
-        process.kill(runnerPid, "SIGTERM");
-        notes.push(`SIGTERM to the runner ${runnerPid}, which this script started.`);
-      } catch (error) {
-        notes.push(`Could not signal the runner: ${errorText(error)}`);
-        ok = false;
-      }
-    } else {
-      notes.push(`PID ${runnerPid} is not verified as this run's runner, so it was not signalled.`);
-      ok = false;
-    }
-  }
-  const left = await waitUntilGone([runnerPid], 15_000);
-  if (left.length > 0) {
-    notes.push("The runner is still alive after the stop.");
-    ok = false;
-  }
-  return { ok, detail: notes.join(" ") };
 }
 
 class OwnedPaths {
@@ -415,116 +324,6 @@ class OwnedPaths {
     }
     return problems;
   }
-}
-
-type Page = Awaited<ReturnType<typeof connectToDevApp>>["page"];
-
-async function connectWhenReady(instance: {
-  remoteDebuggingPort: number;
-  rendererPort: number;
-  pid: number;
-}): Promise<Awaited<ReturnType<typeof connectToDevApp>>> {
-  const deadline = Date.now() + CONNECT_TIMEOUT_MS;
-  for (;;) {
-    try {
-      return await connectToDevApp(instance.remoteDebuggingPort, logger, {
-        expectedRendererPort: instance.rendererPort,
-        ownerPid: instance.pid,
-      });
-    } catch (error) {
-      if (Date.now() > deadline) throw error;
-      await sleep(3_000);
-    }
-  }
-}
-
-interface AppInstance {
-  remoteDebuggingPort: number;
-  rendererPort: number;
-  pid: number;
-  profile: string;
-  projectRoot: string;
-}
-
-async function waitForInstance(runnerPid: number): Promise<AppInstance> {
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const selection = selectDevInstance(readDevInstanceRecords(), { projectRoot: PROJECT_ROOT, service: "app" });
-    if (selection.kind === "selected" && selection.match === "worktree") return selection.record;
-    if (!isAlive(runnerPid)) throw new Error("The dev runner exited early.");
-    await sleep(2_000);
-  }
-  throw new Error("The dev app did not publish itself in time.");
-}
-
-async function bridge(
-  page: Page,
-  expression: string,
-): Promise<{ ok: true; value: unknown } | { ok: false; text: string }> {
-  try {
-    const value = await page.evaluate(`(async () => (${expression}))()`);
-    return { ok: true, value };
-  } catch (error) {
-    return { ok: false, text: errorText(error) };
-  }
-}
-
-interface AssistantMessage {
-  text: string;
-  turnId: string | null;
-}
-
-function collectAssistantMessages(value: unknown, found: AssistantMessage[]): void {
-  if (Array.isArray(value)) {
-    for (const item of value) collectAssistantMessages(item, found);
-    return;
-  }
-  if (!isDynamicRecord(value)) return;
-  if (value.author === "assistant" && typeof value.text === "string") {
-    found.push({ text: value.text, turnId: typeof value.turnId === "string" ? value.turnId : null });
-  }
-  for (const child of Object.values(value)) collectAssistantMessages(child, found);
-}
-
-async function conversation(
-  page: Page,
-  agentId: string,
-): Promise<{ messages: AssistantMessage[]; activeTurnId: string | null }> {
-  const outcome = await bridge(
-    page,
-    `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`,
-  );
-  const messages: AssistantMessage[] = [];
-  if (!outcome.ok) return { messages, activeTurnId: null };
-  collectAssistantMessages(outcome.value, messages);
-  const active =
-    isDynamicRecord(outcome.value) && typeof outcome.value.activeTurnId === "string"
-      ? outcome.value.activeTurnId
-      : null;
-  return { messages, activeTurnId: active };
-}
-
-async function waitForCompletedReply(
-  page: Page,
-  agentId: string,
-  needle: string,
-  timeoutMs: number,
-): Promise<{ reply: AssistantMessage; completed: boolean } | null> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const state = await conversation(page, agentId);
-    const reply = state.messages.find((message) => message.text.includes(needle));
-    if (reply !== undefined) {
-      for (let wait = 0; wait < 15 && state.activeTurnId !== null; wait += 1) {
-        await sleep(2_000);
-        const again = await conversation(page, agentId);
-        if (again.activeTurnId === null) return { reply, completed: true };
-      }
-      return { reply, completed: state.activeTurnId === null };
-    }
-    await sleep(2_000);
-  }
-  return null;
 }
 
 function asResult(
@@ -790,7 +589,7 @@ async function main(): Promise<void> {
   );
   const runner = spawn("bun", ["run", "dev"], {
     cwd: PROJECT_ROOT,
-    env: { ...process.env, ...overrides, E6_ISOLATION_RUN: runId },
+    env: runnerEnvironment(process.env, { ...overrides, E6_ISOLATION_RUN: runId }),
     stdio: ["ignore", logFile, logFile],
     detached: false,
   });
@@ -798,8 +597,9 @@ async function main(): Promise<void> {
   const runnerPid = runner.pid;
   if (runnerPid === undefined) throw new Error("bun run dev did not start.");
   report.ownership.runnerPid = runnerPid;
+  let stackSnapshot: StackCapture | undefined;
   const lifecycle = new RunLifecycle(
-    () => stopApp(runnerPid),
+    () => stopOwnedApp(runnerPid, realStopDeps(runnerPid), STOP_WAIT_MS, stackSnapshot),
     () => owned.cleanup(),
   );
   const sampler = new ForkSampler({
@@ -815,7 +615,7 @@ async function main(): Promise<void> {
   let probeVerdict: ReturnType<typeof judgeProbeSet> | null = null;
   const collectSampler = async () => {
     await sampler.stop();
-    report.attribution.stillRunningAfterStop = await waitUntilGone(sampler.pids, 20_000);
+    report.attribution.stillRunningAfterStop = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
     await sampler.resolveNames();
     report.attribution.forkProcessesSeen = sampler.pids.length;
     report.attribution.samples = sampler.samples;
@@ -866,7 +666,7 @@ async function main(): Promise<void> {
     });
   }
   try {
-    const instance = await waitForInstance(runnerPid);
+    const instance = await waitForInstance(runnerPid, START_TIMEOUT_MS);
     const rows = processRows();
     const tokenHolder = (chainBelow(instance.pid, runnerPid, rows) ?? []).find((pid) =>
       processEnvironmentHas(pid, runId),
@@ -888,12 +688,13 @@ async function main(): Promise<void> {
     if (!isForkProfileName(instance.profile)) {
       throw new Error("The app's profile name is not an E6 Code 2 Dev profile, so it was not driven.");
     }
+    stackSnapshot = snapshotStack(runnerPid) ?? undefined;
     step(
       "instance",
       true,
       `debugging port ${instance.remoteDebuggingPort}, renderer ${instance.rendererPort}, owned: runner ${runnerPid} started by this run, app ${instance.pid} below it, run token seen in pid ${tokenHolder}.`,
     );
-    const session = await connectWhenReady(instance);
+    const session = await connectWhenReady(instance, CONNECT_TIMEOUT_MS);
     try {
       const page = session.page;
       const setup = await bridge(page, "window.openbot.getSetupState().then((value) => JSON.stringify(value))");

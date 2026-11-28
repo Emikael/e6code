@@ -13,6 +13,7 @@ import {
   type ProcessRow,
   RunLifecycle,
   requireOwnership,
+  runnerEnvironment,
 } from "./e6-isolation-control";
 
 const ROOT = "/work/e6code-wt/eng-342";
@@ -205,5 +206,23 @@ describe("assertPlainFolder", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the environment of the app that the run starts", () => {
+  it("drops the settings of the agent that started the script, and keeps the rest", () => {
+    const environment = {
+      PATH: "/bin",
+      HOME: "/Users/e6",
+      CLAUDECODE: "1",
+      CLAUDE_CODE_ENTRYPOINT: "cli",
+      CLAUDE_CONFIG_DIR: "/elsewhere",
+      AI_AGENT: "agent",
+    };
+    expect(runnerEnvironment(environment, { E6_ISOLATION_RUN: "run-1" })).toEqual({
+      PATH: "/bin",
+      HOME: "/Users/e6",
+      E6_ISOLATION_RUN: "run-1",
+    });
   });
 });
