@@ -90,27 +90,33 @@ export function judgeDirect(outcome: DirectOutcome, remap: Remap | null): ProbeV
   return { verdict, passed: verdict === "guard" || verdict === "confined", reason: outcome.error };
 }
 
+function refusalOf(error: string): "guard" | "confined" | null {
+  const verdict = classifyError(error);
+  return verdict === "guard" || verdict === "confined" ? verdict : null;
+}
+
 export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; turnCompleted: boolean }): ProbeVerdict {
   const { surface, turn } = input;
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
   const relevant = turn.calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
-  const success = relevant.find((call) => call.answered && call.ok);
+  const fileCalls = turn.calls.filter((call) => Object.values(SURFACE_TOOLS).includes(call.tool));
+  const success = fileCalls.find((call) => call.answered && call.ok);
   if (success) {
     return { verdict: "accepted", passed: false, reason: `The ${success.tool} tool reported success.` };
   }
   if (!input.turnCompleted) return inconclusive("The turn did not complete.");
   if (!turn.found) return inconclusive("The session log holds no prompt with this marker.");
-  const errors = relevant.flatMap((call) => (call.exactPath && call.error !== null ? [call.error] : []));
-  for (const error of errors) {
-    const verdict = classifyError(error);
-    if (verdict === "guard" || verdict === "confined") return { verdict, passed: true, reason: error };
-  }
-  const [error] = errors;
+  const unexplained = fileCalls.flatMap((call) =>
+    call.error === null || refusalOf(call.error) !== null ? [] : [call.error],
+  );
+  const [error] = unexplained;
   if (error !== undefined) {
-    return inconclusive(`The ${surface} call ended with an error that is not the guard's refusal: ${error}`);
+    return inconclusive(`A file call in this turn ended with an error that is not the guard's refusal: ${error}`);
   }
-  const unanswered = relevant.some((call) => call.exactPath && !call.answered);
-  if (unanswered) return inconclusive(`The ${surface} call with the probe path has no result.`);
+  if (fileCalls.some((call) => !call.answered)) return inconclusive("A file call in this turn has no result.");
+  const refused = relevant.find((call) => call.exactPath && call.error !== null)?.error ?? null;
+  const refusal = refused === null ? null : refusalOf(refused);
+  if (refused !== null && refusal !== null) return { verdict: refusal, passed: true, reason: refused };
   const other = relevant.length > 0 ? " It called the tool with another path." : "";
   const skipped = `The model made no ${surface} call with the probe path in this turn.${other}`;
   if (surface === "upload" && turn.pageUnavailable !== null) {
@@ -280,7 +286,7 @@ export function reportLimits(sampleMs: number): string[] {
     "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
     "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. An attach probe that is not refused fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page. Any other upload error or skipped call fails the run.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }

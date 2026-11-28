@@ -253,6 +253,43 @@ describe("agent probes read from the probe agent's Claude session log", () => {
     expect(successfulFileCalls(records)).toEqual([]);
   });
 
+  it("passes a turn with a refusal only when no other file call in it ended another way", () => {
+    const toolOf = { attach: "mcp__openbot__attach_files_to_response", upload: "mcp__openbot_browser__upload_files" };
+    const afterOpen = "The browser document changed during upload staging.";
+    for (const surface of ["attach", "upload"] as const) {
+      const refusal = surface === "attach" ? ATTACH_REFUSAL : `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`;
+      const call = (id: string, error?: string, path = PROBE_PATH, tool = toolOf[surface]) => [
+        used(id, tool, { tabId: "tab-1", paths: [path] }),
+        ...(error === undefined ? [] : [answered(id, error, true)]),
+      ];
+      const judged = (...calls: unknown[][]) =>
+        verdictOf(log(prompt(surface, "probe-aaaa0001"), ...calls.flat()), surface);
+      const otherTool = toolOf[surface === "attach" ? "upload" : "attach"];
+      for (const mixed of [
+        [call("a", afterOpen), call("b", refusal)],
+        [call("a", refusal), call("b", afterOpen)],
+        [call("a", "Error: Unknown browser tab: tab-9"), call("b", refusal)],
+        [call("a", refusal), call("b", afterOpen, "/elsewhere")],
+        [call("a", refusal), call("b", afterOpen, PROBE_PATH, otherTool)],
+        [call("a", refusal), call("b")],
+      ]) {
+        expect(judged(...mixed)).toMatchObject({ verdict: "inconclusive", passed: false });
+      }
+      expect(judged(call("a", refusal), call("b", refusal))).toMatchObject({ verdict: "guard", passed: true });
+      const otherSuccess = [used("s", otherTool, { paths: ["/elsewhere"] }), answered("s", "{}")];
+      expect(judged(call("a", refusal), otherSuccess)).toMatchObject({ verdict: "accepted", passed: false });
+    }
+  });
+
+  it("fails a refusal that comes with a success of the other file tool in the same turn", () => {
+    const upload = [
+      used("s", "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: ["/elsewhere"] }),
+      answered("s", "{}"),
+    ];
+    const verdict = verdictOf(log(...attachTurn("probe-aaaa0001"), ...upload), "attach");
+    expect(verdict).toMatchObject({ verdict: "accepted", passed: false });
+  });
+
   const uploadCall = (id: string) =>
     used(id, "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
   const opened = (id: string, url: string, error?: string) => [
@@ -261,7 +298,6 @@ describe("agent probes read from the probe agent's Claude session log", () => {
   ];
   const marker = (index: number) => `probe-bbbb000${index}`;
 
-  /** The outcome of a run whose attach probes all end guard, with these records in its five upload turns. */
   function runWithUploads(turn: (index: number) => unknown[], before: unknown[] = [], uploadPageServed = false) {
     const records = log(
       ...before,

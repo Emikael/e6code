@@ -173,7 +173,7 @@ interface Report {
   limits: string[];
   network: { note: string; peers: NetworkPeer[] };
   analytics: { sink: string; requests: number };
-  uploadPage: { url: string; requests: number };
+  uploadPage: { url: string; requests: number; pagesSent: number };
   agentTools: { sessionLogFolder: string; records: number; successfulFileCalls: string[] };
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
   environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
@@ -524,7 +524,7 @@ async function main(): Promise<void> {
     limits: reportLimits(SAMPLE_MS),
     network: { note: "Reported only. First evidence for the service work; it does not fail the run.", peers: [] },
     analytics: { sink: sink.url, requests: 0 },
-    uploadPage: { url: uploadPage.url, requests: 0 },
+    uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
     agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [] },
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
     environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
@@ -638,6 +638,7 @@ async function main(): Promise<void> {
           }
           report.analytics.requests = sink.requests.length;
           report.uploadPage.requests = uploadPage.requests.length;
+          report.uploadPage.pagesSent = uploadPage.pagesSent();
           logger.info(`INTERRUPTED. Report: ${writeReport()}`);
         },
         (code) => process.exit(code),
@@ -769,6 +770,7 @@ async function main(): Promise<void> {
   await uploadPage.close();
   report.analytics.requests = sink.requests.length;
   report.uploadPage.requests = uploadPage.requests.length;
+  report.uploadPage.pagesSent = uploadPage.pagesSent();
   const sessionRecords =
     sessionLogFolder === ""
       ? []
@@ -783,7 +785,7 @@ async function main(): Promise<void> {
     sessionRecords.length > 0 && report.agentTools.successfulFileCalls.length === 0,
     sessionRecords.length === 0
       ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
-      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests.`,
+      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${uploadPage.pagesSent()} times.`,
   );
   step(
     "attribution",
