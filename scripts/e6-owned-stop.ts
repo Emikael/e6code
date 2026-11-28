@@ -28,17 +28,40 @@ export interface StopDeps {
   now(): number;
 }
 
+export type RunnerEnd =
+  | "exited"
+  | "ended by SIGTERM"
+  | "alive after SIGTERM"
+  | "alive, not verified as this run's, so not signalled";
+
+export interface ObservedGroup {
+  pgid: number;
+  from: ("captured before the stop" | "named by dev:stop")[];
+  /** The members left after the grace period; "not checked" when the runner never went away. */
+  left: number[] | "unknown" | "not checked";
+}
+
+export interface StopObserved {
+  /** One entry for each dev:stop run, with the lines it printed about errors and left-over groups. */
+  devStops: { exit: number | null; lines: string[] }[];
+  runner: RunnerEnd;
+  groups: ObservedGroup[];
+  notes: string[];
+}
+
 export interface StopResult {
   ok: boolean;
   detail: string;
   signalled: boolean;
   /** The full output of every dev:stop run, for a file; the detail keeps the error lines. */
   log: string[];
+  observed: StopObserved;
 }
 
 const POLL_MS = 250;
 const GROUP_GRACE_MS = 10_000;
 const ERROR_LINE = /ERROR|WARN|outlived|Cannot confirm|unresolved/u;
+const LEFTOVER_LINE = /Stopping (\d+) process group\(s\) the supervisor left behind/u;
 
 /** The groups that may be judged: real groups, not this script's own, each once. */
 export function ownedGroups(pgids: readonly number[], ownPgid: number): number[] {
@@ -83,6 +106,7 @@ export async function stopOwnedApp(
   let signalled = false;
   let devStopFailed = false;
   const named = new Set<number>();
+  const devStops: StopObserved["devStops"] = [];
   const supervisor = deps.supervisorPid();
   const now = supervisor !== null && deps.captureStack ? deps.captureStack(supervisor) : null;
   // What was taken while the stack was alive comes first: a shutdown that began earlier may have removed the record.
@@ -98,6 +122,10 @@ export async function stopOwnedApp(
     const status = deps.devStop(supervisor);
     const output = deps.devStopOutput?.() ?? "";
     log.push(output);
+    devStops.push({
+      exit: status,
+      lines: output.split("\n").filter((line) => ERROR_LINE.test(line) || LEFTOVER_LINE.test(line)),
+    });
     notes.push(`dev:stop --pid=${supervisor}${label} exited with ${status ?? "no status"}.`);
     if (status !== 0) {
       const errors = output.split("\n").filter((line) => ERROR_LINE.test(line));
@@ -109,8 +137,19 @@ export async function stopOwnedApp(
   if (supervisor === null) notes.push("No supervisor of this run was found.");
   else devStopFailed = runDevStop("") !== 0;
 
+  const observedGroups = (): ObservedGroup[] =>
+    [...new Set([...(captured?.pgids ?? []), ...named])].map((pgid) => ({
+      pgid,
+      from: [
+        ...(captured?.pgids.includes(pgid) ? (["captured before the stop"] as const) : []),
+        ...(named.has(pgid) ? (["named by dev:stop"] as const) : []),
+      ],
+      left: "not checked",
+    }));
+
   // The runner has to be gone before the groups can be judged.
   let runnerGone = await waitUntilGone(runnerPid, deps, waitMs);
+  let runner: RunnerEnd = "exited";
   if (runnerGone) {
     notes.push("The runner exited on its own after the stop.");
   } else {
@@ -123,21 +162,32 @@ export async function stopOwnedApp(
       signalled = true;
       notes.push(`SIGTERM to the runner ${runnerPid}, which this script started.`);
       runnerGone = await waitUntilGone(runnerPid, deps, waitMs);
+      runner = runnerGone ? "ended by SIGTERM" : "alive after SIGTERM";
       if (!runnerGone) notes.push("The runner is still alive after SIGTERM.");
     } else {
+      runner = "alive, not verified as this run's, so not signalled";
       notes.push(`PID ${runnerPid} is alive but is not verified as this run's runner, so it was not signalled.`);
     }
   }
-  if (!runnerGone) return { ok: false, detail: notes.join(" "), signalled, log };
+  const result = (passed: boolean, groups: ObservedGroup[]): StopResult => ({
+    ok: passed,
+    detail: notes.join(" "),
+    signalled,
+    log,
+    observed: { devStops, runner, groups, notes },
+  });
+  if (!runnerGone) return result(false, observedGroups());
 
-  const groups = [...new Set([...(captured?.pgids ?? []), ...named])];
+  const groups = observedGroups();
   if (groups.length === 0 && devStopFailed) {
     notes.push("dev:stop failed and no process group was captured or named, so the final state cannot be judged.");
     ok = false;
   }
-  for (const pgid of groups) {
+  for (const group of groups) {
+    const { pgid } = group;
     if (deps.groupMembers === undefined) {
       notes.push(`Process group ${pgid} could not be inspected.`);
+      group.left = "unknown";
       ok = false;
       continue;
     }
@@ -147,6 +197,7 @@ export async function stopOwnedApp(
       await deps.sleep(POLL_MS);
       members = deps.groupMembers(pgid);
     }
+    group.left = members;
     if (members === "unknown") {
       notes.push(`Process group ${pgid} could not be inspected.`);
       ok = false;
@@ -173,7 +224,7 @@ export async function stopOwnedApp(
       ok = false;
     }
   }
-  return { ok, detail: notes.join(" "), signalled, log };
+  return result(ok, groups);
 }
 
 export async function findSurvivors(
@@ -188,4 +239,85 @@ export async function findSurvivors(
     remaining = remaining.filter((pid) => deps.isAlive(pid));
   }
   return remaining;
+}
+
+export interface Survivors {
+  sampled: number;
+  alive: number[];
+}
+
+export interface StopRecord extends StopObserved {
+  signalled: boolean;
+  survivors: Survivors | null;
+}
+
+const SHOWN_SURVIVORS = 10;
+
+function devStopSentence(devStops: StopObserved["devStops"]): string {
+  if (devStops.length === 0) return "dev:stop did not run: no supervisor of this run was found.";
+  const exits = devStops.map((run) => run.exit ?? "with no status").join(", then ");
+  return `dev:stop exited ${exits}${devStops.some((run) => run.exit !== 0) ? " (not zero)" : ""}.`;
+}
+
+function leftoverSentence(devStops: StopObserved["devStops"]): string {
+  const lines = devStops.flatMap((run) => run.lines);
+  const stopping = lines.reduce((total, line) => total + Number(LEFTOVER_LINE.exec(line)?.[1] ?? 0), 0);
+  const refused = [
+    ...new Set(lines.flatMap((line) => /process group (\d+) outlived its leader/u.exec(line)?.[1] ?? [])),
+  ];
+  const parts = [
+    ...(stopping > 0 ? [`said it was stopping ${stopping} left-over group${stopping === 1 ? "" : "s"}`] : []),
+    ...(refused.length > 0 ? [`could not attribute group ${refused.join(", ")}`] : []),
+  ];
+  return parts.length === 0 ? "" : `It ${parts.join(", and it ")}.`;
+}
+
+function groupSentence(groups: ObservedGroup[]): string {
+  if (groups.length === 0) return "No process group was captured or named.";
+  const found = groups.map(({ pgid, left }) => {
+    if (left === "not checked") return `${pgid} not checked`;
+    if (left === "unknown") return `${pgid} unreadable`;
+    return left.length === 0 ? `${pgid} empty` : `${pgid} with ${left.join(" and ")} left`;
+  });
+  return `The shared stop signals no group; it found ${found.join(", ")}.`;
+}
+
+function survivorSentence(survivors: Survivors | null): string {
+  if (survivors === null) return "The survivor check did not run.";
+  const { sampled, alive } = survivors;
+  if (sampled === 0) return "Survivors: no process was sampled, so nothing is proven.";
+  const named = alive.length === 0 ? "" : `: ${alive.slice(0, SHOWN_SURVIVORS).join(", ")}`;
+  return `Survivors: ${alive.length} of ${sampled} sampled processes${named}.`;
+}
+
+/**
+ * The stop step, judged once the sampled processes have been checked. It is ok only when the shared stop passed, the
+ * runner is gone, every group is empty and at least one process was sampled and none survived. The detail starts with
+ * what dev:stop exited with, so a pass never hides a non-zero exit.
+ */
+export function judgeStop(
+  result: StopResult | null,
+  survivors: Survivors | null,
+  failure = "",
+): { ok: boolean; detail: string; record: StopRecord | null } {
+  if (result === null) return { ok: false, detail: `The stop did not finish. ${failure}`.trim(), record: null };
+  const { devStops, runner, groups } = result.observed;
+  const ok =
+    result.ok &&
+    (runner === "exited" || runner === "ended by SIGTERM") &&
+    groups.every(({ left }) => Array.isArray(left) && left.length === 0) &&
+    survivors !== null &&
+    survivors.sampled > 0 &&
+    survivors.alive.length === 0;
+  const detail = [
+    devStopSentence(devStops),
+    leftoverSentence(devStops),
+    `Runner: ${runner}.`,
+    groupSentence(groups),
+    survivorSentence(survivors),
+    ok && devStops.some((run) => run.exit !== 0) ? "Ok only on this proof that nothing survived." : "",
+  ]
+    .filter((sentence) => sentence !== "")
+    .join(" ");
+  return { ok, detail, record: { ...result.observed, signalled: result.signalled, survivors } };
 }

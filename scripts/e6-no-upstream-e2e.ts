@@ -101,7 +101,7 @@ import {
   serializeReport,
   summarizeHosts,
 } from "./e6-no-upstream-report";
-import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
+import { findSurvivors, judgeStop, type StackCapture, type StopResult, stopOwnedApp } from "./e6-owned-stop";
 import {
   ARM_POINTER_PROBE,
   LAYOUT_PROBE,
@@ -1203,14 +1203,13 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
     () => readFileSync(requestLogPath, "utf8"),
     withTimeout(async (name) => (await lookup(name, { all: true })).map((item) => item.address)),
   );
-  let devStopLog: string[] = [];
+  let stopResult: StopResult | null = null;
   let stackSnapshot: StackCapture | undefined;
   const lifecycle = new RunLifecycle(
     async () => {
       dns.seal();
-      const result = await stopOwnedApp(runnerPid, realStopDeps(runnerPid), 15_000, stackSnapshot);
-      devStopLog = result.log;
-      return result;
+      stopResult = await stopOwnedApp(runnerPid, realStopDeps(runnerPid), 15_000, stackSnapshot);
+      return stopResult;
     },
     async () => [],
   );
@@ -1278,21 +1277,20 @@ async function runLaunch(spec: LaunchSpec): Promise<LaunchOutcome> {
   };
 
   const confirmStop = async (stop: { ok: boolean; detail: string }) => {
-    // The step keeps the error lines; everything that dev:stop printed goes to a file of the run.
-    if (devStopLog.some((entry) => entry.trim() !== "")) {
-      const file = writeNewFile(runDirectory, "dev-stop", serializeDiagnosticFile({ runs: devStopLog }, home));
-      stop = { ...stop, detail: `${stop.detail} Full dev:stop output: ${file}.` };
-    }
     report.survivors.checked = sampler.pids.length;
     report.survivors.pids = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
     const clear = report.survivors.pids.length === 0;
-    step(
-      "stop",
-      stop.ok && clear,
-      clear
-        ? `${stop.detail} All ${report.survivors.checked} sampled fork processes are gone.`
-        : `${stop.detail} ${report.survivors.pids.length} of ${report.survivors.checked} sampled fork processes still run: ${report.survivors.pids.join(", ")}.`,
+    const judged = judgeStop(
+      stopResult,
+      { sampled: report.survivors.checked, alive: report.survivors.pids },
+      stop.detail,
     );
+    // The step keeps the summary; everything that dev:stop printed goes to a file of the run.
+    const devStopLog = stopResult?.log ?? [];
+    const file = devStopLog.some((entry) => entry.trim() !== "")
+      ? writeNewFile(runDirectory, "dev-stop", serializeDiagnosticFile({ runs: devStopLog, stop: judged.record }, home))
+      : null;
+    step("stop", judged.ok, file === null ? judged.detail : `${judged.detail} Full dev:stop output: ${file}.`);
     if (fresh !== null && ownsProfile) {
       const cleanup = removeFreshProfile(fresh, appDataRoot, {
         ownershipEstablished,

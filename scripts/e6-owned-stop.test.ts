@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { findSurvivors, ownedGroups, type StackCapture, type StopDeps, stopOwnedApp } from "./e6-owned-stop";
+import { redactDiagnostic } from "./e6-isolation-verdicts";
+import {
+  findSurvivors,
+  judgeStop,
+  ownedGroups,
+  type StackCapture,
+  type StopDeps,
+  type Survivors,
+  stopOwnedApp,
+} from "./e6-owned-stop";
 
 interface Options {
   aliveFor?: number;
@@ -327,5 +336,101 @@ describe("findSurvivors", () => {
       1_000,
     );
     expect(survivors).toEqual([2]);
+  });
+});
+
+describe("the stop step, judged after the survivor check", () => {
+  const output = [
+    '{"stopped": [], "unresolved": [{"supervisorPid": 79901, "services": ["api", "remote", "app"]}]}',
+    "2026-11-28T13:29:33.904Z INFO [dev-stack] Stopping pid=79901 services=api,remote,app root=/Users/e6/code",
+    "2026-11-28T13:29:34.168Z ERROR [dev-stack] The api process group 80483 outlived its leader and cannot be attributed to this stack. Find what holds 3100, 3101, 3102, 5173, 9333 with lsof, and stop it yourself.",
+    "2026-11-28T13:29:34.172Z INFO [dev-stack] Stopping 1 process group(s) the supervisor left behind.",
+    'error: script "dev:stop" exited with code 1',
+  ].join("\n");
+  const clear: Survivors = { sampled: 105, alive: [] };
+
+  async function stopped(options: Parameters<typeof setup>[0] = {}) {
+    const { deps } = setup({
+      supervisor: 79901,
+      aliveFor: 250,
+      devStopStatus: 1,
+      devStopOutput: output,
+      capture: { identity: same, pgids: [80600] },
+      recordAfter: null,
+      members: () => [],
+      ...options,
+    });
+    return stopOwnedApp(79899, deps);
+  }
+  const written = (detail: string) => redactDiagnostic(detail, "/Users/e6", 400);
+
+  it("shows the real sequence of run 1795872584315 within the report's cut, with the non-zero exit first", async () => {
+    const judged = judgeStop(await stopped(), clear);
+    const detail = written(judged.detail);
+    expect(judged.ok).toBe(true);
+    expect(detail.startsWith("dev:stop exited 1 (not zero).")).toBe(true);
+    for (const part of [
+      "It said it was stopping 1 left-over group, and it could not attribute group 80483.",
+      "Runner: exited.",
+      "The shared stop signals no group; it found 80600 empty, 80483 empty.",
+      "Survivors: 0 of 105 sampled processes.",
+      "Ok only on this proof that nothing survived.",
+    ]) {
+      expect(detail).toContain(part);
+    }
+    expect(judged.record).toMatchObject({
+      devStops: [{ exit: 1 }],
+      runner: "exited",
+      groups: [
+        { pgid: 80600, from: ["captured before the stop"], left: [] },
+        { pgid: 80483, from: ["named by dev:stop"], left: [] },
+      ],
+      survivors: clear,
+    });
+    expect(judged.record?.devStops[0]?.lines.join(" ")).toContain("outlived its leader");
+  });
+
+  it("fails when a sampled process survives, whatever the groups say", async () => {
+    const judged = judgeStop(await stopped(), { sampled: 105, alive: [4242] });
+    expect(judged.ok).toBe(false);
+    expect(written(judged.detail)).toContain("Survivors: 1 of 105 sampled processes: 4242.");
+    expect(judged.detail).not.toContain("Ok only");
+  });
+
+  it("fails without a survivor proof: no sampled process, or no check", async () => {
+    const result = await stopped();
+    for (const survivors of [{ sampled: 0, alive: [] }, null]) {
+      expect(judgeStop(result, survivors).ok).toBe(false);
+    }
+    expect(judgeStop(result, null).detail).toContain("The survivor check did not run.");
+  });
+
+  it("fails when a group still has a member or cannot be read", async () => {
+    for (const members of [() => [81], () => "unknown" as const]) {
+      expect(judgeStop(await stopped({ members }), clear).ok).toBe(false);
+    }
+  });
+
+  it("fails when the runner is still alive and is not this run's", async () => {
+    const judged = judgeStop(await stopped({ owned: false, aliveFor: undefined }), clear);
+    expect(judged.ok).toBe(false);
+    expect(judged.detail).toContain("Runner: alive, not verified as this run's, so not signalled.");
+  });
+
+  it("fails when a second dev:stop for the same stack fails, and shows both exits", async () => {
+    const judged = judgeStop(await stopped({ recordAfter: same, laterDevStopStatus: 1 }), clear);
+    expect(judged.ok).toBe(false);
+    expect(judged.detail).toContain("dev:stop exited 1, then 1 (not zero).");
+  });
+
+  it("says nothing about a failure after a clean stop", async () => {
+    const judged = judgeStop(await stopped({ devStopStatus: 0, devStopOutput: "" }), clear);
+    expect(judged.ok).toBe(true);
+    expect(judged.detail.startsWith("dev:stop exited 0. Runner: exited.")).toBe(true);
+    expect(judged.detail).not.toMatch(/not zero|Ok only/u);
+  });
+
+  it("fails when the stop itself did not finish", () => {
+    expect(judgeStop(null, clear)).toMatchObject({ ok: false, record: null });
   });
 });

@@ -78,7 +78,15 @@ import {
   stepRecord,
   writtenReport,
 } from "./e6-isolation-verdicts";
-import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
+import {
+  findSurvivors,
+  judgeStop,
+  type StackCapture,
+  type StopRecord,
+  type StopResult,
+  type Survivors,
+  stopOwnedApp,
+} from "./e6-owned-stop";
 
 const logger = createOpenBotLogger("e6-isolation", (line) => process.stderr.write(`${line}\n`), "info");
 
@@ -179,6 +187,7 @@ interface Report {
   cleanup: { problems: string[] };
   interrupted: { signal: string } | null;
   stopError: string | null;
+  stop: StopRecord | null;
   uploadSurface: "tested" | "untested" | "not reached";
   outcome: RunOutcome | "interrupted";
   passed: boolean;
@@ -512,6 +521,7 @@ async function main(): Promise<void> {
     cleanup: { problems: [] },
     interrupted: null,
     stopError: null,
+    stop: null,
     uploadSurface: "not reached",
     outcome: "failed",
     passed: false,
@@ -557,10 +567,20 @@ async function main(): Promise<void> {
   if (runnerPid === undefined) throw new Error("bun run dev did not start.");
   report.ownership.runnerPid = runnerPid;
   let stackSnapshot: StackCapture | undefined;
+  let stopResult: StopResult | null = null;
+  let survivors: Survivors | null = null;
   const lifecycle = new RunLifecycle(
-    () => stopOwnedApp(runnerPid, realStopDeps(runnerPid), STOP_WAIT_MS, stackSnapshot),
+    async () => {
+      stopResult = await stopOwnedApp(runnerPid, realStopDeps(runnerPid), STOP_WAIT_MS, stackSnapshot);
+      return stopResult;
+    },
     () => owned.cleanup(),
   );
+  const recordStop = (outcome: { detail: string }) => {
+    const judged = judgeStop(stopResult, survivors, outcome.detail);
+    report.stop = judged.record;
+    step("stop", judged.ok, judged.detail);
+  };
   const sampler = new ForkSampler({
     rootPid: runnerPid,
     ownPid: process.pid,
@@ -575,6 +595,7 @@ async function main(): Promise<void> {
   const collectSampler = async () => {
     await sampler.stop();
     report.attribution.stillRunningAfterStop = await findSurvivors(sampler.pids, realStopDeps(runnerPid));
+    survivors = { sampled: sampler.pids.length, alive: report.attribution.stillRunningAfterStop };
     await sampler.resolveNames();
     report.attribution.forkProcessesSeen = sampler.pids.length;
     report.attribution.samples = sampler.samples;
@@ -609,13 +630,13 @@ async function main(): Promise<void> {
           report.passed = false;
           report.stopError = interrupted.stop.error;
           step("interrupted", false, `Received ${interrupted.signal}; the run was stopped and cleaned up.`);
-          step("stop", interrupted.stop.ok, interrupted.stop.detail);
           report.cleanup.problems = interrupted.cleanupProblems;
           try {
             await collectSampler();
           } catch (error) {
             step("attribution", false, `The sampler could not be collected: ${errorText(error)}`);
           }
+          recordStop(interrupted.stop);
           report.analytics.requests = sink.requests.length;
           report.uploadPage.requests = uploadPage.requests.length;
           report.uploadPage.pagesSent = uploadPage.pagesSent();
@@ -625,6 +646,7 @@ async function main(): Promise<void> {
       );
     });
   }
+  let finished: Awaited<ReturnType<typeof lifecycle.finish>> | null = null;
   try {
     const instance = await waitForInstance(runnerPid, START_TIMEOUT_MS);
     const rows = processRows();
@@ -743,14 +765,17 @@ async function main(): Promise<void> {
   } catch (error) {
     step("run", false, errorText(error));
   } finally {
-    const finished = await lifecycle.finish();
+    finished = await lifecycle.finish();
     report.stopError = finished.stop.error;
-    step("stop", finished.stop.ok, finished.stop.detail);
     report.cleanup.problems = finished.cleanupProblems;
   }
 
   await sleep(2_000);
-  await collectSampler();
+  try {
+    await collectSampler();
+  } finally {
+    recordStop(finished?.stop ?? { detail: "The stop did not run." });
+  }
   await sink.close();
   const final = await finalProbeVerdict(report.probes, uploadPage, async () =>
     sessionLogFolder === "" ? [] : readSessionRecords(sessionLogFolder),
