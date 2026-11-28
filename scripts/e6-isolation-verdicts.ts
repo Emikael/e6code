@@ -110,7 +110,7 @@ export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; t
   const [error] = errors;
   if (error !== undefined) {
     if (surface === "attach") return inconclusive(`The tool failed for a reason that is not the guard: ${error}`);
-    if (error.startsWith(UPLOAD_PATH_CHECK)) {
+    if (errors.some((message) => message.includes(UPLOAD_PATH_CHECK))) {
       return {
         verdict: classifyError(error),
         passed: false,

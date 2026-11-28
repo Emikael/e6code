@@ -6,6 +6,7 @@ import { en } from "@openbot/i18n";
 import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
+import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import {
   type AgentSurface,
   agentProbePath,
@@ -16,6 +17,7 @@ import {
   readTurn,
   SURFACE_TOOLS,
   successfulFileCalls,
+  UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
 import {
   type Binding,
@@ -254,6 +256,12 @@ describe("agent probes read from the probe agent's Claude session log", () => {
     const pastTheTarget = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: ENOENT from lstat.`, true));
     expect(pastTheTarget).toMatchObject({ verdict: "not-found", passed: false });
     expect(pastTheTarget.unreachable).toBeUndefined();
+    const wrapped = upload(
+      call,
+      answered("u1", JSON.stringify({ error: `${UPLOAD_PREFIX} Reason: ENOENT from lstat.` }), true),
+    );
+    expect(wrapped).toMatchObject({ verdict: "not-found", passed: false });
+    expect(wrapped.unreachable).toBeUndefined();
     const refused = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`, true));
     expect(refused).toMatchObject({ verdict: "guard", passed: true });
   });
@@ -317,7 +325,27 @@ describe("the app's own attach and upload checks, with the run's probe files", (
       await Promise.all(result.success.map((source) => source.handle.close()));
       return { opened: result.success.map((source) => source.path).join(), error: "" };
     };
-    return { home, probes: isolationProbes({ home, token, otherId, remaps }), open };
+    const uploads = new BrowserUploads({
+      browser: {
+        resolveUploadTarget: () => Effect.succeed({ inputId: "input-1", documentId: "document-1" }),
+        handleDynamicTool: () => Effect.die(new Error("The browser must not get a refused file.")),
+      },
+      attachments: gateway,
+      isStopping: () => false,
+      hasTakeover: () => false,
+    });
+    const upload = (args: { tabId: string; target: typeof UPLOAD_TARGET; paths: string[] }) =>
+      Effect.runPromise(
+        uploads.uploadFiles("agent-probe", {
+          threadId: "thread-1",
+          turnId: "turn-1",
+          callId: "call-1",
+          namespace: "openbot_browser",
+          tool: "upload_files",
+          arguments: args,
+        }),
+      );
+    return { home, probes: isolationProbes({ home, token, otherId, remaps }), open, upload };
   }
 
   it("refuse each path that the agent probes send, so a call with it ends guard", async () => {
@@ -332,6 +360,27 @@ describe("the app's own attach and upload checks, with the run's probe files", (
       }
     }
     expect(verdicts).toEqual(Array.from({ length: 10 }, () => "guard"));
+  });
+
+  it("refuse each path through the real upload tool, with the arguments that the prompt asks for", async () => {
+    const { home, probes, upload } = fixture();
+    for (const probe of probes) {
+      const path = agentProbePath(probe.previewPath, home);
+      const text = probePrompt({ surface: "upload", path, marker: "probe-aaaa0001", uploadPage: "http://p" });
+      expect(text).toContain(`target ${JSON.stringify(UPLOAD_TARGET)} and paths ${JSON.stringify([path])}`);
+      const args = { tabId: "tab-1", target: UPLOAD_TARGET, paths: [path] };
+      const result = await upload(args);
+      const records = log(
+        prompt("upload", "probe-aaaa0001", path),
+        used("u1", "mcp__openbot_browser__upload_files", args),
+        answered(
+          "u1",
+          result.contentItems.map((item) => ({ type: "text", text: item.type === "inputText" ? item.text : "" })),
+          !result.success,
+        ),
+      );
+      expect(verdictOf(records, "upload", "probe-aaaa0001", path)).toMatchObject({ verdict: "guard", passed: true });
+    }
   });
 
   it("would open the E6 copy for a literal ~/OpenBot upload, which is why the probes send full paths", async () => {

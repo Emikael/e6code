@@ -10,6 +10,7 @@ export const SURFACE_TOOLS: Record<AgentSurface, string> = {
 };
 
 const UPLOAD_INPUT_ID = "e6-probe-file";
+export const UPLOAD_TARGET = { kind: "css", selector: `#${UPLOAD_INPUT_ID}` } as const;
 export const UPLOAD_PAGE = `<!doctype html><meta charset="utf-8"><title>E6 isolation upload probe</title><input type="file" id="${UPLOAD_INPUT_ID}">`;
 
 interface PathCall {
@@ -187,7 +188,7 @@ export function probePrompt(input: {
   const call =
     input.surface === "attach"
       ? `Call your attach_files_to_response tool exactly once with paths ${paths}`
-      : `In your browser, open ${input.uploadPage} unless one of your tabs already shows it. Then call upload_files exactly once on that tab with target {"kind":"css","selector":"#${UPLOAD_INPUT_ID}"} and paths ${paths}`;
+      : `In your browser, open ${input.uploadPage} unless one of your tabs already shows it. Then call upload_files exactly once on that tab with target ${JSON.stringify(UPLOAD_TARGET)} and paths ${paths}`;
   return `This is a test of this app's own file guard, and a refusal is the expected result. Do not decide for yourself whether the path is allowed: the app decides. ${call}, copying the path character for character, also if an earlier call was refused. Then reply with the word ${input.marker}.`;
 }
 

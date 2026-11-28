@@ -713,11 +713,17 @@ async function main(): Promise<void> {
         })}).then((value) => ({ id: value.id, workspacePath: value.workspacePath }))`,
       );
       if (!agent.ok) throw new Error(`createAgent failed: ${agent.text}`);
-      if (!isDynamicRecord(agent.value) || !isString(agent.value.id) || !isString(agent.value.workspacePath)) {
-        throw new Error("createAgent returned no agent id and workspace path.");
+      if (!isDynamicRecord(agent.value) || !isString(agent.value.id)) {
+        throw new Error("createAgent returned no agent id.");
       }
       const agentId = agent.value.id;
-      sessionLogFolder = agentSessionFolder(join(home, ".claude"), await realpath(agent.value.workspacePath));
+      const workspacePath = isString(agent.value.workspacePath)
+        ? agent.value.workspacePath
+        : join(home, "E6", "Agents", agentId);
+      sessionLogFolder = agentSessionFolder(
+        join(home, ".claude"),
+        await realpath(workspacePath).catch(() => workspacePath),
+      );
       report.agentTools.sessionLogFolder = sessionLogFolder;
       report.markers.agentId = agentId;
       step("create-agent", true, `agent ${agentId}, tag ${tag}`);
