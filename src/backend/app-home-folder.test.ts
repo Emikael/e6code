@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -8,6 +9,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  type Stats,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -281,9 +283,13 @@ describe("the picture path of an agent tool", () => {
   let sharedLink = "";
   let workspaceLink = "";
   let saved: Uint8Array | null = null;
+  let created: Stats;
+  const owner = randomUUID();
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(join(tmpdir(), "e6-picture-")));
+    created = lstatSync(root);
+    writeFileSync(join(root, "owner"), owner, { flag: "wx" });
     const home = join(root, "home");
     workspace = join(home, "E6", "Agents", "agent-a");
     const shared = join(home, "E6", "Shared");
@@ -302,6 +308,14 @@ describe("the picture path of an agent tool", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    const found = lstatSync(root);
+    const own =
+      found.isDirectory() &&
+      found.dev === created.dev &&
+      found.ino === created.ino &&
+      dirname(root) === realpathSync(tmpdir()) &&
+      readFileSync(join(root, "owner"), "utf8") === owner;
+    if (!own) throw new Error(`Left ${root} in place: it is not provably the folder that this test created.`);
     rmSync(root, { recursive: true, force: true });
   });
 

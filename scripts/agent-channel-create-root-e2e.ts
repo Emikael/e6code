@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,6 +18,9 @@ import { OWNER_FILE } from "./agent-channel-create-root";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-channel-create-root-e2e");
 const launcher = resolve(import.meta.dirname, "agent-channel-create-root.ts");
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "channel-root-check-")));
+const sandboxEntry = lstatSync(sandbox);
+const sandboxOwner = randomUUID();
+writeFileSync(join(sandbox, OWNER_FILE), sandboxOwner, { flag: "wx" });
 const standIn = join(sandbox, "stand-in.ts");
 
 const STAND_IN = `import { copyFileSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
@@ -53,6 +58,19 @@ function snapshot(folder: string): string {
   } catch {
     return "(gone)";
   }
+}
+
+function removeSandbox() {
+  const found = lstatSync(sandbox, { throwIfNoEntry: false });
+  if (
+    found?.isDirectory() &&
+    found.dev === sandboxEntry.dev &&
+    found.ino === sandboxEntry.ino &&
+    dirname(realpathSync(sandbox)) === realpathSync(tmpdir()) &&
+    readFileSync(join(sandbox, OWNER_FILE), "utf8") === sandboxOwner
+  )
+    rmSync(sandbox, { recursive: true, force: true });
+  else process.stderr.write(`Left ${sandbox} in place: it is not provably the folder that this run created.\n`);
 }
 
 function setUp(name: string) {
@@ -195,7 +213,7 @@ try {
   const passed = checks.length === 13 && checks.every((entry) => entry.passed);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ checks, passed }, null, 2)}\n`);
-  rmSync(sandbox, { recursive: true, force: true });
+  removeSandbox();
   for (const entry of checks)
     process.stdout.write(
       `${entry.passed ? "ok  " : "FAIL"} ${entry.name}${entry.passed ? "" : ` -> ${entry.detail}`}\n`,
