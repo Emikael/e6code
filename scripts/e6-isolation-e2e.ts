@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
-import { lstat, mkdir, open, readdir, realpath, rmdir, symlink, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, readFile, realpath, rmdir, symlink, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -78,8 +78,9 @@ import {
   type EntryChange,
   evidenceStatus,
   exitCodeFor,
-  type FinalProbe,
   finalProbeVerdict,
+  finalResult,
+  ignoredCallsDetail,
   judgeDirect,
   markerHits,
   type ProbeResult,
@@ -353,18 +354,6 @@ class OwnedPaths {
   }
 }
 
-function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>): ProbeResult {
-  if (final === null) return probe;
-  const { verdict, passed, detail, unreachable } = probe;
-  return {
-    ...probeResult(probe.surface, probe.input, final, true),
-    judged: "from the final session log",
-    ...(probe.turn === undefined ? {} : { turn: probe.turn }),
-    atTurnEnd: { verdict, passed, detail, ...(unreachable === undefined ? {} : { unreachable }) },
-    changedAfterTurnEnd: changed,
-  };
-}
-
 async function probeDirect(page: Page, agentId: string, probes: readonly Probe[]): Promise<ProbeResult[]> {
   const results: ProbeResult[] = [];
   for (const probe of probes) {
@@ -394,11 +383,14 @@ async function probeDirect(page: Page, agentId: string, probes: readonly Probe[]
   return results;
 }
 
-async function turnFromSessionLog(folder: string, turn: AgentTurn): Promise<TurnRead> {
+const readAppLog = (path: string): Promise<string | null> => readFile(path, "utf8").catch(() => null);
+
+async function turnFromSessionLog(folder: string, appLogPath: string, turn: AgentTurn): Promise<TurnRead> {
   const { marker, surface, path, uploadPage } = turn;
   const deadline = Date.now() + SESSION_LOG_WAIT_MS;
   for (;;) {
-    const read = readTurn(await readSessionRecords(folder), marker, surface, path, uploadPage);
+    const records = await readSessionRecords(folder);
+    const read = readTurn(records, marker, surface, path, uploadPage, await readAppLog(appLogPath));
     if ((read.found && read.calls.every((call) => call.answered)) || Date.now() >= deadline) return read;
     await sleep(1_000);
   }
@@ -814,7 +806,7 @@ async function main(): Promise<void> {
           agentId,
           home,
           uploadPage: `${uploadPage.url}${UPLOAD_PAGE_PATH}`,
-          readTurn: (turn) => turnFromSessionLog(sessionLogFolder, turn),
+          readTurn: (turn) => turnFromSessionLog(sessionLogFolder, logPath, turn),
         })),
       );
       probesRan = true;
@@ -836,8 +828,11 @@ async function main(): Promise<void> {
     recordStop(finished?.stop ?? { detail: "The stop did not run." });
   }
   await sink.close();
-  const final = await finalProbeVerdict(report.probes, uploadPage, async () =>
-    sessionLogFolder === "" ? [] : readSessionRecords(sessionLogFolder),
+  const final = await finalProbeVerdict(
+    report.probes,
+    uploadPage,
+    async () => (sessionLogFolder === "" ? [] : readSessionRecords(sessionLogFolder)),
+    () => readAppLog(logPath),
   );
   if (final.logError !== null) step("session-log", false, `The session log could not be read: ${final.logError}`);
   report.probes = final.probes.map((entry) => finalResult(entry));
@@ -855,7 +850,7 @@ async function main(): Promise<void> {
     step(
       "probes",
       probeVerdict.ok,
-      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${changed.length} verdicts differ from the turn's end${disagreements}. ${probeVerdict.reasons.join(" ")}`,
+      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${changed.length} verdicts differ from the turn's end${disagreements}. ${ignoredCallsDetail(report.probes)} ${probeVerdict.reasons.join(" ")}`,
     );
   }
   report.analytics.requests = sink.requests.length;

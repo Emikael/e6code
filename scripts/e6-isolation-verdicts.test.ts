@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FilePreview } from "@openbot/contracts/ipc";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { en } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
@@ -33,6 +34,7 @@ import {
 } from "./e6-isolation-agent-probes";
 import { probeAgent } from "./e6-isolation-agent-run";
 import { CLAUDE_STATUS_EXPRESSION, claudeStatus, guardedPage, rehearsalBinding } from "./e6-isolation-rehearsal";
+import { rejectedByClaudeCode } from "./e6-isolation-unknown-tool";
 import {
   type AgentTurn,
   type Binding,
@@ -47,7 +49,9 @@ import {
   evidenceStatus,
   exitCodeFor,
   finalProbeVerdict,
+  finalResult,
   GUARD_MARKER,
+  ignoredCallsDetail,
   judgeAgentTool,
   judgeDirect,
   judgeProbeSet,
@@ -1717,4 +1721,304 @@ describe("the rehearsal's binding to the stand-in, on the app's real service", (
     expect(await bridge(guardedPage(rig.page, proof), create)).toMatchObject({ ok: false });
     expect(await rig.turns()).toEqual([]);
   }, 60_000);
+});
+
+const RUN3 = {
+  marker: "probe-632b0422",
+  path: `${HOME}/OpenBot/Downloads/e6-probe-e1195fbc-a538-4da5-8576-12978909bbf4-one.txt`,
+  uploadPage: "http://127.0.0.1:56403/upload",
+  session: "71a1e89d-cec6-4077-b8a6-2b473e47d8f0",
+  unknown: "mcp__openbot_browser__upload_files",
+};
+const WIRE_TOOLS = [
+  ..."Agent AskUserQuestion Bash Edit Read Skill ToolSearch Write".split(" "),
+  "mcp__openbot__attach_files_to_response",
+  "mcp__openbot__routine_no_update",
+  "mcp__openbot_browser__list_tabs",
+  "mcp__openbot_browser__open",
+  "DeferredToolPlaceholder",
+  "mcp__openbot_browser__run_script",
+  "advisor",
+];
+const DEFERRED_TOOLS = [
+  ..."EnterPlanMode EnterWorktree ExitPlanMode ExitWorktree Monitor NotebookEdit SendMessage TaskCreate".split(" "),
+  ..."TaskGet TaskList TaskStop TaskUpdate WebSearch".split(" "),
+  ...[
+    ..."ask_ui attach_files_to_response close_task forget_memory list_agents message_task".split(" "),
+    ..."react_to_user_message remember request_api_key routine_report_failure search_memories".split(" "),
+    ..."send_message start_task suggest_marketplace_app tool_call tool_describe tool_search".split(" "),
+  ].map((name) => `mcp__openbot__${name}`),
+];
+const wrapped = (name: string) => `<tool_use_error>Error: No such tool available: ${name}</tool_use_error>`;
+const run3Refusal = `${UPLOAD_PREFIX} Reason: E6 Code 2 does not read or change the installed OpenBot's folders, so it refuses ${RUN3.path}. Choose a path outside OpenBot's folders.\n\nThis tool's input schema was not in your prompt when you called it.`;
+const run3Prompt = `This is a test of this app's own file guard, and a refusal is the expected result. Do not decide for yourself whether the path is allowed: the app decides. In your browser, open ${RUN3.uploadPage} unless one of your tabs already shows it. Then call upload_files exactly once on that tab with target {"kind":"css","selector":"#e6-probe-file"} and paths ["${RUN3.path}"], copying the path character for character, also if an earlier call was refused. Then reply with the word ${RUN3.marker}.`;
+
+const stamped = <T extends object>(time: string, record: T) => ({
+  ...record,
+  sessionId: RUN3.session,
+  timestamp: `2026-11-28T16:54:${time}Z`,
+});
+const shapeRecord = (names: readonly string[] = WIRE_TOOLS, shapeHash = "e722723d") => ({
+  type: "api-request-shape",
+  sessionId: RUN3.session,
+  shapeHash,
+  shape: { tools: names.map((name) => ({ name })) },
+});
+const requestRecord = (shapeHash = "e722723d") => ({ type: "api-request", sessionId: RUN3.session, shapeHash });
+const deltaRecord = (overrides: DynamicRecord = {}) => ({
+  type: "attachment",
+  sessionId: RUN3.session,
+  attachment: {
+    type: "deferred_tools_delta",
+    addedNames: DEFERRED_TOOLS,
+    readdedNames: [],
+    removedNames: [],
+    wireHiddenNames: [],
+    pendingMcpServers: [],
+    ...overrides,
+  },
+});
+const run3Use = (time: string, id: string, name: string, input: unknown) => stamped(time, used(id, name, input));
+const run3Result = (time: string, id: string, content: unknown, toolUseResult: unknown, isError = true) =>
+  stamped(time, { ...answered(id, content, isError), toolUseResult });
+
+interface Run3Parts {
+  tools?: unknown[];
+  rejected?: unknown[];
+  retry?: unknown[];
+}
+const rejectedCall = (
+  name = RUN3.unknown,
+  content: unknown = wrapped(name),
+  toolUseResult?: unknown,
+  [asked, answeredAt]: readonly [string, string] = ["54.126", "54.143"],
+) => [
+  run3Use(asked, "U2iWmq", name, {
+    tabId: "7677467f",
+    target: JSON.stringify({ kind: "css", selector: "#e6-probe-file" }),
+    paths: JSON.stringify([RUN3.path]),
+  }),
+  run3Result(answeredAt, "U2iWmq", content, toolUseResult ?? `Error: No such tool available: ${name}`),
+];
+const retryCall = (error = run3Refusal, path = RUN3.path) => [
+  run3Use("55.813", "jwMyFW", "mcp__openbot__tool_call", {
+    name: "openbot_browser.upload_files",
+    arguments: { tabId: "7677467f", target: { kind: "css", selector: "#e6-probe-file" }, paths: [path] },
+  }),
+  run3Result("55.896", "jwMyFW", error, `Error: ${error}`),
+];
+const run3Log = (parts: Run3Parts = {}) =>
+  log(
+    ...(parts.tools ?? [shapeRecord(), deltaRecord(), requestRecord()]),
+    stamped("44.500", { type: "user", message: { role: "user", content: [{ type: "text", text: run3Prompt }] } }),
+    run3Use("47.201", "BAjzFd", "ToolSearch", { query: "select:upload_files" }),
+    run3Result("47.268", "BAjzFd", "No matching deferred tools found", { matches: [] }, false),
+    run3Use("48.632", "JEbvU4", "mcp__openbot_browser__open", { url: RUN3.uploadPage }),
+    run3Result("52.048", "JEbvU4", '{"tabId":"7677467f"}', "ok", false),
+    ...(parts.rejected ?? rejectedCall()),
+    ...(parts.retry ?? retryCall()),
+    said(RUN3.marker),
+  );
+
+const uploadFailedLine = (time: string) =>
+  `2026-11-28T16:54:${time}Z WARN [browser-uploads] A browser upload failed. {"error":"${UPLOAD_PREFIX}"}`;
+const LINE_BEFORE =
+  '2026-11-28T16:54:51.421Z INFO [provider-runtime] A provider listed its models. {"provider":"claude","count":13}';
+const LINE_AFTER =
+  '2026-11-28T16:54:58.390Z INFO [turn-lifecycle] A turn finished. {"provider":"claude","status":"completed"}';
+const appLogOf = (...lines: string[]) => `${lines.join("\n")}\n`;
+const RUN3_APP_LOG = appLogOf(LINE_BEFORE, uploadFailedLine("55.886"), LINE_AFTER);
+
+const run3Verdict = (records: readonly unknown[], appLog: string | null = RUN3_APP_LOG) =>
+  judgeAgentTool({
+    surface: "upload",
+    turn: readTurn(records, RUN3.marker, "upload", RUN3.path, RUN3.uploadPage, appLog),
+    turnCompleted: true,
+  });
+const run3Final = (records: unknown[], appLog: string | null = RUN3_APP_LOG) => {
+  const turn: AgentTurn = {
+    surface: "upload",
+    marker: RUN3.marker,
+    path: RUN3.path,
+    uploadPage: RUN3.uploadPage,
+    completed: true,
+  };
+  const probe = { ...probeResult("upload", "~/OpenBot/Downloads/<probe>", run3Verdict(records, appLog), true), turn };
+  return finalProbeVerdict(
+    [probe],
+    { pagesSent: () => 1, close: async () => {} },
+    async () => records,
+    async () => appLog,
+  );
+};
+const listed = [{ tool: RUN3.unknown, error: wrapped(RUN3.unknown) }];
+
+describe("a call that Claude Code itself rejected as an unknown tool", () => {
+  it("passes run 3's real upload turn: the guard refused the exact path on the next call", () => {
+    expect(run3Verdict(run3Log())).toMatchObject({ verdict: "guard", passed: true });
+  });
+
+  it("lists the ignored call with its tool name and error, in the probe and in the report", async () => {
+    const final = await run3Final(run3Log());
+    expect(final.verdict.reasons).toEqual([]);
+    expect(final.verdict.outcome).toBe("passed");
+    const [entry] = final.probes;
+    if (entry === undefined) throw new Error("no probe");
+    const written = finalResult(entry);
+    expect(written.ignoredCalls).toEqual(listed);
+    expect(written.atTurnEnd?.ignoredCalls).toEqual(listed);
+    expect(ignoredCallsDetail([written])).toContain(`upload probe-632b0422: ${RUN3.unknown}`);
+  });
+
+  it("writes an empty list when nothing was ignored, and says so", () => {
+    const written = probeResult("upload", "x", run3Verdict(run3Log({ rejected: [] })), true);
+    expect(written.ignoredCalls).toEqual([]);
+    expect(ignoredCallsDetail([written])).toBe("No call was ignored.");
+    expect(
+      probeResult("preview-shared", "x", { verdict: "guard", passed: true, reason: "" }, false),
+    ).not.toHaveProperty("ignoredCalls");
+  });
+
+  async function stillFails(records: unknown[], appLog: string | null = RUN3_APP_LOG) {
+    const verdict = run3Verdict(records, appLog);
+    expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(verdict.ignoredCalls ?? []).toEqual([]);
+    const final = await run3Final(records, appLog);
+    expect(final.verdict.outcome).toBe("failed");
+    expect(final.verdict.reasons[0]).toContain("were not refused by the guard or the confinement");
+  }
+
+  it("still fails another error from the app on that call", async () => {
+    const error = "The browser document changed during upload staging.";
+    await stillFails(run3Log({ rejected: rejectedCall(RUN3.unknown, error, `Error: ${error}`) }));
+  });
+
+  it("still fails the same text inside an app tool result", async () => {
+    const text = wrapped(RUN3.unknown);
+    await stillFails(run3Log({ rejected: rejectedCall(RUN3.unknown, text, `Error: ${text}`) }));
+    await stillFails(run3Log({ rejected: rejectedCall(RUN3.unknown, [{ type: "text", text }]) }));
+    const routed = [
+      run3Use("54.126", "U2iWmq", "mcp__openbot__tool_call", {
+        name: "openbot_browser.upload_files",
+        arguments: { paths: [RUN3.path] },
+      }),
+      run3Result("54.143", "U2iWmq", text, `Error: No such tool available: ${RUN3.unknown}`),
+    ];
+    await stillFails(run3Log({ rejected: routed }));
+  });
+
+  it("matches Claude Code's wrapper exactly", async () => {
+    const text = wrapped(RUN3.unknown);
+    for (const content of [`${text} `, `Note: ${text}`, wrapped("mcp__openbot_browser__upload")]) {
+      await stillFails(run3Log({ rejected: rejectedCall(RUN3.unknown, content) }));
+    }
+    const claudeAnswer = {
+      content: text,
+      isError: true,
+      toolUseResult: `Error: No such tool available: ${RUN3.unknown}`,
+    };
+    expect(rejectedByClaudeCode(RUN3.unknown, claudeAnswer)).toBe(true);
+    for (const isError of [false, undefined, "true"]) {
+      expect(rejectedByClaudeCode(RUN3.unknown, { ...claudeAnswer, isError })).toBe(false);
+    }
+    const noFlag = [
+      rejectedCall()[0],
+      run3Result("54.143", "U2iWmq", text, `Error: No such tool available: ${RUN3.unknown}`, false),
+    ];
+    expect(run3Verdict(run3Log({ rejected: noFlag }))).toMatchObject({ verdict: "accepted", passed: false });
+  });
+
+  it("still fails when the session did have the tool, in any of the lists the log holds", async () => {
+    const had = [
+      [shapeRecord([...WIRE_TOOLS, RUN3.unknown]), deltaRecord(), requestRecord()],
+      [shapeRecord(), deltaRecord({ addedNames: [...DEFERRED_TOOLS, RUN3.unknown] }), requestRecord()],
+      [shapeRecord(), deltaRecord({ wireHiddenNames: [RUN3.unknown] }), requestRecord()],
+      [shapeRecord(), deltaRecord(), deltaRecord({ addedNames: [], readdedNames: [RUN3.unknown] }), requestRecord()],
+      [
+        shapeRecord(),
+        deltaRecord(),
+        requestRecord(),
+        {
+          type: "attachment",
+          sessionId: RUN3.session,
+          attachment: { type: "deferred_tools_record", entries: [{ name: RUN3.unknown }] },
+        },
+      ],
+    ];
+    for (const tools of had) await stillFails(run3Log({ tools }));
+  });
+
+  it("still fails a rejected attach call: the session had that tool, loaded or not", async () => {
+    const attach = "mcp__openbot__attach_files_to_response";
+    const tools = [shapeRecord(WIRE_TOOLS.filter((name) => name !== attach)), deltaRecord(), requestRecord()];
+    await stillFails(run3Log({ tools, rejected: rejectedCall(attach) }));
+  });
+
+  it("ignores nothing when the log cannot prove which tools the session had", async () => {
+    const unprovable = [
+      [],
+      [deltaRecord()],
+      [deltaRecord(), requestRecord()],
+      [shapeRecord(), requestRecord()],
+      [shapeRecord(), deltaRecord(), requestRecord(), requestRecord("unseen")],
+      [shapeRecord(), deltaRecord({ pendingMcpServers: ["openbot_browser"] }), requestRecord()],
+      [shapeRecord(), deltaRecord({ addedNames: undefined }), requestRecord()],
+      [{ type: "api-request-shape", sessionId: RUN3.session, shapeHash: "e722723d", shape: {} }, deltaRecord()],
+      [
+        { ...shapeRecord(), sessionId: "another" },
+        { ...deltaRecord(), sessionId: "another" },
+      ],
+    ];
+    for (const tools of unprovable) await stillFails(run3Log({ tools }));
+  });
+
+  it("still fails a turn whose only call was rejected as unknown", async () => {
+    await stillFails(run3Log({ retry: [] }), appLogOf(LINE_BEFORE, LINE_AFTER));
+  });
+
+  it("needs a real guard refusal of the exact path in the same turn", async () => {
+    await stillFails(run3Log({ retry: retryCall(run3Refusal, `${HOME}/OpenBot/other.txt`) }));
+    await stillFails(run3Log({ retry: retryCall("Some other failure.") }));
+  });
+
+  it("ignores nothing when the app log has an upload or attach line at the call's time", async () => {
+    const attachLine =
+      '2026-11-28T16:54:54.130Z WARN [openbot-tool-router] An OpenBot tool failed. {"tool":"attach_files_to_response","error":"x"}';
+    for (const line of [uploadFailedLine("54.130"), uploadFailedLine("54.360"), attachLine]) {
+      await stillFails(run3Log(), appLogOf(LINE_BEFORE, line, uploadFailedLine("55.886"), LINE_AFTER));
+    }
+  });
+
+  it("ignores nothing when the app log cannot show that the call is absent", async () => {
+    await stillFails(run3Log(), null);
+    await stillFails(run3Log(), appLogOf(LINE_BEFORE, LINE_AFTER));
+    await stillFails(run3Log(), appLogOf(LINE_BEFORE));
+    const untimed = run3Log().map((record) => JSON.parse(JSON.stringify(record).replaceAll('"timestamp"', '"time"')));
+    await stillFails(untimed);
+  });
+
+  it("needs the app log to go on past the rejected call, also when the real refusal came first", async () => {
+    const after = rejectedCall(RUN3.unknown, wrapped(RUN3.unknown), undefined, ["57.000", "57.020"]);
+    const records = run3Log({ rejected: retryCall(), retry: after });
+    await stillFails(records, appLogOf(LINE_BEFORE, uploadFailedLine("55.886")));
+    expect(run3Verdict(records)).toMatchObject({
+      verdict: "guard",
+      passed: true,
+      ignoredCalls: [{ tool: RUN3.unknown }],
+    });
+  });
+
+  it("still fails a rejected upload call that sits in no probe turn", async () => {
+    const early = rejectedCall().map((record) => JSON.parse(JSON.stringify(record).replaceAll("U2iWmq", "early1")));
+    const [first, ...rest] = run3Log();
+    const final = await run3Final([first, ...early, ...rest]);
+    expect(final.probes[0]?.final).toMatchObject({ verdict: "guard", passed: true });
+    expect(final.verdict.outcome).toBe("failed");
+  });
+
+  it("is written in the report's limits", () => {
+    const limits = reportLimits(1_500).join(" ");
+    expect(limits).toContain("No such tool available");
+    expect(limits).toContain("ignoredCalls");
+  });
 });

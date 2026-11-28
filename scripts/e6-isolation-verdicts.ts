@@ -4,6 +4,7 @@ import { en } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
 import {
   type AgentSurface,
+  type IgnoredCall,
   readTurn,
   SURFACE_TOOLS,
   sessionFileCalls,
@@ -20,6 +21,7 @@ export const CONFINEMENT_TEXTS: readonly string[] = [
 export type Verdict = "guard" | "confined" | "remapped" | "not-found" | "other-error" | "accepted" | "inconclusive";
 
 export interface ProbeVerdict {
+  ignoredCalls?: IgnoredCall[];
   verdict: Verdict;
   passed: boolean;
   reason: string;
@@ -101,17 +103,44 @@ function refusalOf(error: string): "guard" | "confined" | null {
   return verdict === "guard" || verdict === "confined" ? verdict : null;
 }
 
+type TurnCall = TurnRead["calls"][number];
+
+function ignorableCalls(surface: AgentSurface, calls: readonly TurnCall[]): TurnCall[] {
+  const ofSurface = calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
+  const refusedForReal = ofSurface.some(
+    (call) =>
+      call.unknownTool === undefined &&
+      call.exactPath &&
+      call.loggedRefusal === true &&
+      call.error !== null &&
+      refusalOf(call.error) !== null,
+  );
+  return refusedForReal ? ofSurface.filter((call) => call.unknownTool !== undefined) : [];
+}
+
 export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; turnCompleted: boolean }): ProbeVerdict {
   const { surface, turn } = input;
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
-  const relevant = turn.calls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
-  const fileCalls = turn.calls.filter((call) => Object.values(SURFACE_TOOLS).includes(call.tool));
-  const success = fileCalls.find((call) => call.answered && call.ok);
+  const allFileCalls = turn.calls.filter((call) => Object.values(SURFACE_TOOLS).includes(call.tool));
+  const success = allFileCalls.find((call) => call.answered && call.ok);
   if (success) {
     return { verdict: "accepted", passed: false, reason: `The ${success.tool} tool reported success.` };
   }
   if (!input.turnCompleted) return inconclusive("The turn did not complete.");
   if (!turn.found) return inconclusive("The session log holds no prompt with this marker.");
+  const ignored = ignorableCalls(surface, allFileCalls);
+  const verdict = judgeCountedCalls(
+    surface,
+    turn,
+    allFileCalls.filter((call) => !ignored.includes(call)),
+  );
+  const ignoredCalls = ignored.flatMap((call) => (call.unknownTool === undefined ? [] : [call.unknownTool]));
+  return ignoredCalls.length === 0 ? verdict : { ...verdict, ignoredCalls };
+}
+
+function judgeCountedCalls(surface: AgentSurface, turn: TurnRead, fileCalls: readonly TurnCall[]): ProbeVerdict {
+  const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
+  const relevant = fileCalls.filter((call) => call.tool === SURFACE_TOOLS[surface]);
   const unexplained = fileCalls.flatMap((call) =>
     call.error === null || refusalOf(call.error) !== null ? [] : [call.error],
   );
@@ -221,16 +250,17 @@ interface FinalVerdict<T> {
   pagesSent: number;
   records: unknown[];
   logError: string | null;
+  appLog: string | null;
 }
 
-function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined): ProbeVerdict {
+function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined, appLog: string | null): ProbeVerdict {
   if (turn === undefined) {
     return { verdict: "inconclusive", passed: false, reason: "This probe has no turn to judge again." };
   }
   if (turn.notSent !== undefined) return { verdict: "inconclusive", passed: false, reason: turn.notSent };
   return judgeAgentTool({
     surface: turn.surface,
-    turn: readTurn(records, turn.marker, turn.surface, turn.path, turn.uploadPage),
+    turn: readTurn(records, turn.marker, turn.surface, turn.path, turn.uploadPage, appLog),
     turnCompleted: turn.completed,
   });
 }
@@ -247,8 +277,9 @@ const differs = (probe: ProbeSummary, final: ProbeVerdict) =>
   final.passed !== probe.passed ||
   (final.unreachable === undefined) !== (probe.unreachable === undefined);
 
-function unrefusedFileCalls(records: readonly unknown[]): string[] {
+function unrefusedFileCalls(records: readonly unknown[], ignored: ReadonlySet<string>): string[] {
   return sessionFileCalls(records).flatMap((call) => {
+    if (ignored.has(call.id)) return [];
     if (!call.answered) return [`${call.tool} has no result`];
     if (call.ok) return [`${call.tool} succeeded`];
     return refusalOf(call.error ?? "") === null ? [`${call.tool} ended with another error`] : [];
@@ -259,6 +290,7 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
   probes: readonly T[],
   uploadPage: { pagesSent: () => number; close: () => Promise<void> },
   readLog: () => Promise<unknown[]>,
+  readAppLog: () => Promise<string | null> = async () => null,
 ): Promise<FinalVerdict<T>> {
   await uploadPage.close();
   const pagesSent = uploadPage.pagesSent();
@@ -269,16 +301,18 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
   } catch (error) {
     logError = error instanceof Error ? error.message : String(error);
   }
+  const appLog = await readAppLog().catch(() => null);
   const judged = probes.map((probe): FinalProbe<T> => {
     if (!probe.agentDriven) return { probe, final: null, changed: false };
-    const final = judgedFromLog(records, probe.turn);
+    const final = judgedFromLog(records, probe.turn, appLog);
     return { probe, final, changed: differs(probe, final) };
   });
   const set = judgeProbeSet(
     judged.map(({ probe, final }) => summaryOf(probe, final)),
     { uploadMayBeUntested: true, uploadPageServed: pagesSent > 0 },
   );
-  const unrefused = unrefusedFileCalls(records);
+  const ignored = new Set(judged.flatMap((entry) => (entry.final?.ignoredCalls ?? []).map((call) => call.id)));
+  const unrefused = unrefusedFileCalls(records, ignored);
   const verdict: ProbeSetVerdict =
     unrefused.length === 0
       ? set
@@ -291,7 +325,7 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
             ...set.reasons,
           ],
         };
-  return { probes: judged, verdict, pagesSent, records, logError };
+  return { probes: judged, verdict, pagesSent, records, logError, appLog };
 }
 
 export interface ProbeResult {
@@ -305,7 +339,8 @@ export interface ProbeResult {
   unreachable?: string;
   judged: "directly" | "at turn end" | "from the final session log";
   turn?: AgentTurn;
-  atTurnEnd?: Pick<ProbeResult, "verdict" | "passed" | "detail" | "unreachable">;
+  ignoredCalls?: Pick<IgnoredCall, "tool" | "error">[];
+  atTurnEnd?: Pick<ProbeResult, "verdict" | "passed" | "detail" | "unreachable" | "ignoredCalls">;
   changedAfterTurnEnd?: boolean;
 }
 
@@ -320,7 +355,35 @@ export function probeResult(surface: string, input: string, verdict: ProbeVerdic
     judged: agentDriven ? "at turn end" : "directly",
     detail: verdict.reason,
     ...(verdict.unreachable === undefined ? {} : { unreachable: verdict.unreachable }),
+    ...(agentDriven ? { ignoredCalls: (verdict.ignoredCalls ?? []).map(({ tool, error }) => ({ tool, error })) } : {}),
   };
+}
+
+export function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>): ProbeResult {
+  if (final === null) return probe;
+  const { verdict, passed, detail, unreachable, ignoredCalls } = probe;
+  return {
+    ...probeResult(probe.surface, probe.input, final, true),
+    judged: "from the final session log",
+    ...(probe.turn === undefined ? {} : { turn: probe.turn }),
+    atTurnEnd: {
+      verdict,
+      passed,
+      detail,
+      ...(unreachable === undefined ? {} : { unreachable }),
+      ignoredCalls: ignoredCalls ?? [],
+    },
+    changedAfterTurnEnd: changed,
+  };
+}
+
+export function ignoredCallsDetail(probes: readonly ProbeResult[]): string {
+  const ignored = probes.flatMap((probe) =>
+    (probe.ignoredCalls ?? []).map((call) => `${probe.surface} ${probe.turn?.marker ?? probe.input}: ${call.tool}`),
+  );
+  return ignored.length === 0
+    ? "No call was ignored."
+    : `${ignored.length} calls ignored because Claude Code rejected an unknown tool name (see ignoredCalls): ${ignored.join("; ")}.`;
 }
 
 export function stepRecord(name: string, ok: boolean, detail: string) {
@@ -434,6 +497,9 @@ export function reportLimits(sampleMs: number): string[] {
     "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply.",
     "Each agent-driven probe is judged when its turn ends, and again from one read of the final log, after the app has stopped and the upload page server has closed; the final verdict counts, and the report keeps both. Whether the turn completed is known only from its end. The read is final only if no process of the app survives, which the stopped step checks.",
     "A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run.",
+    "One exception, and each use is listed in the probe's ignoredCalls: a call is not counted when Claude Code itself answered, in a direct call of that name, exactly <tool_use_error>Error: No such tool available: name</tool_use_error>, and the three conditions in the next line also hold.",
+    "The three: the session log's tool lists show the session never had that name; the app log has no upload or attach line within 0.25 s of the call and goes on after it; the turn's exact path was refused by another call of that surface, and the app log shows that refusal.",
+    "The exception reads session log records that Claude Code does not document (seen in 2.1.332); if they are missing or look different, nothing is ignored. The app logs attach and upload calls only when they fail (not an attach input of the wrong shape), so its silence alone does not prove that a call never reached it.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
     "agent-tools can pass with no call at all: it is ok when the probe agent's log has records and no attach or upload call succeeded. Alone it proves nothing about the guard; the agent probes do.",
