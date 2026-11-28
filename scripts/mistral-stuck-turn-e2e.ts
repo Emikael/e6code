@@ -1,22 +1,21 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/mistral-stuck-turn-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-mistral-stuck-turn-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const install = join(root, "vibe", "bin");
 const fakeVibe = join(install, "vibe-acp");
 const logPath = join(root, "vibe.jsonl");
 const statePath = join(root, "stuck-sessions.json");
 
-process.env.HOME = home;
 process.env.VIBE_HOME = join(home, ".vibe");
 process.env.OPENBOT_MISTRAL_PATH = fakeVibe;
 process.env.FAKE_VIBE_LOG = logPath;
@@ -244,7 +243,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }

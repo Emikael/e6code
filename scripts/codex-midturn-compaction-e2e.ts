@@ -1,25 +1,24 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { AGENT_PROVIDERS, type AgentEvent, PLAN_CONTINUATION_ITEM_TYPE } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-midturn-compaction-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-midturn-compaction-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 const NOTE_MARKER = "OpenBot note, not a message from the user";
 const CODEX_ERROR = "Error running remote compact task: Connection failed: error sending request";
 const COMPACTION_TIMEOUT_MS = 200;
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
@@ -363,6 +362,5 @@ try {
   report.checkedAt = new Date().toISOString();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 }

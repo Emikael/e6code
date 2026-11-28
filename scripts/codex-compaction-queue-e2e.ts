@@ -1,24 +1,23 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-compaction-queue-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-compaction-queue-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const logPath = join(root, "protocol.jsonl");
 const controlPath = join(root, "control.json");
 const memorySaved = join(root, "memory-saved");
 const fakeCodex = join(root, "codex");
 const COMPACTION_TIMEOUT_MS = 1_000;
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
@@ -650,6 +649,5 @@ try {
   }
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 }

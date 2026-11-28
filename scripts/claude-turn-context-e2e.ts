@@ -1,8 +1,8 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -13,10 +13,10 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-turn-context-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-claude-turn-context-"));
-const home = join(root, "home");
+const { root, home } = fakeHome;
 const messageLog = join(root, "claude-messages.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
@@ -24,7 +24,6 @@ const MEMORIES = 6;
 const memoryText = (index: number) =>
   `Fact ${index}: ${"The user ships each release on Friday after a tested database backup. ".repeat(4)}`;
 
-process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 mkdirSync(home, { recursive: true });
 
@@ -338,7 +337,6 @@ try {
 } finally {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   for (const run of report.runs)
     process.stdout.write(
       `${run.release}: ${run.afterRefreshContextCharacters} turn context characters after the refresh\n`,

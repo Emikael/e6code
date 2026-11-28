@@ -1,10 +1,10 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -21,10 +21,10 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-session-reuse-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-session-reuse-"));
-const home = join(root, "home");
+const { root, home } = fakeHome;
 const claudeExecutable = join(root, "claude");
 const claudeSpawns = join(root, "claude-spawns.jsonl");
 const claudeMessages = join(root, "claude-messages.jsonl");
@@ -38,7 +38,6 @@ const agyLog = join(root, "agy.jsonl");
 const groupSocket = join(root, "group.sock");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 
-process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.GEMINI_HOME = join(home, ".gemini");
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -714,7 +713,6 @@ try {
 } finally {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   for (const entry of report.cases) {
     process.stdout.write(`${entry.passed ? "PASS" : "FAIL"} ${entry.name} ${JSON.stringify(entry.details)}\n`);
     if (entry.error) process.stdout.write(`${entry.error}\n`);

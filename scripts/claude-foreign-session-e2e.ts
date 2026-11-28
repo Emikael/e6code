@@ -1,8 +1,8 @@
+import "./fake-home-enter";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentSummary, defaultProviderModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -19,11 +19,11 @@ import {
 } from "../src/backend/protocol";
 import { providerFailure, providerSync, requiredString } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-foreign-session-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-claude-foreign-session-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const spawnLog = join(root, "claude-spawns.jsonl");
 const claudeExecutable = join(root, "claude");
 const opencodeExecutable = join(root, "opencode");
@@ -31,7 +31,6 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const OPENCODE_MODEL = "opencode/big-pickle";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 process.env.OPENBOT_OPENCODE_PATH = opencodeExecutable;
 mkdirSync(home, { recursive: true });
@@ -443,7 +442,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   for (const entry of checks) process.stdout.write(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
   process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);

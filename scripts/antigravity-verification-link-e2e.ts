@@ -1,17 +1,17 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-verification-link-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-verification-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const install = join(root, "antigravity");
 const fakeAgy = join(install, "1.5.14", "bin", "antigravity");
 const appData = join(home, ".gemini", "antigravity-acp");
@@ -38,7 +38,6 @@ const VALIDATION_LOG = `E 403 retrieveUserQuotaSummary ${JSON.stringify(
 ).replaceAll("&", "\\\\u0026")}\n`;
 const VERIFY_MESSAGE = "Google must verify your account before Gemini can answer.";
 
-process.env.HOME = home;
 process.env.GEMINI_HOME = join(home, ".gemini");
 process.env.OPENBOT_ANTIGRAVITY_PATH = fakeAgy;
 
@@ -324,7 +323,6 @@ try {
   codeAssist.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }

@@ -1,18 +1,18 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, decodeUsageTokens, type UsageTokens } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-usage-metering-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-metering-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const install = join(root, "antigravity", "1.5.4");
 const fakeAgy = join(install, "bin", "antigravity");
 const logPath = join(root, "agy.jsonl");
@@ -20,7 +20,6 @@ const geminiHome = join(home, ".gemini");
 const ACCESS_TOKEN = "fake-metering-access-token";
 const PROJECT = "fake-metering-project";
 
-process.env.HOME = home;
 process.env.GEMINI_HOME = geminiHome;
 process.env.OPENBOT_ANTIGRAVITY_PATH = fakeAgy;
 process.env.FAKE_AGY_LOG = logPath;
@@ -373,7 +372,6 @@ try {
   await new Promise<void>((done) => quotaServer.close(() => done()));
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }

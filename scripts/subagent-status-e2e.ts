@@ -1,6 +1,6 @@
+import "./fake-home-enter";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
@@ -9,15 +9,14 @@ import { notificationForAgentEvent } from "@openbot/team-client/agent-notificati
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { desktopAgentEventLevel } from "../src/main/desktop-notifications";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/subagent-status-e2e");
 const BACKGROUND_MS = 1_500;
-const root = await mkdtemp(join(tmpdir(), "openbot-subagent-status-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const fakeOpenCode = join(root, "bin", "opencode");
 
-process.env.HOME = home;
 process.env.XDG_CONFIG_HOME = join(home, ".config");
 process.env.XDG_DATA_HOME = join(home, ".local/share");
 process.env.XDG_CACHE_HOME = join(home, ".cache");
@@ -197,7 +196,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }
