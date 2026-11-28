@@ -6,7 +6,7 @@ E6 Code 2 has one workflow, `.github/workflows/ci.yml` (T13, ENG-355). It runs o
 
 | Job | What it checks |
 | --- | --- |
-| `detect` | Picks the jobs that a change needs. A push or a manual run runs all of them. |
+| `detect` | Picks the jobs that a change needs. A push or a manual run runs all of them, except `changelog`, which runs on pull requests only. |
 | `check` | Unused code, image assets, Markdown links, UI rules, lint, desktop types and build, migrations, translations, ratcheted types, agent context size, What's new notes, minimum app versions. |
 | `browser` | The embedded browser, in a real Electron app under a virtual display. |
 | `tests-desktop` | The Vitest suite, in two shards. |
@@ -109,7 +109,7 @@ All are in commit `f66cbe17`: `git show f66cbe17:.github/workflows/<file>`. "Nee
 | `release.yml` | Built, signed and published the desktop app, the server packages and images, and announced the release. | secrets `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `BOAT_TEMPLATE_API_KEY`, `CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN`, `CSC_INSTALLER_KEY_PASSWORD`, `CSC_INSTALLER_LINK`, `CSC_KEY_PASSWORD`, `CSC_LINK`, `DISCORD_RELEASE_WEBHOOK_URL`, `MAC_PROVISIONING_PROFILE`; vars `CLOUDFLARE_ACCOUNT_ID`, `DISCORD_RELEASE_ROLE_ID`, `RELEASE_STAGING_PERCENTAGE`; environments `release`, `cloudflare-production` | Yes: E10 writes E6's release pipeline. |
 | `remote-desktop-runtime.yml` | Built and published the remote desktop runtime. The build no longer packages it. | none | No for release 1. Decide in the servers phase. |
 | `status-page.yml` | Ran OpenBot's public status page and its alerts. | secrets `STATUS_WEBHOOKS`; environments `github-pages`; names the repository `nightly-labs/openbot` | No, unless E6 runs services (servers phase). |
-| `windows-installer-e2e.yml` | Installed an old OpenBot release on Windows and updated it with the new installer. | none | Yes, as an E6 version, once E6 has a released installer (release phase). |
+| `windows-installer-e2e.yml` | Downloaded two OpenBot installers from the releases of the workflow's own repository (`GITHUB_REPOSITORY`), built the pull request's installer from the app of the newer one, then installed the older one on Windows and updated it with that build. | releases `v0.52.1` and `v0.53.0` in that repository, each with `OpenBot-<version>-x64.exe` | Yes, as an E6 version, once E6 has a released installer (release phase). |
 
 ### Names, jobs and steps of the removed workflows
 

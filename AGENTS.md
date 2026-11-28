@@ -172,16 +172,21 @@ These files keep their comments: vendored code, fixtures, released schemas, rele
 
 ## Motion
 
-- Transition and feedback animations longer than 300 ms are allowed only inside a scene (MOTION-3).
-  A new one outside a 3D scene lasts at most 300 ms.
-- The transition and feedback durations that the code already declares stay, also those above
-  300 ms.
+- A scene renders no frame while it is hidden, paused (`AmbientMotion`), idle or under reduced
+  motion, where it shows a still. Without WebGL it shows a static image. Outside a scene, a new
+  transition or feedback animation lasts at most 300 ms. When it plays a fixed number of times, all
+  its runs count together. The durations that the code already declares stay. Loops follow MOTION-7.
+  (MOTION-3)
+- A loop repeats until its state ends, or for as long as it shows. It has no length limit. Outside a
+  scene, a new loop is a status loop or an idle loop. A status loop shows a state that is active now,
+  such as loading, work, waiting or a focused input, and stops when that state ends. Under reduced
+  motion it shows a still or moves more slowly. If it pauses with `AmbientMotion`, its paused frame
+  still shows the state. An idle loop belongs to the logo or an agent avatar. It pauses with
+  `AmbientMotion` and off screen, and it shows a still under reduced motion. A setting in Settings,
+  Motion stops it. Any other new decorative loop goes in a scene. No loop flashes more than 3 times
+  a second. The loops that the code already has stay. (MOTION-7)
 - Every 3D scene uses the shared `Scene3D` host in `packages/ui`. The host is not built yet: add it
   before the first scene.
-- A scene renders no frame while it is hidden, paused (`AmbientMotion`), idle or under reduced
-  motion, where it shows a still. Without WebGL it shows a static image.
-- The ambient loops that the code already has, such as spinners and the avatar scan, stay. MOTION-3
-  does not name ambient loops, and this section does not say how long a new one may be.
 
 ## Interface text
 
