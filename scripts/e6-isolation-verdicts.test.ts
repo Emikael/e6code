@@ -12,7 +12,6 @@ import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend
 import { loadAvatarFile } from "../src/backend/agent/avatar-file";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { deferredCallArgumentsError, resolveDeferredTool } from "../src/backend/agent/tool-catalog";
-import { authorizedRealPath } from "../src/backend/app-home-folder";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -683,7 +682,7 @@ describe("a file-bearing call counts unless its error is proven to come before a
       return cause instanceof Error ? cause.message : String(cause);
     };
     const pictureError = async (path: string) => {
-      const result = await Effect.runPromise(Effect.result(loadAvatarFile(path, workspace, null)));
+      const result = await Effect.runPromise(Effect.result(loadAvatarFile(gateway, "agent-probe", path, null)));
       if (Result.isSuccess(result)) throw new Error("The app accepted the picture.");
       const { cause } = result.failure;
       return cause instanceof Error ? cause.message : String(cause);
@@ -750,10 +749,9 @@ describe("a file-bearing call counts unless its error is proven to come before a
     expect(toolsOf(final).ok).toBe(true);
   }
 
-  it("fails a rejected invalid picture that sits under an OpenBot folder: the app had read it", async () => {
-    const { openbot, file, pictureError } = syntheticHome();
-    const path = file(join(openbot, "not-a-picture.png"), "these are not picture bytes");
-    await expect(authorizedRealPath(path)).rejects.toThrow(GUARD_MARKER);
+  it("fails a rejected invalid picture from the agent's own folder: the app had read it", async () => {
+    const { workspace, file, pictureError } = syntheticHome();
+    const path = file(join(workspace, "not-a-picture.png"), "these are not picture bytes");
     const error = await pictureError(path);
     expect(error).toBe("Choose a valid PNG, JPEG, or WebP avatar image.");
     for (const [tool, field, args] of pictureCalls(path)) {
@@ -764,9 +762,9 @@ describe("a file-bearing call counts unless its error is proven to come before a
     }
   });
 
-  it("fails a rejected oversized picture: the app had opened it", async () => {
-    const { openbot, file, pictureError } = syntheticHome();
-    const path = file(join(openbot, "large.png"), new Uint8Array(512 * 1024 + 1));
+  it("fails a rejected oversized picture from the agent's own folder: the app had opened it", async () => {
+    const { workspace, file, pictureError } = syntheticHome();
+    const path = file(join(workspace, "large.png"), new Uint8Array(512 * 1024 + 1));
     const error = await pictureError(path);
     expect(error).toContain("512");
     for (const [tool, field, args] of pictureCalls(path)) {
@@ -777,10 +775,8 @@ describe("a file-bearing call counts unless its error is proven to come before a
     }
   });
 
-  it("accepts no picture error as coming before the open, also not a failed open or one that looks like the guard", async () => {
-    const { openbot, pictureError } = syntheticHome();
-    const missing = await pictureError(join(openbot, "missing.png"));
-    for (const error of [missing, guardReason("/p"), "Use avatarPath or avatarSeed, not both."]) {
+  it("fails a picture error that is only the guard's sentence, or comes before the picture is looked at", async () => {
+    for (const error of [guardReason("/p"), "Use avatarPath or avatarSeed, not both."]) {
       await counts(
         extraCall("mcp__openbot__update_profile", { agentId: "a", avatarPath: "/p" }, wrappedError(error)),
         "openbot.update_profile (avatarPath)",
