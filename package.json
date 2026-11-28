@@ -208,7 +208,7 @@
     "check:staged": "biome check --write --staged --files-ignore-unknown=true --no-errors-on-unmatched",
     "test": "bun run test:desktop && bun run test:api",
     "test:desktop": "vitest run",
-    "test:changed": "git merge-base origin/main HEAD > /dev/null && vitest run --changed origin/main --maxWorkers=1",
+    "test:changed": "base=origin/e6-next; git rev-parse -q --verify refs/remotes/origin/e6-next > /dev/null || base=e6-next; echo test:changed compares with $base; git merge-base $base HEAD > /dev/null && vitest run --changed $base --maxWorkers=1",
     "test:related": "vitest related --run --maxWorkers=1",
     "test:durations": "bun scripts/test-durations.ts",
     "test:api": "bun run --cwd apps/auth-api test",
