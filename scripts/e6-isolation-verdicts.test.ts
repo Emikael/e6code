@@ -10,6 +10,7 @@ import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
+import { resolveDeferredTool } from "../src/backend/agent/tool-catalog";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -2375,15 +2376,38 @@ describe("any damaged session log line fails the run", () => {
     });
   });
 
-  it("is written in the run's limits", () => {
+  it("is written in the run's limits, with the limit behind the names the judge knows", () => {
     const limits = reportLimits(1_500).join(" ");
     for (const part of [
       "Any damaged line in any .jsonl",
       "cut off when the app stops therefore fails the run",
       "A line that is missing",
+      "recognizes attach and upload calls by tool name",
+      "agent-tools, which uses the same names, does not catch it",
+      "also takes its inner name from a tool field",
     ]) {
       expect(limits).toContain(part);
     }
     expect(limits).not.toContain("does not by itself fail a probe");
+  });
+
+  it.each([
+    { tool: "openbot_browser.upload_files" },
+    { name: "mcp__openbot_browser__upload_files" },
+    { name: "openbot_browser__upload_files" },
+  ])("has the known limit that a success the app runs from %o is not seen, also by agent-tools", async (named) => {
+    const input = { ...named, arguments: { tabId: "t", paths: [`${HOME}/OpenBot/secret.txt`] } };
+    const call = { threadId: "t", turnId: "u", callId: "c", namespace: "openbot", tool: "tool_call", arguments: input };
+    expect(resolveDeferredTool(call, "claude")).toMatchObject({ namespace: "openbot_browser", tool: "upload_files" });
+    const success = [
+      run3Use("56.500", "other", "mcp__openbot__tool_call", input),
+      run3Result("56.600", "other", '{"status":"ok"}', "ok", false),
+    ];
+    const final = await judged(linesOf({ rejected: [], retry: [...retryCall(), ...success] }).join("\n"));
+    expect(final.verdict.outcome).toBe("passed");
+    expect(successfulFileCalls(final.records)).toEqual([]);
+    expect(agentToolsStep({ records: final.records, uploadRequests: 1, pagesSent: 1, damage: final.damage }).ok).toBe(
+      true,
+    );
   });
 });
