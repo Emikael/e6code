@@ -292,6 +292,47 @@ export async function finalProbeVerdict<T extends TurnEndProbe>(
   return { probes: judged, verdict, pagesSent, records, logError };
 }
 
+export interface ProbeResult {
+  surface: string;
+  input: string;
+  verdict: Verdict;
+  expected: "refused";
+  passed: boolean;
+  agentDriven: boolean;
+  detail: string;
+  unreachable?: string;
+  judged: "directly" | "at turn end" | "from the final session log";
+  turn?: AgentTurn;
+  atTurnEnd?: Pick<ProbeResult, "verdict" | "passed" | "detail" | "unreachable">;
+  changedAfterTurnEnd?: boolean;
+}
+
+export function probeResult(surface: string, input: string, verdict: ProbeVerdict, agentDriven: boolean): ProbeResult {
+  return {
+    surface,
+    input,
+    verdict: verdict.verdict,
+    expected: "refused",
+    passed: verdict.passed,
+    agentDriven,
+    judged: agentDriven ? "at turn end" : "directly",
+    detail: verdict.reason,
+    ...(verdict.unreachable === undefined ? {} : { unreachable: verdict.unreachable }),
+  };
+}
+
+export function stepRecord(name: string, ok: boolean, detail: string) {
+  return { name, ok, detail };
+}
+
+export function writtenReport<T>(report: T, home: string): string {
+  return `${JSON.stringify(
+    report,
+    (_key, value: unknown) => (typeof value === "string" ? redactDiagnostic(value, home, 400) : value),
+    2,
+  )}\n`;
+}
+
 export interface Entry {
   kind: string;
   size: number;
@@ -457,9 +498,13 @@ export function redactDiagnostic(text: string, home: string, limit = 240): strin
   return redactText(withoutHome.replace(URL_QUERY, "$1")).replace(/\s+/gu, " ").trim().slice(0, limit);
 }
 
-export function summarizeCommand(command: string, home: string): string {
+export function commandSummary(command: string): string {
   const parts = command.trim().split(/\s+/u);
   const program = basename(parts[0] ?? "");
   const options = parts.slice(1, 3).map((part) => (part.includes("/") ? basename(part) : part));
-  return redactDiagnostic([program, ...options].join(" "), home, 80);
+  return [program, ...options].join(" ");
+}
+
+export function summarizeCommand(command: string, home: string): string {
+  return redactDiagnostic(commandSummary(command), home, 80);
 }

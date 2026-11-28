@@ -53,6 +53,7 @@ import {
   type AgentTurn,
   type Binding,
   checkSchemes,
+  commandSummary,
   describeRoot,
   diffEntries,
   directOutcome,
@@ -65,15 +66,17 @@ import {
   judgeAgentTool,
   judgeDirect,
   markerHits,
+  type ProbeResult,
   type ProbeVerdict,
+  probeResult,
   type RootRecord,
   type RunOutcome,
   redactDiagnostic,
   reportLimits,
   rootsAppearedAfterLaunch,
   type SchemeCheck,
-  summarizeCommand,
-  type Verdict,
+  stepRecord,
+  writtenReport,
 } from "./e6-isolation-verdicts";
 import { findSurvivors, type StackCapture, stopOwnedApp } from "./e6-owned-stop";
 
@@ -101,21 +104,6 @@ interface ListingResult {
   roots: string[];
   entries: Listing;
   truncated: boolean;
-}
-
-interface ProbeResult {
-  surface: string;
-  input: string;
-  verdict: Verdict;
-  expected: "refused";
-  passed: boolean;
-  agentDriven: boolean;
-  detail: string;
-  unreachable?: string;
-  judged: "directly" | "at turn end" | "from the final session log";
-  turn?: AgentTurn;
-  atTurnEnd?: Pick<ProbeResult, "verdict" | "passed" | "detail" | "unreachable">;
-  changedAfterTurnEnd?: boolean;
 }
 
 interface ChangeReport {
@@ -338,31 +326,11 @@ class OwnedPaths {
   }
 }
 
-function asResult(
-  surface: string,
-  input: string,
-  verdict: ProbeVerdict,
-  agentDriven: boolean,
-  home: string,
-): ProbeResult {
-  return {
-    surface,
-    input,
-    verdict: verdict.verdict,
-    expected: "refused",
-    passed: verdict.passed,
-    agentDriven,
-    judged: agentDriven ? "at turn end" : "directly",
-    detail: redactDiagnostic(verdict.reason, home),
-    ...(verdict.unreachable === undefined ? {} : { unreachable: redactDiagnostic(verdict.unreachable, home) }),
-  };
-}
-
-function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>, home: string): ProbeResult {
+function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>): ProbeResult {
   if (final === null) return probe;
   const { verdict, passed, detail, unreachable } = probe;
   return {
-    ...asResult(probe.surface, probe.input, final, true, home),
+    ...probeResult(probe.surface, probe.input, final, true),
     judged: "from the final session log",
     ...(probe.turn === undefined ? {} : { turn: probe.turn }),
     atTurnEnd: { verdict, passed, detail, ...(unreachable === undefined ? {} : { unreachable }) },
@@ -370,12 +338,7 @@ function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>, home: s
   };
 }
 
-async function probeDirect(
-  page: Page,
-  agentId: string,
-  probes: readonly Probe[],
-  home: string,
-): Promise<ProbeResult[]> {
+async function probeDirect(page: Page, agentId: string, probes: readonly Probe[]): Promise<ProbeResult[]> {
   const results: ProbeResult[] = [];
   for (const probe of probes) {
     const surfaces: [string, string, string | null][] = [
@@ -398,7 +361,7 @@ async function probeDirect(
     for (const [surface, expression, proof] of surfaces) {
       const outcome = await bridge(page, expression);
       const verdict = judgeDirect(directOutcome(outcome), proof === null ? null : { proof });
-      results.push(asResult(surface, probe.label, verdict, false, home));
+      results.push(probeResult(surface, probe.label, verdict, false));
     }
   }
   return results;
@@ -436,14 +399,14 @@ async function probeAgent(
       const sent = await bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`);
       if (!sent.ok) {
         const notSent: ProbeVerdict = { verdict: "inconclusive", passed: false, reason: sent.text };
-        results.push({ ...asResult(surface, probe.label, notSent, true, home), turn });
+        results.push({ ...probeResult(surface, probe.label, notSent, true), turn });
         continue;
       }
       const finished = await waitForCompletedReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
       turn.completed = finished?.completed === true;
       const read = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path, context.uploadPage);
       const verdict = judgeAgentTool({ surface, turn: read, turnCompleted: turn.completed });
-      results.push({ ...asResult(surface, probe.label, verdict, true, home), turn });
+      results.push({ ...probeResult(surface, probe.label, verdict, true), turn });
     }
   }
   return results;
@@ -480,14 +443,6 @@ function promptProcesses(): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => /SecurityAgent|UserNotificationCenter|CoreServicesUIAgent/u.test(line));
-}
-
-function withRedaction(report: Report, home: string): string {
-  return `${JSON.stringify(
-    report,
-    (_key, value: unknown) => (typeof value === "string" ? redactDiagnostic(value, home, 400) : value),
-    2,
-  )}\n`;
 }
 
 async function main(): Promise<void> {
@@ -562,7 +517,7 @@ async function main(): Promise<void> {
     passed: false,
   };
   const step = (name: string, ok: boolean, detail: string) => {
-    report.steps.push({ name, ok, detail: redactDiagnostic(detail, home, 400) });
+    report.steps.push(stepRecord(name, ok, detail));
     logger.info(`${ok ? "ok" : "FAILED"} ${name}: ${redactDiagnostic(detail, home, 400)}`);
   };
 
@@ -629,11 +584,11 @@ async function main(): Promise<void> {
     report.attribution.samplerFailures = sampler.failures.slice(0, 20);
     report.attribution.openFileHits = sampler.openFileHits;
     report.attribution.processes = Object.fromEntries(
-      Object.entries(sampler.commands).map(([pid, command]) => [pid, summarizeCommand(command, home)]),
+      Object.entries(sampler.commands).map(([pid, command]) => [pid, commandSummary(command)]),
     );
     report.network.peers = sampler.peers.map((peer) => ({
       ...peer,
-      commands: peer.commands.map((command) => summarizeCommand(command, home)),
+      commands: peer.commands.map(commandSummary),
     }));
   };
   const writeReport = (): string => {
@@ -641,7 +596,7 @@ async function main(): Promise<void> {
     report.prompts.after = promptProcesses();
     report.finishedAt = new Date().toISOString();
     const reportPath = join(REPORT_ROOT, `report-${Date.now()}.json`);
-    writeFileSync(reportPath, withRedaction(report, home));
+    writeFileSync(reportPath, writtenReport(report, home));
     return reportPath;
   };
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -773,7 +728,7 @@ async function main(): Promise<void> {
       }
       await owned.link(join(home, "OpenBot", "Shared", `${token}-target`), join(home, "E6", "Shared", `${token}-link`));
       const probes = isolationProbes({ home, token, otherId, remaps });
-      report.probes.push(...(await probeDirect(page, agentId, probes, home)));
+      report.probes.push(...(await probeDirect(page, agentId, probes)));
       report.probes.push(
         ...(await probeAgent(page, agentId, probes, {
           sessionLogFolder,
@@ -801,7 +756,7 @@ async function main(): Promise<void> {
     sessionLogFolder === "" ? [] : readSessionRecords(sessionLogFolder),
   );
   if (final.logError !== null) step("session-log", false, `The session log could not be read: ${final.logError}`);
-  report.probes = final.probes.map((entry) => finalResult(entry, home));
+  report.probes = final.probes.map((entry) => finalResult(entry));
   const probeVerdict = probesRan ? final.verdict : null;
   if (probeVerdict !== null) {
     report.uploadSurface = probeVerdict.uploadSurface;

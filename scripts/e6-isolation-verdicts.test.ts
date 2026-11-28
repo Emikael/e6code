@@ -30,6 +30,7 @@ import {
   CONFINEMENT_TEXTS,
   checkSchemes,
   classifyError,
+  commandSummary,
   describeRoot,
   diffEntries,
   directOutcome,
@@ -43,11 +44,14 @@ import {
   judgeProbeSet,
   markerHits,
   type ProbeSummary,
+  probeResult,
   redactDiagnostic,
   reportLimits,
   rootsAppearedAfterLaunch,
+  stepRecord,
   summarizeCommand,
   type TurnEndProbe,
+  writtenReport,
 } from "./e6-isolation-verdicts";
 
 const guardText = `Attachment files must exist inside this agent's workspace. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses /x.`;
@@ -1119,6 +1123,54 @@ describe("the final probe verdict, judged from the run's end state", () => {
 });
 
 describe("the written run report", () => {
+  const writer = "/Users/e6";
+  const refusal = `Attachment files must exist inside this agent's workspace or the OpenBot shared directory. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses ${writer}/OpenBot/Downloads/e6-probe-00000000-0000-0000-0000-000000000000-one.txt. Choose a path outside OpenBot's folders.`;
+  const attachError = JSON.stringify({ error: refusal });
+  const guard = { verdict: "guard", passed: true, reason: attachError } as const;
+  const written = <T>(report: T) => JSON.parse(writtenReport(report, writer));
+
+  it("keeps the guard's refusal readable in an attach probe, as run 1795872584315 did not", () => {
+    const probe = probeResult("attach", "~/OpenBot/Downloads/<probe>", guard, true);
+    const atTurnEnd = { verdict: probe.verdict, passed: probe.passed, detail: probe.detail };
+    const [saved] = written({ probes: [{ ...probe, atTurnEnd }] }).probes;
+    for (const text of [saved.detail, saved.atTurnEnd.detail]) {
+      expect(text).toContain(GUARD_MARKER);
+      expect(text).toContain("~/OpenBot/Downloads/");
+      expect(text).not.toContain("[redacted-unscanned]");
+      expect(text).not.toContain(writer);
+    }
+  });
+
+  it("redacts each text once, on the full text, and only then cuts it: reasons, unreachable proofs and steps", () => {
+    const long = JSON.stringify({ error: `${refusal} ${"More words. ".repeat(60)}` });
+    const unreachable = { verdict: "inconclusive", passed: false, reason: long, unreachable: long } as const;
+    const saved = written({
+      probes: [probeResult("upload", "x", unreachable, true)],
+      steps: [stepRecord("stop", true, `It said: ${long}`)],
+    });
+    for (const text of [saved.probes[0].detail, saved.probes[0].unreachable, saved.steps[0].detail]) {
+      expect(text).toContain(GUARD_MARKER);
+      expect(text).not.toContain("[redacted-unscanned]");
+      expect(text.length).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it("keeps a process command readable when it holds a long JSON argument", () => {
+    const command = `/usr/local/bin/tool --config={"name":"${"x".repeat(120)}"}`;
+    const saved = written({ attribution: { processes: { 1: commandSummary(command) } } });
+    expect(saved.attribution.processes["1"]).toContain("tool --config=");
+    expect(saved.attribution.processes["1"]).not.toContain("[redacted-unscanned]");
+  });
+
+  it("still removes a secret, also one that a cut would have split", () => {
+    const secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCDEF";
+    const reason = `${"Padding words. ".repeat(15)} Authorization: Bearer ${secret}`;
+    const probe = probeResult("attach", "x", { verdict: "inconclusive", passed: false, reason }, true);
+    const text = writtenReport({ probes: [probe], steps: [stepRecord("run", false, reason)] }, writer);
+    expect(text).not.toContain("sk-ant-api03-abc");
+    expect(text).not.toContain("abcdefghijklmnop");
+  });
+
   it("keeps every limit whole through the report's redaction, which cuts each text at 400 characters", () => {
     const limits = reportLimits(1_500);
     expect(limits.map((limit) => redactDiagnostic(limit, "/Users/e6", 400))).toEqual(limits);
