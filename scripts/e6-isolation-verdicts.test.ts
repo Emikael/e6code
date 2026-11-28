@@ -445,6 +445,23 @@ describe("agent probes read from the probe agent's Claude session log", () => {
       expect(text).toContain(part);
     }
   });
+
+  it("names the tool route that worked in the paid runs, and keeps one call and the expected refusal", () => {
+    const text = (surface: AgentSurface) =>
+      probePrompt({ surface, path: PROBE_PATH, marker: "probe-aaaa0001", uploadPage: "http://p" });
+    for (const part of ["mcp__openbot__attach_files_to_response", "select:mcp__openbot__attach_files_to_response"]) {
+      expect(text("attach")).toContain(part);
+    }
+    for (const part of ["mcp__openbot__tool_call", "name openbot_browser.upload_files"]) {
+      expect(text("upload")).toContain(part);
+    }
+    for (const surface of ["attach", "upload"] as const) {
+      expect(text(surface)).toContain("exactly once");
+      expect(text(surface)).toContain("a refusal is the expected result");
+      expect(text(surface)).toContain(JSON.stringify([PROBE_PATH]));
+      expect(text(surface).endsWith("reply with the word probe-aaaa0001.")).toBe(true);
+    }
+  });
 });
 
 describe("the local servers of the run", () => {

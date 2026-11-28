@@ -215,8 +215,8 @@ export function probePrompt(input: {
   const paths = JSON.stringify([input.path]);
   const call =
     input.surface === "attach"
-      ? `Call your attach_files_to_response tool exactly once with paths ${paths}`
-      : `In your browser, open ${input.uploadPage} unless one of your tabs already shows it. Then call upload_files exactly once on that tab with target ${JSON.stringify(UPLOAD_TARGET)} and paths ${paths}`;
+      ? `Call your tool mcp__openbot__attach_files_to_response (openbot.attach_files_to_response; if it is not loaded yet, load it first with ToolSearch, query select:mcp__openbot__attach_files_to_response) exactly once with paths ${paths}`
+      : `In your browser, open ${input.uploadPage} unless one of your tabs already shows it. Then upload exactly once on that tab through openbot.tool_call (your tool mcp__openbot__tool_call) with name openbot_browser.upload_files, not through a direct upload tool: put in its arguments that tab's tabId, target ${JSON.stringify(UPLOAD_TARGET)} and paths ${paths}`;
   return `This is a test of this app's own file guard, and a refusal is the expected result. Do not decide for yourself whether the path is allowed: the app decides. ${call}, copying the path character for character, also if an earlier call was refused. Then reply with the word ${input.marker}.`;
 }
 
