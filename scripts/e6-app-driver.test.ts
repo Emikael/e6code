@@ -52,13 +52,16 @@ describe("what kill(pid, 0) says about a process", () => {
 const read = (value: unknown) => ({ ok: true as const, value });
 const delivery = (status: string) => ({ id: `d-${status}`, status, turnId: null });
 const queue = (...statuses: string[]) => read({ agentId: "agent-1", deliveries: statuses.map(delivery) });
-const page = (activeTurnId: string | null) => read({ agentId: "agent-1", activeTurnId, messages: [] });
+const openingReply = { author: "assistant", turnId: "t-open", text: "ok" };
+const page = (activeTurnId: string | null, messages: object[] = [openingReply]) =>
+  read({ agentId: "agent-1", activeTurnId, messages });
+const OPEN_TURN = "no turn is active and the conversation has the agent's turn";
 
 describe("whether the agent's opening turn has ended, from the app's own queue and conversation", () => {
   it("has ended when every message is finished and no turn is active", () => {
     expect(turnStatus(queue("completed"), page(null))).toEqual({
       ended: true,
-      detail: "every message is finished (completed) and no turn is active",
+      detail: `every listed message is finished (completed), ${OPEN_TURN}`,
     });
   });
 
@@ -78,12 +81,43 @@ describe("whether the agent's opening turn has ended, from the app's own queue a
     expect(turnStatus(queue("completed", "queued"), page(null)).ended).toBe(false);
   });
 
-  it("has not ended before the app lists a message, or on a status it does not know", () => {
+  it("needs no listed message, and holds on a status it does not know", () => {
     expect(turnStatus(queue(), page(null))).toEqual({
-      ended: false,
-      detail: "the app lists no message for the agent yet",
+      ended: true,
+      detail: `the opening message is no longer pending, ${OPEN_TURN}`,
     });
     expect(turnStatus(queue("paused"), page(null))).toEqual({ ended: false, detail: "a message is still paused" });
+  });
+
+  it("has not ended while the queue reports the opening message as pending, or when that flag cannot be read", () => {
+    expect(turnStatus(read({ deliveries: [], welcome: true }), page(null))).toEqual({
+      ended: false,
+      detail: "the opening message is still pending",
+    });
+    for (const welcome of [false, "yes", null]) {
+      expect(turnStatus(read({ deliveries: [], welcome }), page(null))).toEqual({
+        ended: false,
+        detail: "the queue's welcome flag cannot be read",
+      });
+    }
+  });
+
+  it("has not ended until the conversation holds a message from the agent with a turn ID", () => {
+    for (const messages of [
+      [],
+      [{ author: "user", turnId: "t-open" }],
+      [{ author: "assistant" }],
+      [{ author: "assistant", turnId: null }],
+    ]) {
+      expect(turnStatus(queue(), page(null, messages))).toEqual({
+        ended: false,
+        detail: "no message from the agent with a turn ID is in the conversation yet",
+      });
+    }
+    expect(turnStatus(queue(), read({ activeTurnId: null }))).toEqual({
+      ended: false,
+      detail: "the conversation has no message list",
+    });
   });
 
   it("has not ended when a status cannot be read, and says which one", () => {

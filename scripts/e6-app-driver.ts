@@ -293,13 +293,24 @@ export interface TurnStatus {
 
 const FINISHED_DELIVERIES: ReadonlySet<string> = new Set(["completed", "failed", "interrupted", "cancelled"]);
 
+function agentTurnShown(page: Extract<Bridged, { ok: true }>): "yes" | "no" | "unreadable" {
+  const messages = isDynamicRecord(page.value) ? page.value.messages : undefined;
+  if (!Array.isArray(messages)) return "unreadable";
+  const found = messages.some(
+    (message) => isDynamicRecord(message) && message.author === "assistant" && typeof message.turnId === "string",
+  );
+  return found ? "yes" : "no";
+}
+
 export function turnStatus(queue: Bridged, page: Bridged): TurnStatus {
   const held = (detail: string): TurnStatus => ({ ended: false, detail });
   if (!queue.ok) return held(`the agent's queue could not be read: ${queue.text}`);
   if (!page.ok) return held(`the conversation could not be read: ${page.text}`);
   const deliveries = isDynamicRecord(queue.value) ? queue.value.deliveries : undefined;
   if (!Array.isArray(deliveries)) return held("the agent's queue has no message list");
-  if (deliveries.length === 0) return held("the app lists no message for the agent yet");
+  const welcome = isDynamicRecord(queue.value) ? queue.value.welcome : undefined;
+  if (welcome === true) return held("the opening message is still pending");
+  if (welcome !== undefined) return held("the queue's welcome flag cannot be read");
   const statuses = deliveries.map((delivery) =>
     isDynamicRecord(delivery) && typeof delivery.status === "string" ? delivery.status : "without a status",
   );
@@ -308,10 +319,14 @@ export function turnStatus(queue: Bridged, page: Bridged): TurnStatus {
   const turn = reportedTurn(page);
   if (turn === "active") return held("a turn is still active");
   if (turn === "unreported") return held("the conversation reports no turn state");
-  return {
-    ended: true,
-    detail: `every message is finished (${[...new Set(statuses)].join(", ")}) and no turn is active`,
-  };
+  const shown = agentTurnShown(page);
+  if (shown === "unreadable") return held("the conversation has no message list");
+  if (shown === "no") return held("no message from the agent with a turn ID is in the conversation yet");
+  const messages =
+    statuses.length === 0
+      ? "the opening message is no longer pending"
+      : `every listed message is finished (${[...new Set(statuses)].join(", ")})`;
+  return { ended: true, detail: `${messages}, no turn is active and the conversation has the agent's turn` };
 }
 
 interface SendGate<T> {
@@ -335,6 +350,16 @@ export async function sendAfterTurnsEnd<T>(
   }
 }
 
+export async function turnReads(page: Evaluator, agentId: string) {
+  return {
+    queue: await bridge(page, `window.openbot.agent.listQueue(${JSON.stringify(agentId)})`),
+    conversation: await bridge(
+      page,
+      `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`,
+    ),
+  };
+}
+
 export function sendWhenTurnsEnd(
   page: Evaluator,
   agentId: string,
@@ -343,11 +368,10 @@ export function sendWhenTurnsEnd(
 ) {
   return sendAfterTurnsEnd({
     ...wait,
-    read: async () =>
-      turnStatus(
-        await bridge(page, `window.openbot.agent.listQueue(${JSON.stringify(agentId)})`),
-        await bridge(page, `window.openbot.agent.readConversationPage(${JSON.stringify({ agentId, limit: 80 })})`),
-      ),
+    read: async () => {
+      const { queue, conversation } = await turnReads(page, agentId);
+      return turnStatus(queue, conversation);
+    },
     send: () => bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`),
   });
 }

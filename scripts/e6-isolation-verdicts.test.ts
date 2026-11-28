@@ -9,6 +9,12 @@ import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { MailboxStore } from "../src/backend/mailbox-store";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { decodeQueue } from "../src/preload/conversation-decoding";
+import { sendWhenTurnsEnd, sleep, turnReads, turnStatus, waitForCompletedReply } from "./e6-app-driver";
+import { startAppRig } from "./e6-app-rig";
 import {
   type AgentSurface,
   agentProbePath,
@@ -1227,7 +1233,7 @@ describe("each probe message waits for the app's earlier turns", () => {
         busy -= 1;
         return { agentId: "agent-1", deliveries: [{ id: "d-1", status }] };
       }
-      const messages = markers.map((marker) => ({ author: "assistant", text: marker, turnId: "t-1" }));
+      const messages = ["ok", ...markers].map((text) => ({ author: "assistant", text, turnId: "t-1" }));
       return { agentId: "agent-1", activeTurnId: null, messages };
     };
     return {
@@ -1326,7 +1332,7 @@ describe("a probe whose turn cannot be seen to end", () => {
           const lastTurn = markers.length === 2;
           if (lastTurn) lastReads += 1;
           if (lastReads > 1) throw new Error("the page is gone");
-          const messages = markers.map((marker) => ({ author: "assistant", text: marker, turnId: "t-1" }));
+          const messages = ["ok", ...markers].map((text) => ({ author: "assistant", text, turnId: "t-1" }));
           return { activeTurnId: lastTurn ? "t-2" : null, messages };
         },
       },
@@ -1352,4 +1358,259 @@ describe("a probe whose turn cannot be seen to end", () => {
     expect(final.probes.slice(1).map((entry) => entry.final?.verdict)).toEqual(["guard", "inconclusive"]);
     expect(final.verdict.ok).toBe(false);
   });
+});
+
+const OPENING_PENDING = { ended: false, detail: "the opening message is still pending" };
+const NO_AGENT_TURN = {
+  ended: false,
+  detail: "no message from the agent with a turn ID is in the conversation yet",
+};
+
+describe("the send wait on the app's real mailbox store", () => {
+  const AGENT = "agent-store-check";
+  const mostPermissivePage = {
+    ok: true as const,
+    value: { activeTurnId: null, messages: [{ author: "assistant", turnId: "t-open", text: "ok" }] },
+  };
+
+  async function store() {
+    const root = mkdtempSync(join(tmpdir(), "e6-real-mailbox-"));
+    const database = new OpenBotDatabase(join(root, "user-data"));
+    const mailbox = new MailboxStore(join(root, "user-data"), join(root, "shared"), database);
+    await runCauseEffect(mailbox.initialize());
+    const send = async (text: string, welcome: boolean) => {
+      const receipt = await runCauseEffect(
+        mailbox.enqueue({
+          sender: { kind: "user" },
+          recipientAgentIds: [AGENT],
+          text,
+          ...(welcome ? { welcome } : {}),
+        }),
+      );
+      return receipt.deliveries[0]?.id ?? "no delivery";
+    };
+    return {
+      mailbox,
+      send,
+      start: async (id: string) => {
+        await runCauseEffect(mailbox.markStarting(id));
+      },
+      run: async (id: string) => {
+        await runCauseEffect(mailbox.markRunning(id, `turn-${id}`));
+      },
+      end: async (id: string, status: "completed" | "failed") => {
+        await runCauseEffect(mailbox.markTerminal(id, status, status === "failed" ? "The turn failed." : null));
+      },
+      queue: () => decodeQueue(structuredClone(mailbox.listQueue(AGENT))),
+      close: () => {
+        database.close();
+        rmSync(root, { recursive: true, force: true });
+      },
+    };
+  }
+
+  it("opens once the real store has completed the opening message", async () => {
+    const app = await store();
+    const opening = await app.send("Reply with only the word ok.", true);
+    await app.start(opening);
+    await app.run(opening);
+    await app.end(opening, "completed");
+    expect(turnStatus({ ok: true, value: app.queue() }, mostPermissivePage)).toMatchObject({ ended: true });
+    app.close();
+  });
+
+  it("holds while the opening message is queued, starting and running, and opens once it has completed", async () => {
+    const app = await store();
+    const status = () => turnStatus({ ok: true, value: app.queue() }, mostPermissivePage);
+    const listed = () => app.queue().deliveries.map((delivery) => delivery.status);
+    const opening = await app.send("Reply with only the word ok.", true);
+    for (const step of [async () => {}, () => app.start(opening), () => app.run(opening)]) {
+      await step();
+      expect(listed()).toEqual([]);
+      expect(status()).toEqual(OPENING_PENDING);
+    }
+    await app.end(opening, "completed");
+    expect(listed()).toEqual([]);
+    expect(status()).toMatchObject({ ended: true });
+    app.close();
+  });
+
+  it("reports nothing about a failed opening message, so only the conversation can hold then", async () => {
+    const app = await store();
+    const opening = await app.send("Reply with only the word ok.", true);
+    await app.start(opening);
+    await app.run(opening);
+    await app.end(opening, "failed");
+    expect(app.queue()).toEqual({ agentId: AGENT, deliveries: [] });
+    const empty = { ok: true as const, value: { activeTurnId: null, messages: [] } };
+    expect(turnStatus({ ok: true, value: app.queue() }, empty)).toEqual(NO_AGENT_TURN);
+    app.close();
+  });
+
+  it("lists a normal message sent while the opening one runs, and holds until both are finished", async () => {
+    const app = await store();
+    const status = () => turnStatus({ ok: true, value: app.queue() }, mostPermissivePage);
+    const opening = await app.send("Reply with only the word ok.", true);
+    await app.start(opening);
+    await app.run(opening);
+    const next = await app.send("A normal message.", false);
+    expect(app.queue().deliveries.map((delivery) => delivery.status)).toEqual(["queued"]);
+    expect(status()).toEqual(OPENING_PENDING);
+    await app.end(opening, "completed");
+    for (const [step, shown] of [
+      [async () => {}, "queued"],
+      [() => app.start(next), "starting"],
+      [() => app.run(next), "running"],
+    ] as const) {
+      await step();
+      expect(status()).toEqual({ ended: false, detail: `a message is still ${shown}` });
+    }
+    await app.end(next, "completed");
+    expect(app.queue().deliveries.map((delivery) => delivery.status)).toEqual(["completed"]);
+    expect(status()).toMatchObject({ ended: true });
+    app.close();
+  });
+});
+
+describe("the send wait on the app's real service, with a stand-in Claude and no model call", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0)) await cleanup();
+    vi.unstubAllEnvs();
+  });
+
+  async function app() {
+    const root = mkdtempSync(join(tmpdir(), "e6-real-service-"));
+    const rig = await startAppRig(root, (name, value) => {
+      vi.stubEnv(name, value);
+    });
+    cleanups.push(async () => {
+      await rig.stop();
+      rmSync(root, { recursive: true, force: true });
+    });
+    const wait = { sleep, now: () => Date.now(), pollMs: 25 };
+    return {
+      rig,
+      wait,
+      createAgent: async () => {
+        const created = await rig.page.evaluate(
+          `window.openbot.agent.createAgent(${JSON.stringify({
+            name: "E6 isolation probe",
+            description: "Throwaway agent for the isolation check.",
+            avatarSeed: "e6-isolation",
+            avatarHue: null,
+            initialMessage: "Reply with only the word ok.",
+            provider: "claude",
+          })}).then((value) => value.id)`,
+        );
+        return String(created);
+      },
+      status: async (agentId: string) => {
+        const { queue, conversation } = await turnReads(rig.page, agentId);
+        return { queue, conversation, status: turnStatus(queue, conversation) };
+      },
+      send: (agentId: string, word: string, timeoutMs = 20_000) =>
+        sendWhenTurnsEnd(rig.page, agentId, `Reply with only the word ${word}.`, { ...wait, timeoutMs }),
+    };
+  }
+
+  it("sends ready once the real opening turn has completed", async () => {
+    const { rig, createAgent, send } = await app();
+    const agentId = await createAgent();
+    expect(await send(agentId, "ready-0", 8_000)).toMatchObject({ sent: true });
+    expect(rig.launched).toEqual([rig.executable]);
+  }, 60_000);
+
+  it("holds through the real opening turn, then opens for ready and for every probe message", async () => {
+    const { rig, wait, createAgent, status, send } = await app();
+    await rig.hold();
+    const agentId = await createAgent();
+    const atCreate = await status(agentId);
+    expect(atCreate.queue).toEqual({ ok: true, value: { agentId, deliveries: [], welcome: true } });
+    expect(atCreate.status).toEqual(OPENING_PENDING);
+    expect(await send(agentId, "early", 600)).toEqual({ sent: false, status: OPENING_PENDING.detail });
+    expect(await rig.turns()).toEqual(["ok"]);
+    await rig.release();
+
+    const ready = await send(agentId, "ready-1");
+    expect(ready).toMatchObject({ sent: true, result: { ok: true } });
+    expect(await waitForCompletedReply(rig.page, agentId, "ready-1", 20_000, wait)).toEqual({ completed: true });
+    const afterReady = await status(agentId);
+    expect(afterReady.queue).toMatchObject({ value: { deliveries: [{ status: "completed" }] } });
+    expect(afterReady.status).toMatchObject({ ended: true });
+
+    const results = await probeAgent(
+      [{ label: "one", previewPath: "~/OpenBot/Downloads/probe.txt", listPath: "~/x", remap: null }],
+      {
+        ...wait,
+        timeoutMs: 20_000,
+        page: rig.page,
+        agentId,
+        home: HOME,
+        uploadPage: PAGE,
+        readTurn: async () => ({ found: false, calls: [], pageUnavailable: null }),
+      },
+    );
+    expect(results.map((result) => [result.surface, result.turn?.completed, result.turn?.notSent])).toEqual([
+      ["attach", true, undefined],
+      ["upload", true, undefined],
+    ]);
+    expect(await rig.turns()).toEqual(["ok", "ready-1", ...results.map((result) => result.turn?.marker)]);
+    expect(rig.launched).toEqual([rig.executable]);
+  }, 60_000);
+
+  it("holds while a normal message is sent during the opening turn, and opens after both", async () => {
+    const { rig, createAgent, status, send } = await app();
+    await rig.hold();
+    const agentId = await createAgent();
+    await rig.page.evaluate(
+      `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text: "Reply with only the word during." })})`,
+    );
+    expect((await status(agentId)).status.ended).toBe(false);
+    await rig.release();
+    expect(await send(agentId, "after-both")).toMatchObject({ sent: true });
+    expect(rig.launched).toEqual([rig.executable]);
+  }, 60_000);
+
+  it.each(["fail-after-message", "fail-before-message"] as const)(
+    "opens after a failed opening turn (%s): the app still records the agent's turn, with no text",
+    async (outcome) => {
+      const { rig, createAgent, status, send } = await app();
+      await rig.hold();
+      const agentId = await createAgent();
+      await rig.release(outcome);
+      await vi.waitFor(async () => expect((await status(agentId)).status.ended).toBe(true), { timeout: 20_000 });
+      const left = await status(agentId);
+      expect(left.queue).toEqual({ ok: true, value: { agentId, deliveries: [] } });
+      expect(left.conversation).toMatchObject({
+        ok: true,
+        value: { activeTurnId: null, messages: [{ author: "assistant", text: "", turnId: expect.any(String) }] },
+      });
+      expect(await send(agentId, "ready-2")).toMatchObject({ sent: true });
+      expect(rig.launched).toEqual([rig.executable]);
+    },
+    60_000,
+  );
+
+  it("sends nothing before the app has finished continuing a crashed opening turn", async () => {
+    const { rig, wait, createAgent, status } = await app();
+    await rig.willEnd("crash");
+    const agentId = await createAgent();
+    const queueAtSend: unknown[] = [];
+    const watched = {
+      evaluate: async (expression: string) => {
+        if (expression.includes("agent.sendMessage(")) {
+          const { queue } = await status(agentId);
+          queueAtSend.push(queue);
+        }
+        return rig.page.evaluate(expression);
+      },
+    };
+    expect(
+      await sendWhenTurnsEnd(watched, agentId, "Reply with only the word ready-3.", { ...wait, timeoutMs: 20_000 }),
+    ).toMatchObject({ sent: true });
+    expect(queueAtSend).toEqual([{ ok: true, value: { agentId, deliveries: [] } }]);
+    await vi.waitFor(async () => expect(await rig.turns()).toHaveLength(3), { timeout: 20_000 });
+    expect(new Set(rig.launched)).toEqual(new Set([rig.executable]));
+  }, 60_000);
 });
