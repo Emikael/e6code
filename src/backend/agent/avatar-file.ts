@@ -23,6 +23,9 @@ export type AvatarImageDecoder = (bytes: Uint8Array) => boolean;
 
 export type PictureSources = Pick<AttachmentGateway, "openAgentSource">;
 
+export const PICTURE_PATH_RULE =
+  "The file must be in your folders (your workspace and the folders granted to you) or in the shared folder, given as an absolute or a relative path. A symbolic link is refused.";
+
 export const loadAvatarFile = Effect.fn("AvatarFile.load")(function* (
   sources: PictureSources,
   agentId: string,

@@ -13,7 +13,7 @@ import { Effect } from "effect";
 import { z } from "zod";
 import type { ChannelService } from "../channel-service";
 import type { DynamicToolCallParams } from "../protocol";
-import { type AvatarImageDecoder, loadAvatarFile, type PictureSources } from "./avatar-file";
+import { type AvatarImageDecoder, loadAvatarFile, PICTURE_PATH_RULE, type PictureSources } from "./avatar-file";
 import { profileToolErrorMessage } from "./profile-tools";
 import { openBotToolResult } from "./routine-tools";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
@@ -49,8 +49,7 @@ const channelFields = {
 };
 
 const ICON_TEXT = "The channel picture: an icon on a colour. It replaces an image.";
-const IMAGE_TEXT =
-  "The channel picture: a PNG, JPEG, or WebP file up to 512 KB, absolute or relative to your workspace.";
+const IMAGE_TEXT = `The channel picture: a PNG, JPEG, or WebP file up to 512 KB. ${PICTURE_PATH_RULE}`;
 
 export const listChannelsToolSchema = z.object({
   archived: z.boolean().describe("true lists the archived channels instead of the open ones.").optional(),

@@ -16,6 +16,7 @@ import {
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
+import { PICTURE_PATH_RULE } from "./avatar-file";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -130,7 +131,7 @@ export const updateProfileToolSchema = z
       .min(1)
       .max(INPUT_LIMITS.path)
       .describe(
-        "Local PNG, JPEG, or WebP image up to 512 KB, absolute or relative to your workspace. It replaces the generated face; never use it for a color. Not with avatarSeed.",
+        `Local PNG, JPEG, or WebP image up to 512 KB. ${PICTURE_PATH_RULE} It replaces the generated face; never use it for a color. Not with avatarSeed.`,
       )
       .optional(),
     provider: z
