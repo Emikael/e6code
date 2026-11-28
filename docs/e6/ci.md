@@ -7,7 +7,7 @@ E6 Code 2 has one workflow, `.github/workflows/ci.yml` (T13, ENG-355). It runs o
 | Job | What it checks |
 | --- | --- |
 | `detect` | Picks the jobs that a change needs. A push or a manual run runs all of them, except `changelog`, which runs on pull requests only. |
-| `check` | Unused code, image assets, Markdown links, UI rules, lint, desktop types and build, migrations, translations, ratcheted types, agent context size, What's new notes, minimum app versions. |
+| `check` | Unused code, image assets, Markdown links, UI rules, lint, desktop types and build, migrations, translations, ratcheted types, agent context size, What's new notes, minimum app versions, scripts that change `HOME` while they run. |
 | `browser` | The embedded browser, in a real Electron app under a virtual display. |
 | `tests-desktop` | The Vitest suite, in two shards. |
 | `signal-e2e` | The relay service, locally. |
@@ -182,7 +182,7 @@ One row for each `run` step of each job, in the order of `ci.yml`. Run them from
 export CI=true GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=main
 ```
 
-GitHub sets `CI=true` itself; `ci.yml` sets the rest.
+GitHub sets `CI=true` itself; `ci.yml` sets the rest. Before you run the rows, read [how to stop one](#stop-a-row-with-its-whole-process-group).
 
 On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says when that changes the command.
 
@@ -194,9 +194,10 @@ On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says 
 | `check` | Check Markdown links and anchors | `bun run check:doc-links` |  |
 | `check` | Check desktop application | `bun run check:desktop:static` |  |
 | `check` | Check frozen migrations | `bun run check:migrations` |  |
+| `check` | Check that scripts keep their starting home folder | `bun run check:fake-home` |  |
 | `check` | Check translation catalogs | `bun run i18n:check` |  |
 | `check` | Check ratcheted TypeScript options | `bun run types:ratchet` |  |
-| `check` | Check agent context budget | `bun run check:agent-context` | Expected to fail on macOS: the budgets are Linux's (ENG-374; it passed with the platform reported as Linux). Confirm on T13b. |
+| `check` | Check agent context budget | `bun run check:agent-context` | Expected to fail on macOS, for `instructions.claude` and `instructions.codex` only. Their budgets are Linux's, and on macOS each text is 333 bytes longer: the command that detaches a long job and the Computer Use rule differ (ENG-374). With the platform reported as Linux it passed (ENG-388; not run on real Linux). Any other line is a real failure. Confirm on T13b. |
 | `check` | Check translated What's new notes | `bun scripts/whats-new-translations.ts` |  |
 | `check` | Check minimum app versions | `bun run check:app-minimum-version` |  |
 | `browser` | Install a virtual display | not run | Linux only. |
@@ -393,3 +394,37 @@ find changelog.d apps/mobile/changelog.d -name '*.md' \
   ! -path changelog.d/README.md ! -path apps/mobile/changelog.d/README.md -print0 |
   xargs -0 -r bun scripts/check-release-notes.ts --fragments
 ```
+
+### Stop a row with its whole process group
+
+A script that starts with `import "./fake-home-enter";` runs as two processes. The first one starts the script again in a made-up home and waits for it (ENG-387). Many rows above run such a script.
+
+A runner that stops a row, or limits its time, must signal the row's whole process group. Start each row in its own group. To stop it, send `TERM` to the group (`kill -TERM -<group id>`). Send `KILL` to the group only if it is still running.
+
+Tested on macOS with a stand-in script that uses the helper (ENG-388):
+
+| Signal | What happened |
+| --- | --- |
+| `TERM` to the group | Both processes ended. The made-up home was removed. |
+| `KILL` to the group | Both processes ended. The `e6-home-*` folder stayed in the temporary folder. |
+| `TERM` to the first process only | Nothing ended. The first process holds this signal until its child ends. |
+| `ALRM` or `KILL` to the first process only | The first process ended. The child kept running, and the folder stayed. |
+
+So a time limit that signals only the first process, such as `perl -e 'alarm ...; exec @ARGV'`, is not enough. The test did not cover a process that a script starts in a group of its own.
+
+### Scripts that need a real provider program
+
+No row above runs these scripts. If you run one in its made-up home, give it the program. A program that is installed only under your own home folder is not found, unless its folder is on the runner's `PATH`. Your own shell profile is not read there.
+
+| Script in `scripts/` | Program | How to give it |
+| --- | --- | --- |
+| `codex-mcp-unavailable-e2e.ts` | Codex | `CODEX_CLI`, or `PATH` |
+| `grok-mcp-sign-in-e2e.ts`, `grok-tool-trim-e2e.ts` | Grok | `GROK_CLI`, or `PATH` |
+| `opencode-custom-model-e2e.ts`, `opencode-mcp-reconnect-e2e.ts`, `opencode-tool-trim-e2e.ts`, `opencode-agent-smoke.ts`, `opencode-prompt-settings-bench.ts` | OpenCode | `OPENCODE_CLI`, or `PATH` |
+| `opencode-token-stream-e2e.ts` | OpenCode | The first argument, or `OPENBOT_OPENCODE_PATH`. It does not search `PATH`. |
+| `pi-custom-endpoint-cache-retention-e2e.ts` | Pi | `OPENBOT_REAL_PI_PATH`. You must set it: the default path is under the home folder. |
+| `record-provider-transcript.ts` | The one that `--provider` names | `PATH`, or `--executable=<path>` |
+
+Set a variable to the program's full path. `OPENBOT_CODEX_PATH`, `OPENBOT_GROK_PATH` or `OPENBOT_OPENCODE_PATH`, when set, replaces the app's own search. A version manager's shim can read its settings from the home folder; if a shim fails, give the path of the program itself.
+
+`scripts/provider-cli-canary.ts` needs no installed program. It downloads the provider programs, so it needs the network.

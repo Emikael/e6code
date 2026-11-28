@@ -124,6 +124,10 @@ jobs:
         if: env.CODE == 'true'
         run: bun run check:migrations
 
+      - name: Check that scripts keep their starting home folder
+        if: env.CODE == 'true'
+        run: bun run check:fake-home
+
       - parallel:
           - name: Check translation catalogs
             if: env.CODE == 'true'
