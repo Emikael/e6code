@@ -69,7 +69,9 @@ import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6
 import {
   type AgentTurn,
   type Binding,
+  type ClaudeUse,
   checkSchemes,
+  claudeUse,
   commandSummary,
   describeRoot,
   diffEntries,
@@ -199,6 +201,7 @@ interface Report {
   analytics: { sink: string; requests: number };
   uploadPage: { url: string; requests: number; pagesSent: number };
   agentTools: { sessionLogFolder: string; records: number; successfulFileCalls: string[] };
+  claudeUse: ClaudeUse | null;
   dataLocations: { e6Home: boolean; agentWorkspace: boolean; devProfiles: string[] };
   environment: { overrides: Record<string, string>; disk: { freeBeforeKb: number; freeAfterKb: number } };
   prompts: { before: string[]; after: string[] };
@@ -383,6 +386,14 @@ async function probeDirect(page: Page, agentId: string, probes: readonly Probe[]
   return results;
 }
 
+function claudeUseDetail(use: ClaudeUse | null, rehearsing: boolean): string {
+  if (use === null) return "The app log could not be read, so the run's Claude use is unknown.";
+  const counted = `The app log shows ${use.finishedTurns} finished Claude turns and ${use.finishChecksAnswered} finish checks answered (${use.finishChecksAnsweredForProbeAgent} for the probe agent), and ${use.finishChecksFailed} finish checks that failed.`;
+  return rehearsing
+    ? `${counted} In a rehearsal Claude is the stand-in, so these used no model.`
+    : `${counted} A paid run is expected to use about 12 turns and about 10 finish checks.`;
+}
+
 const readAppLog = (path: string): Promise<string | null> => readFile(path, "utf8").catch(() => null);
 
 async function turnFromSessionLog(folder: string, appLogPath: string, turn: AgentTurn): Promise<TurnRead> {
@@ -503,6 +514,7 @@ async function main(): Promise<void> {
     analytics: { sink: sink.url, requests: 0 },
     uploadPage: { url: uploadPage.url, requests: 0, pagesSent: 0 },
     agentTools: { sessionLogFolder: "", records: 0, successfulFileCalls: [] },
+    claudeUse: null,
     dataLocations: { e6Home: false, agentWorkspace: false, devProfiles: [] },
     environment: { overrides, disk: { freeBeforeKb: freeKilobytes(home), freeAfterKb: 0 } },
     prompts: { before: promptProcesses(), after: [] },
@@ -865,6 +877,8 @@ async function main(): Promise<void> {
       ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
       : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${final.records.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${final.pagesSent} times.`,
   );
+  report.claudeUse = claudeUse(final.appLog, report.markers.agentId);
+  step("claude-use", report.claudeUse !== null, claudeUseDetail(report.claudeUse, rehearsing));
   step(
     "attribution",
     sampler.openFileHits.length === 0,

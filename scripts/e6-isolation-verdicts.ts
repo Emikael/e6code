@@ -1,10 +1,11 @@
 import { basename } from "node:path";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { en } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
 import {
   type AgentSurface,
   type IgnoredCall,
+  parseSessionLog,
   readTurn,
   SURFACE_TOOLS,
   sessionFileCalls,
@@ -386,6 +387,33 @@ export function ignoredCallsDetail(probes: readonly ProbeResult[]): string {
     : `${ignored.length} calls ignored because Claude Code rejected an unknown tool name (see ignoredCalls): ${ignored.join("; ")}.`;
 }
 
+export interface ClaudeUse {
+  finishedTurns: number;
+  finishChecksAnswered: number;
+  finishChecksAnsweredForProbeAgent: number;
+  finishChecksFailed: number;
+}
+
+function logFields(line: string): DynamicRecord {
+  const [fields] = parseSessionLog(line.slice(line.indexOf("{")));
+  return isDynamicRecord(fields) ? fields : {};
+}
+
+export function claudeUse(appLog: string | null, probeAgentId: string | null): ClaudeUse | null {
+  if (appLog === null) return null;
+  const lines = appLog.split("\n");
+  const entries = (message: string) => lines.filter((line) => line.includes(message));
+  const answered = entries(" [agent-service] A finish check answered. ");
+  return {
+    finishedTurns: entries(" [turn-lifecycle] A turn finished. ").filter(
+      (line) => logFields(line).provider === "claude",
+    ).length,
+    finishChecksAnswered: answered.length,
+    finishChecksAnsweredForProbeAgent: answered.filter((line) => logFields(line).agentId === probeAgentId).length,
+    finishChecksFailed: entries(" [agent-service] Could not run the finish check of a turn.").length,
+  };
+}
+
 export function stepRecord(name: string, ok: boolean, detail: string) {
   return { name, ok, detail };
 }
@@ -500,6 +528,7 @@ export function reportLimits(sampleMs: number): string[] {
     "One exception, and each use is listed in the probe's ignoredCalls: a call is not counted when Claude Code itself answered, in a direct call of that name, exactly <tool_use_error>Error: No such tool available: name</tool_use_error>, and the three conditions in the next line also hold.",
     "The three: the session log's tool lists show the session never had that name; the app log has no upload or attach line within 0.25 s of the call and goes on after it; the turn's exact path was refused by another call of that surface, and the app log shows that refusal.",
     "The exception reads session log records that Claude Code does not document (seen in 2.1.332); if they are missing or look different, nothing is ignored. The app logs attach and upload calls only when they fail (not an attach input of the wrong shape), so its silence alone does not prove that a call never reached it.",
+    "claudeUse counts app log lines: finished Claude turns, and the finish checks that the app runs at the end of a turn. A failed finish check may or may not have used a model. Other model calls of the app are not counted.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
     "agent-tools can pass with no call at all: it is ok when the probe agent's log has records and no attach or upload call succeeded. Alone it proves nothing about the guard; the agent probes do.",

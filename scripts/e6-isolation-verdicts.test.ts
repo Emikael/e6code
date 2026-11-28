@@ -41,6 +41,7 @@ import {
   CONFINEMENT_TEXTS,
   checkSchemes,
   classifyError,
+  claudeUse,
   commandSummary,
   describeRoot,
   diffEntries,
@@ -2020,5 +2021,38 @@ describe("a call that Claude Code itself rejected as an unknown tool", () => {
     const limits = reportLimits(1_500).join(" ");
     expect(limits).toContain("No such tool available");
     expect(limits).toContain("ignoredCalls");
+  });
+});
+
+describe("the count of the run's Claude use", () => {
+  const turn = (provider: string, status = "completed") =>
+    `2026-11-28T16:54:23.908Z INFO [turn-lifecycle] A turn finished. {"provider":"${provider}","model":"m","status":"${status}"}`;
+  const check = (agentId: string) =>
+    `2026-11-28T16:54:39.804Z INFO [agent-service] A finish check answered. {"agentId":"${agentId}","verdict":"done"}`;
+  const failedCheck = "2026-11-28T16:54:40.000Z WARN [agent-service] Could not run the finish check of a turn. {}";
+
+  it("counts the finished Claude turns and the finish checks apart, from the app log", () => {
+    const text = appLogOf(
+      turn("claude"),
+      turn("claude", "failed"),
+      turn("codex"),
+      check("agent-a"),
+      check("agent-b"),
+      failedCheck,
+    );
+    expect(claudeUse(text, "agent-a")).toEqual({
+      finishedTurns: 2,
+      finishChecksAnswered: 2,
+      finishChecksAnsweredForProbeAgent: 1,
+      finishChecksFailed: 1,
+    });
+  });
+
+  it("reports no count, not zero, when the app log cannot be read", () => {
+    expect(claudeUse(null, "agent-a")).toBeNull();
+  });
+
+  it("says in the limits where the counts come from", () => {
+    expect(reportLimits(1_500).join(" ")).toContain("claudeUse");
   });
 });
