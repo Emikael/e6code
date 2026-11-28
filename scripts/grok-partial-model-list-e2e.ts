@@ -1,24 +1,22 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { fakeHome } from "./fake-home-enter";
 import { installFakeAgent, readJsonl } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/grok-partial-model-list-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-grok-partial-list-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const fakeGrok = join(root, "grok");
 const logPath = join(root, "grok.jsonl");
 const controlPath = join(root, "control.json");
 const MODEL = "grok-4.7";
 const FALLBACK = "grok-4.6";
 
-process.env.HOME = home;
 process.env.OPENBOT_GROK_PATH = fakeGrok;
 mkdirSync(home, { recursive: true });
 
@@ -163,7 +161,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }

@@ -1,7 +1,6 @@
+import "./fake-home-enter";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, agentProviderDescriptor } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -11,12 +10,12 @@ import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client"
 import type { AgentCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import { fakeHome } from "./fake-home-enter";
 import { installFakeAgent } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-empty-answer-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-pi-empty-answer-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const piDirectory = join(root, "pi-agent");
 const executable = join(root, "bin", "pi");
 const logPath = join(root, "pi.jsonl");
@@ -26,7 +25,6 @@ const DISPLAY_NAME = agentProviderDescriptor(PROVIDER).displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: DISPLAY_NAME });
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", { provider: DISPLAY_NAME });
 
-process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
 process.env.PI_CODING_AGENT_DIR = piDirectory;
 mkdirSync(home, { recursive: true });
@@ -252,7 +250,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }

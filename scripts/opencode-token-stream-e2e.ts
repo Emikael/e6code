@@ -1,18 +1,16 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-token-stream-e2e");
 const binary = process.argv[2] ?? process.env.OPENBOT_OPENCODE_PATH;
 if (!binary) throw new Error("Give the OpenCode binary as the first argument or in OPENBOT_OPENCODE_PATH.");
 
-const root = await mkdtemp(join(tmpdir(), "openbot-opencode-token-stream-"));
-const home = join(root, "home");
+const { root, home } = fakeHome;
 mkdirSync(home, { recursive: true });
-process.env.HOME = home;
 process.env.XDG_CONFIG_HOME = join(home, ".config");
 process.env.XDG_DATA_HOME = join(home, ".local/share");
 process.env.XDG_CACHE_HOME = join(home, ".cache");
@@ -168,7 +166,6 @@ try {
 } finally {
   await stopClients(clients);
   server.close();
-  await rm(root, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 }

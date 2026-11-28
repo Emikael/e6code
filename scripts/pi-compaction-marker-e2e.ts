@@ -1,7 +1,6 @@
+import "./fake-home-enter";
 import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentContextState } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -10,12 +9,12 @@ import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client"
 import type { AgentCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import { fakeHome } from "./fake-home-enter";
 import { installFakeAgent, readJsonl } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-compaction-marker-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-pi-compaction-marker-"));
+const { root, home } = fakeHome;
 const userData = join(root, "user-data");
-const home = join(root, "home");
 const piDirectory = join(root, "pi-agent");
 const executable = join(root, "bin", "pi");
 const logPath = join(root, "pi.jsonl");
@@ -23,7 +22,6 @@ const MODEL = "openrouter/fake/cache";
 const LARGE_TOKENS = 611_000;
 const COMPACTED_TOKENS = 19_400;
 
-process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
 process.env.PI_CODING_AGENT_DIR = piDirectory;
 mkdirSync(home, { recursive: true });
@@ -202,7 +200,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }
