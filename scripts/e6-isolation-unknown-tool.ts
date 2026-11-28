@@ -1,6 +1,9 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
 export const EXEMPT_UPLOAD_TOOL = "mcp__openbot_browser__upload_files";
+export const UNREADABLE_RECORD_TYPE = "e6-unreadable-log-line";
+const PROOF_RECORDS = ["api-request", "api-request-shape"];
+const PROOF_ATTACHMENTS = ["deferred_tools_delta", "deferred_tools_record"];
 
 const LOG_TIME_MARGIN_MS = 250;
 const LOG_LINE_TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) /u;
@@ -23,6 +26,22 @@ export function rejectedByClaudeCode(
     result.toolUseResult === answer
   );
 }
+
+export const isUnreadable = (record: unknown): boolean =>
+  isDynamicRecord(record) && record.type === UNREADABLE_RECORD_TYPE;
+
+function isDamaged(record: unknown): boolean {
+  if (!isDynamicRecord(record) || !isString(record.type) || isUnreadable(record)) return true;
+  if (record.type === "attachment" && !isDynamicRecord(record.attachment)) return true;
+  const proof =
+    PROOF_RECORDS.includes(record.type) ||
+    (isDynamicRecord(record.attachment) &&
+      isString(record.attachment.type) &&
+      PROOF_ATTACHMENTS.includes(record.attachment.type));
+  return proof && !isString(record.sessionId);
+}
+
+export const damagedLogLines = (records: readonly unknown[]): number => records.filter(isDamaged).length;
 
 const names = (value: unknown): string[] | null => (Array.isArray(value) && value.every(isString) ? value : null);
 

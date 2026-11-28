@@ -6,9 +6,11 @@ import { sourceText } from "@openbot/i18n/source";
 import {
   absentFromAppLog,
   type CallSpan,
+  damagedLogLines,
   EXEMPT_UPLOAD_TOOL,
   rejectedByClaudeCode,
   sessionTools,
+  UNREADABLE_RECORD_TYPE,
   uploadRefusalInAppLog,
 } from "./e6-isolation-unknown-tool";
 
@@ -41,6 +43,7 @@ interface FileCall {
 interface PathCall extends FileCall {
   exactPath: boolean;
   unknownTool?: IgnoredCall;
+  exceptionRefused?: string;
   loggedRefusal?: boolean;
 }
 
@@ -93,13 +96,23 @@ const recordTime = (record: DynamicRecord): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
+export function parseLogRecord(text: string): DynamicRecord | null {
+  try {
+    const parsed = JSON.parse(text);
+    return isDynamicRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseSessionLog(text: string): unknown[] {
-  return text.split("\n").flatMap((line) => {
-    try {
-      return line.trim() === "" ? [] : [JSON.parse(line)];
-    } catch {
-      return [];
-    }
+  const lines = text.split("\n");
+  return lines.flatMap((line, index) => {
+    if (line.trim() === "") return [];
+    const record = parseLogRecord(line);
+    const unreadable = { type: UNREADABLE_RECORD_TYPE };
+    if (record === null) return [unreadable];
+    return index === lines.length - 1 ? [record, unreadable] : [record];
   });
 }
 
@@ -173,9 +186,15 @@ function uploadException(
   answer: ToolAnswer | undefined,
   records: readonly unknown[],
   appLog: string | null,
-): Pick<PathCall, "unknownTool"> {
+): Pick<PathCall, "unknownTool" | "exceptionRefused"> {
   if (surface !== "upload" || use.name !== EXEMPT_UPLOAD_TOOL) return {};
   if (answer === undefined || !rejectedByClaudeCode(use.name, answer)) return {};
+  const damaged = damagedLogLines(records);
+  if (damaged > 0) {
+    return {
+      exceptionRefused: `The unknown-tool exception was not granted: ${damaged} line(s) of the session log are malformed or incomplete.`,
+    };
+  }
   if (use.sessionId === null) return {};
   const had = sessionTools(records, use.sessionId);
   if (had === null || had.has(use.name) || !absentFromAppLog(appLog, callSpan(use, answer))) return {};

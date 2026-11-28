@@ -7,7 +7,7 @@ import { en } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -24,6 +24,7 @@ import {
   type Probe,
   parseSessionLog,
   probePrompt,
+  readSessionRecords,
   readTurn,
   SURFACE_TOOLS,
   startLocalServer,
@@ -2020,7 +2021,15 @@ describe("a call that Claude Code itself rejected as an unknown tool", () => {
 
   it("is written in the report's limits", () => {
     const limits = reportLimits(1_500).join(" ");
-    for (const part of ["No such tool available", "ignoredCalls", "only in an upload probe", RUN3.unknown]) {
+    for (const part of [
+      "No such tool available",
+      "ignoredCalls",
+      "only in an upload probe",
+      RUN3.unknown,
+      "malformed or incomplete",
+      "version-sensitive inference",
+      "not proof of Claude's complete tool registry",
+    ]) {
       expect(limits).toContain(part);
     }
   });
@@ -2106,6 +2115,82 @@ async function expectNotGranted(records: unknown[]) {
   expect(final.verdict.reasons[0]).toContain("were not refused by the guard or the confinement");
   return { verdict, final };
 }
+
+describe("a damaged session log line refuses the exception", () => {
+  const WHY = "The unknown-tool exception was not granted: ";
+  const cut = (record: unknown) => JSON.stringify(record).slice(0, 40);
+
+  async function refusedFor(records: unknown[]) {
+    const { verdict } = await expectNotGranted(records);
+    expect(verdict.reason.startsWith(WHY)).toBe(true);
+    expect(verdict.reason).toContain("malformed or incomplete");
+    const written = JSON.parse(writtenReport({ detail: probeResult("upload", "x", verdict, true).detail }, HOME));
+    expect(written.detail).toContain(`${WHY}1 line`);
+    expect(written.detail).toContain("malformed or incomplete");
+  }
+
+  const healthy = logText(...run3Records());
+  const firstLineEnd = healthy.indexOf("\n") + 1;
+
+  it("grants it for the same log without damage", () => {
+    expect(run3Verdict(parseSessionLog(healthy))).toMatchObject({ verdict: "guard", passed: true });
+  });
+
+  it("refuses it for an invalid JSON line next to otherwise valid evidence, wherever the line is", async () => {
+    await refusedFor(parseSessionLog(`${healthy}{not json\n`));
+    const middle = `${healthy.slice(0, firstLineEnd)}${cut(requestRecord())}\n${healthy.slice(firstLineEnd)}`;
+    await refusedFor(parseSessionLog(middle));
+  });
+
+  it("refuses it for a last line that is cut off or not ended", async () => {
+    await refusedFor(parseSessionLog(`${healthy}${cut(shapeRecord())}`));
+    await refusedFor(parseSessionLog(healthy.slice(0, -1)));
+  });
+
+  it("refuses it for a line that is JSON but not a record", async () => {
+    for (const line of ["12", "null", '"text"', "[1]"]) await refusedFor(parseSessionLog(`${healthy}${line}\n`));
+  });
+
+  it("refuses it for a record that would drop out of the proof unseen", async () => {
+    const loose = (record: DynamicRecord) => ({ ...record, sessionId: undefined });
+    const loaded = {
+      type: "attachment",
+      sessionId: RUN3.session,
+      attachment: { type: "deferred_tools_record", entries: [] },
+    };
+    for (const record of [
+      loose(requestRecord()),
+      loose(shapeRecord(WIRE_TOOLS, "another")),
+      loose(deltaRecord()),
+      loose(loaded),
+      { sessionId: RUN3.session },
+      { type: "attachment", sessionId: RUN3.session, attachment: "cut" },
+    ]) {
+      await refusedFor(parseSessionLog(`${healthy}${JSON.stringify(record)}\n`));
+    }
+  });
+
+  it("keeps damaged lines out of the report's count of log records", async () => {
+    const clean = await run3Final(parseSessionLog(healthy));
+    const damaged = await run3Final(parseSessionLog(`${healthy}{not json\n12\n`));
+    expect(damaged.records.length).toBe(clean.records.length);
+    const onlyDamaged = await run3Final(parseSessionLog("{not json\n{also not\n"));
+    expect(onlyDamaged.records).toEqual([]);
+  });
+
+  it("refuses it through the run's own reader, for a damaged second file in the session folder", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "e6-session-log-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    writeFileSync(join(folder, "a-main.jsonl"), healthy);
+    expect(run3Verdict(await readSessionRecords(folder))).toMatchObject({ verdict: "guard", passed: true });
+    mkdirSync(join(folder, "subagents"));
+    writeFileSync(
+      join(folder, "subagents", "b-side.jsonl"),
+      `${JSON.stringify({ type: "queue-operation" })}\n{"type":`,
+    );
+    await refusedFor(await readSessionRecords(folder));
+  });
+});
 
 describe("the count of the run's Claude use", () => {
   const turn = (provider: string, status = "completed") =>
