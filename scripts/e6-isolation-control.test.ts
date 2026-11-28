@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assertPlainFolder,
   chainBelow,
@@ -15,6 +15,7 @@ import {
   requireOwnership,
   runnerEnvironment,
 } from "./e6-isolation-control";
+import { forkProcesses } from "./e6-isolation-sampler";
 
 const ROOT = "/work/e6code-wt/eng-342";
 const rows: ProcessRow[] = [
@@ -224,5 +225,47 @@ describe("the environment of the app that the run starts", () => {
       HOME: "/Users/e6",
       E6_ISOLATION_RUN: "run-1",
     });
+  });
+});
+
+describe("the processes that the sampler follows", () => {
+  const rows = (...list: [number, number, string][]) =>
+    list.map(([pid, parent, command]) => ({ pid, parent, command }));
+  const seen = new Map([[300, "electron --helper"]]);
+
+  it("keeps a process that it has seen and that left the runner's tree, with its children", () => {
+    const now = rows([100, 1, "bun run dev"], [300, 1, "electron --helper"], [301, 300, "node child"], [9, 1, "other"]);
+    expect([...forkProcesses(now, 100, 50, seen).keys()].sort()).toEqual([100, 300, 301]);
+  });
+
+  it("keeps following it after the runner is gone", () => {
+    expect([...forkProcesses(rows([300, 1, "electron --helper"]), 100, 50, seen).keys()]).toEqual([300]);
+  });
+
+  it("drops a seen PID that now runs another command, and never takes this script", () => {
+    const now = rows([300, 1, "somebody else's program"], [50, 1, "this script"]);
+    expect([...forkProcesses(now, 100, 50, new Map([...seen, [50, "this script"]])).keys()]).toEqual([]);
+  });
+});
+
+describe("an interrupted run whose report cannot be written", () => {
+  it("says why on stderr, and still exits 1", async () => {
+    const written = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const codes: number[] = [];
+    const lifecycle = new RunLifecycle(
+      async () => ({ ok: true, detail: "" }),
+      async () => [],
+    );
+    await lifecycle.interrupt(
+      "SIGINT",
+      () => {
+        throw new Error("the disk is full");
+      },
+      (code) => codes.push(code),
+    );
+    const text = written.mock.calls.map(([chunk]) => String(chunk)).join("");
+    written.mockRestore();
+    expect(text).toContain("The report of the interrupted run could not be written: the disk is full");
+    expect(codes).toEqual([1]);
   });
 });

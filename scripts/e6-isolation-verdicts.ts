@@ -283,6 +283,8 @@ export function reportLimits(sampleMs: number): string[] {
     `Open files are sampled with lsof every ${sampleMs / 1000} s, so a file opened and closed between two samples is not seen.`,
     "Listing changes under OpenBot's folders that hold no run marker and were not open in a fork process are counted as live-OpenBot noise; they stay listed but do not fail the run.",
     "The OpenBot root inventory is taken right before the fork starts; a root that appears between that inventory and the spawn counts as appeared after the fork started and fails the evidence.",
+    "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
+    "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
     "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. An attach probe that is not refused fails the run. The upload surface counts as untested only when every upload probe has a tool result that shows why it cannot be reached; a reader of the report must check that reason.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
@@ -329,6 +331,17 @@ export function checkSchemes(
     }
   }
   return { ok: problems.length === 0, problems, before: snapshot(before), after: snapshot(after) };
+}
+
+const EXIT_CODES: Record<RunOutcome | "interrupted", number> = {
+  passed: 0,
+  "passed with upload untested": 2,
+  failed: 1,
+  interrupted: 1,
+};
+
+export function exitCodeFor(outcome: RunOutcome | "interrupted"): number {
+  return EXIT_CODES[outcome];
 }
 
 const URL_QUERY = /(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]*/gu;

@@ -170,7 +170,8 @@ export class RunLifecycle {
     try {
       const { stop, cleanupProblems } = await this.finish();
       await writeReport({ signal, stop, cleanupProblems });
-    } catch {
+    } catch (error) {
+      process.stderr.write(`The report of the interrupted run could not be written: ${messageOf(error)}\n`);
     } finally {
       exit(1);
     }

@@ -49,6 +49,24 @@ export interface SamplerOptions {
   skipPrefixes: readonly string[];
 }
 
+export function forkProcesses(
+  rows: readonly ProcessRow[],
+  rootPid: number,
+  ownPid: number,
+  seen: ReadonlyMap<number, string>,
+): Map<number, string> {
+  const children = new Map<number, ProcessRow[]>();
+  for (const row of rows) children.set(row.parent, [...(children.get(row.parent) ?? []), row]);
+  const found = new Map<number, string>();
+  const queue = rows.filter((row) => row.pid === rootPid || seen.get(row.pid) === row.command);
+  for (let row = queue.shift(); row !== undefined; row = queue.shift()) {
+    if (found.has(row.pid) || row.pid === ownPid) continue;
+    found.set(row.pid, row.command);
+    queue.push(...(children.get(row.pid) ?? []));
+  }
+  return found;
+}
+
 export class ForkSampler {
   readonly #options: SamplerOptions;
   readonly #seenPids = new Map<number, string>();
@@ -122,20 +140,6 @@ export class ForkSampler {
     return rows;
   }
 
-  #forkPids(rows: readonly ProcessRow[]): Map<number, string> {
-    const { rootPid, ownPid } = this.#options;
-    const children = new Map<number, ProcessRow[]>();
-    for (const row of rows) children.set(row.parent, [...(children.get(row.parent) ?? []), row]);
-    const found = new Map<number, string>();
-    const queue = rows.filter((row) => row.pid === rootPid);
-    for (let row = queue.shift(); row !== undefined; row = queue.shift()) {
-      if (found.has(row.pid) || row.pid === ownPid) continue;
-      found.set(row.pid, row.command);
-      queue.push(...(children.get(row.pid) ?? []));
-    }
-    return found;
-  }
-
   async #lsof(args: string[], pids: readonly number[]): Promise<string> {
     try {
       const { stdout } = await run("lsof", ["-n", "-P", ...args, "-p", pids.join(","), "-F", "pcfn"], {
@@ -159,7 +163,7 @@ export class ForkSampler {
     this.#busy = true;
     try {
       const rows = await this.#processes();
-      const forkPids = this.#forkPids(rows);
+      const forkPids = forkProcesses(rows, this.#options.rootPid, this.#options.ownPid, this.#seenPids);
       for (const [pid, command] of forkPids) if (!this.#seenPids.has(pid)) this.#seenPids.set(pid, command);
       const alive = [...forkPids.keys()];
       this.samples += 1;

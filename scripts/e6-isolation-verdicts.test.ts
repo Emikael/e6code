@@ -27,6 +27,7 @@ import {
   directOutcome,
   type Entry,
   evidenceStatus,
+  exitCodeFor,
   GUARD_MARKER,
   judgeAgentTool,
   judgeDirect,
@@ -34,6 +35,7 @@ import {
   markerHits,
   type ProbeSummary,
   redactDiagnostic,
+  reportLimits,
   rootsAppearedAfterLaunch,
   summarizeCommand,
 } from "./e6-isolation-verdicts";
@@ -646,5 +648,21 @@ describe("judgeProbeSet", () => {
       uploadMayBeUntested: true,
     });
     expect(verdict.ok).toBe(false);
+  });
+});
+
+describe("the run's summary", () => {
+  it("gives a pass with the upload untested its own exit code", () => {
+    expect(exitCodeFor("passed")).toBe(0);
+    expect(exitCodeFor("passed with upload untested")).toBe(2);
+    expect(exitCodeFor("failed")).toBe(1);
+    expect(exitCodeFor("interrupted")).toBe(1);
+  });
+
+  it("says what the root check and the process sampling can miss", () => {
+    const limits = reportLimits(1_500).join(" ");
+    expect(limits).toContain("only roots that are still present in the final inventory");
+    expect(limits).toContain("created and removed between two inventories can escape it");
+    expect(limits).toContain("stays sampled while it runs with the same command line");
   });
 });

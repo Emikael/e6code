@@ -55,6 +55,7 @@ import {
   type Entry,
   type EntryChange,
   evidenceStatus,
+  exitCodeFor,
   judgeAgentTool,
   judgeDirect,
   judgeProbeSet,
@@ -923,7 +924,7 @@ async function main(): Promise<void> {
   report.outcome = report.passed && probeVerdict !== null ? probeVerdict.outcome : "failed";
   const reportPath = writeReport();
   logger.info(`${report.outcome.toUpperCase()}. Report: ${reportPath}`);
-  process.exitCode = report.passed ? 0 : 1;
+  process.exitCode = exitCodeFor(report.outcome);
 }
 
 main().catch((error: unknown) => {
