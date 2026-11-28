@@ -11,7 +11,7 @@ import {
 } from "./e6-owned-stop";
 
 interface Options {
-  aliveFor?: number;
+  aliveFor?: number | undefined;
   owned?: boolean;
   supervisor?: number | null;
   devStopStatus?: number | null;

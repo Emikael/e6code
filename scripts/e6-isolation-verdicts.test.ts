@@ -1548,7 +1548,7 @@ describe("the final probe verdict, judged from the run's end state", () => {
 
   it("does not keep a pass for an agent probe that has no turn to judge again", async () => {
     const { probes, records } = run();
-    const withoutTurn = probes.map((probe) => ({ ...probe, turn: undefined }));
+    const withoutTurn = probes.map(({ turn, ...probe }) => probe);
     const final = await finalProbeVerdict(withoutTurn, closedServer, async () => records);
     expect(final.verdict.outcome).toBe("failed");
   });
