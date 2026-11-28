@@ -1,7 +1,7 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { MANAGED_RUNTIME_PROVIDERS, type ManagedProviderId } from "@openbot/contracts/ipc";
 import { Effect, Option, Schema } from "effect";
@@ -15,6 +15,7 @@ import { providerRuntimeDescriptor, type RuntimeTarget } from "../src/main/provi
 import { ProviderRuntimeManager, runtimeTarget } from "../src/main/provider-runtime-manager";
 import { type LatestReleaseContext, latestRelease } from "../src/main/provider-runtime-releases";
 import { parseAgentRuntimeLock } from "./agent-runtime-lock";
+import { fakeHome } from "./fake-home-enter";
 import { canaryManagerOptions, expectedRuntimeVersion, loadCanaryBlockedVersions } from "./provider-cli-canary-manager";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
@@ -72,14 +73,11 @@ function requestedProviders(): ManagedProviderId[] {
   return known.filter((provider) => names.includes(provider));
 }
 
-const root = await mkdtemp(join(tmpdir(), "openbot-provider-cli-canary-"));
+const { root, home } = fakeHome;
 const report: Report = { passed: false, releases: {}, results: [], failure: null, notCovered: NOT_COVERED };
 const clients: AgentClient[] = [];
 
-const home = join(root, "home");
 Object.assign(process.env, {
-  HOME: home,
-  USERPROFILE: home,
   XDG_CONFIG_HOME: join(home, ".config"),
   XDG_DATA_HOME: join(home, ".local", "share"),
   XDG_STATE_HOME: join(home, ".local", "state"),
@@ -294,7 +292,6 @@ try {
   await runCauseEffect(manager.stop()).catch(() => undefined);
   fakeModel.closeAllConnections();
   fakeModel.close();
-  await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);

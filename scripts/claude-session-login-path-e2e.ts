@@ -1,25 +1,24 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { runInLoginShell } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-session-login-path-e2e");
 const report: { passed: boolean; sessionPath?: string; error?: string } = { passed: false };
 
-const root = await mkdtemp(join(tmpdir(), "openbot-claude-login-path-e2e-"));
+const { root, home } = fakeHome;
 let client: ClaudeAgentClient | null = null;
 let passed = false;
 
 try {
-  const home = join(root, "home");
   const tools = join(home, "tools");
   await mkdir(tools, { recursive: true });
   const profile = `export PATH="${tools}:$PATH"\n`;
   for (const name of [".zprofile", ".zshrc", ".bash_profile", ".profile"]) await writeFile(join(home, name), profile);
-  process.env.HOME = home;
   delete process.env.ZDOTDIR;
   if (process.platform !== "darwin") process.env.SHELL = "/bin/bash";
 
@@ -67,7 +66,6 @@ try {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {
   if (client) await runCauseEffect(client.stop()).catch(() => undefined);
-  await rm(root, { recursive: true, force: true });
 }
 
 report.passed = passed;

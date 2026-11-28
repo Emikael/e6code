@@ -1,9 +1,9 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createTcpServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -13,6 +13,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { CustomProviderConfig } from "../src/backend/opencode-config";
 import { getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 import { runTurn, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-mcp-reconnect");
@@ -157,7 +158,7 @@ async function startThread(client: AgentClient, cwd: string): Promise<string> {
   return id;
 }
 
-const root = await mkdtemp(join(tmpdir(), "openbot-opencode-mcp-reconnect-"));
+const { root } = fakeHome;
 const clients: AgentClient[] = [];
 let cliPath: string | null = null;
 try {
@@ -165,7 +166,6 @@ try {
   const address = model.address();
   if (!address || typeof address === "string") throw new Error("The fake endpoint has no port.");
   for (const [name, folder] of [
-    ["HOME", "home"],
     ["XDG_CONFIG_HOME", "config"],
     ["XDG_DATA_HOME", "data"],
     ["XDG_STATE_HOME", "state"],
@@ -241,7 +241,6 @@ try {
   await stopClients(clients);
   if (cliPath) await run(cliPath, ["service", "stop"], { env: process.env }).catch(() => undefined);
   model.close();
-  await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);

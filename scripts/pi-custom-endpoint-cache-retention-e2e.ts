@@ -1,12 +1,14 @@
+import "./fake-home-enter";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { PromptCacheTtl } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { AgentClient } from "../src/backend/agent-client";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-custom-endpoint-cache-retention-e2e");
@@ -29,7 +31,7 @@ const report: { pi: string; passed: boolean; cases: CaseReport[]; failures: stri
   cases: [],
   failures: [],
 };
-const root = await mkdtemp(join(tmpdir(), "openbot-pi-endpoint-cache-"));
+const { root } = fakeHome;
 const clients: AgentClient[] = [];
 const bodies: DynamicRecord[] = [];
 
@@ -128,8 +130,6 @@ try {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The test endpoint has no port.");
-  process.env.HOME = join(root, "home");
-  await mkdir(process.env.HOME, { recursive: true });
   const baseUrl = `http://127.0.0.1:${address.port}/v1`;
   await runCase("1h", baseUrl);
   await runCase("5m", baseUrl);
@@ -141,7 +141,6 @@ try {
   server.close();
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;
 }

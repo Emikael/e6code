@@ -1,3 +1,4 @@
+import "./fake-home-enter";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -132,7 +133,6 @@ export async function startOpenCodeHarness(name: string): Promise<OpenCodeHarnes
   if (!address || typeof address === "string") throw new Error("The fake model has no port.");
 
   for (const [variable, folder] of [
-    ["HOME", "home"],
     ["XDG_CONFIG_HOME", "config"],
     ["XDG_DATA_HOME", "data"],
     ["XDG_STATE_HOME", "state"],

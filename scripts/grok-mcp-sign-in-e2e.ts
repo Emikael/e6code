@@ -1,7 +1,7 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -11,6 +11,7 @@ import { resolveGrokCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { McpServerDrop } from "../src/backend/mcp-provider-shapes";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 import { startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/grok-mcp-sign-in-e2e");
@@ -28,9 +29,8 @@ interface Report {
 }
 
 const report: Report = { passed: false, drops: [], diagnostics: [], mcpRequests: 0 };
-const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-grok-mcp-sign-in-e2e-")));
+const root = await realpath(fakeHome.home);
 const clients: AgentClient[] = [];
-const saved = { ...process.env };
 
 const mcp = createServer((request: IncomingMessage, response: ServerResponse) => {
   request.resume();
@@ -56,7 +56,6 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace, { recursive: true });
   Object.assign(process.env, {
-    HOME: root,
     GROK_HOME: join(root, ".grok"),
     XAI_API_KEY: "xai-e2e",
     GROK_CODE_XAI_API_KEY: "xai-e2e",
@@ -136,9 +135,7 @@ try {
   process.exitCode = 1;
 } finally {
   await stopClients(clients);
-  process.env = saved;
   mcp.close();
-  await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}${NL}`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}${NL}`);

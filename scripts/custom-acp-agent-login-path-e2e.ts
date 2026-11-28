@@ -1,6 +1,6 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -9,6 +9,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { createCustomAgentChanges } from "../src/main/custom-agent-changes";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
+import { fakeHome } from "./fake-home-enter";
 import { stopClients, xorCipher } from "./provider-fakes/host";
 
 const INTERPRETER = "openbot-login-path-node";
@@ -45,18 +46,16 @@ setInterval(() => {}, 1000);
 const OUT = resolve(import.meta.dirname, "../.openbot-build/custom-acp-agent-login-path-e2e");
 const report: { passed: boolean; check?: unknown; models?: unknown; error?: string } = { passed: false };
 
-const root = await mkdtemp(join(tmpdir(), "openbot-login-path-e2e-"));
+const { root, home } = fakeHome;
 const clients: AgentClient[] = [];
 let passed = false;
 
 try {
-  const home = join(root, "home");
   const tools = join(home, "tools");
   await mkdir(tools, { recursive: true });
   await symlink(process.execPath, join(tools, INTERPRETER));
   const profile = `export PATH="${tools}:$PATH"\n`;
   for (const name of [".zprofile", ".zshrc", ".bash_profile", ".profile"]) await writeFile(join(home, name), profile);
-  process.env.HOME = home;
   delete process.env.ZDOTDIR;
   if (process.platform !== "darwin") process.env.SHELL = "/bin/bash";
 
@@ -109,7 +108,6 @@ try {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {
   await stopClients(clients);
-  await rm(root, { recursive: true, force: true });
 }
 
 report.passed = passed;

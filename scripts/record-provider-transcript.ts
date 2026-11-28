@@ -1,11 +1,12 @@
+import "./fake-home-enter";
 import { execFileSync } from "node:child_process";
-import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
 import type { AgentClient } from "../src/backend/agent-client";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const { values } = parseArgs({
@@ -27,9 +28,8 @@ if (!version) throw new Error(`${executable} --version printed no version.`);
 
 const out = resolve(import.meta.dirname, "provider-fakes/transcripts", `${provider}-${version}.jsonl`);
 const proxy = resolve(import.meta.dirname, "provider-fakes/transcript-proxy.ts");
-const root = await mkdtemp(join(tmpdir(), "openbot-transcript-"));
+const { root, home } = fakeHome;
 const workspace = join(root, "workspace");
-const home = join(root, "home");
 const recording = join(root, "transcript.jsonl");
 const wrapper = join(root, "bin", provider);
 const known = values.known
@@ -38,11 +38,19 @@ const known = values.known
   .filter(Boolean);
 const clients: AgentClient[] = [];
 
-const KEPT_ENV: ReadonlySet<string> = new Set(["PATH", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "SHELL"]);
+const KEPT_ENV: ReadonlySet<string> = new Set([
+  "HOME",
+  "PATH",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "TERM",
+  "SHELL",
+]);
 for (const name of Object.keys(process.env)) {
   if (!KEPT_ENV.has(name)) delete process.env[name];
 }
-process.env.HOME = home;
 
 const recordTurn = async (): Promise<void> => {
   const client = requireProviderDriver(provider).createClient(
@@ -60,7 +68,6 @@ const recordTurn = async (): Promise<void> => {
 let failure: string | null = null;
 try {
   await mkdir(workspace, { recursive: true });
-  await mkdir(home);
   await mkdir(join(root, "bin"));
   await writeFile(recording, `${JSON.stringify({ transcript: 1, provider, version, model })}\n`);
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -91,7 +98,6 @@ try {
   }
 } finally {
   await stopClients(clients);
-  await rm(root, { recursive: true, force: true });
 }
 if (failure !== null) throw new Error(`The recording stopped, and no file was written: ${failure.trim()}`);
 process.stdout.write(`Recorded ${out}\n`);

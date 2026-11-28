@@ -1,9 +1,9 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createTcpServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { composedCustomModelId, isAgentModel } from "@openbot/contracts/ipc";
@@ -16,6 +16,7 @@ import type { CustomProviderConfig } from "../src/backend/opencode-config";
 import { getArray, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { createModelReasoningSupport } from "../src/main/model-reasoning-probe";
+import { fakeHome } from "./fake-home-enter";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-custom-model");
@@ -70,7 +71,7 @@ interface Report {
 }
 
 const report: Report = { passed: false, requests: [], ollamaRequests: [], turns: [] };
-const root = await mkdtemp(join(tmpdir(), "openbot-opencode-model-e2e-"));
+const { root } = fakeHome;
 const clients: AgentClient[] = [];
 const run = promisify(execFile);
 const pdfPath = join(root, "workspace", "report.pdf");
@@ -205,7 +206,6 @@ try {
   const baseUrl = `${origin}/v1`;
 
   for (const [name, folder] of [
-    ["HOME", "home"],
     ["XDG_CONFIG_HOME", "config"],
     ["XDG_DATA_HOME", "data"],
     ["XDG_STATE_HOME", "state"],
@@ -496,7 +496,6 @@ try {
   await stopClients(clients);
   if (cliPath) await run(cliPath, ["service", "stop"], { env: process.env }).catch(() => undefined);
   server.close();
-  await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);

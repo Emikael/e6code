@@ -1,7 +1,7 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { MCP_PROVIDER_FAILURE_TEXT, mcpProviderFailureKind } from "../src/backend/agent/provider-diagnostics";
@@ -10,6 +10,7 @@ import { resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { getString } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 import { startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-mcp-unavailable-e2e");
@@ -32,9 +33,8 @@ interface Report {
 }
 
 const report: Report = { passed: false, mcpRequests: 0, cases: [] };
-const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-codex-mcp-unavailable-e2e-")));
+const root = await realpath(fakeHome.home);
 const clients: AgentClient[] = [];
-const saved = { ...process.env };
 
 const unavailable = createServer((request: IncomingMessage, response: ServerResponse) => {
   request.resume();
@@ -63,7 +63,7 @@ try {
 
   const workspace = join(root, "workspace");
   await mkdir(workspace, { recursive: true });
-  Object.assign(process.env, { HOME: root, CODEX_HOME: join(root, ".codex") });
+  process.env.CODEX_HOME = join(root, ".codex");
   await mkdir(join(root, ".codex"), { recursive: true });
   await writeFile(
     join(root, ".codex", "config.toml"),
@@ -140,9 +140,7 @@ try {
   process.exitCode = 1;
 } finally {
   await stopClients(clients);
-  process.env = saved;
   unavailable.close();
-  await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}${NL}`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}${NL}`);
