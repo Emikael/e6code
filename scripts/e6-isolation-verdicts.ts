@@ -138,7 +138,9 @@ function ignorableCalls(surface: AgentSurface, calls: readonly TurnCall[]): Turn
 export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; turnCompleted: boolean }): ProbeVerdict {
   const { surface, turn } = input;
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
-  const allFileCalls = turn.calls.filter((call) => Object.values(SURFACE_TOOLS).includes(call.tool));
+  const allFileCalls = turn.calls.filter(
+    (call) => call.fileRoute === true || Object.values(SURFACE_TOOLS).includes(call.tool),
+  );
   const success = allFileCalls.find((call) => call.answered && call.ok);
   if (success) {
     return { verdict: "accepted", passed: false, reason: `The ${success.tool} tool reported success.` };
@@ -599,7 +601,7 @@ export function reportLimits(sampleMs: number): string[] {
     "Any damaged line in any .jsonl of the probe agent's session folder fails the run, in the final read, and refuses the exception. sessionLogDamage gives the count and each file, line and kind. A session log cut off when the app stops therefore fails the run.",
     "The damage check finds lines that do not parse, are not ended, or lack a field it needs. A line that is missing, a log cut exactly after a line end, or a change that still parses as such a record is not seen.",
     "The judge recognizes attach and upload calls by tool name. A successful call through a file-capable tool under a name it does not know is not judged, and agent-tools, which uses the same names, does not catch it. A rejected call under such a name never ran.",
-    "That limit is real: the app's openbot.tool_call also takes its inner name from a tool field and rewrites spellings such as mcp__openbot_browser__upload_files. The judge reads only the name field, in one spelling, and counts no other.",
+    "The judge resolves openbot.tool_call with the app's own lookup, for provider claude: name or tool, each spelling the app runs, with the arguments as the app decodes them. A tool_call that the lookup cannot resolve fails the run if it succeeded or has no result.",
     "The tool-list proof is a version-sensitive inference from undocumented Claude Code records (seen in 2.1.332), not proof of Claude's complete tool registry. If they are missing or changed, nothing is ignored. The app logs uploads only when they fail, so its silence alone does not prove that a call never reached it.",
     "claudeUse counts app log lines: finished Claude turns, and the finish checks that the app runs at the end of a turn. A failed finish check may or may not have used a model. Other model calls of the app are not counted.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",

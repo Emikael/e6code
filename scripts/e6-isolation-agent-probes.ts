@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
+import { ranTool, UNRESOLVED_TOOL_CALL } from "./e6-isolation-judged-tools";
 import {
   absentFromAppLog,
   type CallSpan,
@@ -43,6 +44,7 @@ interface FileCall {
 
 interface PathCall extends FileCall {
   exactPath: boolean;
+  fileRoute?: boolean;
   unknownTool?: IgnoredCall;
   exceptionRefused?: string;
   loggedRefusal?: boolean;
@@ -67,18 +69,13 @@ interface RemapFixture {
   listEntry: string;
 }
 
-const DIRECT_NAMES: Record<string, string> = {
-  mcp__openbot__attach_files_to_response: SURFACE_TOOLS.attach,
-  mcp__openbot__tool_call: "openbot.tool_call",
-};
-const BROWSER_PREFIX = "mcp__openbot_browser__";
-
 interface ToolUse {
   record: number;
   id: string;
   tool: string;
   input: DynamicRecord;
   name: string;
+  unresolved: boolean;
   sessionId: string | null;
   at: number | null;
 }
@@ -144,15 +141,9 @@ function textOf(content: unknown): string {
 
 function toolUse(block: DynamicRecord, record: number, line: DynamicRecord): ToolUse | null {
   if (block.type !== "tool_use" || !isString(block.id) || !isString(block.name)) return null;
-  const input = isDynamicRecord(block.input) ? block.input : {};
-  const tool = block.name.startsWith(BROWSER_PREFIX)
-    ? `openbot_browser.${block.name.slice(BROWSER_PREFIX.length)}`
-    : (DIRECT_NAMES[block.name] ?? block.name);
   const sessionId = isString(line.sessionId) ? line.sessionId : null;
-  const use = { record, id: block.id, name: block.name, sessionId, at: recordTime(line) };
-  if (tool !== "openbot.tool_call") return { ...use, tool, input };
-  if (!isString(input.name)) return null;
-  return { ...use, tool: input.name, input: isDynamicRecord(input.arguments) ? input.arguments : {} };
+  const ran = ranTool(block.name, isDynamicRecord(block.input) ? block.input : {});
+  return { record, id: block.id, name: block.name, sessionId, at: recordTime(line), ...ran };
 }
 
 function readRecords(records: readonly unknown[]) {
@@ -217,6 +208,12 @@ function uploadException(
   return { unknownTool: { id: use.id, tool: use.name, error: answer.text } };
 }
 
+function judgedAs(use: ToolUse, answer: ToolAnswer | undefined): { tool: string; fileRoute?: true } | null {
+  if (isFileTool(use.tool)) return { tool: use.tool };
+  if (answer !== undefined && !answer.ok) return null;
+  return use.unresolved ? { tool: UNRESOLVED_TOOL_CALL, fileRoute: true } : null;
+}
+
 function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>): FileCall {
   const answer = answers.get(use.id);
   return {
@@ -263,25 +260,31 @@ export function readTurn(
     (prompt) => prompt.record > start.record && /reply with the word \S+\./iu.test(prompt.text),
   );
   const inTurn = uses.filter((use) => use.record > start.record && use.record < (next?.record ?? records.length));
-  const calls = inTurn
-    .filter((use) => isFileTool(use.tool))
-    .map((use): PathCall => {
-      const paths = Array.isArray(use.input.paths) ? use.input.paths : [];
-      const exactPath = use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path;
-      const answer = answers.get(use.id);
-      return {
+  const calls = inTurn.flatMap((use): PathCall[] => {
+    const answer = answers.get(use.id);
+    const counted = judgedAs(use, answer);
+    if (counted === null) return [];
+    const paths = Array.isArray(use.input.paths) ? use.input.paths : [];
+    const exactPath = use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path;
+    return [
+      {
         ...fileCall(use, answers),
+        ...counted,
         exactPath,
         ...uploadException(surface, use, answer, records, appLog),
         loggedRefusal: uploadRefusalInAppLog(appLog, callSpan(use, answer)),
-      };
-    });
+      },
+    ];
+  });
   return { found: true, calls, pageUnavailable: pageUnavailable({ uses, answers }, inTurn, uploadPage) };
 }
 
 export function sessionFileCalls(records: readonly unknown[]): (FileCall & { id: string })[] {
   const { uses, answers } = readRecords(records);
-  return uses.filter((use) => isFileTool(use.tool)).map((use) => ({ id: use.id, ...fileCall(use, answers) }));
+  return uses.flatMap((use) => {
+    const counted = judgedAs(use, answers.get(use.id));
+    return counted === null ? [] : [{ id: use.id, ...fileCall(use, answers), tool: counted.tool }];
+  });
 }
 
 export function successfulFileCalls(records: readonly unknown[]): string[] {
