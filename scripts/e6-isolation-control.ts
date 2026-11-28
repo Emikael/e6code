@@ -195,7 +195,7 @@ export function untrackedPaths(root: string): string[] | null {
   }
 }
 
-export interface WorktreeLeftovers {
+interface WorktreeLeftovers {
   ok: boolean;
   detail: string;
   atStart: string[] | null;

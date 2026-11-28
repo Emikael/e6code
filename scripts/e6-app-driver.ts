@@ -305,7 +305,7 @@ export function turnStatus(queue: Bridged, page: Bridged): TurnStatus {
   };
 }
 
-export interface SendGate<T> {
+interface SendGate<T> {
   read: () => Promise<TurnStatus>;
   send: () => Promise<T>;
   sleep: (milliseconds: number) => Promise<void>;

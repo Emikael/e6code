@@ -28,19 +28,19 @@ export interface StopDeps {
   now(): number;
 }
 
-export type RunnerEnd =
+type RunnerEnd =
   | "exited"
   | "ended by SIGTERM"
   | "alive after SIGTERM"
   | "alive, not verified as this run's, so not signalled";
 
-export interface ObservedGroup {
+interface ObservedGroup {
   pgid: number;
   from: ("captured before the stop" | "named by dev:stop")[];
   left: number[] | "unknown" | "not checked";
 }
 
-export interface StopObserved {
+interface StopObserved {
   devStops: { exit: number | null; lines: string[] }[];
   runner: RunnerEnd;
   groups: ObservedGroup[];
