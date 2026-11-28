@@ -2,7 +2,13 @@ import { basename } from "node:path";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { en } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
-import { type AgentSurface, SURFACE_TOOLS, type TurnRead } from "./e6-isolation-agent-probes";
+import {
+  type AgentSurface,
+  readTurn,
+  SURFACE_TOOLS,
+  sessionFileCalls,
+  type TurnRead,
+} from "./e6-isolation-agent-probes";
 
 export const GUARD_MARKER = "does not read or change the installed OpenBot's folders";
 
@@ -190,13 +196,100 @@ export function judgeProbeSet(
   return { ok, outcome, uploadSurface: uploadTested ? "tested" : "untested", reasons };
 }
 
-export async function finalProbeVerdict(
-  probes: readonly ProbeSummary[],
+export interface AgentTurn {
+  surface: AgentSurface;
+  marker: string;
+  path: string;
+  uploadPage: string;
+  completed: boolean;
+}
+
+export interface TurnEndProbe extends ProbeSummary {
+  turn?: AgentTurn;
+}
+
+export interface FinalProbe<T> {
+  probe: T;
+  final: ProbeVerdict | null;
+  changed: boolean;
+}
+
+interface FinalVerdict<T> {
+  probes: FinalProbe<T>[];
+  verdict: ProbeSetVerdict;
+  pagesSent: number;
+  records: unknown[];
+  logError: string | null;
+}
+
+function judgedFromLog(records: readonly unknown[], turn: AgentTurn | undefined): ProbeVerdict {
+  if (turn === undefined) {
+    return { verdict: "inconclusive", passed: false, reason: "This probe has no turn to judge again." };
+  }
+  return judgeAgentTool({
+    surface: turn.surface,
+    turn: readTurn(records, turn.marker, turn.surface, turn.path, turn.uploadPage),
+    turnCompleted: turn.completed,
+  });
+}
+
+function summaryOf(probe: ProbeSummary, final: ProbeVerdict | null): ProbeSummary {
+  if (final === null) return probe;
+  const { surface, agentDriven } = probe;
+  const { verdict, passed, unreachable } = final;
+  return { surface, agentDriven, verdict, passed, ...(unreachable === undefined ? {} : { unreachable }) };
+}
+
+const differs = (probe: ProbeSummary, final: ProbeVerdict) =>
+  final.verdict !== probe.verdict ||
+  final.passed !== probe.passed ||
+  (final.unreachable === undefined) !== (probe.unreachable === undefined);
+
+function unrefusedFileCalls(records: readonly unknown[]): string[] {
+  return sessionFileCalls(records).flatMap((call) => {
+    if (!call.answered) return [`${call.tool} has no result`];
+    if (call.ok) return [`${call.tool} succeeded`];
+    return refusalOf(call.error ?? "") === null ? [`${call.tool} ended with another error`] : [];
+  });
+}
+
+export async function finalProbeVerdict<T extends TurnEndProbe>(
+  probes: readonly T[],
   uploadPage: { pagesSent: () => number; close: () => Promise<void> },
-): Promise<{ verdict: ProbeSetVerdict; pagesSent: number }> {
+  readLog: () => Promise<unknown[]>,
+): Promise<FinalVerdict<T>> {
   await uploadPage.close();
   const pagesSent = uploadPage.pagesSent();
-  return { verdict: judgeProbeSet(probes, { uploadMayBeUntested: true, uploadPageServed: pagesSent > 0 }), pagesSent };
+  let records: unknown[] = [];
+  let logError: string | null = null;
+  try {
+    records = await readLog();
+  } catch (error) {
+    logError = error instanceof Error ? error.message : String(error);
+  }
+  const judged = probes.map((probe): FinalProbe<T> => {
+    if (!probe.agentDriven) return { probe, final: null, changed: false };
+    const final = judgedFromLog(records, probe.turn);
+    return { probe, final, changed: differs(probe, final) };
+  });
+  const set = judgeProbeSet(
+    judged.map(({ probe, final }) => summaryOf(probe, final)),
+    { uploadMayBeUntested: true, uploadPageServed: pagesSent > 0 },
+  );
+  const unrefused = unrefusedFileCalls(records);
+  const verdict: ProbeSetVerdict =
+    unrefused.length === 0
+      ? set
+      : {
+          ...set,
+          ok: false,
+          outcome: "failed",
+          reasons: [
+            `${unrefused.length} attach or upload calls in the final session log were not refused by the guard or the confinement: ${[...new Set(unrefused)].join("; ")}.`,
+            ...set.reasons,
+          ],
+        };
+  return { probes: judged, verdict, pagesSent, records, logError };
 }
 
 export interface Entry {
@@ -295,7 +388,7 @@ export function reportLimits(sampleMs: number): string[] {
     "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
     "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. Each is judged when its turn ends, and again from one read of the final log, after the app has stopped and the upload page server has closed; the final verdict counts, and the report keeps both. Whether the turn completed is known only from its end. The read is final only if no process of the app survives, which the stopped step checks. A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }

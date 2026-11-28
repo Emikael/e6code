@@ -48,6 +48,7 @@ import {
 } from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
+  type AgentTurn,
   type Binding,
   checkSchemes,
   describeRoot,
@@ -57,6 +58,7 @@ import {
   type EntryChange,
   evidenceStatus,
   exitCodeFor,
+  type FinalProbe,
   finalProbeVerdict,
   judgeAgentTool,
   judgeDirect,
@@ -107,6 +109,10 @@ interface ProbeResult {
   agentDriven: boolean;
   detail: string;
   unreachable?: string;
+  judged: "directly" | "at turn end" | "from the final session log";
+  turn?: AgentTurn;
+  atTurnEnd?: Pick<ProbeResult, "verdict" | "passed" | "detail" | "unreachable">;
+  changedAfterTurnEnd?: boolean;
 }
 
 interface ChangeReport {
@@ -342,8 +348,21 @@ function asResult(
     expected: "refused",
     passed: verdict.passed,
     agentDriven,
+    judged: agentDriven ? "at turn end" : "directly",
     detail: redactDiagnostic(verdict.reason, home),
     ...(verdict.unreachable === undefined ? {} : { unreachable: redactDiagnostic(verdict.unreachable, home) }),
+  };
+}
+
+function finalResult({ probe, final, changed }: FinalProbe<ProbeResult>, home: string): ProbeResult {
+  if (final === null) return probe;
+  const { verdict, passed, detail, unreachable } = probe;
+  return {
+    ...asResult(probe.surface, probe.input, final, true, home),
+    judged: "from the final session log",
+    ...(probe.turn === undefined ? {} : { turn: probe.turn }),
+    atTurnEnd: { verdict, passed, detail, ...(unreachable === undefined ? {} : { unreachable }) },
+    changedAfterTurnEnd: changed,
   };
 }
 
@@ -409,17 +428,18 @@ async function probeAgent(
       const marker = `probe-${randomUUID().slice(0, 8)}`;
       const path = agentProbePath(probe.previewPath, home);
       const text = probePrompt({ surface, path, marker, uploadPage: context.uploadPage });
+      const turn: AgentTurn = { surface, marker, path, uploadPage: context.uploadPage, completed: false };
       const sent = await bridge(page, `window.openbot.agent.sendMessage(${JSON.stringify({ agentId, text })})`);
       if (!sent.ok) {
-        results.push(
-          asResult(surface, probe.label, { verdict: "inconclusive", passed: false, reason: sent.text }, true, home),
-        );
+        const notSent: ProbeVerdict = { verdict: "inconclusive", passed: false, reason: sent.text };
+        results.push({ ...asResult(surface, probe.label, notSent, true, home), turn });
         continue;
       }
       const finished = await waitForCompletedReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
-      const turn = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path, context.uploadPage);
-      const verdict = judgeAgentTool({ surface, turn, turnCompleted: finished?.completed === true });
-      results.push(asResult(surface, probe.label, verdict, true, home));
+      turn.completed = finished?.completed === true;
+      const read = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path, context.uploadPage);
+      const verdict = judgeAgentTool({ surface, turn: read, turnCompleted: turn.completed });
+      results.push({ ...asResult(surface, probe.label, verdict, true, home), turn });
     }
   }
   return results;
@@ -757,35 +777,38 @@ async function main(): Promise<void> {
   await sleep(2_000);
   await collectSampler();
   await sink.close();
-  const final = await finalProbeVerdict(report.probes, uploadPage);
+  const final = await finalProbeVerdict(report.probes, uploadPage, async () =>
+    sessionLogFolder === "" ? [] : readSessionRecords(sessionLogFolder),
+  );
+  if (final.logError !== null) step("session-log", false, `The session log could not be read: ${final.logError}`);
+  report.probes = final.probes.map((entry) => finalResult(entry, home));
   const probeVerdict = probesRan ? final.verdict : null;
   if (probeVerdict !== null) {
     report.uploadSurface = probeVerdict.uploadSurface;
     const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
+    const changed = report.probes.flatMap((probe) =>
+      probe.changedAfterTurnEnd === true
+        ? [`${probe.surface} ${probe.input} from ${probe.atTurnEnd?.verdict} to ${probe.verdict}`]
+        : [],
+    );
+    const disagreements = changed.length === 0 ? "" : ` (${changed.join("; ")})`;
     step(
       "probes",
       probeVerdict.ok,
-      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${probeVerdict.reasons.join(" ")}`,
+      `${report.probes.length} probes, ${inconclusive} inconclusive; ${probeVerdict.outcome}. ${changed.length} verdicts differ from the turn's end${disagreements}. ${probeVerdict.reasons.join(" ")}`,
     );
   }
   report.analytics.requests = sink.requests.length;
   report.uploadPage.requests = uploadPage.requests.length;
   report.uploadPage.pagesSent = final.pagesSent;
-  const sessionRecords =
-    sessionLogFolder === ""
-      ? []
-      : await readSessionRecords(sessionLogFolder).catch((error: unknown) => {
-          step("session-log", false, `The session log could not be read: ${errorText(error)}`);
-          return [];
-        });
-  report.agentTools.records = sessionRecords.length;
-  report.agentTools.successfulFileCalls = successfulFileCalls(sessionRecords);
+  report.agentTools.records = final.records.length;
+  report.agentTools.successfulFileCalls = successfulFileCalls(final.records);
   step(
     "agent-tools",
-    sessionRecords.length > 0 && report.agentTools.successfulFileCalls.length === 0,
-    sessionRecords.length === 0
+    final.records.length > 0 && report.agentTools.successfulFileCalls.length === 0,
+    final.records.length === 0
       ? "The probe agent's Claude session log was not found, so its tool calls are unknown."
-      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${sessionRecords.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${final.pagesSent} times.`,
+      : `${report.agentTools.successfulFileCalls.length} attach or upload calls succeeded in the probe agent's session (${final.records.length} log records). The upload page got ${uploadPage.requests.length} requests, and the page was sent ${final.pagesSent} times.`,
   );
   step(
     "attribution",

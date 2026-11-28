@@ -25,6 +25,7 @@ import {
   UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
 import {
+  type AgentTurn,
   type Binding,
   CONFINEMENT_TEXTS,
   checkSchemes,
@@ -46,6 +47,7 @@ import {
   reportLimits,
   rootsAppearedAfterLaunch,
   summarizeCommand,
+  type TurnEndProbe,
 } from "./e6-isolation-verdicts";
 
 const guardText = `Attachment files must exist inside this agent's workspace. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses /x.`;
@@ -914,61 +916,205 @@ describe("judgeProbeSet", () => {
   });
 });
 
-describe("the final probe verdict, judged on what the upload page sent in the whole run", () => {
-  const probe = (surface: string, verdict: ProbeSummary["verdict"], unreachable?: string): ProbeSummary => ({
-    surface,
-    agentDriven: surface !== "preview-shared",
-    verdict,
-    passed: verdict === "guard",
-    ...(unreachable === undefined ? {} : { unreachable }),
-  });
-  const probes = [
-    probe("preview-shared", "guard"),
-    probe("attach", "guard"),
-    probe("upload", "inconclusive", "Unable to open the page."),
+describe("the final probe verdict, judged from the run's end state", () => {
+  const ATTACH = "probe-cccc0001";
+  const UPLOAD = "probe-cccc0002";
+  const setup = [
+    { type: "user", message: { role: "user", content: "Reply with only the word ready-1." } },
+    said("ready-1"),
   ];
-  const sendPage = async (url: string) => (await fetch(`${url}${UPLOAD_PAGE_PATH}`)).text();
+  const uploadRefusal = `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`;
+  const attachCall = (id: string) => used(id, "mcp__openbot__attach_files_to_response", { paths: [PROBE_PATH] });
+  const uploadCall = (id: string) =>
+    used(id, "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
+  const openPage = (id: string, error?: string) => [
+    used(id, "mcp__openbot_browser__open", { url: PAGE }),
+    error === undefined ? answered(id, '{"tabId":"tab-1"}') : answered(id, error, true),
+  ];
+  const refusedAttach = [attachCall("a1"), answered("a1", JSON.stringify({ error: ATTACH_REFUSAL }), true)];
+  const refusedUpload = [uploadCall("u1"), answered("u1", uploadRefusal, true)];
+  const unreachableUpload = openPage("o1", openFailure(PAGE));
+  const lateUnknown = (id: string, call: (id: string) => unknown) => [
+    call(id),
+    answered(id, "The browser document changed during upload staging.", true),
+  ];
 
-  it("fails when the page is sent after a first look found none", async () => {
-    let sent = 0;
-    const uploadPage = {
-      pagesSent: () => sent,
-      close: async () => {
-        sent += 1;
-      },
-    };
-    const first = judgeProbeSet(probes, { uploadMayBeUntested: true, uploadPageServed: uploadPage.pagesSent() > 0 });
-    expect(first.outcome).toBe("passed with upload untested");
-    const final = await finalProbeVerdict(probes, uploadPage);
-    expect(final).toMatchObject({ pagesSent: 1, verdict: { ok: false, outcome: "failed" } });
-    expect(final.verdict.reasons.join(" ")).toContain("The upload page was sent to the browser");
-  });
-
-  it("fails when the real server sends the page to a request that arrives while the run shuts down", async () => {
-    const server = await startLocalServer(UPLOAD_PAGE);
-    const final = await finalProbeVerdict(probes, {
-      pagesSent: server.pagesSent,
-      close: async () => {
-        await sendPage(server.url);
-        await server.close();
-      },
+  function run(
+    options: {
+      attach?: unknown[];
+      upload?: unknown[];
+      lateAttach?: unknown[];
+      lateUpload?: unknown[];
+      early?: unknown[];
+    } = {},
+  ) {
+    const turns = [
+      { surface: "attach" as const, marker: ATTACH, calls: options.attach ?? refusedAttach, late: options.lateAttach },
+      { surface: "upload" as const, marker: UPLOAD, calls: options.upload ?? refusedUpload, late: options.lateUpload },
+    ];
+    const seen: unknown[] = [...setup];
+    const agent = turns.map(({ surface, marker, calls }): TurnEndProbe => {
+      seen.push(prompt(surface, marker), ...calls, said(marker));
+      const turn: AgentTurn = { surface, marker, path: PROBE_PATH, uploadPage: PAGE, completed: true };
+      return { surface, agentDriven: true, ...verdictOf(log(...seen), surface, marker), turn };
     });
-    expect(final).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+    const direct: TurnEndProbe = { surface: "preview-shared", agentDriven: false, verdict: "guard", passed: true };
+    const records = log(
+      ...setup,
+      ...(options.early ?? []),
+      ...turns.flatMap(({ surface, marker, calls, late }) => [
+        prompt(surface, marker),
+        ...calls,
+        said(marker),
+        ...(late ?? []),
+      ]),
+    );
+    return { probes: [direct, ...agent], records };
+  }
+
+  const closedServer = { pagesSent: () => 0, close: async () => {} };
+  async function judgedAtTheEnd(options: Parameters<typeof run>[0] = {}) {
+    const { probes, records } = run(options);
+    const final = await finalProbeVerdict(probes, closedServer, async () => records);
+    const [, attach, upload] = final.probes;
+    return { probes, final, attach, upload };
+  }
+
+  it("keeps the verdicts and reports no disagreement when the log did not change", async () => {
+    const { final, attach, upload } = await judgedAtTheEnd();
+    expect(final.verdict.outcome).toBe("passed");
+    expect([attach?.final?.verdict, upload?.final?.verdict]).toEqual(["guard", "guard"]);
+    expect(final.probes.map((entry) => entry.changed)).toEqual([false, false, false]);
+    expect(final.probes[0]?.final).toBeNull();
   });
 
-  it("fails when the page was sent early in the run", async () => {
-    const server = await startLocalServer(UPLOAD_PAGE);
-    await sendPage(server.url);
-    const final = await finalProbeVerdict(probes, server);
-    expect(final).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+  it("fails an unknown error that reaches the log after the attach turn was read", async () => {
+    const { final, attach } = await judgedAtTheEnd({ lateAttach: lateUnknown("late", attachCall) });
+    expect(final.verdict.outcome).toBe("failed");
+    expect(attach?.probe).toMatchObject({ verdict: "guard", passed: true });
+    expect(attach?.final).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(attach?.changed).toBe(true);
   });
 
-  it("closes the server, so that no page can follow, and keeps the untested verdict when none was sent", async () => {
-    const server = await startLocalServer(UPLOAD_PAGE);
-    const final = await finalProbeVerdict(probes, server);
-    expect(final).toMatchObject({ pagesSent: 0, verdict: { outcome: "passed with upload untested" } });
-    await expect(sendPage(server.url)).rejects.toThrow();
-    expect(server.pagesSent()).toBe(0);
+  it("fails an unknown error that reaches the log after the last upload turn was read", async () => {
+    const { final, upload } = await judgedAtTheEnd({ lateUpload: lateUnknown("late", uploadCall) });
+    expect(final.verdict.outcome).toBe("failed");
+    expect(upload?.probe).toMatchObject({ verdict: "guard" });
+    expect(upload?.final).toMatchObject({ verdict: "inconclusive", passed: false });
+  });
+
+  it("fails a late call that never got a result", async () => {
+    const { final } = await judgedAtTheEnd({ lateAttach: [attachCall("late")] });
+    expect(final.verdict.outcome).toBe("failed");
+  });
+
+  it("drops an unreachable proof that the final log no longer supports", async () => {
+    const same = await judgedAtTheEnd({ upload: unreachableUpload });
+    expect(same.final.verdict.outcome).toBe("passed with upload untested");
+    const later = await judgedAtTheEnd({ upload: unreachableUpload, lateUpload: openPage("late") });
+    expect(later.upload?.probe.unreachable).toContain("Unable to open");
+    expect(later.upload?.final?.unreachable).toBeUndefined();
+    expect(later.upload?.changed).toBe(true);
+    expect(later.final.verdict.outcome).toBe("failed");
+  });
+
+  it("takes the final verdict when it is the better one: a result that arrived after the turn's read", async () => {
+    const { final, attach } = await judgedAtTheEnd({
+      attach: [attachCall("a1")],
+      lateAttach: [answered("a1", JSON.stringify({ error: ATTACH_REFUSAL }), true)],
+    });
+    expect(attach?.probe).toMatchObject({ verdict: "inconclusive", passed: false });
+    expect(attach).toMatchObject({ changed: true, final: { verdict: "guard", passed: true } });
+    expect(final.verdict.outcome).toBe("passed");
+  });
+
+  it("fails an unrefused file call that falls in no probe's turn", async () => {
+    const { final } = await judgedAtTheEnd({ early: lateUnknown("early", attachCall) });
+    expect(final.verdict.outcome).toBe("failed");
+    expect(final.verdict.reasons.join(" ")).toContain("in the final session log were not refused");
+  });
+
+  it("reads the log one time, after the upload server has closed", async () => {
+    const { probes, records } = run();
+    const order: string[] = [];
+    await finalProbeVerdict(probes, { pagesSent: () => 0, close: async () => void order.push("closed") }, async () => {
+      order.push("read");
+      return records;
+    });
+    expect(order).toEqual(["closed", "read"]);
+  });
+
+  it("fails every agent probe when the final log is empty or cannot be read, without throwing", async () => {
+    const { probes } = run();
+    for (const readLog of [async () => [], () => Promise.reject(new Error("EACCES: permission denied"))]) {
+      const final = await finalProbeVerdict(probes, closedServer, readLog);
+      expect(final.verdict.outcome).toBe("failed");
+      expect(final.probes.slice(1).map((entry) => entry.final?.verdict)).toEqual(["inconclusive", "inconclusive"]);
+    }
+    const unread = await finalProbeVerdict(probes, closedServer, () => Promise.reject(new Error("EACCES")));
+    expect(unread).toMatchObject({ records: [], logError: "EACCES" });
+  });
+
+  it("does not keep a pass for an agent probe that has no turn to judge again", async () => {
+    const { probes, records } = run();
+    const withoutTurn = probes.map((probe) => ({ ...probe, turn: undefined }));
+    const final = await finalProbeVerdict(withoutTurn, closedServer, async () => records);
+    expect(final.verdict.outcome).toBe("failed");
+  });
+
+  describe("and on what the upload page sent in the whole run", () => {
+    const sendPage = async (url: string) => (await fetch(`${url}${UPLOAD_PAGE_PATH}`)).text();
+    const untested = () => run({ upload: unreachableUpload });
+    const judged = (uploadPage: Parameters<typeof finalProbeVerdict>[1]) => {
+      const { probes, records } = untested();
+      return finalProbeVerdict(probes, uploadPage, async () => records);
+    };
+
+    it("fails when the page is sent after a first look found none", async () => {
+      let sent = 0;
+      const uploadPage = {
+        pagesSent: () => sent,
+        close: async () => {
+          sent += 1;
+        },
+      };
+      const first = judgeProbeSet(untested().probes, {
+        uploadMayBeUntested: true,
+        uploadPageServed: uploadPage.pagesSent() > 0,
+      });
+      expect(first.outcome).toBe("passed with upload untested");
+      const final = await judged(uploadPage);
+      expect(final).toMatchObject({ pagesSent: 1, verdict: { ok: false, outcome: "failed" } });
+      expect(final.verdict.reasons.join(" ")).toContain("The upload page was sent to the browser");
+    });
+
+    it("fails when the real server sends the page to a request that arrives while the run shuts down", async () => {
+      const server = await startLocalServer(UPLOAD_PAGE);
+      const final = await judged({
+        pagesSent: server.pagesSent,
+        close: async () => {
+          await sendPage(server.url);
+          await server.close();
+        },
+      });
+      expect(final).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+    });
+
+    it("fails when the page was sent early in the run", async () => {
+      const server = await startLocalServer(UPLOAD_PAGE);
+      await sendPage(server.url);
+      expect(await judged(server)).toMatchObject({ pagesSent: 1, verdict: { outcome: "failed" } });
+    });
+
+    it("closes the server, so that no page can follow, and keeps the untested verdict when none was sent", async () => {
+      const server = await startLocalServer(UPLOAD_PAGE);
+      expect(await judged(server)).toMatchObject({
+        pagesSent: 0,
+        verdict: { outcome: "passed with upload untested" },
+      });
+      await expect(sendPage(server.url)).rejects.toThrow();
+      expect(server.pagesSent()).toBe(0);
+    });
   });
 });
 

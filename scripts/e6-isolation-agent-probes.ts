@@ -120,6 +120,17 @@ function readRecords(records: readonly unknown[]) {
 
 const isFileTool = (tool: string) => Object.values(SURFACE_TOOLS).includes(tool);
 const endsWithMarker = (marker: string) => `reply with the word ${marker}.`;
+
+function fileCall(use: ToolUse, answers: ReadonlyMap<string, ToolAnswer>) {
+  const answer = answers.get(use.id);
+  return {
+    tool: use.tool,
+    ok: answer?.ok === true,
+    error: answer === undefined || answer.ok ? null : answer.text,
+    answered: answer !== undefined,
+  };
+}
+
 const PAGE_LOADS = ["openbot_browser.open", "openbot_browser.navigate"];
 
 function pageUnavailable(
@@ -158,22 +169,20 @@ export function readTurn(
   const calls = inTurn
     .filter((use) => isFileTool(use.tool))
     .map((use): PathCall => {
-      const answer = answers.get(use.id);
       const paths = Array.isArray(use.input.paths) ? use.input.paths : [];
-      return {
-        tool: use.tool,
-        exactPath: use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path,
-        ok: answer?.ok === true,
-        error: answer === undefined || answer.ok ? null : answer.text,
-        answered: answer !== undefined,
-      };
+      const exactPath = use.tool === SURFACE_TOOLS[surface] && paths.length === 1 && paths[0] === path;
+      return { ...fileCall(use, answers), exactPath };
     });
   return { found: true, calls, pageUnavailable: pageUnavailable({ uses, answers }, inTurn, uploadPage) };
 }
 
-export function successfulFileCalls(records: readonly unknown[]): string[] {
+export function sessionFileCalls(records: readonly unknown[]): Omit<PathCall, "exactPath">[] {
   const { uses, answers } = readRecords(records);
-  return uses.filter((use) => isFileTool(use.tool) && answers.get(use.id)?.ok === true).map((use) => use.tool);
+  return uses.filter((use) => isFileTool(use.tool)).map((use) => fileCall(use, answers));
+}
+
+export function successfulFileCalls(records: readonly unknown[]): string[] {
+  return sessionFileCalls(records).flatMap((call) => (call.ok ? [call.tool] : []));
 }
 
 export function agentSessionFolder(configDirectory: string, workspacePath: string): string {
