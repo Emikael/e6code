@@ -50,6 +50,7 @@ import {
   installRehearsal,
   REHEARSAL_LIMIT,
   rehearsalRequested,
+  rehearsalTurns,
   runEnvironment,
   runVerdict,
   standInInUse,
@@ -923,8 +924,8 @@ async function main(): Promise<void> {
     "cleanup",
   ];
   if (rehearsal !== null) {
-    const turns = await rehearsal.turns();
-    step("rehearsal-turns", turns.length > 0, `The stand-in took ${turns.length} turns. No model was asked for them.`);
+    const reached = rehearsalTurns(await rehearsal.turns());
+    step("rehearsal-turns", reached.ok, reached.detail);
     await rehearsal.remove();
   }
   const passed =

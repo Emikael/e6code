@@ -52,6 +52,19 @@ export function standInInUse(calls: readonly string[]) {
   };
 }
 
+const AGENT_PROBE_MESSAGES = 10;
+
+export function rehearsalTurns(turns: readonly string[]) {
+  const expected = AGENT_PROBE_MESSAGES + 2;
+  const [, ready = "", ...probes] = turns;
+  const ok =
+    turns.length === expected && ready.startsWith("ready-") && probes.every((word) => word.startsWith("probe-"));
+  return {
+    ok,
+    detail: `The stand-in took ${turns.length} of the ${expected} turns expected: the opening message, ready, and ${AGENT_PROBE_MESSAGES} probe messages. No model was asked for them.`,
+  };
+}
+
 export function runVerdict(rehearsal: boolean, passed: boolean, outcome: RunOutcome) {
   const verdict: { passed: boolean; outcome: RunOutcome | "rehearsal" } = rehearsal
     ? { passed: false, outcome: "rehearsal" }

@@ -1524,10 +1524,11 @@ describe("the send wait on the app's real service, with a stand-in Claude and no
 
   it("holds through the real opening turn, then opens for ready and for every probe message", async () => {
     const { rig, wait, createAgent, status, send } = await app();
+    expect(standInInUse(await rig.calls()).ok).toBe(true);
+    expect(await rig.turns()).toEqual([]);
     await rig.hold();
     const agentId = await createAgent();
     const atCreate = await status(agentId);
-    await vi.waitFor(async () => expect(standInInUse(await rig.calls()).ok).toBe(true), { timeout: 20_000 });
     expect(atCreate.queue).toEqual({ ok: true, value: { agentId, deliveries: [], welcome: true } });
     expect(atCreate.status).toEqual(OPENING_PENDING);
     expect(await send(agentId, "early", 600)).toEqual({ sent: false, status: OPENING_PENDING.detail });

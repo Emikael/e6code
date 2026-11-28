@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { isolationProbes } from "./e6-isolation-agent-probes";
 import {
   assertPlainFolder,
   chainBelow,
@@ -18,7 +19,7 @@ import {
   untrackedPaths,
   worktreeLeftovers,
 } from "./e6-isolation-control";
-import { rehearsalRequested, runEnvironment, runVerdict, standInInUse } from "./e6-isolation-rehearsal";
+import { rehearsalRequested, rehearsalTurns, runEnvironment, runVerdict, standInInUse } from "./e6-isolation-rehearsal";
 import { forkProcesses } from "./e6-isolation-sampler";
 import { exitCodeFor, stepRecord, writtenReport } from "./e6-isolation-verdicts";
 
@@ -388,6 +389,32 @@ describe("the rehearsal option", () => {
       expect(standInInUse(calls).detail).toContain("Nothing was sent.");
     }
     expect(standInInUse(["--version", "auth status"])).toMatchObject({ ok: true });
+  });
+
+  it("expects every message to reach the stand-in: the opening one, ready, and each agent probe", () => {
+    const probes = isolationProbes({
+      home: "/Users/e6",
+      token: "t",
+      otherId: "o",
+      remaps: [
+        { preview: "p", listEntry: "l", name: "n" },
+        { preview: "p", listEntry: "l", name: "m" },
+      ],
+    });
+    const all = ["ok", "ready-1", ...Array.from({ length: probes.length * 2 }, (_, index) => `probe-${index}`)];
+    expect(all).toHaveLength(12);
+    expect(rehearsalTurns(all)).toMatchObject({ ok: true });
+    for (const short of [
+      [],
+      ["ok"],
+      ["ok", "ready-1"],
+      all.slice(0, 11),
+      [...all, "ok"],
+      ["ok", ...all.slice(2), "x"],
+    ]) {
+      expect(rehearsalTurns(short).ok).toBe(false);
+    }
+    expect(rehearsalTurns(["ok"]).detail).toContain("took 1 of the 12 turns");
   });
 
   it("can never pass, and ends with its own exit code", () => {
