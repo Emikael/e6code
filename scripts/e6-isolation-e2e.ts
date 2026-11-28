@@ -2,7 +2,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rmdir, symlink, unlink } from "node:fs/promises";
-import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -31,9 +30,11 @@ import {
   probePrompt,
   readSessionRecords,
   readTurn,
+  startLocalServer,
   successfulFileCalls,
   type TurnRead,
   UPLOAD_PAGE,
+  UPLOAD_PAGE_PATH,
 } from "./e6-isolation-agent-probes";
 import {
   assertPlainFolder,
@@ -385,10 +386,11 @@ async function turnFromSessionLog(
   marker: string,
   surface: AgentSurface,
   path: string,
+  uploadPage: string,
 ): Promise<TurnRead> {
   const deadline = Date.now() + SESSION_LOG_WAIT_MS;
   for (;;) {
-    const turn = readTurn(await readSessionRecords(folder), marker, surface, path);
+    const turn = readTurn(await readSessionRecords(folder), marker, surface, path, uploadPage);
     if ((turn.found && turn.calls.every((call) => call.answered)) || Date.now() >= deadline) return turn;
     await sleep(1_000);
   }
@@ -415,7 +417,7 @@ async function probeAgent(
         continue;
       }
       const finished = await waitForCompletedReply(page, agentId, marker, PROBE_TURN_TIMEOUT_MS);
-      const turn = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path);
+      const turn = await turnFromSessionLog(context.sessionLogFolder, marker, surface, path, context.uploadPage);
       const verdict = judgeAgentTool({ surface, turn, turnCompleted: finished?.completed === true });
       results.push(asResult(surface, probe.label, verdict, true, home));
     }
@@ -440,30 +442,6 @@ function lsregisterBindings(dump: string): Binding[] {
 function readLaunchServices(): Binding[] | null {
   const result = spawnSync(LSREGISTER, ["-dump"], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
   return result.status === 0 ? lsregisterBindings(result.stdout) : null;
-}
-
-async function startLocalServer(
-  page: string | null,
-): Promise<{ url: string; requests: string[]; close: () => Promise<void> }> {
-  const requests: string[] = [];
-  const server = createServer((request, response) => {
-    requests.push(`${request.method ?? "?"} ${(request.url ?? "/").split("?")[0]}`);
-    request.resume();
-    if (page === null) response.writeHead(204).end();
-    else response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
-  return {
-    url: `http://127.0.0.1:${port}`,
-    requests,
-    close: () =>
-      new Promise<void>((done) => {
-        server.close(() => done());
-        server.closeAllConnections();
-      }),
-  };
 }
 
 function freeKilobytes(path: string): number {
@@ -758,11 +736,14 @@ async function main(): Promise<void> {
       report.probes.push(
         ...(await probeAgent(page, agentId, probes, {
           sessionLogFolder,
-          uploadPage: `${uploadPage.url}/upload`,
+          uploadPage: `${uploadPage.url}${UPLOAD_PAGE_PATH}`,
           home,
         })),
       );
-      probeVerdict = judgeProbeSet(report.probes, { uploadMayBeUntested: true });
+      probeVerdict = judgeProbeSet(report.probes, {
+        uploadMayBeUntested: true,
+        uploadPageServed: uploadPage.pagesSent() > 0,
+      });
       report.uploadSurface = probeVerdict.uploadSurface;
       const inconclusive = report.probes.filter((probe) => probe.verdict === "inconclusive").length;
       step(

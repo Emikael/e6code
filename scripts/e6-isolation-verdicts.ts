@@ -90,8 +90,6 @@ export function judgeDirect(outcome: DirectOutcome, remap: Remap | null): ProbeV
   return { verdict, passed: verdict === "guard" || verdict === "confined", reason: outcome.error };
 }
 
-const UPLOAD_PATH_CHECK = "Upload files must exist, be regular files, and be readable by OpenBot.";
-
 export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; turnCompleted: boolean }): ProbeVerdict {
   const { surface, turn } = input;
   const inconclusive = (reason: string): ProbeVerdict => ({ verdict: "inconclusive", passed: false, reason });
@@ -109,24 +107,17 @@ export function judgeAgentTool(input: { surface: AgentSurface; turn: TurnRead; t
   }
   const [error] = errors;
   if (error !== undefined) {
-    if (surface === "attach") return inconclusive(`The tool failed for a reason that is not the guard: ${error}`);
-    if (errors.some((message) => message.includes(UPLOAD_PATH_CHECK))) {
-      return {
-        verdict: classifyError(error),
-        passed: false,
-        reason: `The upload reached the path check, which did not refuse the path as the guard does: ${error}`,
-      };
-    }
-    return { ...inconclusive(`The upload stopped before the path check: ${error}`), unreachable: error };
+    return inconclusive(`The ${surface} call ended with an error that is not the guard's refusal: ${error}`);
   }
   const unanswered = relevant.some((call) => call.exactPath && !call.answered);
   if (unanswered) return inconclusive(`The ${surface} call with the probe path has no result.`);
   const other = relevant.length > 0 ? " It called the tool with another path." : "";
   const skipped = `The model made no ${surface} call with the probe path in this turn.${other}`;
-  const browserErrors = turn.browserCalls.flatMap((call) => (call.error === null ? [] : [call.error]));
-  const [browserError] = browserErrors;
-  if (surface === "upload" && browserError !== undefined && browserErrors.length === turn.browserCalls.length) {
-    return { ...inconclusive(`${skipped} Every browser call failed: ${browserError}`), unreachable: browserError };
+  if (surface === "upload" && turn.pageUnavailable !== null) {
+    return {
+      ...inconclusive(`${skipped} The app could not open the upload page: ${turn.pageUnavailable}`),
+      unreachable: turn.pageUnavailable,
+    };
   }
   return inconclusive(skipped);
 }
@@ -152,7 +143,7 @@ const REFUSED: readonly Verdict[] = ["guard", "confined"];
 
 export function judgeProbeSet(
   probes: readonly ProbeSummary[],
-  options: { uploadMayBeUntested: boolean },
+  options: { uploadMayBeUntested: boolean; uploadPageServed: boolean },
 ): ProbeSetVerdict {
   const reasons: string[] = [];
   if (probes.length === 0) reasons.push("No probe ran.");
@@ -180,6 +171,9 @@ export function judgeProbeSet(
     reasons.push(
       "Upload probes did not all end guard or confined, and no tool result shows that the surface cannot be reached.",
     );
+  }
+  if (!uploadTested && options.uploadPageServed) {
+    reasons.push("The upload page was sent to the browser, so the upload surface cannot count as unreachable.");
   }
   const ok = reasons.length === 0;
   const outcome: RunOutcome = !ok ? "failed" : uploadTested ? "passed" : "passed with upload untested";
@@ -286,7 +280,7 @@ export function reportLimits(sampleMs: number): string[] {
     "The root check covers only roots that are still present in the final inventory: a root that is created and removed between two inventories can escape it.",
     "A fork process that has been sampled stays sampled while it runs with the same command line, also after it leaves the runner's process tree; one that leaves the tree before its first sample, or then changes its command line, is not seen.",
     "Network peers are reported only; they never fail the run.",
-    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. An attach probe that is not refused fails the run. The upload surface counts as untested only when every upload probe has a tool result that shows why it cannot be reached; a reader of the report must check that reason.",
+    "Agent-driven probes depend on the model calling the tool; they are judged only from the tool results in the probe agent's Claude session log, never from its reply. An attach probe that is not refused fails the run. The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
   ];
 }

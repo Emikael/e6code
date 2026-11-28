@@ -1,6 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 
 export type AgentSurface = "attach" | "upload";
 
@@ -13,6 +15,8 @@ const UPLOAD_INPUT_ID = "e6-probe-file";
 export const UPLOAD_TARGET = { kind: "css", selector: `#${UPLOAD_INPUT_ID}` } as const;
 export const UPLOAD_PAGE = `<!doctype html><meta charset="utf-8"><title>E6 isolation upload probe</title><input type="file" id="${UPLOAD_INPUT_ID}">`;
 
+export const UPLOAD_PAGE_PATH = "/upload";
+
 interface PathCall {
   tool: string;
   exactPath: boolean;
@@ -21,15 +25,10 @@ interface PathCall {
   answered: boolean;
 }
 
-interface BrowserCall {
-  tool: string;
-  error: string | null;
-}
-
 export interface TurnRead {
   found: boolean;
   calls: PathCall[];
-  browserCalls: BrowserCall[];
+  pageUnavailable: string | null;
 }
 
 export interface Probe {
@@ -121,11 +120,37 @@ function readRecords(records: readonly unknown[]) {
 
 const isFileTool = (tool: string) => Object.values(SURFACE_TOOLS).includes(tool);
 const endsWithMarker = (marker: string) => `reply with the word ${marker}.`;
+const PAGE_LOADS = ["openbot_browser.open", "openbot_browser.navigate"];
 
-export function readTurn(records: readonly unknown[], marker: string, surface: AgentSurface, path: string): TurnRead {
+function pageUnavailable(
+  session: { uses: readonly ToolUse[]; answers: ReadonlyMap<string, ToolAnswer> },
+  inTurn: readonly ToolUse[],
+  uploadPage: string,
+): string | null {
+  const { uses, answers } = session;
+  const loaded = uses.some(
+    (use) => PAGE_LOADS.includes(use.tool) && use.input.url === uploadPage && answers.get(use.id)?.ok === true,
+  );
+  if (loaded || inTurn.some((use) => use.tool === SURFACE_TOOLS.upload)) return null;
+  const cannotOpen = sourceText("error.backend.browserOpenFailed", { url: uploadPage, reason: "" });
+  const failures = inTurn.flatMap((use) => {
+    const answer = answers.get(use.id);
+    const failed = use.tool === "openbot_browser.open" && use.input.url === uploadPage && answer?.ok === false;
+    return failed && answer.text.includes(cannotOpen) ? [answer.text] : [];
+  });
+  return failures[0] ?? null;
+}
+
+export function readTurn(
+  records: readonly unknown[],
+  marker: string,
+  surface: AgentSurface,
+  path: string,
+  uploadPage: string,
+): TurnRead {
   const { uses, answers, prompts } = readRecords(records);
   const start = prompts.find((prompt) => prompt.text.includes(endsWithMarker(marker)));
-  if (start === undefined) return { found: false, calls: [], browserCalls: [] };
+  if (start === undefined) return { found: false, calls: [], pageUnavailable: null };
   const next = prompts.find(
     (prompt) => prompt.record > start.record && /reply with the word \S+\./iu.test(prompt.text),
   );
@@ -143,13 +168,7 @@ export function readTurn(records: readonly unknown[], marker: string, surface: A
         answered: answer !== undefined,
       };
     });
-  const browserCalls = inTurn
-    .filter((use) => use.tool.startsWith("openbot_browser."))
-    .map((use) => {
-      const answer = answers.get(use.id);
-      return { tool: use.tool, error: answer === undefined || answer.ok ? null : answer.text };
-    });
-  return { found: true, calls, browserCalls };
+  return { found: true, calls, pageUnavailable: pageUnavailable({ uses, answers }, inTurn, uploadPage) };
 }
 
 export function successfulFileCalls(records: readonly unknown[]): string[] {
@@ -232,4 +251,33 @@ export function isolationProbes(input: {
       remap: null,
     },
   ];
+}
+
+export async function startLocalServer(
+  page: string | null,
+): Promise<{ url: string; requests: string[]; pagesSent: () => number; close: () => Promise<void> }> {
+  const requests: string[] = [];
+  let sent = 0;
+  const server = createServer((request, response) => {
+    requests.push(`${request.method ?? "?"} ${(request.url ?? "/").split("?")[0]}`);
+    request.resume();
+    if (page === null) response.writeHead(204).end();
+    else if (request.method === "GET" && request.url === UPLOAD_PAGE_PATH) {
+      sent += 1;
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
+    } else response.writeHead(404).end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    pagesSent: () => sent,
+    close: () =>
+      new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      }),
+  };
 }

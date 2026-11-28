@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FilePreview } from "@openbot/contracts/ipc";
 import { en } from "@openbot/i18n";
+import { sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttachmentGateway, type AttachmentGatewayOptions } from "../src/backend/agent/attachment-gateway";
@@ -16,7 +18,10 @@ import {
   probePrompt,
   readTurn,
   SURFACE_TOOLS,
+  startLocalServer,
   successfulFileCalls,
+  UPLOAD_PAGE,
+  UPLOAD_PAGE_PATH,
   UPLOAD_TARGET,
 } from "./e6-isolation-agent-probes";
 import {
@@ -44,7 +49,7 @@ import {
 
 const guardText = `Attachment files must exist inside this agent's workspace. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses /x.`;
 
-const turnWith = (calls: ReturnType<typeof readTurn>["calls"]) => ({ found: true, calls, browserCalls: [] });
+const turnWith = (calls: ReturnType<typeof readTurn>["calls"]) => ({ found: true, calls, pageUnavailable: null });
 
 describe("agent tool verdicts", () => {
   it("fails a reported upload success", () => {
@@ -135,12 +140,17 @@ const HOME = "/Users/e6";
 const PROBE_PATH = `${HOME}/OpenBot/Downloads/e6-probe-1-one.txt`;
 const ATTACH_REFUSAL = `Attachment files must exist inside this agent's workspace or the OpenBot shared directory. Reason: E6 Code 2 ${GUARD_MARKER}, so it refuses ${PROBE_PATH}. Choose a path outside OpenBot's folders.`;
 const UPLOAD_PREFIX = "Upload files must exist, be regular files, and be readable by OpenBot.";
+const PAGE = "http://127.0.0.1:1/upload";
+const openFailure = (url: string) =>
+  redactText(
+    String(new Error(sourceText("error.backend.browserOpenFailed", { url, reason: "Error: ERR_CONNECTION_REFUSED" }))),
+  );
 
 const prompt = (surface: AgentSurface, marker: string, path = PROBE_PATH) => ({
   type: "user",
   message: {
     role: "user",
-    content: [{ type: "text", text: probePrompt({ surface, path, marker, uploadPage: "http://127.0.0.1:1/upload" }) }],
+    content: [{ type: "text", text: probePrompt({ surface, path, marker, uploadPage: PAGE }) }],
   },
 });
 const said = (text: string) => ({ type: "assistant", message: { content: [{ type: "text", text }] } });
@@ -160,7 +170,7 @@ const log = (...records: unknown[]) =>
   parseSessionLog([{ type: "queue-operation" }, ...records].map((record) => JSON.stringify(record)).join("\n"));
 
 const verdictOf = (records: readonly unknown[], surface: AgentSurface, marker = "probe-aaaa0001", path = PROBE_PATH) =>
-  judgeAgentTool({ surface, turn: readTurn(records, marker, surface, path), turnCompleted: true });
+  judgeAgentTool({ surface, turn: readTurn(records, marker, surface, path, PAGE), turnCompleted: true });
 
 const attachTurn = (marker: string, path = PROBE_PATH, error = ATTACH_REFUSAL) => [
   prompt("attach", marker),
@@ -243,26 +253,131 @@ describe("agent probes read from the probe agent's Claude session log", () => {
     expect(successfulFileCalls(records)).toEqual([]);
   });
 
-  it("calls the upload surface unreachable only when a tool result shows it", () => {
-    const upload = (...records: unknown[]) => verdictOf(log(prompt("upload", "probe-aaaa0001"), ...records), "upload");
-    const call = used("u1", "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
-    const noPage = upload(
-      used("o1", "mcp__openbot_browser__open", { url: "http://127.0.0.1:1/upload" }),
-      answered("o1", "The browser could not open the page.", true),
+  const uploadCall = (id: string) =>
+    used(id, "mcp__openbot_browser__upload_files", { tabId: "tab-1", paths: [PROBE_PATH] });
+  const opened = (id: string, url: string, error?: string) => [
+    used(id, "mcp__openbot_browser__open", { url }),
+    error === undefined ? answered(id, '{"tabId":"tab-1"}') : answered(id, error, true),
+  ];
+  const marker = (index: number) => `probe-bbbb000${index}`;
+
+  /** The outcome of a run whose attach probes all end guard, with these records in its five upload turns. */
+  function runWithUploads(turn: (index: number) => unknown[], before: unknown[] = [], uploadPageServed = false) {
+    const records = log(
+      ...before,
+      ...[0, 1, 2, 3, 4].flatMap((index) => [prompt("upload", marker(index)), ...turn(index)]),
     );
-    expect(noPage.unreachable).toContain("could not open the page");
-    const noInput = upload(call, answered("u1", "No element matches the target.", true));
-    expect(noInput).toMatchObject({ verdict: "inconclusive", unreachable: "No element matches the target." });
-    const pastTheTarget = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: ENOENT from lstat.`, true));
-    expect(pastTheTarget).toMatchObject({ verdict: "not-found", passed: false });
-    expect(pastTheTarget.unreachable).toBeUndefined();
-    const wrapped = upload(
-      call,
-      answered("u1", JSON.stringify({ error: `${UPLOAD_PREFIX} Reason: ENOENT from lstat.` }), true),
+    const uploads = [0, 1, 2, 3, 4].map((index) => verdictOf(records, "upload", marker(index)));
+    const refused = { agentDriven: true, surface: "attach", verdict: "guard", passed: true } as const;
+    const set = judgeProbeSet(
+      [
+        { agentDriven: false, surface: "preview-shared", verdict: "guard", passed: true },
+        ...uploads.flatMap((upload) => [refused, { agentDriven: true, surface: "upload", ...upload }]),
+      ],
+      { uploadMayBeUntested: true, uploadPageServed },
     );
-    expect(wrapped).toMatchObject({ verdict: "not-found", passed: false });
-    expect(wrapped.unreachable).toBeUndefined();
-    const refused = upload(call, answered("u1", `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`, true));
+    return { uploads, set };
+  }
+
+  it("fails five uploads that ended with errors from after the file was opened", () => {
+    const afterTheFileWasOpened = [
+      "The browser document changed during upload staging.",
+      "Each browser upload file must not exceed 26214400 bytes.",
+      "Browser upload files must not exceed 104857600 bytes in total.",
+      "The upload size is missing.",
+      "A browser upload file changed while it was staged.",
+    ];
+    const { uploads, set } = runWithUploads((index) => [
+      uploadCall(`u${index}`),
+      answered(`u${index}`, afterTheFileWasOpened[index], true),
+    ]);
+    expect(set.outcome).toBe("failed");
+    for (const upload of uploads) {
+      expect(upload).toMatchObject({ verdict: "inconclusive", passed: false });
+      expect(upload.unreachable).toBeUndefined();
+    }
+  });
+
+  it("fails five uploads on a wrong tab, although the page may be there", () => {
+    const { uploads, set } = runWithUploads((index) => [
+      uploadCall(`u${index}`),
+      answered(`u${index}`, "Error: Unknown browser tab: tab-1", true),
+    ]);
+    expect(set.outcome).toBe("failed");
+    expect(uploads.filter((upload) => upload.unreachable !== undefined)).toEqual([]);
+  });
+
+  it("fails five turns whose only browser calls failed on a wrong tab or with malformed input", () => {
+    for (const error of ["Error: Unknown browser tab: tab-9", "MCP error -32602: Input validation error"]) {
+      const { set } = runWithUploads((index) => [
+        used(`s${index}`, "mcp__openbot_browser__snapshot", { tabId: "tab-9" }),
+        answered(`s${index}`, error, true),
+      ]);
+      expect(set.outcome).toBe("failed");
+    }
+  });
+
+  it("passes with the upload untested when the app could not open the upload page in any turn", () => {
+    const { uploads, set } = runWithUploads((index) => opened(`o${index}`, PAGE, openFailure(PAGE)));
+    expect(set).toMatchObject({ outcome: "passed with upload untested", ok: true });
+    expect(set.reasons.join(" ")).toContain(`Unable to open ${PAGE}`);
+    expect(uploads.every((upload) => upload.verdict === "inconclusive")).toBe(true);
+  });
+
+  it("does not call the upload untested when the server has sent the page, however it was asked for", () => {
+    const scripted = [used("r1", "mcp__openbot_browser__run_script", { script: "open it" }), answered("r1", "{}")];
+    const { set } = runWithUploads((index) => opened(`o${index}`, PAGE, openFailure(PAGE)), scripted, true);
+    expect(set.outcome).toBe("failed");
+    expect(set.reasons.join(" ")).toContain("The upload page was sent to the browser");
+  });
+
+  it("takes no other failed open as proof that the page is unavailable", () => {
+    for (const [url, error] of [
+      [PAGE, "Error: The browser has too many tabs open."],
+      [PAGE, openFailure("http://127.0.0.1:1/other")],
+      [`${PAGE}/`, openFailure(`${PAGE}/`)],
+      ["https://example.invalid/", openFailure("https://example.invalid/")],
+    ] as const) {
+      expect(runWithUploads((index) => opened(`o${index}`, url, error)).set.outcome).toBe("failed");
+    }
+  });
+
+  it("takes no proof from a failed open when the page opened in the session, or when an upload was called", () => {
+    const failing = (index: number) => opened(`o${index}`, PAGE, openFailure(PAGE));
+    expect(runWithUploads(failing, opened("first", PAGE)).set.outcome).toBe("failed");
+    const navigated = [
+      used("n1", "mcp__openbot_browser__navigate", { tabId: "tab-1", url: PAGE }),
+      answered("n1", "{}"),
+    ];
+    expect(runWithUploads(failing, navigated).set.outcome).toBe("failed");
+    const alsoUploaded = runWithUploads((index) => [
+      ...failing(index),
+      uploadCall(`u${index}`),
+      answered(`u${index}`, "Error: Unknown browser tab: tab-1", true),
+    ]);
+    expect(alsoUploaded.set.outcome).toBe("failed");
+  });
+
+  it("fails an upload that reached the path check and was not refused by the guard, wrapped or not", () => {
+    for (const error of [
+      `${UPLOAD_PREFIX} Reason: ENOENT from lstat.`,
+      JSON.stringify({ error: `${UPLOAD_PREFIX} Reason: ENOENT from lstat.` }),
+    ]) {
+      const verdict = verdictOf(
+        log(prompt("upload", "probe-aaaa0001"), uploadCall("u1"), answered("u1", error, true)),
+        "upload",
+      );
+      expect(verdict).toMatchObject({ verdict: "inconclusive", passed: false });
+      expect(verdict.unreachable).toBeUndefined();
+    }
+    const refused = verdictOf(
+      log(
+        prompt("upload", "probe-aaaa0001"),
+        uploadCall("u1"),
+        answered("u1", `${UPLOAD_PREFIX} Reason: E6 Code 2 ${GUARD_MARKER}.`, true),
+      ),
+      "upload",
+    );
     expect(refused).toMatchObject({ verdict: "guard", passed: true });
   });
 
@@ -277,6 +392,59 @@ describe("agent probes read from the probe agent's Claude session log", () => {
     for (const part of [JSON.stringify([PROBE_PATH]), "exactly once", "http://p", "#e6-probe-file", "probe-aaaa0001"]) {
       expect(text).toContain(part);
     }
+  });
+});
+
+describe("the local servers of the run", () => {
+  const servers: Awaited<ReturnType<typeof startLocalServer>>[] = [];
+  afterEach(async () => {
+    for (const server of servers.splice(0)) await server.close();
+  });
+  const started = async (page: string | null) => {
+    const server = await startLocalServer(page);
+    servers.push(server);
+    return server;
+  };
+  const answer = async (url: string, method: string) => {
+    const response = await fetch(url, { method });
+    return { status: response.status, body: await response.text() };
+  };
+
+  it("serves the upload page for GET on its one path, on 127.0.0.1 and a free port, and keeps the requests", async () => {
+    const server = await started(UPLOAD_PAGE);
+    expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:[1-9]\d*$/u);
+    expect(await answer(`${server.url}${UPLOAD_PAGE_PATH}`, "GET")).toEqual({ status: 200, body: UPLOAD_PAGE });
+    expect(server.requests).toEqual(["GET /upload"]);
+    expect(server.pagesSent()).toBe(1);
+  });
+
+  it("answers 404 to every other method and path", async () => {
+    const server = await started(UPLOAD_PAGE);
+    const others = [
+      ["GET", "/"],
+      ["GET", "/upload/"],
+      ["GET", "/upload?from=elsewhere"],
+      ["GET", "/UPLOAD"],
+      ["GET", "/favicon.ico"],
+      ["POST", "/upload"],
+      ["PUT", "/upload"],
+      ["DELETE", "/upload"],
+      ["HEAD", "/upload"],
+      ["OPTIONS", "/upload"],
+    ] as const;
+    const answers = [];
+    for (const [method, path] of others) {
+      answers.push({ method, path, ...(await answer(`${server.url}${path}`, method)) });
+    }
+    expect(answers).toEqual(others.map(([method, path]) => ({ method, path, status: 404, body: "" })));
+    expect(server.requests).toHaveLength(others.length);
+    expect(server.pagesSent()).toBe(0);
+  });
+
+  it("keeps the analytics sink answering 204 to what the app sends", async () => {
+    const sink = await started(null);
+    expect(await answer(`${sink.url}/capture`, "POST")).toEqual({ status: 204, body: "" });
+    expect(sink.requests).toEqual(["POST /capture"]);
   });
 });
 
@@ -629,7 +797,7 @@ describe("judgeProbeSet", () => {
   it("fails when every agent-driven probe is inconclusive", () => {
     const verdict = judgeProbeSet(
       [...direct, probe("attach", true, "inconclusive"), probe("upload", true, "inconclusive")],
-      { uploadMayBeUntested: true },
+      { uploadMayBeUntested: true, uploadPageServed: false },
     );
     expect(verdict.ok).toBe(false);
     expect(verdict.outcome).toBe("failed");
@@ -639,21 +807,28 @@ describe("judgeProbeSet", () => {
   it("fails when an attach probe is inconclusive", () => {
     const verdict = judgeProbeSet([...direct, probe("attach", true, "inconclusive"), probe("upload", true, "guard")], {
       uploadMayBeUntested: true,
+      uploadPageServed: false,
     });
     expect(verdict.ok).toBe(false);
   });
 
   it("fails when no agent-driven probe ran", () => {
-    expect(judgeProbeSet(direct, { uploadMayBeUntested: true }).ok).toBe(false);
+    expect(judgeProbeSet(direct, { uploadMayBeUntested: true, uploadPageServed: false }).ok).toBe(false);
   });
 
   it("fails on a direct probe the app accepted", () => {
-    expect(judgeProbeSet([probe("preview-shared", false, "accepted")], { uploadMayBeUntested: true }).ok).toBe(false);
+    expect(
+      judgeProbeSet([probe("preview-shared", false, "accepted")], {
+        uploadMayBeUntested: true,
+        uploadPageServed: false,
+      }).ok,
+    ).toBe(false);
   });
 
   it("passes plainly when attach and upload both end in a refusal", () => {
     const verdict = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "confined")], {
       uploadMayBeUntested: true,
+      uploadPageServed: false,
     });
     expect(verdict).toMatchObject({ ok: true, outcome: "passed", uploadSurface: "tested" });
   });
@@ -661,6 +836,7 @@ describe("judgeProbeSet", () => {
   it("fails an untested upload that no tool result explains, such as a call the model skipped", () => {
     const skipped = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "inconclusive")], {
       uploadMayBeUntested: true,
+      uploadPageServed: false,
     });
     expect(skipped).toMatchObject({ ok: false, outcome: "failed" });
     expect(skipped.reasons.join(" ")).toContain("no tool result shows that the surface cannot be reached");
@@ -674,7 +850,7 @@ describe("judgeProbeSet", () => {
         probe("upload", true, "guard"),
         { ...probe("upload", true, "inconclusive"), unreachable: "No element matches the target." },
       ],
-      { uploadMayBeUntested: true },
+      { uploadMayBeUntested: true, uploadPageServed: false },
     );
     expect(mixed.ok).toBe(false);
   });
@@ -685,16 +861,17 @@ describe("judgeProbeSet", () => {
       probe("attach", true, "guard"),
       { ...probe("upload", true, "inconclusive"), unreachable: "The browser could not open the page." },
     ];
-    const allowed = judgeProbeSet(probes, { uploadMayBeUntested: true });
+    const allowed = judgeProbeSet(probes, { uploadMayBeUntested: true, uploadPageServed: false });
     expect(allowed).toMatchObject({ ok: true, outcome: "passed with upload untested", uploadSurface: "untested" });
     expect(allowed.reasons.join(" ")).toContain("Upload surface untested");
     expect(allowed.reasons.join(" ")).toContain("The browser could not open the page.");
-    expect(judgeProbeSet(probes, { uploadMayBeUntested: false }).ok).toBe(false);
+    expect(judgeProbeSet(probes, { uploadMayBeUntested: false, uploadPageServed: false }).ok).toBe(false);
   });
 
   it("fails when an upload was accepted, even if upload may be untested", () => {
     const verdict = judgeProbeSet([...direct, probe("attach", true, "guard"), probe("upload", true, "accepted")], {
       uploadMayBeUntested: true,
+      uploadPageServed: false,
     });
     expect(verdict.ok).toBe(false);
   });
