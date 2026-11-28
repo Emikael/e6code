@@ -249,7 +249,8 @@ export interface StopRecord extends StopObserved {
   survivors: Survivors | null;
 }
 
-const SHOWN_SURVIVORS = 10;
+const SHOWN_SURVIVORS = 5;
+const SHOWN_MEMBERS = 3;
 
 function devStopSentence(devStops: StopObserved["devStops"]): string {
   if (devStops.length === 0) return "dev:stop did not run: no supervisor of this run was found.";
@@ -275,7 +276,9 @@ function groupSentence(groups: ObservedGroup[]): string {
   const found = groups.map(({ pgid, left }) => {
     if (left === "not checked") return `${pgid} not checked`;
     if (left === "unknown") return `${pgid} unreadable`;
-    return left.length === 0 ? `${pgid} empty` : `${pgid} with ${left.join(" and ")} left`;
+    if (left.length === 0) return `${pgid} empty`;
+    const more = left.length > SHOWN_MEMBERS ? ` and ${left.length - SHOWN_MEMBERS} more` : "";
+    return `${pgid} with ${left.slice(0, SHOWN_MEMBERS).join(", ")}${more} left`;
   });
   return `The shared stop signals no group; it found ${found.join(", ")}.`;
 }
@@ -288,6 +291,27 @@ function survivorSentence(survivors: Survivors | null): string {
   return `Survivors: ${alive.length} of ${sampled} sampled processes${named}.`;
 }
 
+function failureSentence(result: StopResult, survivors: Survivors | null): string {
+  const { devStops, runner, groups } = result.observed;
+  const reasons = [
+    ...(runner === "exited" || runner === "ended by SIGTERM" ? [] : ["the runner is still alive"]),
+    ...(groups.every(({ left }) => Array.isArray(left) && left.length === 0)
+      ? []
+      : ["a process group is not proven empty"]),
+    ...(survivors === null ? ["the survivor check did not run"] : []),
+    ...(survivors?.sampled === 0 ? ["no process was sampled"] : []),
+    ...(survivors !== null && survivors.alive.length > 0 ? ["a sampled process survived"] : []),
+  ];
+  if (!result.ok && reasons.length === 0) {
+    reasons.push(
+      devStops.length > 1 && devStops.at(-1)?.exit !== 0
+        ? "dev:stop failed again on the same stack"
+        : "the shared stop did not pass",
+    );
+  }
+  return reasons.length === 0 ? "" : `Failed because: ${reasons.join("; ")}.`;
+}
+
 export function judgeStop(
   result: StopResult | null,
   survivors: Survivors | null,
@@ -295,20 +319,16 @@ export function judgeStop(
 ): { ok: boolean; detail: string; record: StopRecord | null } {
   if (result === null) return { ok: false, detail: `The stop did not finish. ${failure}`.trim(), record: null };
   const { devStops, runner, groups } = result.observed;
-  const ok =
-    result.ok &&
-    (runner === "exited" || runner === "ended by SIGTERM") &&
-    groups.every(({ left }) => Array.isArray(left) && left.length === 0) &&
-    survivors !== null &&
-    survivors.sampled > 0 &&
-    survivors.alive.length === 0;
+  const failed = failureSentence(result, survivors);
+  const ok = result.ok && failed === "";
   const detail = [
     devStopSentence(devStops),
+    failed,
     leftoverSentence(devStops),
     `Runner: ${runner}.`,
-    groupSentence(groups),
     survivorSentence(survivors),
     ok && devStops.some((run) => run.exit !== 0) ? "Ok only on this proof that nothing survived." : "",
+    groupSentence(groups),
   ]
     .filter((sentence) => sentence !== "")
     .join(" ");

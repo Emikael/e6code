@@ -348,6 +348,7 @@ describe("the stop step, judged after the survivor check", () => {
     'error: script "dev:stop" exited with code 1',
   ].join("\n");
   const clear: Survivors = { sampled: 105, alive: [] };
+  const unsavedThirdGroup = 80_999;
 
   async function stopped(options: Parameters<typeof setup>[0] = {}) {
     const { deps } = setup({
@@ -355,7 +356,7 @@ describe("the stop step, judged after the survivor check", () => {
       aliveFor: 250,
       devStopStatus: 1,
       devStopOutput: output,
-      capture: { identity: same, pgids: [80600] },
+      capture: { identity: same, pgids: [80483, 80600, unsavedThirdGroup] },
       recordAfter: null,
       members: () => [],
       ...options,
@@ -372,7 +373,7 @@ describe("the stop step, judged after the survivor check", () => {
     for (const part of [
       "It said it was stopping 1 left-over group, and it could not attribute group 80483.",
       "Runner: exited.",
-      "The shared stop signals no group; it found 80600 empty, 80483 empty.",
+      "The shared stop signals no group; it found 80483 empty, 80600 empty, 80999 empty.",
       "Survivors: 0 of 105 sampled processes.",
       "Ok only on this proof that nothing survived.",
     ]) {
@@ -382,8 +383,9 @@ describe("the stop step, judged after the survivor check", () => {
       devStops: [{ exit: 1 }],
       runner: "exited",
       groups: [
+        { pgid: 80483, from: ["captured before the stop", "named by dev:stop"], left: [] },
         { pgid: 80600, from: ["captured before the stop"], left: [] },
-        { pgid: 80483, from: ["named by dev:stop"], left: [] },
+        { pgid: unsavedThirdGroup, from: ["captured before the stop"], left: [] },
       ],
       survivors: clear,
     });
@@ -411,6 +413,26 @@ describe("the stop step, judged after the survivor check", () => {
     }
   });
 
+  it("says why it failed, within the report's cut, however many processes are left", async () => {
+    const many = Array.from({ length: 60 }, (_, index) => 70_000 + index);
+    const judged = judgeStop(await stopped({ members: () => many }), { sampled: 105, alive: many });
+    const detail = written(judged.detail);
+    expect(detail).toContain("Failed because: a process group is not proven empty; a sampled process survived.");
+    expect(detail).toContain("80483 with 70000, 70001, 70002 and 57 more left");
+    expect(detail).toContain("Survivors: 60 of 105 sampled processes");
+  });
+
+  it("names the missing survivor proof as the reason", async () => {
+    const result = await stopped();
+    for (const [survivors, reason] of [
+      [null, "the survivor check did not run"],
+      [{ sampled: 0, alive: [] }, "no process was sampled"],
+    ] as const) {
+      const judged = judgeStop(result, survivors === null ? null : { sampled: survivors.sampled, alive: [] });
+      expect(judged.detail).toContain(`Failed because: ${reason}.`);
+    }
+  });
+
   it("fails when the runner is still alive and is not this run's", async () => {
     const judged = judgeStop(await stopped({ owned: false, aliveFor: undefined }), clear);
     expect(judged.ok).toBe(false);
@@ -421,13 +443,14 @@ describe("the stop step, judged after the survivor check", () => {
     const judged = judgeStop(await stopped({ recordAfter: same, laterDevStopStatus: 1 }), clear);
     expect(judged.ok).toBe(false);
     expect(judged.detail).toContain("dev:stop exited 1, then 1 (not zero).");
+    expect(written(judged.detail)).toContain("Failed because: dev:stop failed again on the same stack.");
   });
 
   it("says nothing about a failure after a clean stop", async () => {
     const judged = judgeStop(await stopped({ devStopStatus: 0, devStopOutput: "" }), clear);
     expect(judged.ok).toBe(true);
     expect(judged.detail.startsWith("dev:stop exited 0. Runner: exited.")).toBe(true);
-    expect(judged.detail).not.toMatch(/not zero|Ok only/u);
+    expect(judged.detail).not.toMatch(/not zero|Ok only|Failed because/u);
   });
 
   it("fails when the stop itself did not finish", () => {
