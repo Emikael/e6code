@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -14,8 +15,11 @@ import {
   RunLifecycle,
   requireOwnership,
   runnerEnvironment,
+  untrackedPaths,
+  worktreeLeftovers,
 } from "./e6-isolation-control";
 import { forkProcesses } from "./e6-isolation-sampler";
+import { stepRecord, writtenReport } from "./e6-isolation-verdicts";
 
 const ROOT = "/work/e6code-wt/eng-342";
 const rows: ProcessRow[] = [
@@ -267,5 +271,77 @@ describe("an interrupted run whose report cannot be written", () => {
     written.mockRestore();
     expect(text).toContain("The report of the interrupted run could not be written: the disk is full");
     expect(codes).toEqual([1]);
+  });
+});
+
+describe("untracked leftovers in the worktree", () => {
+  function repository() {
+    const root = mkdtempSync(join(tmpdir(), "e6-leftovers-"));
+    const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
+    git("init", "-q");
+    writeFileSync(join(root, ".gitignore"), "ignored/\n");
+    mkdirSync(join(root, "tracked"));
+    writeFileSync(join(root, "tracked", "kept.txt"), "kept\n");
+    git("add", "-A");
+    return root;
+  }
+  const put = (root: string, folder: string, name: string) => {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, name), "x\n");
+  };
+
+  it("names a folder that appeared during the run, apart from what was untracked before, and deletes nothing", () => {
+    const root = repository();
+    put(root, "older", "note.txt");
+    const atStart = untrackedPaths(root);
+    put(root, ".serena", "project.yml");
+    put(root, "tracked", "new file.txt");
+    mkdirSync(join(root, "empty-folder"));
+    put(root, "ignored", "cache.bin");
+    const checked = worktreeLeftovers(atStart, untrackedPaths(root));
+    expect(checked.atStart).toEqual(["older/"]);
+    expect(checked.newInRun).toEqual([".serena/", "empty-folder/", "tracked/new file.txt"]);
+    expect(checked.ok).toBe(false);
+    const written = writtenReport(stepRecord("worktree-leftovers", checked.ok, checked.detail), "/Users/e6");
+    for (const part of [".serena/", "empty-folder/", "older/", "Nothing was deleted", "does not change the outcome"]) {
+      expect(written).toContain(part);
+    }
+    expect(existsSync(join(root, ".serena", "project.yml"))).toBe(true);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("is ok when nothing new appeared, and still names what was already untracked", () => {
+    const root = repository();
+    put(root, ".serena", "project.yml");
+    const atStart = untrackedPaths(root);
+    put(root, ".serena", "later.yml");
+    const checked = worktreeLeftovers(atStart, untrackedPaths(root));
+    expect(checked).toMatchObject({ ok: true, atStart: [".serena/"], newInRun: [] });
+    expect(checked.detail).toContain("Already untracked at the start: .serena/.");
+    expect(checked.detail).toContain("Ignored paths and new files inside those are not shown.");
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("says unknown, never clean, when git cannot list the worktree", () => {
+    const root = mkdtempSync(join(tmpdir(), "e6-no-repository-"));
+    expect(untrackedPaths(join(root, "missing"))).toBeNull();
+    for (const [atStart, atEnd] of [
+      [null, []],
+      [[], null],
+    ] as const) {
+      const checked = worktreeLeftovers(atStart === null ? null : [...atStart], atEnd === null ? null : [...atEnd]);
+      expect(checked).toMatchObject({ ok: false, newInRun: null });
+      expect(checked.detail).toContain("unknown");
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("keeps the step readable with a long list, and names how many more there are", () => {
+    const many = Array.from({ length: 40 }, (_, index) => `leftover-folder-number-${index}/`);
+    const checked = worktreeLeftovers([], many);
+    expect(checked.newInRun).toHaveLength(40);
+    expect(checked.detail).toContain("40 new untracked paths");
+    expect(checked.detail).toContain("and 35 more");
+    expect(checked.detail.length).toBeLessThanOrEqual(400);
   });
 });

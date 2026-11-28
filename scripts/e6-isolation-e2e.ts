@@ -47,6 +47,8 @@ import {
   RunLifecycle,
   requireOwnership,
   runnerEnvironment,
+  untrackedPaths,
+  worktreeLeftovers,
 } from "./e6-isolation-control";
 import { ForkSampler, type NetworkPeer, type OpenFileHit, SAMPLE_MS } from "./e6-isolation-sampler";
 import {
@@ -126,6 +128,7 @@ interface Report {
   finishedAt: string | null;
   runId: string;
   worktree: string;
+  worktreeUntracked: { atStart: string[] | null; newInRun: string[] | null };
   homeFolder: string;
   liveOpenBotProcesses: number;
   roots: {
@@ -472,6 +475,7 @@ async function main(): Promise<void> {
     finishedAt: null,
     runId,
     worktree: PROJECT_ROOT,
+    worktreeUntracked: { atStart: null, newInRun: null },
     homeFolder: join(home, "E6"),
     liveOpenBotProcesses: liveOpenBotProcessCount(),
     roots: { atStart: [], atLaunch: [], atEnd: [], addedBeforeLaunch: [], appearedAfterLaunch: [] },
@@ -529,6 +533,13 @@ async function main(): Promise<void> {
   const step = (name: string, ok: boolean, detail: string) => {
     report.steps.push(stepRecord(name, ok, detail));
     logger.info(`${ok ? "ok" : "FAILED"} ${name}: ${redactDiagnostic(detail, home, 400)}`);
+  };
+
+  const untrackedAtStart = untrackedPaths(PROJECT_ROOT);
+  const recordLeftovers = () => {
+    const checked = worktreeLeftovers(untrackedAtStart, untrackedPaths(PROJECT_ROOT));
+    report.worktreeUntracked = { atStart: checked.atStart, newInRun: checked.newInRun };
+    step("worktree-leftovers", checked.ok, checked.detail);
   };
 
   const rootsAtStart = await listRoots();
@@ -637,6 +648,7 @@ async function main(): Promise<void> {
             step("attribution", false, `The sampler could not be collected: ${errorText(error)}`);
           }
           recordStop(interrupted.stop);
+          recordLeftovers();
           report.analytics.requests = sink.requests.length;
           report.uploadPage.requests = uploadPage.requests.length;
           report.uploadPage.pagesSent = uploadPage.pagesSent();
@@ -913,6 +925,7 @@ async function main(): Promise<void> {
     report.cleanup.problems.length === 0,
     `${report.cleanup.problems.length} fixture paths could not be removed.`,
   );
+  recordLeftovers();
 
   const required = [
     "baseline",
