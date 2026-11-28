@@ -436,6 +436,10 @@ export function reportLimits(sampleMs: number): string[] {
     "A probe passes only when its exact path was refused by the guard or the confinement, and every other attach or upload call in its turn was refused that way too. Any attach or upload call anywhere in the session without such a refusal fails the run. An attach probe that does not pass fails the run.",
     "The upload surface counts as untested only when, in every upload turn, the app could not open the script's upload page (its own error for that exact address), no upload was called, the page never opened in the session, and the script's server never sent the page at any time of the run: the verdict is decided after that server has closed. Any other upload error or skipped call fails the run.",
     "Agent-driven probes send each probe path as a full path: the app reads a literal ~/OpenBot path as its alias for ~/E6, and its upload tool may then read the E6 copy.",
+    "agent-tools can pass with no call at all: it is ok when the probe agent's log has records and no attach or upload call succeeded. Alone it proves nothing about the guard; the agent probes do.",
+    "For e6code2:, launch-services only shows that no other app claims the scheme. It also passes with no e6code2: entry at all, so it does not show that the fork registered it.",
+    "markers passes on no hit. The run plants no control that the search must find, so a pass does not show that the search would have found a marker.",
+    "The stop step can pass when no process group was captured or named by dev:stop. Its proof that nothing survived then covers only the processes that were sampled.",
   ];
 }
 

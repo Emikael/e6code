@@ -1201,6 +1201,21 @@ describe("the run's summary", () => {
     expect(exitCodeFor("interrupted")).toBe(1);
   });
 
+  it("names the steps that can pass on an empty result, and what each then leaves unshown", () => {
+    const limits = reportLimits(1_500);
+    for (const [step, unshown] of [
+      ["agent-tools can pass with no call at all", "proves nothing about the guard"],
+      ["launch-services", "also passes with no e6code2: entry at all, so it does not show that the fork registered"],
+      ["markers passes on no hit", "plants no control that the search must find"],
+      [
+        "The stop step can pass when no process group was captured or named",
+        "covers only the processes that were sampled",
+      ],
+    ] as const) {
+      expect(limits.filter((limit) => limit.includes(step) && limit.includes(unshown))).toHaveLength(1);
+    }
+  });
+
   it("says what the root check and the process sampling can miss", () => {
     const limits = reportLimits(1_500).join(" ");
     expect(limits).toContain("only roots that are still present in the final inventory");
