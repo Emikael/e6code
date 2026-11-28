@@ -1,6 +1,6 @@
 ---
 name: smoke
-description: Start one or more local E6 Code 2 dev instances and smoke test the features that the current changes or a pull request add. Use when asked to smoke test, QA, or check a change or PR in the real app, including two-client team flows, the browser client, and the iOS simulator.
+description: Start one or more local E6 Code 2 dev instances and smoke test the features that the current changes or a pull request add. Use when asked to smoke test, QA, or check a change or PR in the real app, including local child servers, the browser client, and the iOS simulator.
 ---
 
 # Smoke
@@ -41,7 +41,7 @@ the app. Give each item a user action and an expected result:
 
 | # | Feature | Surface | Action | Expected result |
 | --- | --- | --- | --- | --- |
-| 1 | Short name | desktop / test-client / web / mobile | Steps | Visible result |
+| 1 | Short name | desktop / local server / web / mobile | Steps | Visible result |
 
 Include the reverse action for each state change: snooze/unsnooze,
 pause/resume, revoke/reconnect, mute/unmute. Include a restart when the
@@ -57,7 +57,7 @@ Choose the smallest stack that covers the plan:
 | Plan needs | Command |
 | --- | --- |
 | Desktop renderer or main process | `bun run dev` |
-| Two clients: teams, invitations, sharing, Team API | `bun run dev:test-client` |
+| A local child server: create it and switch to it from the server menu, restart or delete it in Server Settings, work on it through the Team API | `bun run dev`, then create the server in the app |
 | Browser client at `/app` or public web | `bun run dev:api` (add `bun run dev` when a desktop host is also necessary) |
 | iOS app | `bun run dev:mobile` |
 
@@ -99,7 +99,7 @@ cannot show it, or when the user asks for PR evidence. Then use
 - Select elements by accessible role and name. When an element has no
   accessible name, record it as a finding. Do not add a test ID.
 - `--page=<target-id|url-substring>` selects a window or an embedded
-  browser view. `--service=test-client` selects the second client.
+  browser view.
 - Wait for a role, not for elapsed time.
 - `dev:automation` cannot close a window or run a script. For window
   lifecycle checks, use CDP on the instance's `remoteDebuggingPort`.
