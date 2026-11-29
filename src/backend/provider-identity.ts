@@ -1,0 +1,7 @@
+// What the app calls itself to provider vendors (ENG-361). One constant per item, so that one value
+// can go back alone when a vendor refuses it. Client IDs registered with a vendor are not here.
+import { version } from "../../package.json";
+
+export const CODEX_CLIENT_INFO = { name: "e6code2", title: "E6 Code 2", version };
+
+export const CODEX_PROFILE_CLIENT_INFO = { name: "e6code2-profile", title: "E6 Code 2 profile generation", version };

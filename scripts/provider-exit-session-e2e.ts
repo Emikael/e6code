@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -22,6 +23,7 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
 process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
+const APP_VERSION: string = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8")).version;
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -42,6 +44,7 @@ log({ start: true });
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let turns = 0;
+let apiKeyLogin = false;
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -51,7 +54,10 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    case "account/login/start":
+      apiKeyLogin = params.type === "apiKey";
+      return write({ id: message.id, result: { type: "apiKey" } });
+    case "account/read": return write({ id: message.id, result: { account: apiKeyLogin ? { type: "apiKey" } : { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "GPT-5.5" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
@@ -87,7 +93,8 @@ process.stdin.on("data", (chunk) => {
     buffer = buffer.slice(newline + 1);
     if (line) {
       const message = JSON.parse(line);
-      log({ method: message.method ?? null, threadId: (message.params || {}).threadId ?? null });
+      const clientInfo = message.method === "initialize" ? (message.params || {}).clientInfo : undefined;
+      log({ method: message.method ?? null, threadId: (message.params || {}).threadId ?? null, clientInfo });
       if (message.method && message.id !== undefined) answer(message);
     }
     newline = buffer.indexOf("\\n");
@@ -145,6 +152,13 @@ interface ProtocolLine {
   start?: boolean;
   method?: string | null;
   threadId?: string | null;
+  clientInfo?: ClientInfo;
+}
+
+interface ClientInfo {
+  name: string;
+  title: string;
+  version: string;
 }
 
 interface Report {
@@ -156,6 +170,7 @@ interface Report {
   driverExitAtQuit?: { announcements: number; sessionState: string | null };
   driverExitWhileRunning?: { announcements: number; sessionState: string | null };
   driverBackAfterExit?: { announcements: number; status: string };
+  identity?: { runtime: ClientInfo | null; signIn: ClientInfo | null; profile: ClientInfo | null; all: string[] };
   error?: string;
 }
 
@@ -260,6 +275,36 @@ async function killDaemon({ runtime, daemon }: ReturnType<typeof driverRuntime>)
 const idle = (agentId: string) =>
   !agents.listQueue(agentId).deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
 
+const initializeOf = (lines: ProtocolLine[], pid: number | undefined): ClientInfo | null =>
+  lines.find((line) => line.pid === pid && line.method === "initialize")?.clientInfo ?? null;
+
+async function codexIdentity(): Promise<NonNullable<Report["identity"]>> {
+  const runtime = initializeOf(protocol(), report.killedPid);
+  await runCauseEffect(agents.signInCodexWithApiKey("sk-fake-key-for-this-check"));
+  const login = protocol().find((line) => line.method === "account/login/start");
+  const signIn = initializeOf(protocol(), login?.pid);
+  await waitFor("the provider to be ready after sign-in", () => agents.getStatus().phase === "ready");
+  const before = protocol().length;
+  // The fake answers with plain text, so no draft comes out. Only the handshake matters here.
+  await runCauseEffect(agents.generateProfile({ prompt: "A helper." }, [])).catch(() => {});
+  const after = protocol().slice(before);
+  const profile = after.find((line) => line.method === "initialize")?.clientInfo ?? null;
+  const all = protocol().flatMap((line) => (line.clientInfo ? [JSON.stringify(line.clientInfo)] : []));
+  return { runtime, signIn, profile, all };
+}
+
+function identityPassed(identity: Report["identity"]): boolean {
+  if (!identity) return false;
+  const app = { name: "e6code2", title: "E6 Code 2", version: APP_VERSION };
+  const profile = { name: "e6code2-profile", title: "E6 Code 2 profile generation", version: APP_VERSION };
+  return (
+    isDeepStrictEqual(identity.runtime, app) &&
+    isDeepStrictEqual(identity.signIn, app) &&
+    isDeepStrictEqual(identity.profile, profile) &&
+    !identity.all.some((sent) => /openbot/i.test(sent))
+  );
+}
+
 const atQuit = driverRuntime("driver-at-quit");
 const whileRunning = driverRuntime("driver-while-running");
 
@@ -336,7 +381,10 @@ try {
     status: whileRunning.runtime.lastState.status,
   };
 
+  if (PROVIDER === "codex") report.identity = await codexIdentity();
+
   report.passed =
+    (PROVIDER !== "codex" || identityPassed(report.identity)) &&
     report.sessionAfterExit?.state === "active" &&
     report.secondTurn.resumed === firstThread &&
     (PROVIDER !== "codex" || !report.secondTurn.started) &&

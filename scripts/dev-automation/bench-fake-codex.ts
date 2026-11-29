@@ -1,5 +1,6 @@
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { CODEX_PROFILE_CLIENT_INFO } from "../../src/backend/provider-identity";
 
 export type FakeCodexCorpus = "words" | "markdown";
 
@@ -215,7 +216,7 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize":
-      sideProcess = (params.clientInfo || {}).name === "openbot-profile";
+      sideProcess = (params.clientInfo || {}).name === ${JSON.stringify(CODEX_PROFILE_CLIENT_INFO.name)};
       return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });

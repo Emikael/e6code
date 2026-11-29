@@ -92,6 +92,7 @@ import {
   requireProviderDriver,
   savedCustomAgents,
 } from "./../provider-drivers";
+import { CODEX_CLIENT_INFO } from "../provider-identity";
 import { ProviderTempDiskSpaceError } from "../provider-temp";
 import { startProviderTerminalLogin } from "../provider-terminal-login";
 import { recordRestartActivity } from "../restart-activity";
@@ -3161,7 +3162,7 @@ export class ProviderRuntime implements ProviderPort {
       .request(
         "initialize",
         {
-          clientInfo: { name: "openbot", title: "OpenBot", version: "0.1.0" },
+          clientInfo: CODEX_CLIENT_INFO,
           capabilities: { experimentalApi: true, mcpServerOpenaiFormElicitation: true },
         },
         decodeRecordResponse,

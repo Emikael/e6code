@@ -22,6 +22,7 @@ import {
   getString,
   isRecord,
 } from "../src/backend/protocol";
+import { CODEX_CLIENT_INFO } from "../src/backend/provider-identity";
 
 export const DEVELOPER_INSTRUCTIONS = "You are Ada, a careful assistant in an end-to-end benchmark.";
 
@@ -145,7 +146,7 @@ export async function startCodexAgent(
   const request = (method: string, params: unknown) =>
     runCauseEffect(client.request(method, params, decodeRecordResponse));
   await request("initialize", {
-    clientInfo: { name: "openbot", title: "OpenBot", version: "0.0.0" },
+    clientInfo: CODEX_CLIENT_INFO,
     capabilities: { experimentalApi: true },
   });
   client.notify("initialized");

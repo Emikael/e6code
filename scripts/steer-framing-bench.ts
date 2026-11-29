@@ -9,6 +9,7 @@ import { steerNoteFor } from "../src/backend/agent/queue-controls";
 import { resolveClaudeCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { getRecord, getString } from "../src/backend/protocol";
+import { CODEX_CLIENT_INFO } from "../src/backend/provider-identity";
 import { observedQuery, startClaudeAgent } from "./claude-agent-harness";
 
 type Provider = Extract<AgentProviderId, "claude" | "codex">;
@@ -181,7 +182,7 @@ async function runCodex(dir: string, events: Event[], steered: { at: number }): 
   const client = codexClient(child);
   try {
     await client.request("initialize", {
-      clientInfo: { name: "openbot", title: "OpenBot", version: "0.1.0" },
+      clientInfo: CODEX_CLIENT_INFO,
       capabilities: { experimentalApi: true },
     });
     client.notify("initialized");

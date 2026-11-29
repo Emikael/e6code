@@ -21,6 +21,7 @@ import {
   getString,
   isRecord,
 } from "../protocol";
+import { CODEX_PROFILE_CLIENT_INFO } from "../provider-identity";
 import { extractJsonObject, StructuredOutputError } from "../structured-output";
 import { isBalanceDiagnostic, isPlanLimitDiagnostic } from "./provider-diagnostics";
 import { USAGE_LIMIT_METHOD } from "./usage-limit-gate";
@@ -126,7 +127,7 @@ export const startToolless = Effect.fnUntraced(function* (client: AgentClient) {
     .request(
       "initialize",
       {
-        clientInfo: { name: "openbot-profile", title: "OpenBot profile generation", version: "0.1.0" },
+        clientInfo: CODEX_PROFILE_CLIENT_INFO,
         capabilities: { experimentalApi: true },
       },
       decodeRecordResponse,

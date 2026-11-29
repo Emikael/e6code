@@ -16,6 +16,7 @@ import {
   isCodexLoginType,
 } from "./../protocol";
 import { ProviderSignInError, signInReason } from "../provider-client-effects";
+import { CODEX_CLIENT_INFO } from "../provider-identity";
 import { recordRestartActivity } from "../restart-activity";
 
 const CODEX_LOGIN_TIMEOUT_MS = 10 * 60_000;
@@ -349,7 +350,7 @@ function initializeLoginClient(client: AgentClient): Effect.Effect<void, CodexLo
       .request(
         "initialize",
         {
-          clientInfo: { name: "openbot", title: "OpenBot", version: "0.1.0" },
+          clientInfo: CODEX_CLIENT_INFO,
           capabilities: { experimentalApi: true, mcpServerOpenaiFormElicitation: true },
         },
         decodeRecordResponse,
