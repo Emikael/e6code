@@ -1,7 +1,6 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -10,31 +9,16 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { type CodexCliInfo, resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-login-path-e2e");
-const ROOT_VARIABLE = "OPENBOT_CODEX_LOGIN_PATH_E2E_ROOT";
 
-if (process.env[ROOT_VARIABLE] === undefined) {
-  const root = await mkdtemp(join(tmpdir(), "openbot-codex-login-path-e2e-"));
-  const home = join(root, "home");
-  await mkdir(home, { recursive: true });
-  await writeFile(join(home, ".bash_profile"), `export PATH="${join(home, "tools")}:/usr/bin:/bin"\n`);
-  for (const name of [".zprofile", ".zshrc", ".profile"]) await writeFile(join(home, name), "");
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    [ROOT_VARIABLE]: root,
-    HOME: home,
-    SHELL: "/bin/bash",
-    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-  };
-  delete env.ZDOTDIR;
-  delete env.OPENBOT_CODEX_PATH;
-  const child = spawnSync(process.execPath, [import.meta.filename], { stdio: "inherit", env });
-  await rm(root, { recursive: true, force: true });
-  process.exit(child.status ?? 1);
-}
-
-const root = process.env[ROOT_VARIABLE];
+const { root, home } = fakeHome;
+await writeFile(join(home, ".bash_profile"), `export PATH="${join(home, "tools")}:/usr/bin:/bin"\n`);
+for (const name of [".zprofile", ".zshrc", ".profile"]) await writeFile(join(home, name), "");
+Object.assign(process.env, { SHELL: "/bin/bash", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" });
+delete process.env.ZDOTDIR;
+delete process.env.OPENBOT_CODEX_PATH;
 type Status = ReturnType<typeof providerFailureStatus>;
 interface Report {
   passed: boolean;
@@ -97,7 +81,6 @@ async function appServerPath(cli: CodexCliInfo, recorded: string): Promise<strin
 
 try {
   assert.notEqual(process.platform, "win32", "Windows has no login shell; this script covers macOS and Linux.");
-  const home = join(root, "home");
   const tools = join(home, "tools");
 
   const loginRecorded = join(root, "login-path.txt");
