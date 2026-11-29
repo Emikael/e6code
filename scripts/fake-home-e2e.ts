@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { constants } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createOwnedTempFolder, OWNER_FILE, ROOT_PREFIX, ROOT_VARIABLE, TOKEN_VARIABLE } from "./fake-home";
 import { helperUseProblems, runtimeHomeWrites, type WriteForm } from "./fake-home-scan";
@@ -9,7 +10,9 @@ const HELPER = resolve(import.meta.dirname, "fake-home");
 const ENTER = resolve(import.meta.dirname, "fake-home-enter");
 const BACKEND = resolve(import.meta.dirname, "../src/backend");
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
-const EXPECTED_CHECKS = 23;
+const EXPECTED_CHECKS = 34;
+const LONG_RUN_MS = 8_000;
+const STOP_DEADLINE_MS = 20_000;
 
 const sandboxFolder = createOwnedTempFolder("fake-home-check-");
 const sandbox = realpathSync(sandboxFolder.path);
@@ -29,7 +32,8 @@ appendFileSync(process.env.CHECK_MARKS + ".preload", JSON.stringify({ home: home
 `;
 
 const STAND_IN = `import ${JSON.stringify(ENTER)};
-import { copyFileSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { OWNER_FILE } from ${JSON.stringify(HELPER)};
@@ -60,9 +64,42 @@ if (mode === "replace-root") {
 }
 if (mode === "exit-7") process.exit(7);
 if (mode === "kill-self") process.kill(process.pid, "SIGKILL");
-if (mode === "wait") {
-  await new Promise((done) => setTimeout(done, 1_500));
-  writeFileSync((process.env.CHECK_SEEN ?? "") + ".finished", "the child finished its work");
+if (mode?.startsWith("long")) {
+  const marks = process.env.CHECK_SEEN ?? "";
+  const stubbornPid = join(root, "stubborn.pid");
+  const listener = 'trap "echo TERM > \\"$0.heard\\"; exit 0" TERM; sleep 30 & echo $$ > "$0"; wait';
+  const listenerPid = marks + ".listener";
+  const grandchild =
+    mode === "long-listener"
+      ? spawn("/bin/sh", ["-c", listener, listenerPid], { stdio: "ignore" })
+      : mode === "long-stubborn"
+      ? spawn("/bin/sh", ["-c", "trap '' INT TERM HUP QUIT ALRM; sleep 30 & echo $! > \\"$0\\"; wait", stubbornPid], { stdio: "ignore" })
+      : spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+  const pids = [process.pid, grandchild.pid];
+  if (mode === "long-listener") {
+    while (!existsSync(listenerPid) || !readFileSync(listenerPid, "utf8").endsWith("\\n"))
+      await new Promise((done) => setTimeout(done, 20));
+  }
+  if (mode === "long-stubborn") {
+    while (!existsSync(stubbornPid) || !readFileSync(stubbornPid, "utf8").endsWith("\\n"))
+      await new Promise((done) => setTimeout(done, 20));
+    pids.push(Number(readFileSync(stubbornPid, "utf8")));
+  }
+  if (mode === "long-handles") {
+    for (const signal of ["SIGINT", "SIGTERM"] as const)
+      process.on(signal, async () => {
+        appendFileSync(marks + ".signals", signal + "\\n");
+        await new Promise((done) => setTimeout(done, 400));
+        writeFileSync(marks + ".teardown", JSON.stringify({ rootThere: existsSync(join(root, "child-file")) }));
+        grandchild.kill("SIGKILL");
+        process.exit(0);
+      });
+  }
+  writeFileSync(marks + ".pids", JSON.stringify(pids));
+  await new Promise((done) => setTimeout(done, Number(process.env.CHECK_LONG_RUN_MS)));
+  writeFileSync(marks + ".finished", "the child finished its work");
+  grandchild.kill("SIGKILL");
+  process.exit(0);
 }
 `;
 
@@ -213,6 +250,72 @@ function launch(place: Place, extra: Record<string, string>, script = "stand-in.
   return { status: run.status, stderr: run.stderr, seen: read<Seen>(place.seen) };
 }
 
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const pause = (milliseconds: number) => new Promise<null>((done) => setTimeout(() => done(null), milliseconds));
+
+async function until(condition: () => boolean, milliseconds: number): Promise<boolean> {
+  const deadline = Date.now() + milliseconds;
+  while (!condition() && Date.now() < deadline) await pause(25);
+  return condition();
+}
+
+async function stopLongRun(label: string, mode: string, signal: NodeJS.Signals, target: "first" | "group") {
+  const place = setUp(label);
+  const first = spawn(process.execPath, [join(sandbox, "stand-in.ts")], {
+    stdio: "ignore",
+    detached: target === "group",
+    env: environment(place, { CHECK_MODE: mode, CHECK_LONG_RUN_MS: String(LONG_RUN_MS) }),
+  });
+  const ended = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) =>
+    first.once("exit", (code, endedBy) => done({ code, signal: endedBy })),
+  );
+  const pidsFile = `${place.seen}.pids`;
+  await until(() => read(pidsFile) !== null, 20_000);
+  const pids = read<number[]>(pidsFile) ?? [];
+  const id = first.pid ?? 0;
+  if (id > 1 && pids.length > 0) process.kill(target === "group" ? -id : id, signal);
+  const inTime = await Promise.race([ended, pause(STOP_DEADLINE_MS)]);
+  if (inTime === null) first.kill("SIGKILL");
+  const outcome = inTime ?? (await ended);
+  await until(() => !pids.some(alive), 3_000);
+  const survivors = pids.filter(alive);
+  for (const pid of survivors) process.kill(pid, "SIGKILL");
+  const lines = (path: string) => (existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : []);
+  return {
+    started: pids.length > 0,
+    inTime: inTime !== null,
+    outcome,
+    survivors,
+    finished: existsSync(`${place.seen}.finished`),
+    signals: lines(`${place.seen}.signals`),
+    teardown: read<{ rootThere: boolean }>(`${place.seen}.teardown`),
+    heard: lines(`${place.seen}.listener.heard`),
+    roots: readdirSync(place.temp).length,
+  };
+}
+
+type Stopped = Awaited<ReturnType<typeof stopLongRun>>;
+
+const showsSignal = (run: Stopped, signal: NodeJS.Signals) =>
+  run.outcome.signal === signal || run.outcome.code === 128 + constants.signals[signal];
+
+const stoppedCleanly = (run: Stopped, signal: NodeJS.Signals): (string | false)[] => [
+  !run.started && "the script did not start",
+  !run.inTime && "the first process did not end in time",
+  run.finished && "the script finished its long work",
+  !showsSignal(run, signal) && `the caller got exit ${run.outcome.code}, signal ${run.outcome.signal}`,
+  run.survivors.length > 0 && `${run.survivors.length} processes were still running`,
+  run.roots !== 0 && "the made-up home was not removed",
+];
+
 function forge(place: Place, wrong: { name?: string; outside?: boolean; owner?: string | null; home?: boolean }) {
   const folder = join(wrong.outside ? dirname(place.temp) : place.temp, wrong.name ?? `${ROOT_PREFIX}forged`);
   mkdirSync(join(folder, "home"), { recursive: true });
@@ -358,21 +461,73 @@ try {
     ]);
   }
 
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT", "SIGALRM"] as const) {
+    const run = await stopLongRun(`stop-${signal}`, "long", signal, "first");
+    check(
+      `${signal} to the first process alone stops the script and its child, removes the home, and is not a success`,
+      stoppedCleanly(run, signal),
+    );
+  }
+
   {
-    const place = setUp("signalled-parent");
-    const parent = spawn(process.execPath, [join(sandbox, "stand-in.ts")], {
-      stdio: "ignore",
-      env: environment(place, { CHECK_MODE: "wait" }),
-    });
-    const ended = new Promise<number | null>((done) => parent.once("exit", (code) => done(code)));
-    const deadline = Date.now() + 20_000;
-    while (!existsSync(place.seen) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 25));
-    parent.kill("SIGTERM");
-    const code = await ended;
-    check("a stop signal to the first process alone leaves no orphan and no root", [
-      !existsSync(`${place.seen}.finished`) && "the first process ended before its child",
-      code !== 0 && `exit ${code}`,
-      readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
+    const run = await stopLongRun("handled", "long-handles", "SIGTERM", "first");
+    check("a script that handles the signal and exits 0 finishes its teardown first, and the run still fails", [
+      ...stoppedCleanly(run, "SIGTERM"),
+      run.teardown?.rootThere !== true && "the script's teardown did not finish while its home was there",
+    ]);
+  }
+
+  {
+    const run = await stopLongRun("group", "long-handles", "SIGINT", "group");
+    check("a stop signal to the caller's whole group reaches the script exactly once", [
+      ...stoppedCleanly(run, "SIGINT"),
+      run.signals.join() !== "SIGINT" && `the script got: ${run.signals.join() || "nothing"}`,
+    ]);
+  }
+
+  {
+    const run = await stopLongRun("listener", "long-listener", "SIGTERM", "first");
+    check("the signal also reaches a program that the script started, so that it can clean up", [
+      ...stoppedCleanly(run, "SIGTERM"),
+      run.heard.join() !== "TERM" && `the started program got: ${run.heard.join() || "no stop signal"}`,
+    ]);
+  }
+
+  {
+    const run = await stopLongRun("stubborn", "long-stubborn", "SIGTERM", "first");
+    check("a process that the script started and that ignores the signal is ended before the home is removed", [
+      ...stoppedCleanly(run, "SIGTERM"),
+    ]);
+  }
+
+  for (const target of ["first", "group"] as const) {
+    const run = await stopLongRun(`kill-${target}`, "long", "SIGKILL", target);
+    const what = target === "first" ? "the first process alone" : "the caller's whole group";
+    check(`after KILL to ${what}, the script and its child end, and the home is left`, [
+      !run.started && "the script did not start",
+      run.finished && "the script finished its long work",
+      run.outcome.signal !== "SIGKILL" && `the caller got exit ${run.outcome.code}, signal ${run.outcome.signal}`,
+      run.survivors.length > 0 && `${run.survivors.length} processes were still running`,
+      run.roots !== 1 && `${run.roots} entries in the temp folder`,
+    ]);
+  }
+
+  {
+    const place = setUp("no-replace");
+    writeFileSync(join(sandbox, "no-replace.ts"), "Object.assign(process, { execve: undefined });\n");
+    const run = spawnSync(
+      process.execPath,
+      ["--preload", join(sandbox, "no-replace.ts"), join(sandbox, "stand-in.ts")],
+      {
+        encoding: "utf8",
+        env: environment(place, {}),
+      },
+    );
+    check("where Bun cannot replace its own process, the helper refuses and runs nothing", [
+      run.status === 0 && "the run did not fail",
+      read(place.seen) !== null && "the script ran",
+      readdirSync(place.temp).length !== 0 && "the temp folder has entries",
+      !run.stderr.includes("Bun has no process.execve") && "no message that names what is missing",
     ]);
   }
 

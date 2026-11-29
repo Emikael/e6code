@@ -1,13 +1,15 @@
-import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { constants, homedir, tmpdir } from "node:os";
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 export const OWNER_FILE = ".e6-owner";
 export const ROOT_PREFIX = "e6-home-";
 export const ROOT_VARIABLE = "E6_FAKE_HOME_ROOT";
 export const TOKEN_VARIABLE = "E6_FAKE_HOME_TOKEN";
+
+const SUPERVISOR = join(import.meta.dirname, "fake-home-supervisor.ts");
+const SUPERVISOR_CHECK_MS = 200;
 
 const HOME_OVERRIDES: ReadonlySet<string> = new Set([
   "APPDATA",
@@ -76,10 +78,7 @@ export function createOwnedTempFolder(prefix: string): OwnedTempFolder {
   };
 }
 
-function restartInFakeHome(script: string): never {
-  const root = createOwnedTempFolder(ROOT_PREFIX);
-  const home = join(root.path, "home");
-  mkdirSync(home);
+export function fakeHomeEnvironment(root: OwnedTempFolder, home: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     HOME: home,
@@ -88,20 +87,31 @@ function restartInFakeHome(script: string): never {
     [TOKEN_VARIABLE]: root.token,
   };
   for (const name of Object.keys(env)) if (overridesHome(name)) delete env[name];
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => {});
-  const run = spawnSync(process.execPath, [...process.execArgv, script, ...process.argv.slice(2)], {
-    stdio: "inherit",
-    env,
-  });
-  if (!root.remove()) {
-    process.stderr.write(`Left ${root.path} in place: it is not provably the folder that this run created.\n`);
-    process.exit(1);
+  return env;
+}
+
+function replaceWithSupervisor(script: string): never {
+  if (typeof process.execve !== "function") {
+    throw new Error(
+      "This script cannot start in a made-up home here: Bun has no process.execve on this system. Nothing was changed.",
+    );
   }
-  if (run.error) {
-    process.stderr.write(`The script did not start again in its made-up home: ${run.error.message}\n`);
-    process.exit(1);
-  }
-  process.exit(run.status ?? 128 + (run.signal ? constants.signals[run.signal] : 0));
+  return process.execve(
+    process.execPath,
+    [process.execPath, SUPERVISOR, JSON.stringify(process.execArgv), script, ...process.argv.slice(2)],
+    process.env,
+  );
+}
+
+function endWithSupervisor(supervisor: number): void {
+  setInterval(() => {
+    if (process.ppid === supervisor) return;
+    try {
+      process.kill(-process.pid, "SIGKILL");
+    } catch {
+      process.kill(process.pid, "SIGKILL");
+    }
+  }, SUPERVISOR_CHECK_MS).unref();
 }
 
 export interface FakeHome {
@@ -112,7 +122,7 @@ export interface FakeHome {
 export function enterFakeHome(script: string): FakeHome {
   const root = process.env[ROOT_VARIABLE];
   const token = process.env[TOKEN_VARIABLE];
-  if (root === undefined && token === undefined) restartInFakeHome(script);
+  if (root === undefined && token === undefined) replaceWithSupervisor(script);
   if (
     root === undefined ||
     token === undefined ||
@@ -123,6 +133,7 @@ export function enterFakeHome(script: string): FakeHome {
       `Refusing to start: ${ROOT_VARIABLE} or ${TOKEN_VARIABLE} is set, but not by this script's own parent run. Unset both. Nothing was changed or removed.`,
     );
   }
+  endWithSupervisor(process.ppid);
   delete process.env[ROOT_VARIABLE];
   delete process.env[TOKEN_VARIABLE];
   for (const name of Object.keys(process.env)) if (overridesHome(name)) delete process.env[name];
