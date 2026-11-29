@@ -329,7 +329,7 @@ function startedIn(entry: LogEntry, home: string): boolean {
     geminiDir !== undefined &&
     geminiDir === home &&
     entry.argv.includes("--app-data-dir=antigravity-acp") &&
-    entry.wsl === "OpenBot"
+    entry.wsl === "e6code2"
   );
 }
 

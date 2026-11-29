@@ -3189,13 +3189,6 @@
     },
     {
       "file": "src/backend/provider-drivers.ts",
-      "text": "OpenBot",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A WSL distribution name that the provider process expects (D3)."
-    },
-    {
-      "file": "src/backend/provider-drivers.ts",
       "text": "openbot-custom-agents-",
       "count": 1,
       "class": "d-ident",

@@ -12,3 +12,7 @@ export const CLAUDE_ENTRYPOINT = "e6code2";
 
 // Sent to xAI as GROK_OAUTH2_REFERRER, by sign-in commands and by agent processes.
 export const GROK_OAUTH_REFERRER = "e6code2";
+
+// The value of WSL_DISTRO_NAME for every Antigravity process. The CLI keeps the Google token in a file,
+// not in the one macOS Keychain item, while the variable is set, so the variable must stay set.
+export const ANTIGRAVITY_WSL_DISTRO_NAME = "e6code2";

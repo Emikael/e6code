@@ -125,7 +125,7 @@ import {
 } from "./process-confinement";
 import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
-import { GROK_OAUTH_REFERRER } from "./provider-identity";
+import { ANTIGRAVITY_WSL_DISTRO_NAME, GROK_OAUTH_REFERRER } from "./provider-identity";
 
 interface ProviderCliCommand {
   readonly argv: readonly string[];
@@ -285,7 +285,7 @@ function antigravitySettingsUnreadable(appDataDir: string): boolean {
   }
 }
 
-const ANTIGRAVITY_ENV = { WSL_DISTRO_NAME: "OpenBot", ...ANTIGRAVITY_UPDATE_ENV };
+const ANTIGRAVITY_ENV = { WSL_DISTRO_NAME: ANTIGRAVITY_WSL_DISTRO_NAME, ...ANTIGRAVITY_UPDATE_ENV };
 
 const ANTIGRAVITY_APP_DATA = "antigravity-acp";
 
