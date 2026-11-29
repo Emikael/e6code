@@ -1,3 +1,4 @@
+import "./fake-home-enter";
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
