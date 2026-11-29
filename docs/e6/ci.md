@@ -176,7 +176,7 @@ All are in commit `f66cbe17`.
 
 ## G1 Mac run
 
-One row for each `run` step of each job, in the order of `ci.yml`. Run them from the repository root, one at a time. Checkout, setup and report upload steps are not listed. First run `bun install --frozen-lockfile`. Set these first:
+One row for each `run` step of each job, in the order of `ci.yml`. Run them from the repository root, one at a time. Checkout, setup and report upload steps are not listed. Check first that `bun --version` prints 1.4.2, the version that `packageManager` in `package.json` pins; if it does not, put a folder that holds that version first on `PATH` in this shell only, and do not change the installed Bun (an older Bun, such as 1.3.11, makes every script with a made-up home refuse to start). Then run `bun install --frozen-lockfile`. Set these first:
 
 ```sh
 export CI=true GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=main
@@ -397,9 +397,9 @@ find changelog.d apps/mobile/changelog.d -name '*.md' \
 
 ### Stop a row with its whole process group
 
-A script that starts with `import "./fake-home-enter";` runs as two processes (ENG-387). The first one becomes a small supervisor and keeps its process ID. It runs the script in a process group of its own, and passes `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT` and `SIGALRM` to that group. After a stop, it waits for the script. It then gives the other processes in the script's group 5 seconds, sends `KILL` to what is left, removes the made-up home and ends by the same signal. Many rows above run such a script.
+A script that starts with `import "./fake-home-enter";` runs as two processes (ENG-387). The first one becomes a small supervisor and keeps its process ID. It runs the script in a process group of its own, and passes `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT` and `SIGALRM` to that group. From the first of these signals, the script and the programs in its group have 5 seconds, also for their own clean-up. Then the supervisor sends `KILL` to what is left. A later signal does not restart the 5 seconds. The supervisor then removes the made-up home and ends by the first signal. When a signal of its own ends a script, the supervisor ends by that signal too. Many rows above run such a script.
 
-A runner that stops a row, or limits its time, should still signal the row's whole process group: a row can hold more processes than these two, such as `bun run` above the script. Start each row in its own group. Send `TERM` to the group (`kill -TERM -<group id>`). Wait longer than 5 seconds, plus the time that the script needs to clean up. Send `KILL` to the group only if it is still running.
+A runner that stops a row, or limits its time, should still signal the row's whole process group: a row can hold more processes than these two, such as `bun run` above the script. Start each row in its own group. Send `TERM` to the group (`kill -TERM -<group id>`). Wait longer than 5 seconds. Send `KILL` to the group only if it is still running.
 
 Tested on macOS with a stand-in script that uses the helper (ENG-388, again after the ENG-387 signal fix). "The group" is the group that the caller started:
 
@@ -407,11 +407,16 @@ Tested on macOS with a stand-in script that uses the helper (ENG-388, again afte
 | --- | --- | --- | --- |
 | `TERM` to the group | Ended | Ended by `TERM` | Removed |
 | `TERM`, `INT` or `ALRM` to the first process only | Ended | Ended by the same signal | Removed |
+| `TERM` to a script that ignores it (a case in `scripts/fake-home-e2e.ts`) | Ended by `KILL` after 5 seconds | Ended by `TERM` | Removed |
 | `KILL` to the group, or to the first process only | Ended | Ended by `KILL` | The `e6-home-*` folder stays in the temporary folder |
 
-`KILL` cannot be passed on, and it does not reach the script's own group. The script checks every 0.2 seconds that its supervisor is still there, and ends its group if not. That check cannot run during a blocking call, and it does not reach a process that the script put in another group. A script that ignores a stop signal keeps running, and the supervisor waits for it.
+`KILL` cannot be passed on, and it does not reach the script's own group. The script checks every 0.2 seconds that its supervisor is still there, and ends its group if not. That check cannot run during a blocking call, and it does not reach a process that the script put in another group. Where core dumps are on, `QUIT`, and any other signal that dumps a core, can take longer than the 5 seconds while the dump is written.
 
-The supervisor needs `process.execve`. It has run on macOS only, not on Linux, where CI runs these scripts: confirm on T13b. Where `process.execve` is missing, as on Windows, the script refuses to start.
+The supervisor needs `process.execve`. A partial Linux run (Bun 1.4.2 on arm64, in a container, before the 5 seconds counted from the first signal) found that `process.execve` exists there. With core dumps off, 35 of the 36 helper cases of that version passed; with them on, the `QUIT` case failed too. The case for the app's home-folder functions did not run there, because that copy had no installed dependencies, and `check:fake-home` did not run there. CI runs on x64: confirm on T13b. Where `process.execve` is missing, as with an older Bun or on Windows, the script refuses to start.
+
+### Bun's cache goes to the starting home
+
+Bun writes its transpiler cache under the `HOME` that a command starts with. This is also true for a script with a made-up home: Bun compiles the script's imports before any line of it runs. To keep that cache out of your home, also run `export BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`. With it, `scripts/signal-security-e2e.ts` passed and wrote no file into its starting home; without it, it wrote 218 cache files there (ENG-387). Other rows were not measured.
 
 ### Converted to the fake home, not in CI, not run before G1
 
