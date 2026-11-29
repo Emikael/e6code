@@ -40,6 +40,7 @@ const EXCEPTIONS: Readonly<Record<string, { writes: Partial<Record<WriteForm, nu
 const KNOWN_LIMITS: readonly string[] = [
   "The check sees only what a script does to its own environment and how it restarts itself, so it cannot list every use of the real home. For example, home-agent-skills-e2e.ts starts the real Claude with the real home that its own launcher passes in OPENBOT_REAL_HOME. The check flags that script for its restart, not for this use.",
   "The check reads one file at a time. It misses a change made by a function that receives process.env, a launcher that lives in another file or in a shell command string, and a child environment that a function builds.",
+  "The counts of files on the helper and of exceptions are about what a script does to its own home, so they are not a list of every made-up home: besides home-agent-skills-e2e.ts, 9 more files give a program that they start a HOME, namely grok-live-harness.ts, muse-workspace-roots-e2e.ts, opencode-anthropic-cache-e2e.ts, opencode-azure-responses-e2e.ts, opencode-mistral-reasoning-e2e.ts and release-upgrade-e2e.ts (a made-up home), verify-host-installer.ts (the empty /var/empty), and signal-capacity-report-smoke.ts and signal-security-e2e.ts (they pass the current HOME on).",
 ];
 
 const sources = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
