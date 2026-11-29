@@ -5,6 +5,14 @@ import { join } from "node:path";
 import { createOwnedTempFolder, fakeHomeEnvironment, ROOT_PREFIX } from "./fake-home";
 
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGALRM"] as const;
+const SIGNALS_TO_END_BY: ReadonlySet<NodeJS.Signals> = new Set([
+  "SIGHUP",
+  "SIGINT",
+  "SIGKILL",
+  "SIGPIPE",
+  "SIGALRM",
+  "SIGTERM",
+]);
 const STOP_GRACE_MS = 5_000;
 const GROUP_END_WAIT_MS = STOP_GRACE_MS * 2;
 
@@ -76,6 +84,10 @@ if (stoppedBy !== undefined && group !== undefined && !(await groupEnds(group)))
 clearTimeout(escalation);
 if (!root.remove()) fail(`Left ${root.path} in place: it is not provably the folder that this run created.`);
 if ("error" in ended) fail(`The script did not start again in its made-up home: ${ended.error.message}`);
+if (stoppedBy === undefined && ended.signal !== null && !SIGNALS_TO_END_BY.has(ended.signal))
+  fail(
+    `The script ended by a signal that Bun reports as ${ended.signal}. Bun can misname a signal, and some signals write a crash report, so this run only fails.`,
+  );
 const endSignal = stoppedBy ?? ended.signal;
 if (endSignal) await endBy(endSignal);
 process.exit(ended.code ?? 1);

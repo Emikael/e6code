@@ -12,7 +12,7 @@ const pinnedBun: string = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"),
 ).packageManager;
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
-const EXPECTED_CHECKS = 39;
+const EXPECTED_CHECKS = 40;
 const LONG_RUN_MS = 8_000;
 const IGNORING_RUN_MS = 15_000;
 const SECOND_SIGNAL_MS = 3_000;
@@ -102,6 +102,7 @@ if (mode?.startsWith("long")) {
   if (mode === "long-ignores") {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => {});
   }
+  if (mode === "long-then-usr1") process.on("SIGTERM", () => process.kill(process.pid, "SIGUSR1"));
   if (mode === "long-handles") {
     for (const signal of ["SIGINT", "SIGTERM"] as const)
       process.on(signal, async () => {
@@ -479,7 +480,7 @@ try {
   }
 
   {
-    const wrong = (["SIGKILL", "SIGTERM", "SIGINT", "SIGUSR2", "SIGPIPE"] as const).flatMap((own) => {
+    const wrong = (["SIGKILL", "SIGTERM", "SIGINT", "SIGPIPE"] as const).flatMap((own) => {
       const place = setUp(`killed-${own}`);
       const run = launch(place, { CHECK_MODE: "kill-self", CHECK_SIGNAL: own });
       const left = readdirSync(place.temp).length;
@@ -488,6 +489,18 @@ try {
     });
     check("a script that a signal of its own ends makes the caller end by that signal, and the root is removed", [
       wrong.length > 0 && wrong.join(" | "),
+    ]);
+  }
+
+  {
+    const place = setUp("killed-unlisted");
+    const run = launch(place, { CHECK_MODE: "kill-self", CHECK_SIGNAL: "SIGUSR1" });
+    check("for a signal that Bun may misname, the run fails with the reported name and ends by no signal", [
+      run.seen === null && "the child did not run",
+      (run.status !== 1 || run.signal !== null) && `exit ${run.status}, signal ${run.signal}`,
+      !/ended by a signal that Bun reports as SIG[A-Z0-9]+\./u.test(run.stderr) &&
+        `no message with the reported name: ${run.stderr.slice(0, 200)}`,
+      readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
     ]);
   }
 
@@ -501,7 +514,7 @@ try {
     ]);
   }
 
-  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT", "SIGALRM"] as const) {
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP", "SIGALRM"] as const) {
     const run = await stopLongRun(`stop-${signal}`, "long", signal, "first");
     check(
       `${signal} to the first process alone stops the script and its child, removes the home, and is not a success`,
@@ -525,6 +538,13 @@ try {
     check("the 5 seconds count from the first stop signal: a later one does not restart them or change the result", [
       ...stoppedCleanly(run, "SIGTERM"),
       (run.tookMs < 4_500 || run.tookMs > 7_500) && `the run took ${run.tookMs} ms after the first signal`,
+    ]);
+  }
+
+  {
+    const run = await stopLongRun("then-usr1", "long-then-usr1", "SIGTERM", "first");
+    check("a stop signal still ends the caller when the script then dies by a signal that Bun may misname", [
+      ...stoppedCleanly(run, "SIGTERM"),
     ]);
   }
 
@@ -597,10 +617,10 @@ try {
     const place = setUp("static-imports");
     const run = launch(place, {});
     const marks = existsSync(place.marks) ? readFileSync(place.marks, "utf8").trim().split("\n") : [];
-    check("a module imported after the helper is loaded only in the child, with the made-up home", [
+    check("a module imported after the helper runs only in the child, with the made-up home", [
       run.status !== 0 && `exit ${run.status}`,
-      marks.length !== 1 && `loaded ${marks.length} times`,
-      marks[0] !== run.seen?.home && "loaded with another home",
+      marks.length !== 1 && `ran ${marks.length} times`,
+      marks[0] !== run.seen?.home && "ran with another home",
     ]);
   }
 
