@@ -7,7 +7,7 @@ E6 Code 2 has one workflow, `.github/workflows/ci.yml` (T13, ENG-355). It runs o
 | Job | What it checks |
 | --- | --- |
 | `detect` | Picks the jobs that a change needs. A push or a manual run runs all of them, except `changelog`, which runs on pull requests only. |
-| `check` | Unused code, image assets, Markdown links, UI rules, lint, desktop types and build, migrations, translations, ratcheted types, agent context size, What's new notes, minimum app versions, scripts that change `HOME` while they run. |
+| `check` | Unused code, image assets, Markdown links, UI rules, lint, desktop types and build, migrations, translations, ratcheted types, agent context size, What's new notes, minimum app versions, scripts that change `HOME` while they run, or start themselves again with their own `HOME`. |
 | `browser` | The embedded browser, in a real Electron app under a virtual display. |
 | `tests-desktop` | The Vitest suite, in two shards. |
 | `signal-e2e` | The relay service, locally. |
@@ -397,24 +397,29 @@ find changelog.d apps/mobile/changelog.d -name '*.md' \
 
 ### Stop a row with its whole process group
 
-A script that starts with `import "./fake-home-enter";` runs as two processes. The first one starts the script again in a made-up home and waits for it (ENG-387). Many rows above run such a script.
+A script that starts with `import "./fake-home-enter";` runs as two processes (ENG-387). The first one becomes a small supervisor and keeps its process ID. It runs the script in a process group of its own, and passes `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT` and `SIGALRM` to that group. After a stop, it waits for the script. It then gives the other processes in the script's group 5 seconds, sends `KILL` to what is left, removes the made-up home and ends by the same signal. Many rows above run such a script.
 
-A runner that stops a row, or limits its time, must signal the row's whole process group. Start each row in its own group. To stop it, send `TERM` to the group (`kill -TERM -<group id>`). Send `KILL` to the group only if it is still running.
+A runner that stops a row, or limits its time, should still signal the row's whole process group: a row can hold more processes than these two, such as `bun run` above the script. Start each row in its own group. Send `TERM` to the group (`kill -TERM -<group id>`). Wait longer than 5 seconds, plus the time that the script needs to clean up. Send `KILL` to the group only if it is still running.
 
-Tested on macOS with a stand-in script that uses the helper (ENG-388):
+Tested on macOS with a stand-in script that uses the helper (ENG-388, again after the ENG-387 signal fix). "The group" is the group that the caller started:
 
-| Signal | What happened |
-| --- | --- |
-| `TERM` to the group | Both processes ended. The made-up home was removed. |
-| `KILL` to the group | Both processes ended. The `e6-home-*` folder stayed in the temporary folder. |
-| `TERM` to the first process only | Nothing ended. The first process holds this signal until its child ends. |
-| `ALRM` or `KILL` to the first process only | The first process ended. The child kept running, and the folder stayed. |
+| Signal | The script | The caller's result | Made-up home |
+| --- | --- | --- | --- |
+| `TERM` to the group | Ended | Ended by `TERM` | Removed |
+| `TERM`, `INT` or `ALRM` to the first process only | Ended | Ended by the same signal | Removed |
+| `KILL` to the group, or to the first process only | Ended | Ended by `KILL` | The `e6-home-*` folder stays in the temporary folder |
 
-So a time limit that signals only the first process, such as `perl -e 'alarm ...; exec @ARGV'`, is not enough. The test did not cover a process that a script starts in a group of its own.
+`KILL` cannot be passed on, and it does not reach the script's own group. The script checks every 0.2 seconds that its supervisor is still there, and ends its group if not. That check cannot run during a blocking call, and it does not reach a process that the script put in another group. A script that ignores a stop signal keeps running, and the supervisor waits for it.
 
-### Scripts that need a real provider program
+The supervisor needs `process.execve`. It has run on macOS only, not on Linux, where CI runs these scripts: confirm on T13b. Where `process.execve` is missing, as on Windows, the script refuses to start.
 
-No row above runs these scripts. If you run one in its made-up home, give it the program. A program that is installed only under your own home folder is not found, unless its folder is on the runner's `PATH`. Your own shell profile is not read there.
+### Converted to the fake home, not in CI, not run before G1
+
+No `ci.yml` step runs these 42 files in `scripts/`, so no row above does. The Manager accepted them as unrun for G1: G1 covers the CI checks that E6 keeps, and these are not CI checks (ENG-388). Run a script from this list with an outer throwaway `HOME` before relying on it; the fake-home helper changed how it starts.
+
+#### Needs a real provider program (11)
+
+In its made-up home, a script finds no program that is installed only under your own home folder, unless its folder is on the runner's `PATH`. Your own shell profile is not read there.
 
 | Script in `scripts/` | Program | How to give it |
 | --- | --- | --- |
@@ -427,4 +432,44 @@ No row above runs these scripts. If you run one in its made-up home, give it the
 
 Set a variable to the program's full path. `OPENBOT_CODEX_PATH`, `OPENBOT_GROK_PATH` or `OPENBOT_OPENCODE_PATH`, when set, replaces the app's own search. A version manager's shim can read its settings from the home folder; if a shim fails, give the path of the program itself.
 
-`scripts/provider-cli-canary.ts` needs no installed program. It downloads the provider programs, so it needs the network.
+#### Library (1)
+
+It is not run on its own.
+
+- `opencode-agent-harness.ts`
+
+#### Ran as a sample in ENG-387 (5)
+
+- `claude-session-login-path-e2e.ts`
+- `pi-empty-answer-e2e.ts`
+- `queue-restore-loop-e2e.ts`
+- `routine-restart-retry-e2e.ts`
+- `workflow-webhook-e2e.ts`
+
+#### Never run (25)
+
+- `agent-message-access-e2e.ts`
+- `antigravity-refused-history-e2e.ts`
+- `channel-context-e2e.ts`
+- `claude-cache-expiry-compaction-e2e.ts`
+- `claude-empty-turn-e2e.ts`
+- `claude-foreign-session-e2e.ts`
+- `claude-process-crash-e2e.ts`
+- `claude-stale-turn-stop-e2e.ts`
+- `codex-compaction-queue-e2e.ts`
+- `codex-sign-in-watch-e2e.ts`
+- `codex-state-busy-e2e.ts`
+- `codex-transport-fallback-e2e.ts`
+- `messaging-owner-card-e2e.ts`
+- `mistral-stuck-turn-e2e.ts`
+- `opencode-server-lost-e2e.ts`
+- `pi-compaction-marker-e2e.ts`
+- `plan-continuation-e2e.ts`
+- `provider-cli-canary.ts`: it needs no installed program, but it needs the network, because it downloads the provider programs
+- `provider-loss-scope-e2e.ts`
+- `queue-edit-hold-e2e.ts`
+- `routine-session-start-retry-e2e.ts`
+- `stuck-running-deliveries-e2e.ts`
+- `usage-limit-idle-recheck-e2e.ts`
+- `webhook-analytics-e2e.ts`
+- `welcome-answer-order-e2e.ts`
