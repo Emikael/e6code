@@ -13,8 +13,10 @@ const pinnedBun: string = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"),
 ).packageManager;
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
-const EXPECTED_CHECKS = 36;
+const EXPECTED_CHECKS = 39;
 const LONG_RUN_MS = 8_000;
+const IGNORING_RUN_MS = 15_000;
+const SECOND_SIGNAL_MS = 3_000;
 const STOP_DEADLINE_MS = 20_000;
 
 const sandboxFolder = createOwnedTempFolder("fake-home-check-");
@@ -66,7 +68,17 @@ if (mode === "replace-root") {
   copyFileSync(join(root + "-moved", OWNER_FILE), join(root, OWNER_FILE));
 }
 if (mode === "exit-7") process.exit(7);
-if (mode === "kill-self") process.kill(process.pid, "SIGKILL");
+if (mode === "exit-143") process.exit(143);
+if (mode === "kill-self") {
+  const own = process.env.CHECK_SIGNAL as NodeJS.Signals;
+  if (own !== "SIGKILL") {
+    const nothing = () => {};
+    process.on(own, nothing);
+    process.removeListener(own, nothing);
+  }
+  process.kill(process.pid, own);
+  await new Promise((done) => setTimeout(done, 2_000));
+}
 if (mode?.startsWith("long")) {
   const marks = process.env.CHECK_SEEN ?? "";
   const stubbornPid = join(root, "stubborn.pid");
@@ -87,6 +99,9 @@ if (mode?.startsWith("long")) {
     while (!existsSync(stubbornPid) || !readFileSync(stubbornPid, "utf8").endsWith("\\n"))
       await new Promise((done) => setTimeout(done, 20));
     pids.push(Number(readFileSync(stubbornPid, "utf8")));
+  }
+  if (mode === "long-ignores") {
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => {});
   }
   if (mode === "long-handles") {
     for (const signal of ["SIGINT", "SIGTERM"] as const)
@@ -250,7 +265,7 @@ function launch(place: Place, extra: Record<string, string>, script = "stand-in.
     encoding: "utf8",
     env: environment(place, extra),
   });
-  return { status: run.status, stderr: run.stderr, seen: read<Seen>(place.seen) };
+  return { status: run.status, signal: run.signal, stderr: run.stderr, seen: read<Seen>(place.seen) };
 }
 
 const alive = (pid: number) => {
@@ -270,12 +285,18 @@ async function until(condition: () => boolean, milliseconds: number): Promise<bo
   return condition();
 }
 
-async function stopLongRun(label: string, mode: string, signal: NodeJS.Signals, target: "first" | "group") {
+async function stopLongRun(
+  label: string,
+  mode: string,
+  signal: NodeJS.Signals,
+  target: "first" | "group",
+  options: { runMs?: number; again?: NodeJS.Signals } = {},
+) {
   const place = setUp(label);
   const first = spawn(process.execPath, [join(sandbox, "stand-in.ts")], {
     stdio: "ignore",
     detached: target === "group",
-    env: environment(place, { CHECK_MODE: mode, CHECK_LONG_RUN_MS: String(LONG_RUN_MS) }),
+    env: environment(place, { CHECK_MODE: mode, CHECK_LONG_RUN_MS: String(options.runMs ?? LONG_RUN_MS) }),
   });
   const ended = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) =>
     first.once("exit", (code, endedBy) => done({ code, signal: endedBy })),
@@ -285,7 +306,13 @@ async function stopLongRun(label: string, mode: string, signal: NodeJS.Signals, 
   const pids = read<number[]>(pidsFile) ?? [];
   const id = first.pid ?? 0;
   if (id > 1 && pids.length > 0) process.kill(target === "group" ? -id : id, signal);
+  const signalled = Date.now();
+  if (options.again) {
+    await pause(SECOND_SIGNAL_MS);
+    first.kill(options.again);
+  }
   const inTime = await Promise.race([ended, pause(STOP_DEADLINE_MS)]);
+  const tookMs = Date.now() - signalled;
   if (inTime === null) first.kill("SIGKILL");
   const outcome = inTime ?? (await ended);
   await until(() => !pids.some(alive), 3_000);
@@ -295,6 +322,7 @@ async function stopLongRun(label: string, mode: string, signal: NodeJS.Signals, 
   return {
     started: pids.length > 0,
     inTime: inTime !== null,
+    tookMs,
     outcome,
     survivors,
     finished: existsSync(`${place.seen}.finished`),
@@ -455,11 +483,26 @@ try {
   }
 
   {
-    const place = setUp("killed");
-    const run = launch(place, { CHECK_MODE: "kill-self" });
-    check("a script that a signal kills is reported as failed, and the root is removed", [
+    const wrong = (["SIGKILL", "SIGTERM", "SIGINT", "SIGUSR2", "SIGPIPE", "SIGABRT", "SIGSEGV"] as const).flatMap(
+      (own) => {
+        const place = setUp(`killed-${own}`);
+        const run = launch(place, { CHECK_MODE: "kill-self", CHECK_SIGNAL: own });
+        const left = readdirSync(place.temp).length;
+        if (run.seen !== null && run.signal === own && left === 0) return [];
+        return [`${own}: exit ${run.status}, signal ${run.signal}, ${left} temp entries`];
+      },
+    );
+    check("a script that a signal of its own ends makes the caller end by that signal, and the root is removed", [
+      wrong.length > 0 && wrong.join(" | "),
+    ]);
+  }
+
+  {
+    const place = setUp("exit-143");
+    const run = launch(place, { CHECK_MODE: "exit-143" });
+    check("a script that only exits with 143 stays a plain exit, not a signal", [
       run.seen === null && "the child did not run",
-      run.status !== 137 && `exit ${run.status}`,
+      (run.status !== 143 || run.signal !== null) && `exit ${run.status}, signal ${run.signal}`,
       readdirSync(place.temp).length !== 0 && "the temp folder has leftovers",
     ]);
   }
@@ -470,6 +513,25 @@ try {
       `${signal} to the first process alone stops the script and its child, removes the home, and is not a success`,
       stoppedCleanly(run, signal),
     );
+  }
+
+  {
+    const run = await stopLongRun("ignored", "long-ignores", "SIGTERM", "first", { runMs: IGNORING_RUN_MS });
+    check("a script that ignores the signal is killed 5 seconds after it, and the run ends by that signal", [
+      ...stoppedCleanly(run, "SIGTERM"),
+      (run.tookMs < 4_500 || run.tookMs > 9_000) && `the run took ${run.tookMs} ms after the signal`,
+    ]);
+  }
+
+  {
+    const run = await stopLongRun("ignored-twice", "long-ignores", "SIGTERM", "first", {
+      runMs: IGNORING_RUN_MS,
+      again: "SIGINT",
+    });
+    check("the 5 seconds count from the first stop signal: a later one does not restart them or change the result", [
+      ...stoppedCleanly(run, "SIGTERM"),
+      (run.tookMs < 4_500 || run.tookMs > 7_500) && `the run took ${run.tookMs} ms after the first signal`,
+    ]);
   }
 
   {

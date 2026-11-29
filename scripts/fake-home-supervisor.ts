@@ -5,11 +5,13 @@ import { join } from "node:path";
 import { createOwnedTempFolder, fakeHomeEnvironment, ROOT_PREFIX } from "./fake-home";
 
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT", "SIGALRM"] as const;
-const LEFTOVER_GRACE_MS = 5_000;
+const STOP_GRACE_MS = 5_000;
+const GROUP_END_WAIT_MS = STOP_GRACE_MS * 2;
 
 const [execArgv = "[]", script = "", ...args] = process.argv.slice(2);
 let group: number | undefined;
 let stoppedBy: NodeJS.Signals | undefined;
+let escalation: ReturnType<typeof setTimeout> | undefined;
 
 function signalGroup(id: number, signal: NodeJS.Signals | 0): boolean {
   try {
@@ -21,7 +23,7 @@ function signalGroup(id: number, signal: NodeJS.Signals | 0): boolean {
 }
 
 async function groupEnds(id: number): Promise<boolean> {
-  const deadline = Date.now() + LEFTOVER_GRACE_MS;
+  const deadline = Date.now() + GROUP_END_WAIT_MS;
   while (signalGroup(id, 0)) {
     if (Date.now() > deadline) return false;
     await new Promise((done) => setTimeout(done, 25));
@@ -34,9 +36,24 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+async function endBy(signal: NodeJS.Signals): Promise<never> {
+  process.removeAllListeners(signal);
+  if (signal !== "SIGKILL") {
+    const restoreDefault = () => {};
+    process.on(signal, restoreDefault);
+    process.removeListener(signal, restoreDefault);
+  }
+  process.kill(process.pid, signal);
+  await new Promise((done) => setTimeout(done, 1_000));
+  process.exit(128 + constants.signals[signal]);
+}
+
 for (const signal of STOP_SIGNALS)
   process.on(signal, () => {
     stoppedBy ??= signal;
+    escalation ??= setTimeout(() => {
+      if (group !== undefined) signalGroup(group, "SIGKILL");
+    }, STOP_GRACE_MS);
     if (group !== undefined) signalGroup(group, signal);
   });
 
@@ -49,21 +66,16 @@ const child = spawn(process.execPath, [...JSON.parse(execArgv), script, ...args]
   detached: true,
 });
 group = child.pid;
-const ended = await new Promise<{ status: number } | { error: Error }>((done) => {
+const ended = await new Promise<{ code: number | null; signal: NodeJS.Signals | null } | { error: Error }>((done) => {
   child.once("error", (error) => done({ error }));
-  child.once("exit", (code, signal) => done({ status: code ?? 128 + (signal ? constants.signals[signal] : 0) }));
+  child.once("exit", (code, signal) => done({ code, signal }));
 });
 
-if (stoppedBy !== undefined && group !== undefined && !(await groupEnds(group))) {
-  signalGroup(group, "SIGKILL");
-  if (!(await groupEnds(group))) fail(`Left ${root.path} in place: processes of the stopped script are still running.`);
-}
+if (stoppedBy !== undefined && group !== undefined && !(await groupEnds(group)))
+  fail(`Left ${root.path} in place: processes of the stopped script are still running.`);
+clearTimeout(escalation);
 if (!root.remove()) fail(`Left ${root.path} in place: it is not provably the folder that this run created.`);
 if ("error" in ended) fail(`The script did not start again in its made-up home: ${ended.error.message}`);
-if (stoppedBy !== undefined) {
-  process.removeAllListeners(stoppedBy);
-  process.kill(process.pid, stoppedBy);
-  await new Promise((done) => setTimeout(done, 1_000));
-  process.exit(128 + constants.signals[stoppedBy]);
-}
-process.exit(ended.status);
+const endSignal = stoppedBy ?? ended.signal;
+if (endSignal) await endBy(endSignal);
+process.exit(ended.code ?? 1);
