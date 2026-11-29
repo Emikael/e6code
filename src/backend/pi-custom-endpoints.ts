@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { type CustomProviderConfig, customModelOutputLimit, isMistralApi } from "./opencode-config";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
+import { PI_NO_KEY_PLACEHOLDER } from "./provider-identity";
 
 const VARIABLE = "OPENBOT_PI_CUSTOM_ENDPOINTS";
 
@@ -88,7 +89,7 @@ const SOURCE = `export default function (pi) {
       name: endpoint.name,
       baseUrl: endpoint.baseUrl,
       api: endpoint.api,
-      apiKey: endpoint.apiKey ? literal(endpoint.apiKey) : "openbot",
+      apiKey: endpoint.apiKey ? literal(endpoint.apiKey) : ${JSON.stringify(PI_NO_KEY_PLACEHOLDER)},
       headers: Object.fromEntries(Object.entries(endpoint.headers).map(([name, value]) => [name, literal(value)])),
       models: endpoint.models.map((model) => ({
         type: "chat",

@@ -3109,14 +3109,6 @@
     },
     {
       "file": "src/backend/pi-custom-endpoints.ts",
-      "textSha256": "ed126bcb00821db8f4458453974f4f591230cd3837154f47be99c9fa31ccb526",
-      "textStart": ";\n  const payload = globalThis[slot];\n  if (!payload) return",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A script or markup injected into a page or a process, with internal names (D3)."
-    },
-    {
-      "file": "src/backend/pi-custom-endpoints.ts",
       "text": "OPENBOT_PI_CUSTOM_ENDPOINTS",
       "count": 1,
       "class": "d-ident",

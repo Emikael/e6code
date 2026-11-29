@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Effect } from "effect";
 import { steerNoteFor } from "../src/backend/agent/queue-controls";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { createPiCustomEndpointExtension } from "../src/backend/pi-custom-endpoints";
 import { type AppServerNotification, getRecord, getString, isRecord, type ThreadItem } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, startThread, stopClients } from "./provider-fakes/host";
@@ -29,7 +31,37 @@ interface Report {
   timedOut?: { refused: string; queueCleared: boolean; status: string | null; reply: string };
   wrongTurn?: { refused: string; steers: number };
   afterTurn?: { refused: string; steers: number; prompts: number };
+  endpointKeys?: Record<string, string>;
   failure?: string;
+}
+
+// The API key that the generated extension gives to Pi, for an endpoint with a saved key and one without.
+async function registeredEndpointKeys(directory: string): Promise<Record<string, string>> {
+  const endpoint = (id: string, apiKey: string | null) => ({
+    id,
+    name: id,
+    baseUrl: "http://127.0.0.1:9/v1",
+    apiKey,
+    headers: [],
+    models: [{ id: "model", name: "model" }],
+  });
+  const extension = await runCauseEffect(
+    createPiCustomEndpointExtension([endpoint("keyless", null), endpoint("keyed", "saved-key")], directory),
+  );
+  assert.ok(extension);
+  Object.assign(process.env, extension.environment);
+  const keys: Record<string, string> = {};
+  try {
+    const loaded = await import(pathToFileURL(extension.path).href);
+    loaded.default({
+      registerProvider: (id: string, config: { apiKey: string }) => {
+        keys[id] = config.apiKey;
+      },
+    });
+  } finally {
+    await runCauseEffect(extension.close());
+  }
+  return keys;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-pi-steer-e2e-"));
@@ -237,6 +269,9 @@ try {
     steers: (await count(log, "steer")) - steers,
     prompts: (await count(log, "prompt")) - prompts,
   };
+
+  report.endpointKeys = await registeredEndpointKeys(join(root, "extensions"));
+  assert.deepEqual(report.endpointKeys, { keyless: "e6code2", keyed: "saved-key" });
 
   report.passed = true;
 } catch (error) {

@@ -16,3 +16,6 @@ export const GROK_OAUTH_REFERRER = "e6code2";
 // The value of WSL_DISTRO_NAME for every Antigravity process. The CLI keeps the Google token in a file,
 // not in the one macOS Keychain item, while the variable is set, so the variable must stay set.
 export const ANTIGRAVITY_WSL_DISTRO_NAME = "e6code2";
+
+// Pi needs an API key for each provider. A custom endpoint with no saved key gets this, and receives it.
+export const PI_NO_KEY_PLACEHOLDER = "e6code2";
