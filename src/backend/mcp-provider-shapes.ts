@@ -92,6 +92,7 @@ export type UsableMcpServer =
       url: string;
       authorization: string | null;
       proxied: boolean;
+      usesAppBun: boolean;
       error?: undefined;
       reason?: undefined;
     }
@@ -104,6 +105,7 @@ export type UsableMcpServer =
       url?: undefined;
       authorization?: undefined;
       proxied?: undefined;
+      usesAppBun?: undefined;
       error: string;
       reason: Exclude<McpDropReason, "working_directory_unsupported" | "name_conflict" | "provider_limit">;
     };
@@ -151,10 +153,11 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       ? yield* endpoint(config, agentId).pipe(Effect.mapError(({ cause }) => new McpShapeFailed({ cause })))
       : { url: config.url, authorization: null, proxied: false };
     if ("error" in resolved) return { config, error: resolved.error, reason: "unusable" };
-    return { config, command: "", args: [], workingDirectory: "", path: null, ...resolved };
+    return { config, command: "", args: [], workingDirectory: "", path: null, usesAppBun: false, ...resolved };
   }
   const configured = mcpEnvironment(config).PATH;
   const path = appendToolRuntimes(configured ?? (yield* agentLaunchPath()), tools.binDirectories);
+  const usesAppBun = tools.binDirectories.length > 0;
   const catalog = tools.catalogCommand?.(config) ?? null;
   if (catalog !== null && catalog !== "pending")
     return {
@@ -163,6 +166,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       args: [...catalog.args, ...config.args],
       workingDirectory: expandHomePath(config.workingDirectory),
       path,
+      usesAppBun,
       url: "",
       authorization: null,
       proxied: false,
@@ -180,6 +184,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
     args: [...config.args],
     workingDirectory: expandHomePath(config.workingDirectory),
     path,
+    usesAppBun,
     url: "",
     authorization: null,
     proxied: false,
@@ -289,7 +294,12 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
 });
 
 export function mcpLaunchEnvironment(server: UsableMcpServer): Record<string, string> {
-  const environment = mcpEnvironment(server.config);
+  // The app's own Bun runs this server or is on its PATH, and on macOS Bun uploads crash reports unless
+  // this is set. The user's own variables come after it, so their value wins.
+  const environment: Record<string, string> = {
+    ...(server.usesAppBun ? { DO_NOT_TRACK: "1" } : {}),
+    ...mcpEnvironment(server.config),
+  };
   if (server.path) environment.PATH = server.path;
   return environment;
 }

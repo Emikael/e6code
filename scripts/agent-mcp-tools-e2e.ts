@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,6 +27,15 @@ import {
   mcpToolCallResponse,
 } from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { testMcpServer } from "../src/backend/mcp-probe";
+import {
+  acpMcpServers,
+  claudeMcpServers,
+  codexMcpServers,
+  type McpToolRuntimes,
+  NO_MCP_TOOL_RUNTIMES,
+  usableMcpServer,
+} from "../src/backend/mcp-provider-shapes";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../src/backend/mcp-server-store";
 import { startStdioMcpRelay } from "../src/backend/mcp-stdio-relay";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -39,6 +48,89 @@ const URL_SECRET = "url-secret-7f3a91";
 const HEADER_SECRET = "header-secret-2c8d40";
 
 type Mode = "open" | "sign-in" | "key" | "guarded";
+
+// A stdio MCP server that records the DO_NOT_TRACK it was started with.
+const RECORDING_SERVER = `#!${process.execPath}
+require("node:fs").writeFileSync(process.env.RECORD_FILE, JSON.stringify({ doNotTrack: process.env.DO_NOT_TRACK ?? null }));
+let buffer = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  buffer += chunk;
+  for (let end = buffer.indexOf("\\n"); end >= 0; end = buffer.indexOf("\\n")) {
+    const message = JSON.parse(buffer.slice(0, end));
+    buffer = buffer.slice(end + 1);
+    if (message.id === undefined) continue;
+    const result =
+      message.method === "initialize"
+        ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "recording", version: "1" } }
+        : { tools: [{ name: "read", inputSchema: { type: "object" } }] };
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
+  }
+});
+`;
+
+// The app's Bun uploads a crash report unless DO_NOT_TRACK is set. This starts MCP servers through the
+// app's own test-connection path, with a stand-in for that Bun, and reads what each launch got.
+async function appBunPrivacy(root: string) {
+  const appBin = join(root, "app-bun");
+  const ownBin = join(root, "own-bin");
+  await mkdir(appBin, { recursive: true });
+  await mkdir(ownBin, { recursive: true });
+  const bunx = join(appBin, "bunx");
+  const own = join(ownBin, "own-server");
+  for (const file of [bunx, own]) await writeFile(file, RECORDING_SERVER, { mode: 0o755 });
+  const appRuntimes: McpToolRuntimes = {
+    binDirectories: [appBin],
+    commandAliases: { npx: bunx },
+    catalogCommand: (config) => (config.name === "catalog_app" ? { command: bunx, args: ["--bun"] } : null),
+  };
+  const server = (name: string, command: string, env: Record<string, string> = {}): McpServerConfig => ({
+    id: name,
+    name,
+    transport: "stdio",
+    enabled: true,
+    command,
+    args: [],
+    env: Object.entries({ RECORD_FILE: join(root, `${name}.json`), ...env }).map(([key, value]) => ({ key, value })),
+    envPassthrough: [],
+    workingDirectory: "",
+    url: "",
+    headers: [],
+  });
+  const launch = async (config: McpServerConfig, runtimes: McpToolRuntimes) => {
+    const outcome = await runCauseEffect(testMcpServer(config, 20_000, runtimes));
+    assert.deepEqual(outcome, { toolCount: 1, error: null }, `${config.name} starts and lists its tool`);
+    const record: { doNotTrack: string | null } = JSON.parse(await readFile(join(root, `${config.name}.json`), "utf8"));
+    return record.doNotTrack;
+  };
+  const handOffs = async (config: McpServerConfig, runtimes: McpToolRuntimes) => {
+    const resolved = [await runCauseEffect(usableMcpServer(config, runtimes))];
+    const claude = claudeMcpServers(resolved).servers[config.name];
+    const codex = Object.values(codexMcpServers(resolved).servers)[0];
+    const acp = acpMcpServers(resolved).servers[0];
+    assert.ok(claude && "env" in claude && codex && "env" in codex && acp && "env" in acp, "a stdio hand-off");
+    return {
+      claude: claude.env.DO_NOT_TRACK ?? null,
+      codex: codex.env.DO_NOT_TRACK ?? null,
+      acp: acp.env.find((entry) => entry.name === "DO_NOT_TRACK")?.value ?? null,
+    };
+  };
+  // An empty folder as the server's PATH, so that no installed npx is found and the app's stand-in runs.
+  const noNpx = { PATH: join(root, "no-npx") };
+  return {
+    launches: {
+      catalogApp: await launch(server("catalog_app", "npx"), appRuntimes),
+      npxStandIn: await launch(server("npx_stand_in", "npx", noNpx), appRuntimes),
+      serverWithAppBunOnPath: await launch(server("with_app_bun", own), appRuntimes),
+      userValueWins: await launch(server("user_value", own, { DO_NOT_TRACK: "0" }), appRuntimes),
+      appBunNotInUse: await launch(server("no_app_bun", own), NO_MCP_TOOL_RUNTIMES),
+    },
+    handOffs: {
+      appBunInUse: await handOffs(server("with_app_bun", own), appRuntimes),
+      appBunNotInUse: await handOffs(server("no_app_bun", own), NO_MCP_TOOL_RUNTIMES),
+    },
+  };
+}
 
 function asTransport(inner: {
   start(): Promise<void>;
@@ -200,6 +292,7 @@ const report: {
   failures: string[];
   relayedStdio?: { pid: string; calls: number };
   hiddenToolProof?: { failures: string[] };
+  appBunPrivacy?: Awaited<ReturnType<typeof appBunPrivacy>>;
 } = {
   passed: false,
   calls,
@@ -783,6 +876,20 @@ process.stdin.on("data", (chunk) => {
   const hiddenToolFailures = hiddenToolProofFailures(await runHiddenToolProof());
   assert.deepEqual(hiddenToolFailures, [], "an agent can see or call a hidden tool");
   report.hiddenToolProof = { failures: hiddenToolFailures };
+  report.appBunPrivacy = await appBunPrivacy(root);
+  assert.deepEqual(report.appBunPrivacy, {
+    launches: {
+      catalogApp: "1",
+      npxStandIn: "1",
+      serverWithAppBunOnPath: "1",
+      userValueWins: "0",
+      appBunNotInUse: null,
+    },
+    handOffs: {
+      appBunInUse: { claude: "1", codex: "1", acp: "1" },
+      appBunNotInUse: { claude: null, codex: null, acp: null },
+    },
+  });
   report.passed = true;
 } catch (error) {
   report.failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));
