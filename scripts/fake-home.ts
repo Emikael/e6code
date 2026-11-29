@@ -90,10 +90,14 @@ export function fakeHomeEnvironment(root: OwnedTempFolder, home: string): NodeJS
   return env;
 }
 
+function pinnedBun(): string {
+  return JSON.parse(readFileSync(join(import.meta.dirname, "../package.json"), "utf8")).packageManager;
+}
+
 function replaceWithSupervisor(script: string): never {
   if (typeof process.execve !== "function") {
     throw new Error(
-      "This script cannot start in a made-up home here: Bun has no process.execve on this system. Nothing was changed.",
+      `This script cannot start in a made-up home: Bun ${process.versions.bun} has no process.execve. The repository pins ${pinnedBun()} (packageManager in package.json). Nothing was changed.`,
     );
   }
   return process.execve(

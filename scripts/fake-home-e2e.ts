@@ -9,6 +9,9 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/fake-home-e2e");
 const HELPER = resolve(import.meta.dirname, "fake-home");
 const ENTER = resolve(import.meta.dirname, "fake-home-enter");
 const BACKEND = resolve(import.meta.dirname, "../src/backend");
+const pinnedBun: string = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"),
+).packageManager;
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
 const EXPECTED_CHECKS = 36;
 const LONG_RUN_MS = 8_000;
@@ -527,7 +530,10 @@ try {
       run.status === 0 && "the run did not fail",
       read(place.seen) !== null && "the script ran",
       readdirSync(place.temp).length !== 0 && "the temp folder has entries",
-      !run.stderr.includes("Bun has no process.execve") && "no message that names what is missing",
+      !run.stderr.includes(`Bun ${process.versions.bun} has no process.execve`) &&
+        "the message does not name the running Bun",
+      !run.stderr.includes(`The repository pins ${pinnedBun}`) && "the message does not name the pinned Bun",
+      !run.stderr.includes("Nothing was changed.") && "the message does not say that nothing changed",
     ]);
   }
 
