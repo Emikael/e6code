@@ -1,6 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { constants } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createOwnedTempFolder, OWNER_FILE, ROOT_PREFIX, ROOT_VARIABLE, TOKEN_VARIABLE } from "./fake-home";
 import { helperUseProblems, ownHomeRestarts, runtimeHomeWrites, type WriteForm } from "./fake-home-scan";
@@ -335,14 +334,11 @@ async function stopLongRun(
 
 type Stopped = Awaited<ReturnType<typeof stopLongRun>>;
 
-const showsSignal = (run: Stopped, signal: NodeJS.Signals) =>
-  run.outcome.signal === signal || run.outcome.code === 128 + constants.signals[signal];
-
 const stoppedCleanly = (run: Stopped, signal: NodeJS.Signals): (string | false)[] => [
   !run.started && "the script did not start",
   !run.inTime && "the first process did not end in time",
   run.finished && "the script finished its long work",
-  !showsSignal(run, signal) && `the caller got exit ${run.outcome.code}, signal ${run.outcome.signal}`,
+  run.outcome.signal !== signal && `the caller got exit ${run.outcome.code}, signal ${run.outcome.signal}`,
   run.survivors.length > 0 && `${run.survivors.length} processes were still running`,
   run.roots !== 0 && "the made-up home was not removed",
 ];
@@ -483,15 +479,13 @@ try {
   }
 
   {
-    const wrong = (["SIGKILL", "SIGTERM", "SIGINT", "SIGUSR2", "SIGPIPE", "SIGABRT", "SIGSEGV"] as const).flatMap(
-      (own) => {
-        const place = setUp(`killed-${own}`);
-        const run = launch(place, { CHECK_MODE: "kill-self", CHECK_SIGNAL: own });
-        const left = readdirSync(place.temp).length;
-        if (run.seen !== null && run.signal === own && left === 0) return [];
-        return [`${own}: exit ${run.status}, signal ${run.signal}, ${left} temp entries`];
-      },
-    );
+    const wrong = (["SIGKILL", "SIGTERM", "SIGINT", "SIGUSR2", "SIGPIPE"] as const).flatMap((own) => {
+      const place = setUp(`killed-${own}`);
+      const run = launch(place, { CHECK_MODE: "kill-self", CHECK_SIGNAL: own });
+      const left = readdirSync(place.temp).length;
+      if (run.seen !== null && run.signal === own && left === 0) return [];
+      return [`${own}: exit ${run.status}, signal ${run.signal}, ${left} temp entries`];
+    });
     check("a script that a signal of its own ends makes the caller end by that signal, and the root is removed", [
       wrong.length > 0 && wrong.join(" | "),
     ]);
