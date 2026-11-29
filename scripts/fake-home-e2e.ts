@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { constants } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createOwnedTempFolder, OWNER_FILE, ROOT_PREFIX, ROOT_VARIABLE, TOKEN_VARIABLE } from "./fake-home";
-import { helperUseProblems, runtimeHomeWrites, type WriteForm } from "./fake-home-scan";
+import { helperUseProblems, ownHomeRestarts, runtimeHomeWrites, type WriteForm } from "./fake-home-scan";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/fake-home-e2e");
 const HELPER = resolve(import.meta.dirname, "fake-home");
 const ENTER = resolve(import.meta.dirname, "fake-home-enter");
 const BACKEND = resolve(import.meta.dirname, "../src/backend");
 const OVERRIDES = ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "CLINE_DIR"];
-const EXPECTED_CHECKS = 34;
+const EXPECTED_CHECKS = 36;
 const LONG_RUN_MS = 8_000;
 const STOP_DEADLINE_MS = 20_000;
 
@@ -657,6 +657,37 @@ try {
     check("the guard leaves other variables and child environments alone, and holds the helper's two rules", [
       flagged.length > 0 && `flagged: ${flagged.join(" | ")}`,
       wrong.length > 0 && `wrong helper-use result: ${wrong.map(([source]) => source).join(" | ")}`,
+    ]);
+  }
+
+  {
+    const restarts = [
+      "spawnSync(process.execPath, [import.meta.filename], { env: { ...process.env, HOME: x } });",
+      'const env = { ...process.env, HOME: home }; spawnSync(process.execPath, [import.meta.filename], { stdio: "inherit", env });',
+      "const env: NodeJS.ProcessEnv = { ...process.env }; env.HOME = home; spawn(process.execPath, [import.meta.path], { env });",
+      "Bun.spawn([process.execPath, import.meta.path], { env: { HOME: x } });",
+      'const self = fileURLToPath(import.meta.url); spawn("bun", [self], { env: { USERPROFILE: x } });',
+      "spawn(process.execPath, [process.argv[1]], { env: { HOME } });",
+      "const base = { HOME: x }; const options = { env: { ...base } }; execFileSync(process.execPath, [import.meta.filename], options);",
+    ];
+    const missed = restarts.filter((source) => ownHomeRestarts(source, "sample.ts").length !== 1);
+    check("the guard finds a script that starts itself again with a HOME of its own making", [
+      missed.length > 0 && `missed: ${missed.join(" | ")}`,
+    ]);
+  }
+
+  {
+    const others = [
+      'spawn("claude", ["--version"], { env: { ...process.env, HOME: x } });',
+      'spawn(process.execPath, [import.meta.filename, "--child"], { stdio: "inherit" });',
+      'spawn(process.execPath, [import.meta.filename], { env: { ...process.env, MODE: "x" } });',
+      'const env = { ...process.env, HOME: x }; spawn("git", ["init"], { env }); spawn(process.execPath, [import.meta.filename], { env: { ...process.env } });',
+      'spawn(process.execPath, [join(import.meta.dirname, "other.ts")], { env: { HOME: x } });',
+      'const text = "spawn(process.execPath, [import.meta.filename], { env: { HOME: x } })";',
+    ];
+    const flagged = others.filter((source) => ownHomeRestarts(source, "sample.ts").length > 0);
+    check("the guard leaves a HOME for another program, and a restart that keeps HOME, alone", [
+      flagged.length > 0 && `flagged: ${flagged.join(" | ")}`,
     ]);
   }
 

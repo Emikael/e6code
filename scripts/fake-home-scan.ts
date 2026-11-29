@@ -4,7 +4,8 @@ export type WriteForm =
   | "assigns HOME"
   | "assigns a computed variable name"
   | "replaces process.env"
-  | "copies into process.env";
+  | "copies into process.env"
+  | "starts itself again with its own HOME";
 
 export interface HomeWrite {
   line: number;
@@ -16,6 +17,13 @@ const DELETES: ReadonlySet<string> = new Set(["rm", "rmSync", "rmdir", "rmdirSyn
 const HELPER_PATHS: ReadonlySet<string> = new Set(["fakeHome.root", "fakeHome.home"]);
 const HELPER_FIELDS: ReadonlySet<string> = new Set(["root", "home"]);
 const PASS_THROUGH: ReadonlySet<string> = new Set(["realpath", "realpathSync"]);
+const SPAWNERS: ReadonlySet<string> = new Set(["spawn", "spawnSync", "execFile", "execFileSync", "fork"]);
+const OWN_FILE: ReadonlySet<string> = new Set([
+  "import.meta.filename",
+  "import.meta.path",
+  "process.argv[1]",
+  "fileURLToPath(import.meta.url)",
+]);
 const ENTER_MODULE = /(^|\/)fake-home-enter$/u;
 const PROCESS_MODULE = /^(node:)?process$/u;
 
@@ -194,6 +202,92 @@ function callForms(file: ts.SourceFile, call: ts.CallExpression, aliases: Readon
   const [key] = rest;
   const form = key ? keyForm(file, key, call) : "assigns a computed variable name";
   return form ? [form] : [];
+}
+
+function some(node: ts.Node, matches: (node: ts.Node) => boolean): boolean {
+  return matches(node) || (ts.forEachChild(node, (child) => some(child, matches) || undefined) ?? false);
+}
+
+const initializersOf = (file: ts.SourceFile, name: string) =>
+  declarationsOf(file, name).flatMap((declaration) => declaration.initializer ?? []);
+
+function valuesOf(file: ts.SourceFile, expression: ts.Expression, seen = new Set<string>()): ts.Expression[] {
+  const value = unwrapped(expression);
+  if (!ts.isIdentifier(value) || seen.has(value.text)) return [value];
+  seen.add(value.text);
+  return initializersOf(file, value.text).flatMap((initializer) => valuesOf(file, initializer, seen));
+}
+
+const namesOwnFile = (file: ts.SourceFile, argument: ts.Expression) =>
+  some(argument, (node) => {
+    if (OWN_FILE.has(node.getText())) return true;
+    return ts.isIdentifier(node) && initializersOf(file, node.text).some((value) => OWN_FILE.has(value.getText()));
+  });
+
+const propertyNamed = (name: ts.PropertyName) => (ts.isStringLiteralLike(name) ? name.text : name.getText());
+
+function assignsHomeTo(file: ts.SourceFile, name: string): boolean {
+  return some(file, (node) => {
+    if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return false;
+    const target = node.left;
+    if (ts.isPropertyAccessExpression(target))
+      return target.expression.getText() === name && HOME_NAMES.has(target.name.text);
+    return (
+      ts.isElementAccessExpression(target) &&
+      target.expression.getText() === name &&
+      ts.isStringLiteralLike(target.argumentExpression) &&
+      HOME_NAMES.has(target.argumentExpression.text)
+    );
+  });
+}
+
+function givesHome(file: ts.SourceFile, environment: ts.Expression, seen = new Set<string>()): boolean {
+  const value = unwrapped(environment);
+  if (ts.isIdentifier(value)) {
+    if (seen.has(value.text)) return false;
+    seen.add(value.text);
+    return (
+      assignsHomeTo(file, value.text) ||
+      initializersOf(file, value.text).some((initializer) => givesHome(file, initializer, seen))
+    );
+  }
+  if (!ts.isObjectLiteralExpression(value)) return false;
+  return value.properties.some((property) => {
+    if (ts.isSpreadAssignment(property)) return givesHome(file, property.expression, seen);
+    return HOME_NAMES.has(propertyNamed(property.name));
+  });
+}
+
+function propertyValues(object: ts.Expression, name: string): ts.Expression[] {
+  if (!ts.isObjectLiteralExpression(object)) return [];
+  return object.properties.flatMap((property) => {
+    if (ts.isShorthandPropertyAssignment(property)) return property.name.text === name ? [property.name] : [];
+    return ts.isPropertyAssignment(property) && propertyNamed(property.name) === name ? [property.initializer] : [];
+  });
+}
+
+function restartsWithOwnHome(file: ts.SourceFile, call: ts.CallExpression): boolean {
+  const callee = ts.isPropertyAccessExpression(call.expression) ? call.expression.name : call.expression;
+  if (!SPAWNERS.has(callee.getText())) return false;
+  const values = call.arguments.flatMap((argument) => valuesOf(file, argument));
+  const commands = [
+    ...call.arguments.filter((argument) => !ts.isObjectLiteralExpression(argument)),
+    ...values.flatMap((value) => propertyValues(value, "cmd")),
+  ];
+  return (
+    commands.some((command) => namesOwnFile(file, command)) &&
+    values.flatMap((value) => propertyValues(value, "env")).some((environment) => givesHome(file, environment))
+  );
+}
+
+export function ownHomeRestarts(source: string, fileName: string): number[] {
+  const file = parse(source, fileName);
+  const lines: number[] = [];
+  visit(file, (node) => {
+    if (ts.isCallExpression(node) && restartsWithOwnHome(file, node))
+      lines.push(file.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+  });
+  return lines;
 }
 
 export function runtimeHomeWrites(source: string, fileName: string): HomeWrite[] {

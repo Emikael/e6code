@@ -318,8 +318,9 @@ This is the recommended test policy (OPEN-5). It is provisional until the mainta
 - Start a new E2E script with `import "./fake-home-enter";` as its first line, and take its folders
   from `fakeHome` ([scripts/fake-home.ts](scripts/fake-home.ts)). Leave it out only when the script
   must use the real home. Do not set `HOME` while a script runs: Bun's `homedir()` keeps the home
-  that the process started with. Do not remove the made-up home; the helper does. After a script
-  change, run `bun run check:fake-home`.
+  that the process started with. Do not build a made-up home and start the script again yourself,
+  and do not remove the made-up home; the helper does both. After a script change, run
+  `bun run check:fake-home`.
 - Vitest files are permitted only for these protected areas:
   - Database migrations: data-preservation fixtures for every affected released schema, plus the
     failure and rollback cases that [src/backend/AGENTS.md](src/backend/AGENTS.md) lists. A
