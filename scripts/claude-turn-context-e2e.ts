@@ -21,6 +21,8 @@ const messageLog = join(root, "claude-messages.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const MEMORIES = 6;
+const APP_VERSION: string = JSON.parse(readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8")).version;
+const CLIENT_LABELS = { app: `e6code2/${APP_VERSION}`, entrypoint: "e6code2" };
 const memoryText = (index: number) =>
   `Fact ${index}: ${"The user ships each release on Friday after a tested database backup. ".repeat(4)}`;
 
@@ -54,7 +56,8 @@ const turn = (message) => {
   const content = message.message?.content;
   const blocks = typeof content === "string" ? [content]
     : Array.isArray(content) ? content.filter((block) => block.type === "text").map((block) => block.text) : [];
-  fs.appendFileSync(${JSON.stringify(messageLog)}, JSON.stringify({ pid: process.pid, resume, sessionId, blocks }) + "\\n");
+  fs.appendFileSync(${JSON.stringify(messageLog)}, JSON.stringify({ pid: process.pid, resume, sessionId, blocks,
+    client: { app: process.env.CLAUDE_AGENT_SDK_CLIENT_APP ?? null, entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT ?? null } }) + "\\n");
   const usage = { input_tokens: 10, cache_read_input_tokens: 100, output_tokens: 20 };
   write({ type: "assistant", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant",
     model: ${JSON.stringify(CLAUDE_MODEL)}, content: [{ type: "text", text: "Done." }], stop_reason: null, usage },
@@ -164,6 +167,7 @@ interface LoggedMessage {
   resume: string | null;
   sessionId: string;
   blocks: string[];
+  client: { app: string | null; entrypoint: string | null };
 }
 
 interface TurnReport {
@@ -180,8 +184,9 @@ interface RunReport {
   afterRefreshContextCharacters: number;
 }
 
-const report: { model: string; runs: RunReport[]; passed: boolean; error?: string } = {
+const report: { model: string; clients: string[]; runs: RunReport[]; passed: boolean; error?: string } = {
   model: CLAUDE_MODEL,
+  clients: [],
   runs: [],
   passed: false,
 };
@@ -275,6 +280,8 @@ async function run(release: "before" | "after"): Promise<void> {
     }
     const message = await waitFor(`${name} to reach Claude`, () => logged()[text === null ? 0 : before]);
     await waitFor(`${name} to leave the queue`, () => idle(agentId));
+    const client = JSON.stringify(message.client);
+    if (!report.clients.includes(client)) report.clients.push(client);
     const entry = describe(name, message);
     turns.push(entry);
     return entry;
@@ -330,6 +337,7 @@ try {
   }
   const [before, after] = report.runs;
   assert.ok(before && after && after.afterRefreshContextCharacters < before.afterRefreshContextCharacters);
+  assert.deepEqual(report.clients, [JSON.stringify(CLIENT_LABELS)], "the names sent to Claude");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

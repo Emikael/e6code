@@ -5,3 +5,7 @@ import { version } from "../../package.json";
 export const CODEX_CLIENT_INFO = { name: "e6code2", title: "E6 Code 2", version };
 
 export const CODEX_PROFILE_CLIENT_INFO = { name: "e6code2-profile", title: "E6 Code 2 profile generation", version };
+
+// Sent to Anthropic as CLAUDE_AGENT_SDK_CLIENT_APP and CLAUDE_CODE_ENTRYPOINT.
+export const CLAUDE_CLIENT_APP = `e6code2/${version}`;
+export const CLAUDE_ENTRYPOINT = "e6code2";

@@ -2865,7 +2865,7 @@
     {
       "file": "src/backend/claude-client.ts",
       "text": "openbot",
-      "count": 4,
+      "count": 3,
       "class": "d-ident",
       "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
     },
@@ -2875,13 +2875,6 @@
       "count": 2,
       "class": "d-ident",
       "reason": "A tool name that the agent calls; agent-facing names belong to T16 (D3)."
-    },
-    {
-      "file": "src/backend/claude-client.ts",
-      "text": "openbot/0.1.0",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
     },
     {
       "file": "src/backend/claude-client.ts",
