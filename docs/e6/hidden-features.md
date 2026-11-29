@@ -379,7 +379,7 @@ KEY FACTS (read first)
 
 ## 2. WhatsApp, Telegram, Slack and Discord bridges
 
-Repo: `/Users/emikaelsilveira/Pictures/Development/ElomiGroup/Repositories/ade/e6code-wt/eng-342` @ 72a76f7a. All paths relative to it. Read-only; line numbers taken from `git grep -n` / `sed -n` output of the files at that commit.
+Repo: `<repo>` (the `eng-342` worktree) @ 72a76f7a. All paths relative to it. Read-only; line numbers taken from `git grep -n` / `sed -n` output of the files at that commit.
 
 **Key facts before the lists (one-liners)**
 - Code name is "messaging": `src/backend/messaging/**`, IPC group `messaging`, tools `messaging_*`; platforms `MESSAGING_PLATFORMS = slack, discord, telegram, whatsapp` (`packages/contracts/src/ipc-messaging.ts:7`), connector-style ones `CONNECTOR_MESSAGING_PLATFORMS = slack, discord, telegram` (`:9`).
@@ -544,7 +544,7 @@ Repo: `/Users/emikaelsilveira/Pictures/Development/ElomiGroup/Repositories/ade/e
 
 ## 3. Hosted sites (`openbot.site`)
 
-Repo: `/Users/emikaelsilveira/Pictures/Development/ElomiGroup/Repositories/ade/e6code-wt/eng-342`, branch `eng-347-t14-hide-non-dev-features` at `72a76f7a`. All paths relative to the repo root. Every line number was read in the file at this commit. Read-only work, nothing in the repo was changed.
+Repo: `<repo>` (the `eng-342` worktree), branch `eng-347-t14-hide-non-dev-features` at `72a76f7a`. All paths relative to the repo root. Every line number was read in the file at this commit. Read-only work, nothing in the repo was changed.
 
 Flag facts (read in code):
 - `src/main/central-services-policy.ts:1` `CENTRAL_SERVICES_AVAILABLE = false`.
