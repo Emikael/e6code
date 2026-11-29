@@ -125,6 +125,7 @@ import {
 } from "./process-confinement";
 import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
+import { GROK_OAUTH_REFERRER } from "./provider-identity";
 
 interface ProviderCliCommand {
   readonly argv: readonly string[];
@@ -189,7 +190,7 @@ const CLAUDE_CODE_SIGN_IN: ProviderCliCommand = {
 };
 const GROK_CODE_SIGN_IN: ProviderCliCommand = {
   argv: ["--no-auto-update", "login", "--device-auth"],
-  env: () => ({ GROK_OAUTH2_REFERRER: "openbot" }),
+  env: () => ({ GROK_OAUTH2_REFERRER: GROK_OAUTH_REFERRER }),
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
 };
 function claudeSignInFailure(output: string): string | null {
@@ -763,7 +764,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       kind: "cli-command",
       command: {
         argv: ["--no-auto-update", "login"],
-        env: () => ({ GROK_OAUTH2_REFERRER: "openbot" }),
+        env: () => ({ GROK_OAUTH2_REFERRER: GROK_OAUTH_REFERRER }),
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
       },
     },
@@ -772,7 +773,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       homeVariable: "GROK_HOME",
       signIn: {
         argv: ["--no-auto-update", "login"],
-        env: () => ({ GROK_OAUTH2_REFERRER: "openbot" }),
+        env: () => ({ GROK_OAUTH2_REFERRER: GROK_OAUTH_REFERRER }),
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
       },
       codeSignIn: { flow: "device", command: GROK_CODE_SIGN_IN },

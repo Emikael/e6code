@@ -18,7 +18,13 @@ let count = 0;
 function setup(request: AcpRequest, peer: AcpPeer, sessionId: string): void {
   setups += 1;
   const models = setups <= partial ? BUILT_IN : CATALOGUE;
-  logEntry({ event: "setup", pid: process.pid, setup: setups, models: models.map((model) => model.modelId) });
+  logEntry({
+    event: "setup",
+    pid: process.pid,
+    setup: setups,
+    models: models.map((model) => model.modelId),
+    oauthReferrer: process.env.GROK_OAUTH2_REFERRER ?? null,
+  });
   peer.reply(request, { sessionId, models: { availableModels: models, currentModelId: models[0]?.modelId } });
 }
 

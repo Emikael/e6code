@@ -24,6 +24,7 @@ const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
+const { requireProviderDriver, isKeyAccountSupport } = await import("../src/backend/provider-drivers");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 interface SetupLine {
@@ -31,6 +32,7 @@ interface SetupLine {
   pid: number;
   setup: number;
   models: string[];
+  oauthReferrer: string | null;
 }
 
 const unused = () => Effect.die(new Error("Not used by this check."));
@@ -70,6 +72,7 @@ const report: {
   restartWithLateList?: { setups: string[][]; model: string | undefined };
   restartDuringWait?: { setups: string[][]; model: string | undefined };
   restartWithoutModel?: { setups: string[][]; model: string | undefined };
+  referrers?: { agentProcesses: (string | null)[]; signInCommands: (string | null)[] };
   error?: string;
 } = { passed: false };
 
@@ -108,6 +111,18 @@ async function listsAfter(label: string, before: Set<number>, done: (lines: Setu
     return fresh.length > 0 && done(fresh) ? fresh : null;
   });
   return lines.map((line) => line.models);
+}
+
+function signInCommandReferrers(): (string | null)[] {
+  const { signIn, codeSignIn, accounts } = requireProviderDriver("grok");
+  assert.ok(signIn.kind === "cli-command" && codeSignIn?.kind === "cli");
+  assert.ok(accounts && !isKeyAccountSupport(accounts) && accounts.codeSignIn);
+  const commands = [signIn.command, codeSignIn.command, accounts.signIn, accounts.codeSignIn.command];
+  const cli = { executable: fakeGrok, version: "1.0.70" };
+  return commands.map((command) => {
+    assert.ok(typeof command.env === "function");
+    return command.env(cli, "global").GROK_OAUTH2_REFERRER ?? null;
+  });
 }
 
 const hasModel = (lines: SetupLine[]) => lines.some((line) => line.models.includes(MODEL));
@@ -153,6 +168,10 @@ try {
   report.restartWithoutModel = { setups: goneLists, model: modelOf(agent.id) };
   assert.equal(report.restartWithoutModel.model, FALLBACK, "A model that every list lacks still moves.");
   assert.ok(report.restartWithoutModel.setups.length >= 3, "The agent moves only after Grok is asked again.");
+  const started = (await setups()).map((line) => line.oauthReferrer);
+  report.referrers = { agentProcesses: [...new Set(started)], signInCommands: signInCommandReferrers() };
+  assert.deepEqual(report.referrers.agentProcesses, ["e6code2"], "the referrer of each Grok process");
+  assert.deepEqual(report.referrers.signInCommands, Array(4).fill("e6code2"), "the referrer of each sign-in command");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

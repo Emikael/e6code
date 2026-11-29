@@ -17,6 +17,7 @@ import type { McpDropReporter, McpEndpointSource, McpServerSource, McpToolRuntim
 import { confineSpawnTarget, grokHomeDirectory, grokStatePaths, type ProcessConfinement } from "./process-confinement";
 import { type AccountRateLimitsReadResult, getRecord, getString, isRecord } from "./protocol";
 import { providerCall } from "./provider-client-effects";
+import { GROK_OAUTH_REFERRER } from "./provider-identity";
 
 export class GrokAgentClient extends AcpAgentClient {
   constructor(
@@ -65,7 +66,7 @@ export class GrokAgentClient extends AcpAgentClient {
         "agent",
         "stdio",
       ],
-      env: { GROK_OAUTH2_REFERRER: "openbot" },
+      env: { GROK_OAUTH2_REFERRER: GROK_OAUTH_REFERRER },
       extraEnv: () => {
         const environment = { ...agentEnvironment?.() };
         const merged = { ...process.env, ...environment };
