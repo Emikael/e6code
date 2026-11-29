@@ -30,6 +30,10 @@ const EXCEPTIONS: Readonly<Record<string, { writes: Partial<Record<WriteForm, nu
   },
 };
 
+const KNOWN_LIMITS: readonly string[] = [
+  "The check sees only what a script does to its own environment, so it cannot list every use of the real home. For example, home-agent-skills-e2e.ts starts the real Claude with the real home that its own launcher passes in OPENBOT_REAL_HOME. It never changes HOME while it runs, so the check does not see this use.",
+];
+
 const sources = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
   cwd: REPOSITORY,
   encoding: "utf8",
@@ -70,7 +74,7 @@ for (const path of Object.keys(EXCEPTIONS))
 mkdirSync(OUT, { recursive: true });
 writeFileSync(
   join(OUT, "report.json"),
-  `${JSON.stringify({ passed: problems.length === 0, scanned: sources.length, usingHelper, exceptions: EXCEPTIONS, problems }, null, 2)}\n`,
+  `${JSON.stringify({ passed: problems.length === 0, scanned: sources.length, usingHelper, exceptions: EXCEPTIONS, knownLimits: KNOWN_LIMITS, problems }, null, 2)}\n`,
 );
 for (const problem of problems) process.stdout.write(`${problem}\n`);
 process.stdout.write(
