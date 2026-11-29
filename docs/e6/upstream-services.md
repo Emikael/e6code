@@ -234,7 +234,7 @@ A scan for hosts that match none of the groups above (and are not test hosts or 
 
 ## Mobile app (`apps/mobile`) — repoint in the mobile phase
 
-- `apps/mobile/google-services.json`: the Firebase project `openbot-a3328` (`:4`, project number `1006722609038`) and the app id and Android package `run.openbot.mobile` (`:10`, `:12`). Push messages and Firebase calls use it. Repoint in the mobile phase.
+- `apps/mobile/google-services.json`: removed from the tree before the first push. It held OpenBot's Firebase Android configuration (project `openbot-a3328`, Android package `run.openbot.mobile`), used by push messages and Firebase calls. E6 adds its own file in the mobile phase; `apps/mobile/app.config.js` uses the file only when it exists.
 - `apps/mobile/certs/certificate.pem`: the certificate for signed mobile updates from `updates.openbot.run` (`apps/mobile/app.json:259`, `:260`, `:261`). Repoint in the mobile phase.
 - Other mobile hosts: `api.openbot.run`, `analytics.openbot.run`, `discord.openbot.run`, Apple push (`api.push.apple.com`, `api.sandbox.push.apple.com`), `fcm.googleapis.com`.
 

@@ -232,7 +232,7 @@ describe("this repository's appendix", () => {
     }
   });
 
-  it("records Proton as a download, the Google quota host, the story reference, the catalog copy and Firebase", () => {
+  it("records Proton as a download, the Google quota host, the story reference and the catalog copy", () => {
     expect(row("proton.me")?.classes).toContain("request made by the app");
     expect(row("proton.me")?.examples.join(" ")).toContain("src/main/password-managers/proton-pass-cli-installer.ts");
     expect(row("daily-cloudcode-pa.googleapis.com")?.examples.join(" ")).toContain("src/backend/antigravity-usage.ts");
@@ -242,9 +242,6 @@ describe("this repository's appendix", () => {
     const references = resolveReferences(sources);
     expect(references.find((reference) => reference.label.startsWith("Bundled plugin catalog"))?.sites[0]).toMatch(
       /^electron-builder\.yml:\d+$/u,
-    );
-    expect(references.find((reference) => reference.label.startsWith("Firebase"))?.sites[0]).toMatch(
-      /^apps\/mobile\/google-services\.json:\d+$/u,
     );
   });
 });

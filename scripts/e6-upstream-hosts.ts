@@ -278,12 +278,6 @@ export const NAMED_REFERENCES: readonly NamedReference[] = [
     pattern: /resources\/plugin-catalog|to: plugin-catalog/u,
   },
   {
-    label: "Firebase project openbot-a3328 (Android push)",
-    decision: "repoint in the mobile phase",
-    file: "apps/mobile/google-services.json",
-    pattern: /"project_id"|"mobilesdk_app_id"|"package_name"/u,
-  },
-  {
     label: "Mobile update signing certificate",
     decision: "repoint in the mobile phase",
     file: "apps/mobile/app.json",
