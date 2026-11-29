@@ -49,7 +49,7 @@ async function registeredEndpointKeys(directory: string): Promise<Record<string,
     createPiCustomEndpointExtension([endpoint("keyless", null), endpoint("keyed", "saved-key")], directory),
   );
   assert.ok(extension);
-  Object.assign(process.env, extension.environment);
+  process.env.OPENBOT_PI_CUSTOM_ENDPOINTS = extension.environment.OPENBOT_PI_CUSTOM_ENDPOINTS;
   const keys: Record<string, string> = {};
   try {
     const loaded = await import(pathToFileURL(extension.path).href);
