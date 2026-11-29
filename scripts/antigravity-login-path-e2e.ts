@@ -1,37 +1,21 @@
+import "./fake-home-enter";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AntigravityCliInfo, resolveAntigravityCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { fakeHome } from "./fake-home-enter";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-login-path-e2e");
-const ROOT_VARIABLE = "OPENBOT_ANTIGRAVITY_LOGIN_PATH_E2E_ROOT";
 const MCP_COMMAND = "openbot-e2e-mcp-server";
 
-if (process.env[ROOT_VARIABLE] === undefined) {
-  const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-login-path-e2e-"));
-  const home = join(root, "home");
-  await mkdir(home, { recursive: true });
-  await writeFile(join(home, ".bash_profile"), `export PATH="${join(home, "tools")}:/usr/bin:/bin"\n`);
-  for (const name of [".zprofile", ".zshrc", ".profile"]) await writeFile(join(home, name), "");
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    [ROOT_VARIABLE]: root,
-    HOME: home,
-    SHELL: "/bin/bash",
-    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-  };
-  delete env.ZDOTDIR;
-  const child = spawnSync(process.execPath, [import.meta.filename], { stdio: "inherit", env });
-  await rm(root, { recursive: true, force: true });
-  process.exit(child.status ?? 1);
-}
-
-const root = process.env[ROOT_VARIABLE];
+const { root, home } = fakeHome;
+await writeFile(join(home, ".bash_profile"), `export PATH="${join(home, "tools")}:/usr/bin:/bin"\n`);
+for (const name of [".zprofile", ".zshrc", ".profile"]) await writeFile(join(home, name), "");
+Object.assign(process.env, { SHELL: "/bin/bash", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" });
+delete process.env.ZDOTDIR;
 interface Case {
   launchPath: string | null;
   mcpServerPath: string;
@@ -74,7 +58,7 @@ async function mcpServerRun(cli: AntigravityCliInfo, recorded: string): Promise<
 
 try {
   assert.notEqual(process.platform, "win32", "Windows has no login shell; this script covers macOS and Linux.");
-  const tools = join(root, "home", "tools");
+  const tools = join(home, "tools");
   const recorded = join(root, "mcp-server.txt");
 
   await mkdir(tools, { recursive: true });
