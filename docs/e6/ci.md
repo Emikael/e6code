@@ -182,7 +182,15 @@ One row for each `run` step of each job, in the order of `ci.yml`. Run them from
 export CI=true GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=main
 ```
 
-GitHub sets `CI=true` itself; `ci.yml` sets the rest. Before you run the rows, read [how to stop one](#stop-a-row-with-its-whole-process-group).
+GitHub sets `CI=true` itself; `ci.yml` sets the rest. On a Mac, also set this privacy line:
+
+```sh
+export DO_NOT_TRACK=1 BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+```
+
+`DO_NOT_TRACK=1` stops Bun's crash reporter from uploading to `bun.report`, which it does by default on macOS (from Bun's documentation); the second variable keeps Bun's transpiler cache out of your real home. Neither is set in CI, and neither changes what a check tests.
+
+Before you run the rows, read [how to stop one](#stop-a-row-with-its-whole-process-group).
 
 On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says when that changes the command.
 
@@ -417,7 +425,7 @@ The supervisor needs `process.execve`. At commit `ce3904b3`, `scripts/fake-home-
 
 ### Bun's cache goes to the starting home
 
-Bun writes its transpiler cache under the `HOME` that a command starts with. This is also true for a script with a made-up home: Bun compiles the script's imports before any line of it runs. To keep that cache out of your home, also run `export BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`. With it, `scripts/signal-security-e2e.ts` passed and wrote no file into its starting home; without it, it wrote 218 cache files there (ENG-387). Other rows were not measured. The variable does not make a run write-free: `bun install --frozen-lockfile` also writes Bun's cache under `HOME`.
+Bun writes its transpiler cache under the `HOME` that a command starts with. This is also true for a script with a made-up home: Bun compiles the script's imports before any line of it runs. To keep that cache out of your home, the Mac privacy line in [G1 Mac run](#g1-mac-run) sets `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`. With it, `scripts/signal-security-e2e.ts` passed and wrote no file into its starting home; without it, it wrote 218 cache files there (ENG-387). Other rows were not measured. The variable does not make a run write-free: `bun install --frozen-lockfile` also writes Bun's cache under `HOME`.
 
 ### Converted to the fake home, not in CI, not run before G1
 
