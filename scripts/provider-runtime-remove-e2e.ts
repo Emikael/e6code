@@ -8,6 +8,7 @@ import { chooseInstalledFirst, resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { INSTALL_RECORD } from "../src/main/provider-runtime-descriptors";
 import { ProviderRuntimeManager } from "../src/main/provider-runtime-manager";
+import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 import { download as scriptDownload } from "./runtime-install";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-remove-e2e");
@@ -58,6 +59,7 @@ interface Report {
   chosenCopyOffer?: string | null;
   choice?: Record<string, { source: string; version: string; passedOver: string | null }>;
   userAgents?: Record<string, string[]>;
+  versionRuns?: { ownBun: string[]; providerTool: string[]; bunPhase: string };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-runtime-remove-e2e-"));
@@ -105,6 +107,68 @@ async function installerUserAgents(): Promise<Record<string, string[]>> {
   await runCauseEffect(recording.stop()).catch(() => undefined);
   await record("installScript", () => scriptDownload(refuse, "http://127.0.0.1:9/file", "Test"));
   return agents;
+}
+
+// What DO_NOT_TRACK each `--version` run of an installed runtime got. A stand-in for the app's own Bun
+// passes the real checksum and version checks through a lock that names its digests.
+async function versionRunVariables(): Promise<NonNullable<Report["versionRuns"]>> {
+  const store = join(root, "version-run-runtimes");
+  const lock = parseAgentRuntimeLock(
+    JSON.parse(await readFile(resolve(import.meta.dirname, "../native-runtime.lock.json"), "utf8")),
+  );
+  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+  const records = { ownBun: join(root, "own-bun.txt"), providerTool: join(root, "provider-tool.txt") };
+  const standIn = (record: string, output: string) =>
+    `#!/bin/sh\necho "\${DO_NOT_TRACK-unset}" >> "${record}"\necho "${output}"\n`;
+  const license = "stand-in license\n";
+  const bun = standIn(records.ownBun, lock.bun.version);
+  lock.bun.licenseSha256 = digest(license);
+  for (const artifact of Object.values(lock.bun.artifacts)) artifact.binarySha256 = digest(bun);
+  const checking = new ProviderRuntimeManager({
+    root: store,
+    lock,
+    isProviderOn: () => true,
+    availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+    fetchImpl: async () => {
+      throw new TypeError("fetch failed");
+    },
+  });
+  const bunPath = checking.executablePath("bun");
+  const codexPath = checking.executablePath(READY);
+  assert.ok(bunPath && codexPath, "this platform has managed runtimes");
+  await mkdir(dirname(bunPath), { recursive: true });
+  for (const name of [bunPath, join(dirname(bunPath), "bunx")]) await writeFile(name, bun, { mode: 0o755 });
+  await writeFile(join(dirname(dirname(bunPath)), "LICENSE.md"), license);
+  const codexVersion = join(dirname(dirname(dirname(codexPath))), READY_VERSION);
+  const codexName = `bin/${basename(codexPath)}`;
+  const codex = standIn(records.providerTool, `codex-cli ${READY_VERSION}`);
+  await mkdir(join(codexVersion, "bin"), { recursive: true });
+  await writeFile(join(codexVersion, codexName), codex, { mode: 0o755 });
+  await writeFile(
+    join(codexVersion, INSTALL_RECORD),
+    `${JSON.stringify({
+      layoutVersion: 1,
+      runtime: READY,
+      version: READY_VERSION,
+      target: basename(dirname(codexVersion)),
+      files: { [codexName]: digest(codex) },
+    })}\n`,
+  );
+  const lines = async (path: string) => [...new Set((await readFile(path, "utf8")).split("\n").filter(Boolean))];
+  // A shell that already has the variable, such as the one for the Mac run, would hide a missing one.
+  const inherited = process.env.DO_NOT_TRACK;
+  delete process.env.DO_NOT_TRACK;
+  try {
+    await runCauseEffect(checking.initialize());
+    return {
+      ownBun: await lines(records.ownBun),
+      providerTool: await lines(records.providerTool),
+      bunPhase: checking.getStatus().toolRuntimes.bun.phase,
+    };
+  } finally {
+    if (inherited !== undefined) process.env.DO_NOT_TRACK = inherited;
+    await runCauseEffect(checking.stop()).catch(() => undefined);
+  }
 }
 
 function targetRoot(provider: ManagedProviderId): string {
@@ -399,6 +463,13 @@ try {
     report.userAgents,
     { releaseCheck: expected, runtimeDownload: expected, installScript: expected },
     "the User-Agent of the installer requests",
+  );
+
+  report.versionRuns = await versionRunVariables();
+  assert.deepEqual(
+    report.versionRuns,
+    { ownBun: ["1"], providerTool: ["unset"], bunPhase: "ready" },
+    "only the app's own Bun gets DO_NOT_TRACK on its version check",
   );
 
   report.passed = true;

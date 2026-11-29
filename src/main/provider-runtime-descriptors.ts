@@ -832,6 +832,8 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.bunxDamaged")) });
     }),
     parseVersion: parseBunVersion,
+    // The app's own Bun. On macOS, Bun uploads crash reports unless this is set.
+    versionEnvironment: { DO_NOT_TRACK: "1" },
   },
 };
 
