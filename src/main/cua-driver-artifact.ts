@@ -46,6 +46,8 @@ export const resolveCuaDriver = Effect.fn("CuaDriver.resolve")(function* (input:
 export const CUA_DRIVER_VENDOR_CALLS_OFF: Readonly<Record<string, string>> = {
   CUA_DRIVER_RS_TELEMETRY_ENABLED: "0",
   CUA_DRIVER_RS_UPDATE_CHECK: "0",
+  // Stops a Bun crash report upload, whatever the driver is built with.
+  DO_NOT_TRACK: "1",
 };
 
 function executableName(platform: NodeJS.Platform): "cua-driver" | "cua-driver.exe" {

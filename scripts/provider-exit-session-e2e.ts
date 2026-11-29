@@ -17,6 +17,7 @@ const fakeCodex = join(root, "codex");
 const fakeOpenCode = join(root, "opencode");
 const fakeDriver = join(root, "cua-driver");
 const driverRoot = await mkdtemp("/tmp/openbot-cua-");
+const driverCheckLog = join(root, "driver-permission-check.txt");
 const PROVIDER = process.env.PROBE_PROVIDER === "opencode" ? "opencode" : "codex";
 
 process.env.CODEX_HOME = join(home, ".codex");
@@ -141,10 +142,30 @@ setInterval(() => {}, 1000);
 `;
 
 const FAKE_DRIVER = `#!/usr/bin/env node
+const fs = require("node:fs");
 const net = require("node:net");
 const socket = process.argv[process.argv.indexOf("--socket") + 1];
-net.createServer((connection) => connection.on("data", () => {})).listen(socket);
-process.stdin.resume();
+if (process.argv[2] === "mcp") {
+  fs.appendFileSync(${JSON.stringify(driverCheckLog)}, (process.env.DO_NOT_TRACK ?? "unset") + "\\n");
+  let buffer = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => {
+    buffer += chunk;
+    for (let end = buffer.indexOf("\\n"); end >= 0; end = buffer.indexOf("\\n")) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      if (message.id === undefined) continue;
+      const result =
+        message.method === "initialize"
+          ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "driver", version: "1" } }
+          : { content: [], structuredContent: { screen_recording: true, accessibility: true } };
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
+    }
+  });
+} else {
+  net.createServer((connection) => connection.on("data", () => {})).listen(socket);
+  process.stdin.resume();
+}
 `;
 
 interface ProtocolLine {
@@ -161,6 +182,13 @@ interface ClientInfo {
   version: string;
 }
 
+interface DriverVariables {
+  state: string;
+  daemon: string[];
+  permissionCheck: string[];
+  agentConfig: string | null;
+}
+
 interface Report {
   passed: boolean;
   firstThread?: string;
@@ -170,6 +198,7 @@ interface Report {
   driverExitAtQuit?: { announcements: number; sessionState: string | null };
   driverExitWhileRunning?: { announcements: number; sessionState: string | null };
   driverBackAfterExit?: { announcements: number; status: string };
+  driverVariables?: DriverVariables;
   identity?: { runtime: ClientInfo | null; signIn: ClientInfo | null; profile: ClientInfo | null; all: string[] };
   error?: string;
 }
@@ -270,6 +299,38 @@ async function killDaemon({ runtime, daemon }: ReturnType<typeof driverRuntime>)
   });
   daemon.child?.kill("SIGTERM");
   await waitFor("the runtime to see the daemon stop", () => stopped);
+}
+
+// DO_NOT_TRACK at each start of the Computer Use driver: the daemon, the app's own permission check, and the
+// server settings that agents get. This runtime runs the real permission check against the stand-in.
+async function driverStartVariables(): Promise<DriverVariables> {
+  const daemon: string[] = [];
+  const runtime = new CuaDriverRuntime({
+    executable: fakeDriver,
+    endpoint: { kind: "unix-socket", directory: join(driverRoot, "driver-variables") },
+    supported: true,
+    hostBundleId: "run.openbot.e2e",
+    platform: "darwin",
+    spawnProcess: (command, args, options) => {
+      daemon.push(options.env?.DO_NOT_TRACK ?? "unset");
+      return spawn(command, args, options);
+    },
+  });
+  // A shell that already has the variable, such as the one for the Mac run, would hide a missing one.
+  const inherited = process.env.DO_NOT_TRACK;
+  delete process.env.DO_NOT_TRACK;
+  try {
+    await runCauseEffect(runtime.warmUp());
+    return {
+      state: runtime.lastState.status,
+      daemon,
+      permissionCheck: [...new Set(readFileSync(driverCheckLog, "utf8").split("\n").filter(Boolean))],
+      agentConfig: runtime.mcpServerForProviders()?.env.find((pair) => pair.key === "DO_NOT_TRACK")?.value ?? null,
+    };
+  } finally {
+    if (inherited !== undefined) process.env.DO_NOT_TRACK = inherited;
+    await runCauseEffect(runtime.stop()).catch(() => {});
+  }
 }
 
 const idle = (agentId: string) =>
@@ -382,8 +443,15 @@ try {
   };
 
   if (PROVIDER === "codex") report.identity = await codexIdentity();
+  report.driverVariables = await driverStartVariables();
 
   report.passed =
+    isDeepStrictEqual(report.driverVariables, {
+      state: "ready",
+      daemon: ["1"],
+      permissionCheck: ["1"],
+      agentConfig: "1",
+    }) &&
     (PROVIDER !== "codex" || identityPassed(report.identity)) &&
     report.sessionAfterExit?.state === "active" &&
     report.secondTurn.resumed === firstThread &&
