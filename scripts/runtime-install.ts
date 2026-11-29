@@ -1,6 +1,7 @@
 import { cp, mkdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
+import { RUNTIME_INSTALLER_USER_AGENT } from "../src/backend/provider-identity";
 
 const logger = createOpenBotLogger("runtime-install");
 
@@ -20,7 +21,7 @@ export async function download(fetchImpl: typeof fetch, url: string, label: stri
     let failure: unknown;
     try {
       response = await fetchImpl(url, {
-        headers: { "User-Agent": "OpenBot-runtime-installer" },
+        headers: { "User-Agent": RUNTIME_INSTALLER_USER_AGENT },
         redirect: "follow",
       });
       if (response.ok) return Buffer.from(await response.arrayBuffer());

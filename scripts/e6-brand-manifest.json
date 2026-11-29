@@ -4777,20 +4777,6 @@
       "reason": "An internal identifier: a storage key, URL scheme, protocol or file name, or a CSS name (D3)."
     },
     {
-      "file": "src/main/provider-runtime-manager.ts",
-      "text": "OpenBot-runtime-installer",
-      "count": 2,
-      "class": "d-ident",
-      "reason": "A header name of the wire protocol (D3)."
-    },
-    {
-      "file": "src/main/provider-runtime-releases.ts",
-      "text": "OpenBot-runtime-installer",
-      "count": 1,
-      "class": "d-ident",
-      "reason": "A header name of the wire protocol (D3)."
-    },
-    {
       "file": "src/main/remote-desktop-paste.ts",
       "textSha256": "f81d349b04c5bf9ae956058b7206065302fbe63661a035f52c042168dc20f109",
       "textStart": ";\nconst MODIFIERS = new Set([\"ShiftLeft\", \"ShiftRight\", \"Con",

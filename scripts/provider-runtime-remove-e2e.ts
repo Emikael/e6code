@@ -8,6 +8,7 @@ import { chooseInstalledFirst, resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { INSTALL_RECORD } from "../src/main/provider-runtime-descriptors";
 import { ProviderRuntimeManager } from "../src/main/provider-runtime-manager";
+import { download as scriptDownload } from "./runtime-install";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-remove-e2e");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +57,7 @@ interface Report {
   installedRemoved?: { phase: string; gone: boolean };
   chosenCopyOffer?: string | null;
   choice?: Record<string, { source: string; version: string; passedOver: string | null }>;
+  userAgents?: Record<string, string[]>;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-runtime-remove-e2e-"));
@@ -74,6 +76,36 @@ const manager = new ProviderRuntimeManager({
     throw new TypeError("fetch failed");
   },
 });
+
+// The User-Agent of each request that the installer code makes. Every request gets a 404, so nothing
+// is downloaded.
+async function installerUserAgents(): Promise<Record<string, string[]>> {
+  let sent: string[] = [];
+  const answer = async (_input: string | URL | Request, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("user-agent") ?? "none");
+    return new Response("", { status: 404 });
+  };
+  const refuse: typeof fetch = Object.assign(answer, { preconnect: fetch.preconnect });
+  const agents: Record<string, string[]> = {};
+  const record = async (stage: string, run: () => Promise<unknown>) => {
+    sent = [];
+    await run().catch(() => undefined);
+    agents[stage] = [...new Set(sent)];
+  };
+  const recording = new ProviderRuntimeManager({
+    root: join(root, "user-agent-runtimes"),
+    downloadRoot: join(root, "user-agent-downloads"),
+    isProviderOn: () => true,
+    availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+    fetchImpl: refuse,
+  });
+  await runCauseEffect(recording.initialize());
+  await record("releaseCheck", () => runCauseEffect(recording.checkForUpdates()));
+  await record("runtimeDownload", () => runCauseEffect(recording.downloadAndWait("codex")));
+  await runCauseEffect(recording.stop()).catch(() => undefined);
+  await record("installScript", () => scriptDownload(refuse, "http://127.0.0.1:9/file", "Test"));
+  return agents;
+}
 
 function targetRoot(provider: ManagedProviderId): string {
   const pinned = manager.executablePath(provider);
@@ -359,6 +391,14 @@ try {
       chosenNoInstalled: { source: "managed", version: "0.201.0", passedOver: null },
     },
     "the user's CLI wins when it is as new or chosen, an update starts OpenBot's copy, and the other CLI is named",
+  );
+
+  report.userAgents = await installerUserAgents();
+  const expected = ["e6code2-runtime-installer"];
+  assert.deepEqual(
+    report.userAgents,
+    { releaseCheck: expected, runtimeDownload: expected, installScript: expected },
+    "the User-Agent of the installer requests",
   );
 
   report.passed = true;

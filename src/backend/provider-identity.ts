@@ -19,3 +19,6 @@ export const ANTIGRAVITY_WSL_DISTRO_NAME = "e6code2";
 
 // Pi needs an API key for each provider. A custom endpoint with no saved key gets this, and receives it.
 export const PI_NO_KEY_PLACEHOLDER = "e6code2";
+
+// The User-Agent of the code that downloads provider CLIs and runtimes.
+export const RUNTIME_INSTALLER_USER_AGENT = "e6code2-runtime-installer";

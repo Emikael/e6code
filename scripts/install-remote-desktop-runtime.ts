@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { z } from "zod";
+import { RUNTIME_INSTALLER_USER_AGENT } from "../src/backend/provider-identity";
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock, type NativeRuntimeLock } from "./native-runtime-lock";
 import {
   listArchiveEntries,
@@ -57,7 +58,7 @@ export async function installRemoteDesktopRuntime(
     {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "OpenBot-runtime-installer",
+        "User-Agent": RUNTIME_INSTALLER_USER_AGENT,
         ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
       },
     },

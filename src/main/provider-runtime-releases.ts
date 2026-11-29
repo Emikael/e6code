@@ -8,6 +8,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbo
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentRuntimeLock } from "../../scripts/agent-runtime-lock";
+import { RUNTIME_INSTALLER_USER_AGENT } from "../backend/provider-identity";
 import { bundledBlocklistModules } from "./provider-runtime-blocklist-source";
 import {
   codexTag,
@@ -33,7 +34,7 @@ const MAX_METADATA_BYTES = 4 * 1024 * 1024;
 const VERSION = /^\d+\.\d+\.\d+$/u;
 const CURSOR_DATE = /^\d{4}\.\d{2}\.\d{2}$/u;
 const CURSOR_BUILD = /^\d{4}\.\d{2}\.\d{2}(?:-\d{2}-\d{2}-\d{2})?-[0-9a-f]{7,40}$/u;
-const HEADERS = { "User-Agent": "OpenBot-runtime-installer" };
+const HEADERS = { "User-Agent": RUNTIME_INSTALLER_USER_AGENT };
 
 export type BlockedVersions = ReadonlyMap<ManagedProviderId, ReadonlySet<string>>;
 
