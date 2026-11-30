@@ -239,7 +239,7 @@ update fails, install the latest version.
 When the latest version is the one that did not open several times in a row, OpenBot does not install
 it again. It says that the latest OpenBot did not open, and it keeps your data as it is. Install a
 version newer than the one it names when one is available on the
-releases page, `<E6 repository URL>/releases`, and report the problem with the
+releases page, `https://github.com/Emikael/e6code/releases`, and report the problem with the
 details below.
 
 Then remove the older copy. On Windows, look for a second OpenBot in Settings → Apps, and pin the
@@ -298,7 +298,7 @@ are independent and are not removed with OpenBot.
 
 ## Report a problem
 
-Use the bug report form, `<E6 repository URL>/issues/new?template=bug_report.yml`,
+Use the bug report form, `https://github.com/Emikael/e6code/issues/new?template=bug_report.yml`,
 for reproducible bugs. It asks for the platform, the E6 Code 2 commit
 (`git rev-parse --short HEAD`), the operating system and hardware, the provider and its tool
 version, the steps, and the expected and actual results. When a provider row shows an error, select

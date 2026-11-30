@@ -8,7 +8,7 @@ body:
       value: |
         Do not include credentials, private files, conversations, the folders `~/.codex` or `~/.claude`, the data folder of the app, or logs that you did not read first.
 
-        Do not report a security problem here. Report it privately: `<E6 repository URL>/security/advisories/new`.
+        Do not report a security problem here. Report it privately: `https://github.com/Emikael/e6code/security/advisories/new`.
 
         E6 Code 2 is a fork of OpenBot. Report problems with E6 Code 2 here, not to OpenBot.
 

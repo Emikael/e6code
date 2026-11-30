@@ -6,7 +6,7 @@ Do not open a public issue.
 
 Report the problem privately on GitHub:
 
-1. Open `<E6 repository URL>/security/advisories/new`. Or, on the repository page, select **Security**, then **Report a vulnerability**.
+1. Open `https://github.com/Emikael/e6code/security/advisories/new`. Or, on the repository page, select **Security**, then **Report a vulnerability**.
 2. Describe the problem. Only you and the maintainers can see the report.
 
 Include:

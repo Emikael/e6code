@@ -17,7 +17,7 @@ There is no contributor licence agreement. You do not sign anything to contribut
 Follow [Build and run from source](README.md#build-and-run-from-source):
 
 ```bash
-git clone <E6 repository URL> e6code2
+git clone https://github.com/Emikael/e6code.git e6code2
 cd e6code2
 bun install --frozen-lockfile
 bun run dev

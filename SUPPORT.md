@@ -2,7 +2,7 @@
 
 You get help for E6 Code 2 on GitHub, in the issues of this repository.
 
-- **A bug.** Open an issue with the bug form: `<E6 repository URL>/issues/new/choose`. Search the existing issues first.
+- **A bug.** Open an issue with the bug form: `https://github.com/Emikael/e6code/issues/new/choose`. Search the existing issues first.
 - **An idea or a feature request.** Open an issue with the feature form.
 - **A question.** Open an issue and say that it is a question.
 - **A security problem.** Do not open an issue. Follow [SECURITY.md](SECURITY.md).

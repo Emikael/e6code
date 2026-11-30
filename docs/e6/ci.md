@@ -168,7 +168,7 @@ All are in commit `f66cbe17`.
 
 ## Before the first push (G1)
 
-- Fill `<E6 repository URL>` in `.github/ISSUE_TEMPLATE/`. Until then, the link in `config.yml` is not a web address. Check the issue chooser after the push.
+- The repository address, https://github.com/Emikael/e6code, is filled in, also in `.github/ISSUE_TEMPLATE/` and `package.json`. `PRIVACY.md` still holds its placeholder until its approved text is committed. Check the issue chooser after the push.
 - The labels `bug`, `enhancement` and `no-changelog` must exist in the repository.
 - The removed workflows stay in the git history that the push publishes, with the names of their secrets. The branch's files no longer hold them.
 - Refresh the migration baseline from the commit that you push: `bun run check:migrations --write-baseline`, and commit the file if it changed. Do it again at each release (E10).

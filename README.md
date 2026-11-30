@@ -52,7 +52,7 @@ You need:
 E6 Code 2 is checked on macOS so far. The Windows and Linux package scripts come from OpenBot and are not yet checked for E6 Code 2.
 
 ```bash
-git clone <E6 repository URL> e6code2
+git clone https://github.com/Emikael/e6code.git e6code2
 cd e6code2
 bun install --frozen-lockfile
 bun run dev
