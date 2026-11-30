@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES } from "@openbot/contracts/hidden-features";
 import type { WorkflowGitHubHistory, WorkflowGraph, WorkflowNode } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -167,6 +168,8 @@ try {
       else runEnds.set(runId, resolve);
     });
   const dependencies: WorkflowsDependencies = {
+    // This check covers what GitHub triggers and outputs do, so it reads the table with GitHub back (ENG-392).
+    hiddenFeatures: { ...HIDDEN_FEATURES, "github-connector": false },
     store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
     runs: new WorkflowRunStore({ database }),
     github: new WorkflowGitHubStore({ database }),

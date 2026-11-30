@@ -1,6 +1,7 @@
 import { type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { githubPage, type HostGitHubConnectorStatus, withoutGitHubPages } from "@openbot/contracts/ipc";
 import type { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   githubConnectorRepositories,
@@ -13,10 +14,26 @@ import { type GitHubConnectorPort, polledGitHubConnectorPort } from "../connecto
 
 type StatusRoute = Exclude<keyof typeof CONNECTORS_ROUTES, "githubRepositories">;
 
+/** HIDE-1: asks the host for nothing and opens no page, so no address that a host gives is followed. */
+function refusedGitHubConnectorPort(): GitHubConnectorPort {
+  const refused = () => Promise.reject(new Error(sourceText("error.app.featureHidden")));
+  return {
+    status: refused,
+    connect: refused,
+    cancel: refused,
+    disconnect: refused,
+    repositories: refused,
+    openVerification: refused,
+    openInstall: refused,
+    onChanged: () => () => undefined,
+  };
+}
+
 export function webGitHubConnectorPort(
   request: () => TeamApiRequest,
   hiddenFeatures?: HiddenFeatures,
 ): GitHubConnectorPort {
+  if (isHidden("github-connector", hiddenFeatures)) return refusedGitHubConnectorPort();
   let last: HostGitHubConnectorStatus | null = null;
   const run = <T>(effect: (request: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(Effect.suspend(() => effect(request())).pipe(Effect.mapError((error) => error.cause)));
@@ -53,9 +70,6 @@ export function webGitHubConnectorPort(
     },
     repositories: () => run(githubConnectorRepositories),
     openVerification: async () => open(last?.verificationUri ?? null),
-    // HIDE-1: the install page that a host sends is not opened while the connector is hidden.
-    openInstall: async () => {
-      if (!isHidden("github-connector", hiddenFeatures)) open(last?.installUrl ?? null);
-    },
+    openInstall: async () => open(last?.installUrl ?? null),
   });
 }

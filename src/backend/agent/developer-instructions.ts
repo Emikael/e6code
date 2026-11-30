@@ -465,7 +465,10 @@ export function developerInstructions(
       agent.provider === "pi" || isKeyOnlyProvider(agent.provider)
         ? ' It is not in your tool list: tool_search with the query "<service> app" finds it, and tool_call runs it.'
         : ""
-    } For GitHub issues, pull requests, and comments, use GitHub MCP tools when you have them, so that the OpenBot app is the author; otherwise use gh as the signed-in user.`,
+    } For GitHub issues, pull requests, and comments, use GitHub MCP tools when you have them${
+      // HIDE-1: with the GitHub connector hidden, no tool of it acts as an app.
+      isHidden("github-connector", options.hiddenFeatures) ? "" : ", so that the OpenBot app is the author"
+    }; otherwise use gh as the signed-in user.`,
     ...(options.mcpApps
       ? [
           "When one of your MCP servers is for the service of a task, use its tools first, before the browser, a sign-in, or openbot.suggest_marketplace_app, unless the user asks for the browser. When its tools fail with a sign-in, key, or connection error, describe and call openbot.test_mcp_server with the server name and follow its result; do not ask the user to sign in to that service in the browser instead.",

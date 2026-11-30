@@ -2,7 +2,7 @@ import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { CONNECTOR_IDS } from "@openbot/ui/features/connectors/connectors";
 import { createRoot } from "solid-js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { webGitHubConnectorPort } from "../web-client/web-github-connector";
 import { connectorAccess } from "./connector-access";
 import type { ConnectorController } from "./connector-controller";
@@ -88,35 +88,94 @@ describe("the connector registry (Marketplace apps, Settings search rows, the su
 });
 
 const INSTALL_PAGE = "https://github.com/apps/openbotgit/installations/new";
+const REFUSED = /not available in this build/u;
 
-/** The web client's connector port for a host that sends an install page, and every page it opened. */
-async function openInstallFromHost(table?: HiddenFeatures): Promise<string[]> {
+/**
+ * The web client's connector port for a host that gives the install page as every GitHub address, with each request
+ * the port sent and each tab or page it opened.
+ */
+function webPort(table?: HiddenFeatures) {
   const opened: string[] = [];
-  vi.stubGlobal("window", { open: (url: string) => void opened.push(url) });
+  const requests: string[] = [];
+  const tab = () => ({
+    opener: {},
+    close: () => undefined,
+    location: {
+      set href(url: string) {
+        opened.push(url);
+      },
+    },
+  });
+  vi.stubGlobal("window", {
+    open: (url: string) => {
+      opened.push(url);
+      return url === "about:blank" ? tab() : null;
+    },
+  });
   const status = {
     available: true,
-    state: "connected",
-    login: "example-user",
+    state: "pending",
+    login: null,
     avatarUrl: null,
-    userCode: null,
-    verificationUri: null,
+    userCode: "ABCD-1234",
+    verificationUri: INSTALL_PAGE,
     error: null,
     installUrl: INSTALL_PAGE,
-    revokeUrl: null,
+    revokeUrl: INSTALL_PAGE,
   };
-  const port = webGitHubConnectorPort(() => async () => Object.create(status), table);
-  try {
-    await port.status();
-    await port.openInstall();
-  } finally {
-    vi.unstubAllGlobals();
-  }
-  return opened;
+  const port = webGitHubConnectorPort(
+    () => async (_method, path) => {
+      requests.push(path);
+      return Object.create(status);
+    },
+    table,
+  );
+  return { port, opened, requests };
 }
 
-describe("the web client's GitHub install page (HIDE-1, github-connector)", () => {
-  it("ignores the page that a host sends in this build, and opens it when the entry is flipped", async () => {
-    expect(await openInstallFromHost()).toEqual([]);
-    expect(await openInstallFromHost({ ...HIDDEN_FEATURES, "github-connector": false })).toEqual([INSTALL_PAGE]);
+const settled = (call: () => Promise<unknown>) => call().catch(() => undefined);
+
+describe("the web client's GitHub connector (HIDE-1, github-connector)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("connect asks the host for nothing and opens no tab, also when the host would answer with the install page", async () => {
+    const { port, opened, requests } = webPort();
+    await settled(() => port.connect());
+    expect(opened).toEqual([]);
+    expect(requests).toEqual([]);
+  });
+
+  it("opens no verification address that a host gave, also the install page after an earlier status", async () => {
+    const { port, opened } = webPort();
+    await settled(() => port.status());
+    await settled(() => port.openVerification());
+    expect(opened).toEqual([]);
+  });
+
+  it("refuses every call, with no request to the host and no tab", async () => {
+    const { port, opened, requests } = webPort();
+    const calls = {
+      status: () => port.status(),
+      connect: () => port.connect(),
+      cancel: () => port.cancel(),
+      disconnect: () => port.disconnect(),
+      repositories: () => port.repositories(),
+      openVerification: () => port.openVerification(),
+      openInstall: () => port.openInstall(),
+    };
+    expect(Object.keys(port).sort()).toEqual([...Object.keys(calls), "onChanged"].sort());
+    for (const [name, call] of Object.entries(calls)) await expect(call(), name).rejects.toThrow(REFUSED);
+    port.onChanged(() => undefined)();
+    expect(requests).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
+  it("asks the host and opens its pages again when the entry is flipped", async () => {
+    const { port, opened, requests } = webPort({ ...HIDDEN_FEATURES, "github-connector": false });
+    await port.connect();
+    await port.openVerification();
+    await port.openInstall();
+    expect(requests).toHaveLength(1);
+    expect(opened).toEqual(["about:blank", INSTALL_PAGE, INSTALL_PAGE, INSTALL_PAGE]);
   });
 });

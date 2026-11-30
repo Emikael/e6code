@@ -87,3 +87,21 @@ describe("the agent instructions while central services are available", () => {
     ).not.toMatch(/OpenBot site tools|ChatGPT Sites/iu);
   });
 });
+
+describe("the GitHub sentence of the agent instructions (HIDE-1, github-connector)", () => {
+  it("names no app as the author while the connector is hidden, in this build's own table", () => {
+    for (const provider of ["claude", "codex"] as const) {
+      const built = text(provider);
+      expect(built, provider).toContain(
+        "For GitHub issues, pull requests, and comments, use GitHub MCP tools when you have them; otherwise use gh as the signed-in user.",
+      );
+      expect(built, provider).not.toContain("app is the author");
+    }
+  });
+
+  it("names it again when the entry is flipped", () => {
+    expect(text("claude", { hiddenFeatures: NONE_HIDDEN })).toContain(
+      "use GitHub MCP tools when you have them, so that the OpenBot app is the author; otherwise use gh as the signed-in user.",
+    );
+  });
+});
