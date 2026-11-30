@@ -73,20 +73,6 @@ export const messages = {
   "sitePage.report.sentTitle": "הדיווח נשלח",
   "sitePage.report.sentBody": "תודה. קיבלנו את הדיווח שלך.",
   "sitePage.report.home": "מעבר לדף הבית",
-  "sitePage.pricing.title": "תמחור OpenBot",
-  "sitePage.pricing.description": "שרתים מתארחים ורישיון לצוותים. OpenBot חינמי לשימוש אישי במחשב שלך.",
-  "sitePage.pricing.imageAlt": "צוות קטן. רעיונות מבריקים. שלושה סוכני OpenBot מתחת לכיפת זכוכית",
-  "sitePage.pricing.heading": "תמחור",
-  "sitePage.pricing.personal.title": "שימוש אישי הוא חינמי",
-  "sitePage.pricing.personal.body":
-    "כל התכונות, במחשב שלך, עם תוכניות ה-AI שאתם כבר משלמים עליהן. בלי שרת ובלי רישיון.",
-  "sitePage.pricing.enterprise.title": "Enterprise",
-  "sitePage.pricing.enterprise.body":
-    "שרתים גדולים יותר, יותר מ-{count} חברים, או כל דבר אחר שאתם צריכים. עם תמיכת Enterprise.",
-  "sitePage.pricing.enterprise.contact": "יצירת קשר עם המכירות",
-  "sitePage.pricing.consent.statement": "אני מצהיר/ה שאני מקבל/ת את {policy}, {terms}.",
-  "sitePage.pricing.consent.policy": "מדיניות הפרטיות",
-  "sitePage.pricing.consent.terms": "התנאים וזכות הביטול",
   "sitePage.teams.title": "OpenBot לצוותים",
   "sitePage.teams.description":
     "אפשר להריץ את OpenBot על תשתית מנוהלת, או לתת לנו לתכנן פריסה מותאמת סביב הצוות, תהליכי העבודה והמערכות הקיימות שלכם.",
@@ -395,7 +381,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "חודש ראשון · חוסכים {amount}",
   "sitePage.referral.prices.firstYear": "שנה ראשונה · חוסכים {amount}",
   "sitePage.referral.prices.note": "המחירים ב-{currency}, לפני מס.",
-  "sitePage.referral.prices.all": "כל התוכניות והתכונות",
   "sitePage.site.download": "הורדה",
   "sitePage.site.app": "אפליקציה",
   "sitePage.site.primaryNavigation": "ניווט ראשי",

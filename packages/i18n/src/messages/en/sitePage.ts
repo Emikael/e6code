@@ -97,21 +97,6 @@ export const messages = defineMessages("sitePage", {
   "sitePage.credits.perClip": "per 5 s",
   "sitePage.credits.empty": "No models match “{query}”.",
   "sitePage.credits.credits": "Credits",
-  "sitePage.pricing.title": "Pricing",
-  "sitePage.pricing.description":
-    "Hosted servers and a license for teams. The app is free for personal use on your own computer.",
-  "sitePage.pricing.imageAlt": "Small team. Bright ideas. Three E6 Code agents under a glass dome",
-  "sitePage.pricing.heading": "Pricing",
-  "sitePage.pricing.personal.title": "Personal use is free",
-  "sitePage.pricing.personal.body":
-    "Every feature, on your own computer, with the AI plans you already pay for. No server and no license.",
-  "sitePage.pricing.enterprise.title": "Enterprise",
-  "sitePage.pricing.enterprise.body":
-    "Larger servers, more than {count} members, or anything else you need. With enterprise support.",
-  "sitePage.pricing.enterprise.contact": "Contact sales",
-  "sitePage.pricing.consent.statement": "I declare that I accept {policy}, {terms}.",
-  "sitePage.pricing.consent.policy": "policy",
-  "sitePage.pricing.consent.terms": "terms and right of withdrawal",
   "sitePage.teams.title": "Teams",
   "sitePage.teams.description":
     "Run the app on managed infrastructure or let us design a custom deployment around your team, workflows and existing systems.",
@@ -420,7 +405,6 @@ export const messages = defineMessages("sitePage", {
   "sitePage.referral.prices.firstMonth": "first month · you save {amount}",
   "sitePage.referral.prices.firstYear": "first year · you save {amount}",
   "sitePage.referral.prices.note": "Prices in {currency}, before tax.",
-  "sitePage.referral.prices.all": "All plans and features",
   "sitePage.site.download": "Download",
   "sitePage.site.app": "App",
   "sitePage.site.primaryNavigation": "Primary navigation",

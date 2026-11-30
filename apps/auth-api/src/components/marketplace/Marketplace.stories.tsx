@@ -30,7 +30,6 @@ const STUB_PATHS = [
   "/compare",
   "/download",
   "/teams",
-  "/pricing",
   "/plugins/$slug",
   "/marketplace",
   "/marketplace/skills",

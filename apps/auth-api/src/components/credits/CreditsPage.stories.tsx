@@ -23,7 +23,6 @@ rootRoute.addChildren(
     "/providers",
     "/providers/$slug",
     "/teams",
-    "/pricing",
     "/credits",
     "/contact",
     "/app",

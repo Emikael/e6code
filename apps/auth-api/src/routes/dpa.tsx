@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { LegalPageUnavailable, legalPageUnavailableHead } from "../components/legal/LegalPageUnavailable";
+import { PageUnavailable, pageUnavailableHead } from "../components/PageUnavailable";
 
 export const Route = createFileRoute("/dpa")({
-  head: legalPageUnavailableHead,
-  component: LegalPageUnavailable,
+  head: pageUnavailableHead,
+  component: PageUnavailable,
 });

@@ -75,21 +75,6 @@ export const messages = {
   "sitePage.report.sentTitle": "報告を送信しました",
   "sitePage.report.sentBody": "ありがとうございます。報告を受け付けました。",
   "sitePage.report.home": "ホームページへ",
-  "sitePage.pricing.title": "OpenBot の料金",
-  "sitePage.pricing.description":
-    "ホスト型サーバーとチーム向けライセンス。自分のコンピューターでの個人利用なら OpenBot は無料です。",
-  "sitePage.pricing.imageAlt": "「Small team. Bright ideas.」ガラスのドームの中にいる 3 体の OpenBot エージェント",
-  "sitePage.pricing.heading": "料金",
-  "sitePage.pricing.personal.title": "個人利用は無料",
-  "sitePage.pricing.personal.body":
-    "すべての機能を、自分のコンピューターで、すでに契約している AI プランで使えます。サーバーもライセンスも不要です。",
-  "sitePage.pricing.enterprise.title": "エンタープライズ",
-  "sitePage.pricing.enterprise.body":
-    "より大きなサーバー、{count} 人を超えるメンバー、そのほかのご要望にも対応します。エンタープライズサポート付きです。",
-  "sitePage.pricing.enterprise.contact": "営業に問い合わせる",
-  "sitePage.pricing.consent.statement": "{policy}、{terms}に同意します。",
-  "sitePage.pricing.consent.policy": "プライバシーポリシー",
-  "sitePage.pricing.consent.terms": "利用規約および撤回権",
   "sitePage.teams.title": "チーム向け OpenBot",
   "sitePage.teams.description":
     "OpenBot をマネージドインフラで運用するか、チームやワークフロー、既存のシステムに合わせたカスタム導入を私たちに設計させてください。",
@@ -402,7 +387,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "最初の 1 か月 · {amount} お得",
   "sitePage.referral.prices.firstYear": "最初の 1 年 · {amount} お得",
   "sitePage.referral.prices.note": "価格は {currency}、税抜きです。",
-  "sitePage.referral.prices.all": "すべてのプランと機能",
   "sitePage.site.download": "ダウンロード",
   "sitePage.site.app": "アプリ",
   "sitePage.site.primaryNavigation": "メインナビゲーション",

@@ -7304,18 +7304,6 @@
       "reason": "Website only: used by apps/auth-api, which is not part of the desktop release; the website is OpenBot's (Q4, COM-1, OPEN-8)."
     },
     {
-      "key": "sitePage.pricing.description",
-      "reason": "Website only: used by apps/auth-api, which is not part of the desktop release; the website is OpenBot's (Q4, COM-1, OPEN-8)."
-    },
-    {
-      "key": "sitePage.pricing.imageAlt",
-      "reason": "Website only: used by apps/auth-api, which is not part of the desktop release; the website is OpenBot's (Q4, COM-1, OPEN-8)."
-    },
-    {
-      "key": "sitePage.pricing.title",
-      "reason": "Website only: used by apps/auth-api, which is not part of the desktop release; the website is OpenBot's (Q4, COM-1, OPEN-8)."
-    },
-    {
       "key": "sitePage.referral.invited",
       "reason": "Website only: used by apps/auth-api, which is not part of the desktop release; the website is OpenBot's (Q4, COM-1, OPEN-8)."
     },

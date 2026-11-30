@@ -75,20 +75,6 @@ export const messages = {
   "sitePage.report.sentTitle": "신고를 보냈어요",
   "sitePage.report.sentBody": "감사합니다. 신고를 받았어요.",
   "sitePage.report.home": "홈 페이지로 이동",
-  "sitePage.pricing.title": "OpenBot 요금",
-  "sitePage.pricing.description": "호스팅 서버와 팀용 라이선스. 내 컴퓨터에서 개인용으로 사용하면 OpenBot은 무료예요.",
-  "sitePage.pricing.imageAlt": "“Small team. Bright ideas.” 유리 돔 안에 있는 OpenBot 에이전트 세 명",
-  "sitePage.pricing.heading": "요금",
-  "sitePage.pricing.personal.title": "개인 사용은 무료예요",
-  "sitePage.pricing.personal.body":
-    "모든 기능을 내 컴퓨터에서, 이미 결제 중인 AI 요금제로 사용할 수 있어요. 서버도 라이선스도 필요 없어요.",
-  "sitePage.pricing.enterprise.title": "Enterprise",
-  "sitePage.pricing.enterprise.body":
-    "더 큰 서버, {count}명이 넘는 멤버 등 필요한 것은 무엇이든 제공해요. 엔터프라이즈 지원도 포함돼요.",
-  "sitePage.pricing.enterprise.contact": "영업팀에 문의",
-  "sitePage.pricing.consent.statement": "{policy}, {terms}에 동의합니다.",
-  "sitePage.pricing.consent.policy": "개인정보 처리방침",
-  "sitePage.pricing.consent.terms": "이용약관 및 청약 철회권",
   "sitePage.teams.title": "팀을 위한 OpenBot",
   "sitePage.teams.description":
     "관리형 인프라에서 OpenBot을 운영하거나, 팀과 워크플로, 기존 시스템에 맞춘 맞춤 구축을 저희와 함께 설계해 보세요.",
@@ -395,7 +381,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "첫 달 · {amount} 절약",
   "sitePage.referral.prices.firstYear": "첫해 · {amount} 절약",
   "sitePage.referral.prices.note": "가격은 {currency} 기준이며 세금 별도예요.",
-  "sitePage.referral.prices.all": "모든 요금제와 기능",
   "sitePage.site.download": "다운로드",
   "sitePage.site.app": "앱",
   "sitePage.site.primaryNavigation": "주 메뉴",

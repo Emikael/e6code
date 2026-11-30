@@ -78,21 +78,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Denúncia enviada",
   "sitePage.report.sentBody": "Obrigado. Recebemos sua denúncia.",
   "sitePage.report.home": "Ir para a página inicial",
-  "sitePage.pricing.title": "Preços do OpenBot",
-  "sitePage.pricing.description":
-    "Servidores hospedados e uma licença para equipes. O OpenBot é gratuito para uso pessoal no seu próprio computador.",
-  "sitePage.pricing.imageAlt": "Equipe pequena. Ideias brilhantes. Três agentes do OpenBot sob uma cúpula de vidro",
-  "sitePage.pricing.heading": "Preços",
-  "sitePage.pricing.personal.title": "O uso pessoal é gratuito",
-  "sitePage.pricing.personal.body":
-    "Todos os recursos, no seu próprio computador, com os planos de IA que você já paga. Sem servidor e sem licença.",
-  "sitePage.pricing.enterprise.title": "Empresarial",
-  "sitePage.pricing.enterprise.body":
-    "Servidores maiores, mais de {count} membros ou o que mais você precisar. Com suporte empresarial.",
-  "sitePage.pricing.enterprise.contact": "Fale com vendas",
-  "sitePage.pricing.consent.statement": "Declaro que aceito {policy}, {terms}.",
-  "sitePage.pricing.consent.policy": "a política de privacidade",
-  "sitePage.pricing.consent.terms": "os termos e o direito de arrependimento",
   "sitePage.teams.title": "OpenBot para Equipes",
   "sitePage.teams.description":
     "Execute o OpenBot em infraestrutura gerenciada ou deixe a gente criar uma implantação sob medida para sua equipe, seus fluxos de trabalho e os sistemas que você já usa.",
@@ -407,7 +392,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "primeiro mês · você economiza {amount}",
   "sitePage.referral.prices.firstYear": "primeiro ano · você economiza {amount}",
   "sitePage.referral.prices.note": "Preços em {currency}, sem impostos.",
-  "sitePage.referral.prices.all": "Todos os planos e recursos",
   "sitePage.site.download": "Baixar",
   "sitePage.site.app": "App",
   "sitePage.site.primaryNavigation": "Navegação principal",

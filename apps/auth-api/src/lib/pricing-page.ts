@@ -3,11 +3,7 @@ import type { HostedServerCatalogPlan } from "@openbot/contracts/hosted-servers"
 
 export const PRICING_ROUTE = "/pricing";
 
-export const PRICING_SOCIAL_IMAGE_PATH = "/social/pricing.jpg";
-
 export const SOLD_OUT_PLANS: ReadonlySet<BillingPlanId> = new Set<BillingPlanId>();
-
-export const PRICING_PAGE_UPDATED_AT = "2026-11-14";
 
 const EU_COUNTRIES: ReadonlySet<string> = new Set([
   "AT",

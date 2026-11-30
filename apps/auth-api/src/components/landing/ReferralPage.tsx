@@ -458,17 +458,6 @@ export function ReferralPage(props: {
             </For>
           </div>
           <p class="referral-prices-note">{props.text.prices.note}</p>
-          <div class="referral-prices-cta">
-            <ButtonLink
-              to={path("/pricing")}
-              variant="secondary"
-              size="md"
-              icon="arrow-right"
-              class="landing-button-glass"
-            >
-              {props.text.prices.all}
-            </ButtonLink>
-          </div>
         </section>
       </main>
       <LandingFooter />

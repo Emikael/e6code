@@ -71,7 +71,6 @@ export type LicenseEmailInput =
 const SITE_URL = "https://openbot.run";
 const WEB_APP_URL = `${SITE_URL}/app`;
 const DOWNLOAD_URL = `${SITE_URL}${OPENBOT_DOWNLOAD_PAGE_LINKS.hub}`;
-const PRICING_URL = `${SITE_URL}/pricing`;
 const PLAN_NAMES: Record<BillingPlanId, string> = { starter: "Starter", standard: "Standard", pro: "Pro" };
 const LICENSE_TIER_NAMES: Record<LicenseTier, string> = { starter: "Starter", team: "Team" };
 const LOGO_URL = `${SITE_URL}/icon-192x192.png`;
@@ -425,7 +424,6 @@ function renderLicenseEnded(input: LicenseEndedEmailInput): RenderedEmail {
       : "Your OpenBot license was canceled, and it has ended.";
   const preheader = ended;
   const data = "Your workspaces, chats, and files stay on your computer.";
-  const again = "To use OpenBot for work again, buy a new license at any time.";
   const reply = "If this is a mistake, or you have a question, reply to this email.";
   const footer = "You receive this email because you had an OpenBot license.";
   const rows = licenseRows(input.plan, input.users);
@@ -441,8 +439,6 @@ function renderLicenseEnded(input: LicenseEndedEmailInput): RenderedEmail {
         ...rows.map(([label, value]) => `${label}: ${value}`),
         "",
         data,
-        again,
-        `See prices: ${PRICING_URL}`,
         "",
         reply,
         ...SIGNATURE_TEXT,
@@ -457,8 +453,7 @@ function renderLicenseEnded(input: LicenseEndedEmailInput): RenderedEmail {
         paragraph("Hi,", { gap: 16 }),
         paragraph(escapeHtml(ended), { gap: 16 }),
         detailRows(rows),
-        paragraph(`${escapeHtml(data)} ${escapeHtml(again)}`, { gap: 16 }),
-        button("See prices", PRICING_URL),
+        paragraph(escapeHtml(data), { gap: 16 }),
         paragraph(reply, { gap: 24 }),
         SIGNATURE_HTML,
       ].join(""),

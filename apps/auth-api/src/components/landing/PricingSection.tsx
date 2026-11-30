@@ -3,14 +3,12 @@ import { ButtonLink } from "../ui/button";
 import { createLandingReveal } from "./createLandingReveal";
 import { LandingIcon } from "./LandingIcon";
 import { useLandingText } from "./LandingText";
-import { useSitePath } from "./SiteText";
 
 export function PricingSection() {
   let sectionRef: HTMLElement | undefined;
   const revealed = createLandingReveal(() => sectionRef);
   const revealState = () => (revealed() ? "true" : "false");
   const landing = useLandingText();
-  const path = useSitePath();
   const text = () => landing().pricing;
 
   return (
@@ -35,9 +33,6 @@ export function PricingSection() {
         <div class="landing-pricing-actions" data-revealed={revealState()}>
           <ButtonLink to="/download" variant="primary" size="md" icon="download">
             {text().download}
-          </ButtonLink>
-          <ButtonLink to={path("/pricing")} variant="secondary" size="md" icon="arrow-right">
-            {text().license}
           </ButtonLink>
         </div>
       </div>

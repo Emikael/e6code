@@ -11,8 +11,6 @@
   "billing.license.starter.inUse": ["nl"],
   "billing.license.trial.until": ["nl"],
   "billing.order.billing": ["nl"],
-  "billing.order.cta.license": ["nl"],
-  "billing.order.cta.server": ["nl"],
   "billing.order.currency": ["nl"],
   "billing.order.license.bundleSaving": ["nl"],
   "billing.order.license.fewer": ["nl"],

@@ -54,7 +54,6 @@ export function referralPageText(t: AppTranslate) {
       firstMonth: t("sitePage.referral.prices.firstMonth", { amount }),
       firstYear: t("sitePage.referral.prices.firstYear", { amount }),
       note: t("sitePage.referral.prices.note", { currency: "EUR" }),
-      all: t("sitePage.referral.prices.all"),
     },
     server: {
       title: t("billing.order.server.title"),

@@ -79,21 +79,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Signalement envoyé",
   "sitePage.report.sentBody": "Merci. Nous avons reçu votre signalement.",
   "sitePage.report.home": "Aller à la page d’accueil",
-  "sitePage.pricing.title": "Tarifs d’OpenBot",
-  "sitePage.pricing.description":
-    "Des serveurs hébergés et une licence pour les équipes. OpenBot est gratuit pour un usage personnel sur votre propre ordinateur.",
-  "sitePage.pricing.imageAlt": "Petite équipe. Grandes idées. Trois agents OpenBot sous une cloche de verre",
-  "sitePage.pricing.heading": "Tarifs",
-  "sitePage.pricing.personal.title": "L’usage personnel est gratuit",
-  "sitePage.pricing.personal.body":
-    "Toutes les fonctionnalités, sur votre propre ordinateur, avec les forfaits d’IA que vous payez déjà. Sans serveur ni licence.",
-  "sitePage.pricing.enterprise.title": "Entreprise",
-  "sitePage.pricing.enterprise.body":
-    "Des serveurs plus grands, plus de {count} membres ou tout autre besoin. Avec un support entreprise.",
-  "sitePage.pricing.enterprise.contact": "Contacter les ventes",
-  "sitePage.pricing.consent.statement": "Je déclare accepter {policy}, {terms}.",
-  "sitePage.pricing.consent.policy": "la politique de confidentialité",
-  "sitePage.pricing.consent.terms": "les conditions et le droit de rétractation",
   "sitePage.teams.title": "OpenBot pour les équipes",
   "sitePage.teams.description":
     "Utilisez OpenBot sur une infrastructure gérée, ou confiez-nous un déploiement sur mesure, pensé pour votre équipe, vos processus et vos systèmes existants.",
@@ -413,7 +398,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "premier mois · vous économisez {amount}",
   "sitePage.referral.prices.firstYear": "première année · vous économisez {amount}",
   "sitePage.referral.prices.note": "Prix en {currency}, hors taxes.",
-  "sitePage.referral.prices.all": "Toutes les offres et fonctionnalités",
   "sitePage.site.download": "Télécharger",
   "sitePage.site.app": "App",
   "sitePage.site.primaryNavigation": "Navigation principale",

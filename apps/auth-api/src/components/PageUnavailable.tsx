@@ -1,10 +1,10 @@
-import { LandingFooter } from "../landing/LandingFooter";
-import { SiteHeader } from "../landing/SiteHeader";
+import { LandingFooter } from "./landing/LandingFooter";
+import { SiteHeader } from "./landing/SiteHeader";
 
 const TITLE = "Page not available";
 
-/** Shown at the old addresses of the terms, DPA, privacy, CLA and commercial licence pages. Their text is not published. */
-export function LegalPageUnavailable() {
+/** Shown at the old addresses of pages that are not published: the legal pages, and pricing, as nothing is sold. */
+export function PageUnavailable() {
   return (
     <div class="landing-page post-article">
       <SiteHeader page="content" />
@@ -25,6 +25,6 @@ export function LegalPageUnavailable() {
   );
 }
 
-export const legalPageUnavailableHead = () => ({
+export const pageUnavailableHead = () => ({
   meta: [{ title: TITLE }, { name: "robots", content: "noindex" }],
 });

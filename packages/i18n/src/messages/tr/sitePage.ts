@@ -76,21 +76,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Bildirim gönderildi",
   "sitePage.report.sentBody": "Teşekkürler. Bildiriminizi aldık.",
   "sitePage.report.home": "Ana sayfaya git",
-  "sitePage.pricing.title": "OpenBot fiyatlandırması",
-  "sitePage.pricing.description":
-    "Barındırılan sunucular ve ekipler için lisans. OpenBot, kendi bilgisayarınızda kişisel kullanım için ücretsizdir.",
-  "sitePage.pricing.imageAlt": "Küçük ekip. Parlak fikirler. Cam bir fanusun altında üç OpenBot ajanı",
-  "sitePage.pricing.heading": "Fiyatlandırma",
-  "sitePage.pricing.personal.title": "Kişisel kullanım ücretsizdir",
-  "sitePage.pricing.personal.body":
-    "Tüm özellikler, kendi bilgisayarınızda, zaten ödediğiniz yapay zekâ planlarıyla. Sunucu ve lisans gerekmez.",
-  "sitePage.pricing.enterprise.title": "Kurumsal",
-  "sitePage.pricing.enterprise.body":
-    "Daha büyük sunucular, {count} üyeden fazlası veya ihtiyacınız olan her şey. Kurumsal destekle.",
-  "sitePage.pricing.enterprise.contact": "Satış ekibine ulaşın",
-  "sitePage.pricing.consent.statement": "{policy}, {terms} kabul ettiğimi beyan ederim.",
-  "sitePage.pricing.consent.policy": "Gizlilik politikasını",
-  "sitePage.pricing.consent.terms": "koşulları ve cayma hakkını",
   "sitePage.teams.title": "Ekipler için OpenBot",
   "sitePage.teams.description":
     "OpenBot'u yönetilen altyapıda çalıştırın ya da ekibinize, iş akışlarınıza ve mevcut sistemlerinize göre özel bir kurulumu birlikte tasarlayalım.",
@@ -405,7 +390,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "ilk ay · {amount} tasarruf",
   "sitePage.referral.prices.firstYear": "ilk yıl · {amount} tasarruf",
   "sitePage.referral.prices.note": "Fiyatlar {currency} cinsinden, vergiler hariç.",
-  "sitePage.referral.prices.all": "Tüm planlar ve özellikler",
   "sitePage.site.download": "İndir",
   "sitePage.site.app": "Uygulama",
   "sitePage.site.primaryNavigation": "Ana gezinme",

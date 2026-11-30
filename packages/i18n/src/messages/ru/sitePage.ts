@@ -77,21 +77,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Жалоба отправлена",
   "sitePage.report.sentBody": "Спасибо. Мы получили вашу жалобу.",
   "sitePage.report.home": "На главную страницу",
-  "sitePage.pricing.title": "Цены OpenBot",
-  "sitePage.pricing.description":
-    "Облачные серверы и лицензия для команд. OpenBot бесплатен для личного использования на своём компьютере.",
-  "sitePage.pricing.imageAlt": "Маленькая команда. Яркие идеи. Три агента OpenBot под стеклянным куполом",
-  "sitePage.pricing.heading": "Цены",
-  "sitePage.pricing.personal.title": "Для личного использования бесплатно",
-  "sitePage.pricing.personal.body":
-    "Все функции, на своём компьютере, с подписками на ИИ, за которые вы уже платите. Без сервера и без лицензии.",
-  "sitePage.pricing.enterprise.title": "Корпоративный",
-  "sitePage.pricing.enterprise.body":
-    "Более крупные серверы, участников больше {count} или всё остальное, что вам нужно. С корпоративной поддержкой.",
-  "sitePage.pricing.enterprise.contact": "Связаться с отделом продаж",
-  "sitePage.pricing.consent.statement": "Я подтверждаю, что принимаю {policy}, {terms}.",
-  "sitePage.pricing.consent.policy": "политику конфиденциальности",
-  "sitePage.pricing.consent.terms": "условия и право на отказ от договора",
   "sitePage.teams.title": "OpenBot для команд",
   "sitePage.teams.description":
     "Запустите OpenBot на управляемой инфраструктуре или доверьте нам индивидуальное внедрение под вашу команду, процессы и существующие системы.",
@@ -407,7 +392,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "первый месяц · экономия {amount}",
   "sitePage.referral.prices.firstYear": "первый год · экономия {amount}",
   "sitePage.referral.prices.note": "Цены в {currency}, без налогов.",
-  "sitePage.referral.prices.all": "Все тарифы и возможности",
   "sitePage.site.download": "Скачать",
   "sitePage.site.app": "Приложение",
   "sitePage.site.primaryNavigation": "Основная навигация",

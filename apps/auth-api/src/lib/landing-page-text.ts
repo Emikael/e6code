@@ -266,7 +266,6 @@ export function landingPageText(t: AppTranslate) {
         t("sitePage.landing.pricing.yourPlans"),
       ],
       download: t("sitePage.landing.pricing.download"),
-      license: t("sitePage.landing.pricing.license"),
     },
     teams: {
       title: t("sitePage.landing.teams.title"),

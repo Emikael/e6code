@@ -79,21 +79,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Meldung gesendet",
   "sitePage.report.sentBody": "Danke. Wir haben deine Meldung erhalten.",
   "sitePage.report.home": "Zur Startseite",
-  "sitePage.pricing.title": "OpenBot-Preise",
-  "sitePage.pricing.description":
-    "Gehostete Server und eine Lizenz für Teams. OpenBot ist für die private Nutzung auf deinem eigenen Computer kostenlos.",
-  "sitePage.pricing.imageAlt": "„Small team. Bright ideas.“ Drei OpenBot-Agenten unter einer Glaskuppel",
-  "sitePage.pricing.heading": "Preise",
-  "sitePage.pricing.personal.title": "Private Nutzung ist kostenlos",
-  "sitePage.pricing.personal.body":
-    "Alle Funktionen, auf deinem eigenen Computer, mit den KI-Abos, die du schon bezahlst. Kein Server und keine Lizenz.",
-  "sitePage.pricing.enterprise.title": "Enterprise",
-  "sitePage.pricing.enterprise.body":
-    "Größere Server, mehr als {count} Mitglieder oder alles andere, was du brauchst. Mit Enterprise-Support.",
-  "sitePage.pricing.enterprise.contact": "Vertrieb kontaktieren",
-  "sitePage.pricing.consent.statement": "Ich erkläre, dass ich {policy}, {terms} akzeptiere.",
-  "sitePage.pricing.consent.policy": "die Datenschutzerklärung",
-  "sitePage.pricing.consent.terms": "die Nutzungsbedingungen und das Widerrufsrecht",
   "sitePage.teams.title": "OpenBot für Teams",
   "sitePage.teams.description":
     "Betreibe OpenBot auf verwalteter Infrastruktur, oder wir planen ein individuelles Setup rund um dein Team, deine Workflows und deine bestehenden Systeme.",
@@ -410,7 +395,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "erster Monat · du sparst {amount}",
   "sitePage.referral.prices.firstYear": "erstes Jahr · du sparst {amount}",
   "sitePage.referral.prices.note": "Preise in {currency}, ohne Steuern.",
-  "sitePage.referral.prices.all": "Alle Tarife und Funktionen",
   "sitePage.site.download": "Herunterladen",
   "sitePage.site.app": "App",
   "sitePage.site.primaryNavigation": "Hauptnavigation",

@@ -77,21 +77,6 @@ export const messages = {
   "sitePage.report.sentTitle": "Melding verstuurd",
   "sitePage.report.sentBody": "Bedankt. We hebben je melding ontvangen.",
   "sitePage.report.home": "Naar de startpagina",
-  "sitePage.pricing.title": "OpenBot-prijzen",
-  "sitePage.pricing.description":
-    "Gehoste servers en een licentie voor teams. Voor persoonlijk gebruik op je eigen computer is OpenBot gratis.",
-  "sitePage.pricing.imageAlt": "‘Small team. Bright ideas.’ Drie OpenBot-agents onder een glazen stolp",
-  "sitePage.pricing.heading": "Prijzen",
-  "sitePage.pricing.personal.title": "Persoonlijk gebruik is gratis",
-  "sitePage.pricing.personal.body":
-    "Alle functies, op je eigen computer, met de AI-abonnementen die je al betaalt. Geen server en geen licentie nodig.",
-  "sitePage.pricing.enterprise.title": "Enterprise",
-  "sitePage.pricing.enterprise.body":
-    "Grotere servers, meer dan {count} leden of iets anders wat je nodig hebt. Met enterprise-ondersteuning.",
-  "sitePage.pricing.enterprise.contact": "Neem contact op met sales",
-  "sitePage.pricing.consent.statement": "Ik verklaar dat ik {policy}, {terms} accepteer.",
-  "sitePage.pricing.consent.policy": "het privacybeleid",
-  "sitePage.pricing.consent.terms": "de voorwaarden en het herroepingsrecht",
   "sitePage.teams.title": "OpenBot voor Teams",
   "sitePage.teams.description":
     "Draai OpenBot op beheerde infrastructuur, of laat ons een implementatie op maat ontwerpen rond je team, je workflows en je bestaande systemen.",
@@ -407,7 +392,6 @@ export const messages = {
   "sitePage.referral.prices.firstMonth": "eerste maand · je bespaart {amount}",
   "sitePage.referral.prices.firstYear": "eerste jaar · je bespaart {amount}",
   "sitePage.referral.prices.note": "Prijzen in {currency}, exclusief btw.",
-  "sitePage.referral.prices.all": "Alle abonnementen en functies",
   "sitePage.site.download": "Downloaden",
   "sitePage.site.app": "App",
   "sitePage.site.primaryNavigation": "Hoofdnavigatie",
