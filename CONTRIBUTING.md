@@ -2,7 +2,7 @@
 
 Thank you for helping. A pull request that is small and shows how you checked it is the easiest to review.
 
-There is no contributor licence agreement. Every commit needs a DCO sign-off. See [Licence of contributions](#licence-of-contributions).
+There is no contributor licence agreement. Every commit needs a sign-off line. See [Licence of contributions](#licence-of-contributions).
 
 ## Before you start
 
@@ -104,7 +104,7 @@ Text that a user reads comes from the catalog keys in `packages/i18n`. Do not wr
 
 E6 Code 2 is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Contributions are accepted under the project's license (inbound = outbound). When you send a pull request, you agree that your contribution is licensed under the same terms as the files that it changes.
 
-Every commit needs a [Developer Certificate of Origin](https://developercertificate.org) (DCO) sign-off. With it, you certify what that text says. `git commit -s` adds the line to the commit message, with your Git name and email address:
+Every commit needs a sign-off line. By adding a Signed-off-by line, you certify that you wrote the change or have the right to submit it, and you agree that it is published under this project's license (PolyForm Noncommercial 1.0.0). `git commit -s` adds the line to the commit message, with your Git name and email address:
 
 ```text
 Signed-off-by: Your Name <you@example.com>
