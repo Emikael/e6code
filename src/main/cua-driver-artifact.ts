@@ -46,7 +46,7 @@ export const resolveCuaDriver = Effect.fn("CuaDriver.resolve")(function* (input:
 export const CUA_DRIVER_VENDOR_CALLS_OFF: Readonly<Record<string, string>> = {
   CUA_DRIVER_RS_TELEMETRY_ENABLED: "0",
   CUA_DRIVER_RS_UPDATE_CHECK: "0",
-  // Stops a Bun crash report upload, whatever the driver is built with.
+  // A Bun runtime that honors this uploads no crash report. It has no effect on a runtime that does not.
   DO_NOT_TRACK: "1",
 };
 
