@@ -4,8 +4,16 @@
   "desktopName": "e6code2.desktop",
   "version": "0.76.1",
   "description": "E6 Code 2: a local-first multi-agent desktop workspace for Codex, Claude, and Grok.",
+  "author": "Emikael Silveira",
   "license": "PolyForm-Noncommercial-1.0.0",
   "homepage": "https://e6code.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Emikael/e6code.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Emikael/e6code/issues"
+  },
   "keywords": [
     "ai-agents",
     "bun",
