@@ -681,6 +681,9 @@ async function main(): Promise<void> {
       contents.isDestroyed()
         ? Promise.resolve()
         : new Promise<void>((resolve) => contents.once("destroyed", () => resolve()));
+    // Shown before the tabs open, so the newest tab is in use from the moment it is added. Shown after them,
+    // a sweep could count it as idle, inside open() or before this call, and unload the second tab too.
+    await runCauseEffect(sleepy.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
     const loaded: Electron.WebContents[] = [];
     let firstTabId: string | undefined;
     for (const index of [1, 2, 3, 4, 5]) {
@@ -691,7 +694,6 @@ async function main(): Promise<void> {
       assert(contents, `Missing contents of sleep tab ${index}.`);
       loaded.push(contents);
     }
-    await runCauseEffect(sleepy.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
     const [first, second, ...newest] = loaded;
     assert(first && second, "Missing sleep tabs.");
     await unloaded(first);
