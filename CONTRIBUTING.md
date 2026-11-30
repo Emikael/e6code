@@ -2,7 +2,7 @@
 
 Thank you for helping. A pull request that is small and shows how you checked it is the easiest to review.
 
-There is no contributor licence agreement. You do not sign anything to contribute. See [Licence of contributions](#licence-of-contributions).
+There is no contributor licence agreement. Every commit needs a DCO sign-off. See [Licence of contributions](#licence-of-contributions).
 
 ## Before you start
 
@@ -42,6 +42,7 @@ Use Bun 1.4.2 and Node.js 24. Biome is the only lint and format tool. Do not add
   ```
 
   Add the same key to your GitHub account as a signing key.
+- **Sign off every commit** with `git commit -s`. The sign-off is not the signature: a commit needs both. See [Licence of contributions](#licence-of-contributions).
 - Write commit messages in plain, simple English. [AGENTS.md](AGENTS.md#communication) asks for ASD-STE100 Simplified Technical English.
 - Start the subject with the type of change, as the history does: `feat`, `fix`, `docs`, `test`, `style` or `chore`. For example: `fix(composer): keep the draft when a paste fails`.
 - Do not bypass the pre-commit hook with `--no-verify`.
@@ -101,7 +102,13 @@ Text that a user reads comes from the catalog keys in `packages/i18n`. Do not wr
 
 ## Licence of contributions
 
-E6 Code 2 is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). When you send a pull request, you agree that your contribution is licensed under the same terms as the files that it changes.
+E6 Code 2 is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Contributions are accepted under the project's license (inbound = outbound). When you send a pull request, you agree that your contribution is licensed under the same terms as the files that it changes.
+
+Every commit needs a [Developer Certificate of Origin](https://developercertificate.org) (DCO) sign-off. With it, you certify what that text says. `git commit -s` adds the line to the commit message, with your Git name and email address:
+
+```text
+Signed-off-by: Your Name <you@example.com>
+```
 
 Send only your own work. If a part is not yours, name its source and its licence. Do not send copied UI assets, closed-source code, private plugin binaries, or material with an unclear licence.
 
