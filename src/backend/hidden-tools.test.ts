@@ -104,6 +104,22 @@ describe("the HIDE-1 policy table", () => {
     expect(surfaces.managedSkills).toEqual([]);
   });
 
+  it("lists, for the GitHub connector, its app id, the workflow GitHub capability, the IPC group and the workflow choice, and nothing else", () => {
+    expect(HIDDEN_FEATURE_SURFACES["github-connector"]).toEqual({
+      openbotTools: [],
+      browserTools: [],
+      serverSettingsSections: [],
+      railPages: [],
+      marketplaceAppIds: ["github"],
+      capabilities: ["workflows-github-v1"],
+      ipcGroups: ["githubConnector"],
+      deepLinkKinds: [],
+      managedSkills: [],
+      workflowTriggers: ["github"],
+      workflowOutputs: ["github"],
+    });
+  });
+
   it("unions the surfaces of the features that are hidden, and nothing when none is", () => {
     expect(hiddenValues("openbotTools", none)).toEqual([]);
     expect(hiddenValues("openbotTools", only("hosted-sites"))).toEqual(SITE_TOOLS);

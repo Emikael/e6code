@@ -659,6 +659,9 @@ that a newer revision refused shows the conflict, and the person keeps the draft
 workflow. The pins of the mobile drawer stay on the phone, in the workspace preferences of the
 account and server (`pinnedWorkflows`); the host does not know them.
 
+A host of this build does not advertise `workflows-github-v1`, because the GitHub connector is
+[hidden](../e6/hidden-features.md#the-github-connector-eng-392-entry-github-connector) (ENG-392).
+
 The phone also uses the version, single-step and stop-step routes, and `workflows-github-v1`, as a
 joined desktop does. An owner or admin adds and changes a GitHub trigger or output there
 (`apps/mobile/src/features/workflows/model/workflow-github.ts` reads and writes the same fields as

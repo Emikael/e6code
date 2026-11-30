@@ -143,6 +143,10 @@ data, is the trigger's output. Workflow triggers have no test event.
 
 ### Workflow GitHub triggers
 
+In this build the GitHub connector is hidden (HIDE-1, ENG-392): see
+[hidden features](../e6/hidden-features.md#the-github-connector-eng-392-entry-github-connector).
+The rest of this section describes the connector with the entry off.
+
 A GitHub trigger has no secret or route of its own. The OpenBot GitHub App sends every event to
 Signal (`/v1/github/events`, see `remote/README.md`). `GitHubRelay` (`src/main/github-relay.ts`)
 asks the account service for a GitHub route ticket that names the repositories of the saved GitHub

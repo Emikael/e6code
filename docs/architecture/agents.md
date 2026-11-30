@@ -368,7 +368,9 @@ changed, on this computer and on a joined host.
   A manual run of a schedule trigger gives its start time. A webhook trigger has a route of its own owner kind (`workflow`); see
   [Route lifecycle](events.md#route-lifecycle).
 - A GitHub trigger starts a run for each event of the OpenBot GitHub App that matches it
-  (`github-matching.ts`); see [Workflow GitHub triggers](events.md#workflow-github-triggers). A
+  (`github-matching.ts`); see [Workflow GitHub triggers](events.md#workflow-github-triggers). In
+  this build the connector and new GitHub steps are
+  [hidden](../e6/hidden-features.md#the-github-connector-eng-392-entry-github-connector) (ENG-392). A
   GitHub run blocks only its own issue or pull request: a second event for the same item waits, and
   events for other items run at the same time. Schedule and webhook triggers keep one open run per
   workflow. A GitHub output (`github-output.ts`) changes GitHub as the App's bot through
