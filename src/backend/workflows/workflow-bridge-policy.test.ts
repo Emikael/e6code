@@ -1,4 +1,4 @@
-import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
 import type { WorkflowGraph, WorkflowNode } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import { chatBridgeWriteRefusal } from "./workflow-bridge-policy";
@@ -9,6 +9,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const hidden: HiddenFeatures = { ...none, "chat-bridges": true };
 
@@ -72,5 +73,22 @@ describe("a workflow write while the chat bridges are hidden", () => {
 
   it("refuses nothing when the entry is flipped", () => {
     expect(chatBridgeWriteRefusal(null, graph(trigger("t", "slack"), output("o", "channel")), none)).toBeNull();
+  });
+});
+
+describe("a workflow write while the GitHub connector is hidden", () => {
+  it("refuses a new GitHub trigger or output in this build, and lets a stored one be kept, moved or removed", () => {
+    const next = graph(trigger("t", "github"), output("o", "github", { action: "issue.create" }));
+    expect(chatBridgeWriteRefusal(null, graph(trigger("t", "github")))).toMatch(/not available in this build/u);
+    expect(chatBridgeWriteRefusal(null, graph(output("o", "github")))).toMatch(/not available in this build/u);
+    expect(chatBridgeWriteRefusal(next, next)).toBeNull();
+    expect(chatBridgeWriteRefusal(next, graph())).toBeNull();
+    expect(chatBridgeWriteRefusal(next, graph(trigger("t", "github"), output("o", "notify")))).toBeNull();
+    expect(chatBridgeWriteRefusal(next, graph(output("o", "github", { action: "close" })))).not.toBeNull();
+  });
+
+  it("refuses nothing of GitHub when the entry is flipped", () => {
+    const flipped = { ...HIDDEN_FEATURES, "github-connector": false };
+    expect(chatBridgeWriteRefusal(null, graph(trigger("t", "github"), output("o", "github")), flipped)).toBeNull();
   });
 });

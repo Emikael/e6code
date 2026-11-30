@@ -7,8 +7,8 @@ function canonical(fields: WorkflowNode["fields"]): string {
 }
 
 /**
- * HIDE-1: while the chat bridges are hidden, no write may add a trigger or output node for Discord, Telegram, Slack
- * or a place of a connected chat app that the stored graph does not hold, or change the configuration of one it holds.
+ * HIDE-1: no write may add a trigger or output node of a hidden feature (Discord, Telegram, Slack, a place of a connected
+ * chat app, or GitHub) that the stored graph does not hold, or change the configuration of one it holds.
  * Moving a stored node, removing it, turning it into another kind and every other edit stay allowed, and stored
  * definitions are never rewritten. Every writer (the canvas, the agent tool and the Team API) goes through this check.
  */

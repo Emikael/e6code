@@ -16,6 +16,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const PREFERENCE = `${JSON.stringify({ version: 1, enabled: true })}\n`;
 const KEY = "an encrypted key file, as bytes";

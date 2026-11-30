@@ -1,9 +1,11 @@
 // @vitest-environment node
 
-import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
+import { HIDDEN_FEATURES, type HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { IPC_ENDPOINTS } from "@openbot/contracts/ipc";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerIpcGroup } from "./define-ipc-group";
+import { type GitHubConnectorIpcDependencies, githubConnectorIpcHandlers } from "./github-connector-handlers";
 import { type MessagingIpcDependencies, messagingIpcHandlers } from "./messaging-handlers";
 
 const { registrations } = vi.hoisted(() => ({
@@ -24,6 +26,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const event = { senderFrame: { url: "openbot-app://app/index.html" }, sender: { id: 1 } };
 const used: string[] = [];
@@ -101,5 +104,76 @@ describe("the messaging IPC group", () => {
       .then(() => registrations.get("messaging:get-slack-overview")?.(event, undefined))
       .catch(() => undefined);
     expect(used).toEqual(["messaging.slackOverview"]);
+  });
+});
+
+const INSTALL_PAGE = "https://github.com/apps/openbotgit/installations/new";
+const GITHUB_CHANNELS = Object.values(IPC_ENDPOINTS.githubConnector)
+  .filter((endpoint) => endpoint.kind === "request")
+  .map((endpoint) => endpoint.channel);
+
+/** A connector and a host that would both open the install page, as the real ones do. */
+function registerGitHub(opened: string[], hiddenFeatures?: HiddenFeatures): void {
+  const dependencies: GitHubConnectorIpcDependencies = {
+    githubConnector: Object.create({
+      openInstall: () => Effect.sync(() => void opened.push(INSTALL_PAGE)),
+    }),
+    remoteServers: Object.create({
+      supportsCapability: () => true,
+      request: () => {
+        used.push("remoteServers.request");
+        return Effect.succeed({ installUrl: INSTALL_PAGE });
+      },
+    }),
+    openExternal: async (url: string) => void opened.push(url),
+    ...(hiddenFeatures ? { hiddenFeatures } : {}),
+  };
+  registerIpcGroup("githubConnector", githubConnectorIpcHandlers(dependencies).githubConnector);
+}
+
+const callGitHub = (channel: string, payload?: unknown) =>
+  Promise.resolve().then(() => registrations.get(channel)?.(event, payload));
+
+describe("the githubConnector IPC group (HIDE-1, github-connector)", () => {
+  beforeEach(() => {
+    registrations.clear();
+    used.length = 0;
+  });
+
+  it("opens no install page in this build, here or from a host's address", async () => {
+    const opened: string[] = [];
+    registerGitHub(opened);
+    await callGitHub(IPC_ENDPOINTS.githubConnector.openInstall.channel).catch(() => undefined);
+    await callGitHub(IPC_ENDPOINTS.githubConnector.hostOpenInstall.channel, {
+      serverId: "remote-1",
+      payload: null,
+    }).catch(() => undefined);
+    expect(opened).toEqual([]);
+  });
+
+  it("refuses every request channel in this build, local or remote, before it touches a service", async () => {
+    const opened: string[] = [];
+    registerGitHub(opened);
+    expect(GITHUB_CHANNELS.length).toBeGreaterThan(10);
+    expect([...registrations.keys()].sort()).toEqual([...GITHUB_CHANNELS].sort());
+    for (const channel of GITHUB_CHANNELS) {
+      for (const payload of [
+        undefined,
+        { serverId: "local", payload: null },
+        { serverId: "remote-1", payload: null },
+      ]) {
+        await expect(callGitHub(channel, payload), channel).rejects.toThrow(/not available in this build/u);
+      }
+    }
+    expect(opened).toEqual([]);
+    expect(used).toEqual([]);
+  });
+
+  it("opens the install page, here and from a host's address, when the entry is flipped", async () => {
+    const opened: string[] = [];
+    registerGitHub(opened, { ...HIDDEN_FEATURES, "github-connector": false });
+    await callGitHub(IPC_ENDPOINTS.githubConnector.openInstall.channel);
+    await callGitHub(IPC_ENDPOINTS.githubConnector.hostOpenInstall.channel, { serverId: "remote-1", payload: null });
+    expect(opened).toEqual([INSTALL_PAGE, INSTALL_PAGE]);
   });
 });

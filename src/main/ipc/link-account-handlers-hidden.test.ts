@@ -24,6 +24,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const event = { senderFrame: { url: "openbot-app://app/index.html" }, sender: { id: 1 } };
 const CHANNELS = ["link-account:status", "link-account:connect", "link-account:cancel", "link-account:disconnect"];

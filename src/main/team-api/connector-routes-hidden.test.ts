@@ -89,7 +89,19 @@ describe("the Team API connector routes while the chat bridges are hidden (no me
     expect(used).toEqual([]);
   });
 
-  it("still serves the GitHub half of the connectors file with no messaging connector", async () => {
+  it("refuses every GitHub route when no GitHub connector is passed either (the GitHub connector is hidden)", async () => {
+    const nothing: TeamApiConnectors = Object.create({ github: undefined, messaging: undefined });
+    const routes = Object.entries(CONNECTORS_ROUTES).filter(([name]) => name.startsWith("github"));
+    expect(routes.length).toBe(5);
+    for (const [, path] of routes) {
+      await expect(routeConnectors(context(path, [CONNECTORS_CAPABILITY]), nothing), path).rejects.toThrow(
+        /Update E6 Code/iu,
+      );
+    }
+    expect(used).toEqual([]);
+  });
+
+  it("serves the GitHub half again when a GitHub connector is passed (the entry is flipped)", async () => {
     await expect(
       routeConnectors(context(CONNECTORS_ROUTES.githubStatus, [CONNECTORS_CAPABILITY]), withoutMessaging),
     ).rejects.toThrow("The service was used.");

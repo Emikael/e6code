@@ -34,6 +34,7 @@ const CARDS_SHOWN: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 
 function service() {

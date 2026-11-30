@@ -931,7 +931,12 @@ function registerIpcHandlers({
       getMainWindow: getDialogParent,
       translate: language.translate,
     }),
-    ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
+    ...githubConnectorIpcHandlers({
+      githubConnector,
+      remoteServers,
+      openExternal: openLink,
+      hiddenFeatures: HIDDEN_FEATURES,
+    }),
     ...linkAccountIpcHandlers({ linkAccount, hiddenFeatures: HIDDEN_FEATURES }),
     ...onePasswordConnectorIpcHandlers({ onePasswordConnector, remoteServers }),
     ...bitwardenConnectorIpcHandlers({ bitwardenConnector, remoteServers }),

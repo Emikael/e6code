@@ -67,6 +67,7 @@ const NONE_HIDDEN = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 } as const;
 
 describe("the agent instructions while central services are available", () => {

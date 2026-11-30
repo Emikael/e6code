@@ -28,6 +28,7 @@ describe("withoutHiddenWorkflowChoices", () => {
     "hosted-sites": false,
     "image-generation": false,
     "vault-cards": false,
+    "github-connector": false,
   };
   const choices = {
     triggers: ["manual", "schedule", "webhook", "github", "discord", "telegram", "slack"] as const,

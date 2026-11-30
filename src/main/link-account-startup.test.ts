@@ -17,6 +17,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 

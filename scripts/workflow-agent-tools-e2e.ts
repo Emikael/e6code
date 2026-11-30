@@ -3,6 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES } from "@openbot/contracts/hidden-features";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import { deferredCallArgumentsError, discoverTools, resolveDeferredTool } from "../src/backend/agent/tool-catalog";
@@ -143,6 +145,9 @@ async function layoutProblems(label: string, workflowId: string) {
 
 let calls = 0;
 
+// The GitHub trigger cases below read the table with GitHub back (ENG-392); one case reads the shipped table.
+const GITHUB_BACK = { ...HIDDEN_FEATURES, "github-connector": false };
+
 async function call(
   label: string,
   name: string,
@@ -153,7 +158,9 @@ async function call(
   const resolved = resolveDeferredTool(params("tool_call", { name: `openbot.${name}`, arguments: args }), "codex");
   assert.ok(resolved, `tool_call refused openbot.${name}`);
   const response = await runCauseEffect(
-    handleWorkflowTool(resolved.tool, resolved.arguments, workflows, CALLER, callKey, AGENTS, confirmDelete),
+    handleWorkflowTool(resolved.tool, resolved.arguments, workflows, CALLER, callKey, AGENTS, confirmDelete, {
+      hiddenFeatures: GITHUB_BACK,
+    }),
   );
   assert.ok(response, `no handler for ${name}`);
   const item = response.contentItems[0];
@@ -166,6 +173,7 @@ try {
   await Effect.runPromise(database.initialize());
   workflows = await Effect.runPromise(
     createWorkflows({
+      hiddenFeatures: GITHUB_BACK,
       store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
       runs: new WorkflowRunStore({ database }),
       github: new WorkflowGitHubStore({ database }),
@@ -199,6 +207,13 @@ try {
     ready.filter((name) => name.includes("workflow") && !name.endsWith(".workflow_answer")).length === 6 &&
       (search.guidance ?? []).some((text) => text.includes("Fields by kind")),
     search,
+  );
+  // HIDE-1: this guidance is the shipped one, so it names no GitHub trigger and no GitHub output (ENG-392).
+  const workflowGuidance = (search.guidance ?? []).filter((text) => text.includes("Fields by kind"));
+  check(
+    "the workflow guidance offers no GitHub trigger and no GitHub output",
+    workflowGuidance.length === 1 && !/github/iu.test(workflowGuidance.join("\n")),
+    workflowGuidance,
   );
   check(
     "a workflow search loads no other schema or guidance",
@@ -529,6 +544,28 @@ try {
       JSON.stringify(noEvent.value).includes("mention") &&
       (await runCauseEffect(workflows.list())).length === libraryBefore,
     noEvent.value,
+  );
+  const beforeHidden = (await runCauseEffect(workflows.list())).length;
+  const shipped = await runCauseEffect(
+    handleWorkflowTool(
+      "edit_workflow",
+      {
+        title: "Hidden GitHub",
+        ops: [{ op: "add", kind: "trigger", fields: { trigger: "github", event: "pr.opened" } }],
+      },
+      workflows,
+      CALLER,
+      "call-shipped-github",
+      AGENTS,
+      confirmDelete,
+    ),
+  );
+  check(
+    "with the shipped table the tool refuses a new GitHub trigger, and makes no workflow",
+    shipped?.success === false &&
+      JSON.stringify(shipped.contentItems).includes(sourceText("error.app.featureHidden")) &&
+      (await runCauseEffect(workflows.list())).length === beforeHidden,
+    shipped,
   );
   const review = await call("event", "edit_workflow", {
     title: "Pull request review",

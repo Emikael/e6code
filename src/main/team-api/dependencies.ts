@@ -221,7 +221,10 @@ export type TeamApiMcpSignIns = Pick<
 >;
 
 export interface TeamApiConnectors {
-  github: Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">;
+  /** HIDE-1: not passed while the GitHub connector is hidden. */
+  github?:
+    | Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">
+    | undefined;
   /** Undefined while the chat bridges are hidden: only the GitHub routes are served then. */
   messaging?:
     | Pick<
@@ -410,7 +413,8 @@ export type TeamApiWorkflows = Pick<
   | "mediaPrice"
 > &
   Pick<HostEventsService, "rotateWorkflowSecret"> & {
-    github?: WorkflowGitHubDirectory;
+    /** HIDE-1: not passed while the GitHub connector is hidden. */
+    github?: WorkflowGitHubDirectory | undefined;
     files?: Pick<WorkflowFileExporter, "source">;
   };
 

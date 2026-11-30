@@ -5,7 +5,14 @@
  * reads them, so a test can flip one entry and see the entry points and the tools come back. Nothing here deletes
  * stored data, a contract, a translation or a style.
  */
-export const HIDDEN_FEATURE_IDS = ["crm", "chat-bridges", "hosted-sites", "image-generation", "vault-cards"] as const;
+export const HIDDEN_FEATURE_IDS = [
+  "crm",
+  "chat-bridges",
+  "hosted-sites",
+  "image-generation",
+  "vault-cards",
+  "github-connector",
+] as const;
 export type HiddenFeatureId = (typeof HIDDEN_FEATURE_IDS)[number];
 export type HiddenFeatures = Readonly<Record<HiddenFeatureId, boolean>>;
 
@@ -19,6 +26,7 @@ export const HIDDEN_FEATURES: HiddenFeatures = {
   "hosted-sites": true,
   "image-generation": true,
   "vault-cards": true,
+  "github-connector": true,
 };
 
 export interface HiddenFeatureSurfaces {
@@ -70,8 +78,9 @@ export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFea
     capabilities: ["crm-v1"],
     ipcGroups: ["crm"],
   },
-  // The GitHub connector, the webhook relay and the shared Signal ingress are not part of this entry; the routine
-  // result destinations are bridge places but the feature (and its capability) stays, with no places to offer.
+  // The webhook relay and the shared Signal ingress are not part of this entry (the GitHub connector has its own);
+  // the routine result destinations are bridge places but the feature (and its capability) stays, with no places to
+  // offer.
   "chat-bridges": {
     ...NOTHING,
     openbotTools: [
@@ -109,6 +118,18 @@ export const HIDDEN_FEATURE_SURFACES: Readonly<Record<HiddenFeatureId, HiddenFea
     browserTools: ["fill_card", "request_link_payment"],
     // The Link account is a second source of cards (request_link_payment, the Link row of the Cards tab).
     ipcGroups: ["linkAccount"],
+  },
+  // Until E6 has its own GitHub App (ENG-392): the connector offers OpenBot's App, which sends the events of the
+  // repositories it is installed on to OpenBot and can write to them. With the entry on there is no GitHub App at all,
+  // also when the environment names another one (`githubAppConfig`). The stored sign-in is kept. `connectors-v1` is
+  // not listed: the chat apps share it, so its GitHub routes refuse because no GitHub connector is passed.
+  "github-connector": {
+    ...NOTHING,
+    marketplaceAppIds: ["github"],
+    capabilities: ["workflows-github-v1"],
+    ipcGroups: ["githubConnector"],
+    workflowTriggers: ["github"],
+    workflowOutputs: ["github"],
   },
 };
 

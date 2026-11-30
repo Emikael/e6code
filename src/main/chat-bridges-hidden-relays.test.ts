@@ -14,6 +14,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const hidden: HiddenFeatures = { ...none, "chat-bridges": true };
 

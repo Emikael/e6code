@@ -1,3 +1,4 @@
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   isGitHubRepositoryName,
@@ -758,7 +759,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   callKey: string,
   agentIds: ReadonlySet<string>,
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
-  options: { centralServicesAvailable?: boolean } = {},
+  options: { centralServicesAvailable?: boolean; hiddenFeatures?: HiddenFeatures } = {},
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
   const centralAvailable = options.centralServicesAvailable ?? CENTRAL_SERVICES_AVAILABLE;
@@ -777,7 +778,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         graphProblem(applied.graph) ??
         answers.refusal ??
         webhookWriteRefusal(detail.graph, applied.graph, centralAvailable) ??
-        chatBridgeWriteRefusal(detail.graph, applied.graph) ??
+        chatBridgeWriteRefusal(detail.graph, applied.graph, options.hiddenFeatures) ??
         creditStepWriteRefusal(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
@@ -832,7 +833,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           graphProblem(applied.graph) ??
           answers.refusal ??
           webhookWriteRefusal(null, applied.graph, centralAvailable) ??
-          chatBridgeWriteRefusal(null, applied.graph) ??
+          chatBridgeWriteRefusal(null, applied.graph, options.hiddenFeatures) ??
           creditStepWriteRefusal(null, applied.graph);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);

@@ -1,3 +1,4 @@
+import { type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import { githubPage, type HostGitHubConnectorStatus, withoutGitHubPages } from "@openbot/contracts/ipc";
 import type { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { runTeamEffect } from "@openbot/team-client";
@@ -12,7 +13,10 @@ import { type GitHubConnectorPort, polledGitHubConnectorPort } from "../connecto
 
 type StatusRoute = Exclude<keyof typeof CONNECTORS_ROUTES, "githubRepositories">;
 
-export function webGitHubConnectorPort(request: () => TeamApiRequest): GitHubConnectorPort {
+export function webGitHubConnectorPort(
+  request: () => TeamApiRequest,
+  hiddenFeatures?: HiddenFeatures,
+): GitHubConnectorPort {
   let last: HostGitHubConnectorStatus | null = null;
   const run = <T>(effect: (request: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(Effect.suspend(() => effect(request())).pipe(Effect.mapError((error) => error.cause)));
@@ -49,6 +53,9 @@ export function webGitHubConnectorPort(request: () => TeamApiRequest): GitHubCon
     },
     repositories: () => run(githubConnectorRepositories),
     openVerification: async () => open(last?.verificationUri ?? null),
-    openInstall: async () => open(last?.installUrl ?? null),
+    // HIDE-1: the install page that a host sends is not opened while the connector is hidden.
+    openInstall: async () => {
+      if (!isHidden("github-connector", hiddenFeatures)) open(last?.installUrl ?? null);
+    },
   });
 }

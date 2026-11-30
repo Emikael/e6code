@@ -1769,7 +1769,7 @@ export async function createApplicationServices({
   mcpOAuthAuthority = mcpOAuth;
   teardown.push(TEARDOWN_ORDER.mcpOAuth, "MCP token refresh", () => Effect.runPromise(mcpOAuth.close()));
   const githubConnector = new GitHubConnectorService({
-    app: githubAppConfig(),
+    app: githubAppConfig(process.env, hiddenFeatures),
     store: new GitHubConnectorStore(join(app.getPath("userData"), GITHUB_CONNECTOR_FILE), secretCipher),
     toolDirectory: join(app.getPath("userData"), "provider-state", "github"),
     apiUrl: CENTRAL_SERVICES_AVAILABLE ? centralAuthApiUrl() : null,
@@ -2356,10 +2356,11 @@ export async function createApplicationServices({
   const workflowGitHub = workflowGitHubDirectory(() => githubConnector.workflowCatalog(), githubRest);
   const workflowRuntime = await Effect.runPromise(
     createWorkflows({
+      hiddenFeatures,
       store: workflowStore,
       runs: workflowRuns,
       github: new WorkflowGitHubStore({ database: store.database }),
-      githubApp: () => githubAppConfig()?.slug ?? null,
+      githubApp: () => githubAppConfig(process.env, hiddenFeatures)?.slug ?? null,
       watchGitHub: (repositories) => githubRelay.setRepositories(repositories),
       githubApi: githubRest,
       delivery: (deliveryId) => {
@@ -3236,9 +3237,12 @@ export async function createApplicationServices({
     mcpAccess,
     mcpSignIns: mcpHostSignIns,
     signInRelay: signInRelayHost,
-    // HIDE-1: with the chat bridges hidden there is no messaging connector, so only the GitHub routes are served and
-    // the bridge capabilities are not advertised.
-    connectors: { github: githubConnector, messaging: messaging ?? undefined },
+    // HIDE-1: a hidden connector is not passed, so its routes refuse; the chat bridge capabilities are then not
+    // advertised.
+    connectors: {
+      github: isHidden("github-connector", hiddenFeatures) ? undefined : githubConnector,
+      messaging: messaging ?? undefined,
+    },
     onePasswordConnector,
     bitwardenConnector,
     passwordManagers,
@@ -3276,7 +3280,7 @@ export async function createApplicationServices({
     workflows: {
       ...workflowRuntime,
       rotateWorkflowSecret: (input) => events.rotateWorkflowSecret(input),
-      github: workflowGitHub,
+      github: isHidden("github-connector", hiddenFeatures) ? undefined : workflowGitHub,
       files: workflowFiles,
     },
     // A hidden CRM is not served: with no option the Team API does not advertise crm-v1 and its routes refuse.

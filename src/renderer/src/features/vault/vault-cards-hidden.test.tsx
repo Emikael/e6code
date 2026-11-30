@@ -170,6 +170,7 @@ describe("the server Vault panel and the Link account", () => {
     "hosted-sites": false,
     "image-generation": false,
     "vault-cards": false,
+    "github-connector": false,
   } as const;
 
   async function mount(hiddenFeatures: HiddenFeatures) {

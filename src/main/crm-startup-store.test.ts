@@ -18,6 +18,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const CRM_TABLES = ["crm_counters", "crm_customers", "crm_tags", "crm_customer_tags", "crm_statuses", "crm_sources"];
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");

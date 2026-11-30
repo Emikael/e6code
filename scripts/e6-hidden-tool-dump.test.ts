@@ -14,6 +14,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 
 /** The proof with a table that is not the build's: the contracts module is re-read with that table. */
@@ -42,7 +43,14 @@ describe("the tool dump that an agent sees while the features are hidden", () =>
 
   it("lists none of the hidden tools anywhere, refuses each by name in both namespaces, and refuses a card kind", async () => {
     const proof = await proofWith(
-      { crm: true, "chat-bridges": true, "hosted-sites": true, "image-generation": true, "vault-cards": true },
+      {
+        crm: true,
+        "chat-bridges": true,
+        "hosted-sites": true,
+        "image-generation": true,
+        "vault-cards": true,
+        "github-connector": true,
+      },
       true,
     );
     expect(hiddenToolFailures(proof)).toEqual([]);
@@ -73,6 +81,7 @@ describe("the tool dump that an agent sees while the features are hidden", () =>
       "hosted-sites": true,
       "image-generation": true,
       "vault-cards": true,
+      "github-connector": true,
     };
     /** The record at `index` is replaced by a copy of the last record: the array keeps its length. */
     const duplicated = (records: readonly RefusalRecord[], index: number): RefusalRecord[] => {

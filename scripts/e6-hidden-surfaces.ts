@@ -52,14 +52,14 @@ export const RAIL_PAGES: readonly SurfaceSpec[] = [
 ];
 export const HIDDEN_RAIL_PAGE_KEYS: readonly AppTextKey[] = ["app.rail.crm"];
 
-/** The connector apps of the Marketplace Apps list: the four chat apps are gone, the others stay. */
+/** The connector apps of the Marketplace Apps list: GitHub and the four chat apps are gone, the others stay. */
 export const CONNECTOR_APPS_SHOWN: readonly AppTextKey[] = [
-  "connector.github.title",
   "connector.onePassword.title",
   "connector.bitwarden.title",
   "connector.protonPass.title",
 ];
 export const CONNECTOR_APPS_HIDDEN: readonly AppTextKey[] = [
+  "connector.github.title",
   "connector.slack.title",
   "connector.discord.title",
   "connector.telegram.title",

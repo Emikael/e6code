@@ -1,3 +1,4 @@
+import { type HiddenFeatures, isHidden } from "@openbot/contracts/hidden-features";
 import {
   decodeHostGitHubConnectorRepositories,
   decodeHostGitHubConnectorStatus,
@@ -13,7 +14,7 @@ import type { GitHubConnectorService } from "../github-connector-service";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import { handler, type IpcGroupHandlers } from "./define-ipc-group";
+import { handler, type IpcGroupHandlers, refusedGroup } from "./define-ipc-group";
 import { scopedQueryHandler } from "./scoped-handler";
 
 export interface GitHubConnectorIpcDependencies {
@@ -31,13 +32,17 @@ export interface GitHubConnectorIpcDependencies {
     ): Effect.Effect<T, RemoteWorkflowError>;
   };
   openExternal: (url: string) => Promise<void>;
+  hiddenFeatures?: HiddenFeatures;
 }
 
 export function githubConnectorIpcHandlers({
   githubConnector,
   remoteServers,
   openExternal,
+  hiddenFeatures,
 }: GitHubConnectorIpcDependencies): Pick<IpcGroupHandlers, "githubConnector"> {
+  // HIDE-1: every call is refused, also the ones that would only pass a host's answer or page on.
+  if (isHidden("github-connector", hiddenFeatures)) return { githubConnector: refusedGroup<"githubConnector">() };
   function post<T>(serverId: string, path: string, decoder: ResponseDecoder<T>): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, CONNECTORS_CAPABILITY))
       throw new Error(sourceText("error.team.connectorsUnsupported"));

@@ -10,6 +10,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const local = STORY_SERVERS.find((server) => server.kind === "local");
 const remote = STORY_SERVERS.find((server) => server.kind === "remote" && server.role === "owner");

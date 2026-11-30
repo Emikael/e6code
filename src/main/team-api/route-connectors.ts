@@ -1,4 +1,8 @@
-import { CONNECTOR_MESSAGING_PLATFORMS, type MessagingConnectPage } from "@openbot/contracts/ipc";
+import {
+  CONNECTOR_MESSAGING_PLATFORMS,
+  type GitHubConnectorStatus,
+  type MessagingConnectPage,
+} from "@openbot/contracts/ipc";
 import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -23,28 +27,32 @@ export async function routeConnectors(
     throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
   requireAdmin(member);
   const { github, messaging } = connectors;
-  // HIDE-1: with the chat bridges hidden no messaging connector is passed, so only the GitHub routes answer.
-  if (!messaging && url.pathname.startsWith(MESSAGING_ROUTE_PREFIX))
-    throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
+  // HIDE-1: a hidden half has no connector passed, and its routes refuse: the chat apps, or GitHub.
+  const half = url.pathname.startsWith(MESSAGING_ROUTE_PREFIX) ? messaging : github;
+  if (!half) throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
   const body = await readJson(request);
   const bridge = () => {
     if (!messaging) throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
     return messaging;
   };
-  const status = (current: ReturnType<typeof github.status>) => ({ ...current, ...github.pages() });
+  const connector = () => {
+    if (!github) throw new HttpError(400, sourceText("error.team.connectorsUnsupported"));
+    return github;
+  };
+  const status = (current: GitHubConnectorStatus) => ({ ...current, ...connector().pages() });
   const platform = CONNECTOR_MESSAGING_PLATFORMS.find((id) => id === body.platform) ?? "telegram";
   const workspaceId = () => stringField(body, "workspaceId", false, 128);
   switch (url.pathname) {
     case CONNECTORS_ROUTES.githubStatus:
-      return json(200, status(github.status()));
+      return json(200, status(connector().status()));
     case CONNECTORS_ROUTES.githubConnect:
-      return json(200, status(await runCauseEffect(github.connect(false))));
+      return json(200, status(await runCauseEffect(connector().connect(false))));
     case CONNECTORS_ROUTES.githubCancel:
-      return json(200, status(github.cancel()));
+      return json(200, status(connector().cancel()));
     case CONNECTORS_ROUTES.githubDisconnect:
-      return json(200, status(await runCauseEffect(github.disconnect(false))));
+      return json(200, status(await runCauseEffect(connector().disconnect(false))));
     case CONNECTORS_ROUTES.githubRepositories:
-      return json(200, await runCauseEffect(github.repositories()));
+      return json(200, await runCauseEffect(connector().repositories()));
     case CONNECTORS_ROUTES.messagingOverview:
       return json(
         200,

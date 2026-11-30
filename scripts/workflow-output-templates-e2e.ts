@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { HIDDEN_FEATURES } from "@openbot/contracts/hidden-features";
 import {
   WORKFLOW_FORMAT,
   type WorkflowGraph,
@@ -125,6 +126,8 @@ try {
   await Effect.runPromise(database.initialize());
   service = await Effect.runPromise(
     createWorkflows({
+      // This check covers what GitHub steps send once they run, so it reads the table with GitHub back (ENG-392).
+      hiddenFeatures: { ...HIDDEN_FEATURES, "github-connector": false },
       store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
       runs: new WorkflowRunStore({ database }),
       github: new WorkflowGitHubStore({ database }),

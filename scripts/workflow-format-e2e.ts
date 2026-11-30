@@ -519,27 +519,27 @@ function firstDifference(first: string, second: string) {
   };
 }
 
-/** The chat app steps that this build refuses to write, spelled out here and not read from the product's table. */
-const CHAT_TRIGGERS: readonly unknown[] = ["discord", "telegram", "slack"];
-const CHAT_OUTPUTS: readonly unknown[] = ["discord", "telegram", "slack", "channel"];
-const holdsChatStep = (graph: WorkflowGraph | undefined) =>
+/** The chat app and GitHub steps that this build refuses to write, spelled out here and not read from the product's table. */
+const HIDDEN_TRIGGERS: readonly unknown[] = ["discord", "telegram", "slack", "github"];
+const HIDDEN_OUTPUTS: readonly unknown[] = ["discord", "telegram", "slack", "channel", "github"];
+const holdsHiddenStep = (graph: WorkflowGraph | undefined) =>
   graph?.nodes.some(
     (node) =>
-      (node.kind === "trigger" && CHAT_TRIGGERS.includes(node.fields.trigger)) ||
-      (node.kind === "output" && CHAT_OUTPUTS.includes(node.fields.target)),
+      (node.kind === "trigger" && HIDDEN_TRIGGERS.includes(node.fields.trigger)) ||
+      (node.kind === "output" && HIDDEN_OUTPUTS.includes(node.fields.target)),
   ) === true;
 
 /**
- * T14 14e (ENG-347) refuses a new chat app step, and decision D4 keeps the stored ones, so reading them is still part
+ * HIDE-1 refuses a new chat app step (ENG-347) or GitHub step (ENG-392), and decision D4 keeps the stored ones, so reading them is still part
  * of the app. A graph that holds one is stored the way a transfer import stores it, once `create` has refused it.
  */
 async function seed(host: WorkflowsHandle, input: CreateWorkflowInput) {
-  if (!holdsChatStep(input.graph)) return runCauseEffect(host.create(input));
+  if (!holdsHiddenStep(input.graph)) return runCauseEffect(host.create(input));
   const what = input.paused ? `${input.title}, imported` : input.title;
   const before = (await runCauseEffect(host.list())).length;
   const refused = await Effect.runPromise(Effect.result(host.create(input)));
   check(
-    `${what}: create refuses the chat step, and stores nothing`,
+    `${what}: create refuses the hidden step, and stores nothing`,
     refused._tag === "Failure" &&
       String(refused.failure.cause).includes(sourceText("error.app.featureHidden")) &&
       (await runCauseEffect(host.list())).length === before,
@@ -776,7 +776,7 @@ try {
       transferred,
       {
         workflows: () => Effect.succeed([]),
-        createWorkflow: (input) => (holdsChatStep(input.graph) ? b.createCopy(input) : b.create(input)),
+        createWorkflow: (input) => (holdsHiddenStep(input.graph) ? b.createCopy(input) : b.create(input)),
       },
       new Map([["agent-writer", AGENT_B]]),
       new Map([["channel-news", "channel-news-b"]]),

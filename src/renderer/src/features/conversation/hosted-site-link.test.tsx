@@ -12,6 +12,7 @@ const NONE_HIDDEN = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 } as const;
 
 /**

@@ -1,5 +1,6 @@
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
+import type { HiddenFeatures } from "@openbot/contracts/hidden-features";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentEvent,
@@ -279,6 +280,8 @@ type WorkflowToolAnswer =
   | { kind: "problems"; text: string };
 
 export interface WorkflowsDependencies {
+  /** HIDE-1: the table that the write check reads; the shipped one when it is not passed. */
+  hiddenFeatures?: HiddenFeatures;
   store: WorkflowStore;
   runs: WorkflowRunStore;
   delivery(deliveryId: string): WorkflowDelivery | null;
@@ -1531,7 +1534,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const create = Effect.fn("Workflows.create")(function* (input: CreateWorkflowInput, agentId?: string) {
           const unavailable = input.graph
             ? (webhookWriteRefusal(null, input.graph) ??
-              chatBridgeWriteRefusal(null, input.graph) ??
+              chatBridgeWriteRefusal(null, input.graph, dependencies.hiddenFeatures) ??
               creditStepWriteRefusal(null, input.graph))
             : null;
           if (unavailable !== null) return yield* refuse("refused", unavailable);
@@ -1586,7 +1589,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               now(),
               (replaced) =>
                 webhookWriteRefusal(replaced, prepared) ??
-                chatBridgeWriteRefusal(replaced, prepared) ??
+                chatBridgeWriteRefusal(replaced, prepared, dependencies.hiddenFeatures) ??
                 creditStepWriteRefusal(replaced, prepared),
             ),
           );

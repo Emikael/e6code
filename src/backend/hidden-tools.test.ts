@@ -17,6 +17,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const only = (id: keyof HiddenFeatures): HiddenFeatures => ({ ...none, [id]: true });
 const SITE_TOOLS = ["list_sites", "publish_site", "replace_site", "delete_site"];
@@ -31,8 +32,15 @@ const MESSAGING_TOOLS = [
 ];
 
 describe("the HIDE-1 policy table", () => {
-  it("has exactly the five features, each with a surfaces entry", () => {
-    expect([...HIDDEN_FEATURE_IDS]).toEqual(["crm", "chat-bridges", "hosted-sites", "image-generation", "vault-cards"]);
+  it("has exactly the six features, each with a surfaces entry", () => {
+    expect([...HIDDEN_FEATURE_IDS]).toEqual([
+      "crm",
+      "chat-bridges",
+      "hosted-sites",
+      "image-generation",
+      "vault-cards",
+      "github-connector",
+    ]);
     expect(Object.keys(HIDDEN_FEATURES)).toEqual([...HIDDEN_FEATURE_IDS]);
     expect(Object.keys(HIDDEN_FEATURE_SURFACES)).toEqual([...HIDDEN_FEATURE_IDS]);
   });

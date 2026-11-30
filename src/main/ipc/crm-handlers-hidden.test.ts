@@ -23,6 +23,7 @@ const none: HiddenFeatures = {
   "hosted-sites": false,
   "image-generation": false,
   "vault-cards": false,
+  "github-connector": false,
 };
 const event = { senderFrame: { url: "openbot-app://app/index.html" }, sender: { id: 1 } };
 const used: string[] = [];
