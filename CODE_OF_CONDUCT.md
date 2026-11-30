@@ -38,7 +38,7 @@ This code of conduct applies in all spaces of the project: the repository, its i
 
 ## Report a problem
 
-Report behaviour that is not acceptable privately to the maintainers, through `<private conduct report channel>`. Do not report it in a public issue.
+Report behaviour that is not acceptable privately to the maintainers, through [contact@e6code.com](mailto:contact@e6code.com). Do not report it in a public issue.
 
 You can also report content to GitHub with its **Report content** option.
 
