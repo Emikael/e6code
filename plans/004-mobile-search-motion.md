@@ -1,7 +1,7 @@
 # 004 — Fade the mobile search results and notices in and out
 
 - **Status**: DONE
-- **Commit**: 2f9848045 (with the uncommitted mobile search work of branch `t3code/mobile-search-results`)
+- **Commit**: 2f9848045 (with the uncommitted work of a mobile search results branch)
 - **Severity**: MEDIUM
 - **Category**: Missed opportunities, Accessibility, Purpose & frequency
 - **Estimated scope**: 1 new shared component, 4 changed files, 1 setting with its text in 9 languages

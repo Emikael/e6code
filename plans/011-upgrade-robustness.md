@@ -12,7 +12,7 @@
 - **Priority**: P1
 - **Planned at**: commit `d4b2452069` (`origin/main`, 2026-11-17)
 - **Inputs**: audit of migrations, Team API capabilities, update paths and data consistency;
-  comparison with `pingdotgg/t3code` and `openai/codex`.
+  comparison with a comparable client and `openai/codex`.
 
 ## Why this matters
 

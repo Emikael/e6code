@@ -741,7 +741,7 @@ do not leave a model that only the first list lacks.
 The CLI reports no Go quota over ACP. `readOpenCodeGoUsage` (`src/backend/opencode-usage.ts`)
 sends `opencode.ai/zen/go/v1/usage` the key the CLI uses. A saved key is the only key: the CLI
 applies config `options.apiKey` last. With no saved key, it reads the CLI's own keys in the order
-T3 Code uses: the active OpenCode Console row (`integration_id = 'opencode'`, `type: "key"`, no
+that another client uses: the active OpenCode Console row (`integration_id = 'opencode'`, `type: "key"`, no
 self-hosted `metadata.server`) in the `credential` table of `$XDG_DATA_HOME/opencode/opencode.db`
 (or `OPENCODE_DB`), then the Go key: the `opencode-go` key of `auth.json` (or `OPENCODE_AUTH_CONTENT`,
 which also skips the database), or `OPENCODE_API_KEY` when that has none (#3548). A 401 or 403 on the
@@ -1670,7 +1670,7 @@ reset credits, so the next poll reads at once and no view shows the old login's 
 started before the reset does not set the next read time. An account check or a usage reset of an
 account after the first also counts as a read.
 
-The values follow t3code (one refresh in five minutes for each host, one at a time) and openusage (5
+The values follow a comparable client (one refresh in five minutes for each host, one at a time) and openusage (5
 minutes, doubling up to an hour). CodexBar and openusage first wait for `Retry-After`; the Claude Agent
 SDK and the Codex app-server do not give OpenBot that header, so the gate uses only the doubling.
 `scripts/usage-read-pacing-e2e.ts` checks the gate with a fake Codex.
