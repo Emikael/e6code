@@ -91,6 +91,6 @@ E6 Code 2 is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 
 When you give a copy of E6 Code 2, or of a part of it, to another person, include the licence terms (or their address) and the lines that start with `Required Notice:` in [LICENSE](LICENSE).
 
-[NOTICE](NOTICE) holds the attribution for OpenBot and the notices of third-party parts. The parts of E6 Code 2 that come from E6 Code 1 are licensed under the MIT License: see [`LICENSES/E6CODE-1-MIT.txt`](LICENSES/E6CODE-1-MIT.txt).
+[NOTICE](NOTICE) holds the attribution for OpenBot and the notices of third-party parts.
 
 The names of AI providers and their products are used only to describe compatibility. They belong to their owners.
