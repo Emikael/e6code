@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
-import { PrivacyPolicyPage } from "../components/legal/PrivacyPolicyPage";
-import { privacyPolicyHead } from "../lib/privacy-policy-head";
+import { LegalPageUnavailable, legalPageUnavailableHead } from "../components/legal/LegalPageUnavailable";
 
 export const Route = createFileRoute("/privacy-policy")({
-  head: ({ match }) => privacyPolicyHead(match.context.siteUrl),
-  component: PrivacyPolicyPage,
+  head: legalPageUnavailableHead,
+  component: LegalPageUnavailable,
 });

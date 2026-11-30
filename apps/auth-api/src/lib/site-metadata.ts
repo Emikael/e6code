@@ -38,11 +38,6 @@ export interface PageSocialImage {
   alt: string;
 }
 
-export const OPENBOT_LEGAL_SOCIAL_IMAGE: PageSocialImage = {
-  path: "/social/legal.jpg",
-  alt: "Plain terms. No surprises. OpenBot agents beside a paper map",
-};
-
 export function pageSocialImageMeta(image: PageSocialImage, siteUrl: string) {
   const url = new URL(image.path, siteUrl).toString();
   return {
