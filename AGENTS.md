@@ -42,7 +42,7 @@ and state which default you set aside. Do not argue by citing this file.
   that are not saved. Decided by the developer on 2026-11-22.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
   Keep `LICENSE` and `NOTICE`, and keep third-party notices complete. Code ported from E6 Code 1
-  keeps its MIT notices (T3 Tools Inc. and Emikael Silveira), see `LICENSES/E6CODE-1-MIT.txt`.
+  must bring its MIT notice into `NOTICE` and `LICENSES/` (LIC-2).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#rules-that-protect-users) when a change touches the trust
 boundary or a security test, and [architecture change rules](docs/architecture/change-rules.md#change-rules) when
