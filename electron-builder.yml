@@ -1,7 +1,7 @@
 # Development app ID. The release app ID is com.e6tools.e6code2 (decided).
 appId: com.e6tools.e6code2.dev
 productName: E6 Code 2
-copyright: Copyright © 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością
+copyright: Copyright © 2026 E6 Code
 protocols:
   - name: E6 Code 2 links
     schemes:

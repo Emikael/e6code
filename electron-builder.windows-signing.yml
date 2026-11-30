@@ -1,8 +1,11 @@
 extends: ./electron-builder.yml
 forceCodeSigning: true
+# Before any Windows build: publisherName must match the subject (CN) of a real E6 Code
+# code-signing certificate, and the account and profile below must be real ones. They are
+# placeholders: this repository knows of no E6 Code certificate or signing account.
 win:
   azureSignOptions:
-    publisherName: SYNTHETIFY LABS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ
+    publisherName: E6 Code
     endpoint: https://eus.codesigning.azure.net/
-    codeSigningAccountName: synthetifyartifactsign
-    certificateProfileName: SYNTHETIFY
+    codeSigningAccountName: e6codeartifactsign
+    certificateProfileName: E6CODE

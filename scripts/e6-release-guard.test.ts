@@ -94,9 +94,7 @@ describe("updater metadata", () => {
   });
 
   it("the Windows signature check reads the publisher from the signing configuration, not from app-update.yml", () => {
-    expect(readSigningPublisher(read("electron-builder.windows-signing.yml"))).toBe(
-      "SYNTHETIFY LABS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
-    );
+    expect(readSigningPublisher(read("electron-builder.windows-signing.yml"))).toBe("E6 Code");
     expect(() => readSigningPublisher("win: {}\n")).toThrow(/publisherName/u);
     expect(() => readSigningPublisher("win:\n  azureSignOptions:\n    publisherName: 7\n")).toThrow(/publisherName/u);
   });
