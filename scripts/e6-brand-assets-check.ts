@@ -532,7 +532,7 @@ export function readAssetsManifest(raw: unknown): AssetsManifest {
 }
 
 const NOTICE = "NOTICE";
-/** The credit that waits for the legal read; it may not stand unrecorded. */
+/** The credit that the G1 legal read removed (ENG-354); it may not come back unrecorded. */
 const HELD_NAME = "Blobatar";
 
 /** Where each product's block starts. */

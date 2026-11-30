@@ -9,29 +9,6 @@ E6 Code can download optional Codex, Claude, and Grok provider runtimes directly
 These optional runtimes are not included in the E6 Code application package. Their vendor licenses
 are installed with each downloaded runtime.
 
-This product includes Blobatar 0.2.0.
-Copyright (c) 2026 Alain
-
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 This product includes solid-recharts 1.0.1 with a Solid 2 compatibility patch.
 
 MIT License
@@ -173,7 +150,3 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 E6 Code 2 is derived from OpenBot commit a31e9a368.
-Parts of E6 Code 2 that come from E6 Code 1 are licensed under the MIT License. The full text is in
-LICENSES/E6CODE-1-MIT.txt.
-Copyright (c) 2026 T3 Tools Inc.
-Copyright (c) 2026 Emikael Silveira
