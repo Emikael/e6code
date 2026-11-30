@@ -193,6 +193,12 @@ any `bw` configuration of the user. Without `bw` on `PATH`, it downloads the rel
 idle hours, the next vault call unlocks again from the stored record. Disconnect removes the record and
 the CLI data. The phone shows the connector with no action.
 
+In this build the GitHub connector is hidden (HIDE-1, security finding S-04, ENG-392): the App
+`openbotgit` is OpenBot's, it has a webhook to OpenBot's relay and write access to the repositories
+where it is installed, so the app creates no GitHub App configuration. The next paragraphs describe
+the connector with the entry off. See
+[hidden features](../e6/hidden-features.md#the-github-connector-eng-392-entry-github-connector).
+
 The GitHub connector is built in and has no SQLite row. `src/main/github-connector-service.ts` signs
 in to the `openbotgit` GitHub App with the device flow, which needs only the public Client ID, and keeps
 the tokens in `openbot-github-connector-v1.json`, encrypted with `safeStorage`. While it is
