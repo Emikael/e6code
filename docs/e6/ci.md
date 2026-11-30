@@ -209,7 +209,7 @@ On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says 
 | `check` | Check translated What's new notes | `bun scripts/whats-new-translations.ts` |  |
 | `check` | Check minimum app versions | `bun run check:app-minimum-version` |  |
 | `browser` | Install a virtual display | not run | Linux only. |
-| `browser` | Run the browser smoke test | `bun run test:browser` | Expected to fail on macOS (a hidden window waits for focus; likely, not proven). Confirm on T13b. Without `xvfb-run`. |
+| `browser` | Run the browser smoke test | `bun run test:browser` | Expected to fail on macOS: the check needs a focused, visible window. Seen: "Timed out waiting for the focused local tab to open", and once "Current display surface not available for capture". Likely, not proven; only run in a sandbox. Confirm on T13b. Without `xvfb-run`. |
 | `browser` | Run the agent browser session E2E | `bun run test:browser-agent-session` | Without `xvfb-run`. |
 | `browser` | Run the browser steps E2E | `bun run test:browser-steps` | Without `xvfb-run`. |
 | `browser` | Run the browser dialogs E2E | `bun run test:browser-dialogs` | Without `xvfb-run`. |
@@ -332,7 +332,7 @@ On a Mac, leave out `xvfb-run -a`: it is a Linux virtual display. The note says 
 | `reverse-actions-e2e` | Run the Discord files to GitHub E2E test | `bun run test:discord-github-files` |  |
 | `reverse-actions-e2e` | Run the OpenCode usage metering E2E test | `bun run test:opencode-usage-metering` |  |
 | `reverse-actions-e2e` | Run the Claude API key E2E test | `bun run test:claude-api-key` |  |
-| `reverse-actions-e2e` | Run the Claude stored sign-in E2E test | `bun run test:claude-stored-sign-in` | Expected to fail on macOS (likely the Keychain). Confirm on T13b. |
+| `reverse-actions-e2e` | Run the Claude stored sign-in E2E test | `bun run test:claude-stored-sign-in` | Expected to fail on macOS in a sandbox that blocks the Keychain. The app reads the Claude sign-in with `/usr/bin/security`; any error other than "item not found" reads as no stored sign-in (`src/backend/claude-stored-sign-in.ts:163-181`), so the check's own credential file is not read. The result without the sandbox is unknown. Confirm on T13b. |
 | `reverse-actions-e2e` | Run the Cursor usage E2E test | `bun run test:cursor-usage` |  |
 | `reverse-actions-e2e` | Run the Cursor key accounts E2E test | `bun run test:cursor-key-accounts` |  |
 | `reverse-actions-e2e` | Run the OpenCode Go usage E2E test | `bun run test:opencode-go-usage` |  |
