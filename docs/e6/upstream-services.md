@@ -234,7 +234,7 @@ A scan for hosts that match none of the groups above (and are not test hosts or 
 
 ## Mobile app (`apps/mobile`) — repoint in the mobile phase
 
-- `apps/mobile/google-services.json`: removed from the tree before the first push. It held OpenBot's Firebase Android configuration (project `openbot-a3328`, Android package `run.openbot.mobile`), used by push messages and Firebase calls. E6 adds its own file in the mobile phase; `apps/mobile/app.config.js` uses the file only when it exists.
+- `apps/mobile/google-services.json`: removed from the tree before the first push and listed in `.gitignore`, so OpenBot's file cannot be committed again. It held OpenBot's Firebase Android configuration (project `openbot-a3328`, Android package `run.openbot.mobile`), used by push messages and Firebase calls. The mobile build and CI do not require it: `apps/mobile/app.config.js` uses a local file only when it exists, and a build without one ships with no Android notifications. A later Firebase file for E6 stays on the build machine.
 - `apps/mobile/certs/certificate.pem`: the certificate for signed mobile updates from `updates.openbot.run` (`apps/mobile/app.json:259`, `:260`, `:261`). Repoint in the mobile phase.
 - Other mobile hosts: `api.openbot.run`, `analytics.openbot.run`, `discord.openbot.run`, Apple push (`api.push.apple.com`, `api.sandbox.push.apple.com`), `fcm.googleapis.com`.
 

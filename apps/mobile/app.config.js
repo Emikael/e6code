@@ -3,8 +3,8 @@ const { join } = require("node:path");
 
 // Android notifications come through Firebase Cloud Messaging, which needs the Firebase file of the
 // app. The file is optional, so the app builds before the Firebase project exists, and such a build
-// gets no notifications on Android. The file has public identifiers only; the account service has the
-// key that sends.
+// gets no notifications on Android. The path is gitignored: OpenBot's copy carries a client key this
+// repository cannot rotate, and any later file stays on the machine that builds.
 const GOOGLE_SERVICES_FILE = "./google-services.json";
 
 /** @param {{ config: import('expo/config').ExpoConfig }} context */
