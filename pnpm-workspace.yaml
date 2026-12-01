@@ -52,7 +52,7 @@ catalog:
   # The `vite` override pins every Vite consumer to this core release, so it must move
   # with `vite-plus`. Dependabot only bumps the latter; update both together.
   vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
+  vite-plus: 1.5.1
   wrangler: 4.156.0
   yaml: ^2.9.0
 
