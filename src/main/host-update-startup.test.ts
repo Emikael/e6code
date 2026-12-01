@@ -1,10 +1,10 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
-import { writeProtocolJson } from "./host-update-files";
+import { verifyHostDirectory, writeProtocolJson } from "./host-update-files";
 import { relaunchManagedTenant } from "./host-update-relaunch";
 
 const UID = process.getuid?.() ?? 501;
@@ -31,11 +31,42 @@ function operations() {
   };
 }
 
+/**
+ * The app trusts a host folder only when no folder above it is open to others. The real one is under /Library. The
+ * temp folder passes on macOS, but not on Linux, where it is in /tmp. The ignored build folder of the checkout is
+ * the second place to try.
+ */
+const BASES = [tmpdir(), join(import.meta.dirname, "../../.openbot-build")];
+
+/** Each folder from this one up to the root, with its owner and mode, for the error message. */
+function foldersUpFrom(path: string): string[] {
+  const info = lstatSync(path);
+  const line = `${path} (owner ${info.uid}, mode ${(info.mode & 0o7777).toString(8)})`;
+  return dirname(path) === path ? [line] : [line, ...foldersUpFrom(dirname(path))];
+}
+
+/** A new folder that the app's own check accepts. */
+async function trustedHostDirectory(): Promise<string> {
+  const refused: string[] = [];
+  for (const base of BASES) {
+    mkdirSync(base, { recursive: true, mode: 0o700 });
+    const directory = mkdtempSync(join(realpathSync(base), "e6-host-startup-"));
+    const accepted = await Effect.runPromise(verifyHostDirectory(directory, UID)).then(
+      () => true,
+      () => false,
+    );
+    if (accepted) return directory;
+    refused.push(foldersUpFrom(directory).join(", "));
+    rmSync(directory, { recursive: true, force: true });
+  }
+  throw new Error(`The app's folder check refuses every place for the test's host files: ${refused.join("; ")}`);
+}
+
 describe("host-update state at startup and relaunch while updates are off", () => {
   let directory = "";
 
-  beforeEach(() => {
-    directory = mkdtempSync(join(realpathSync(tmpdir()), "e6-host-startup-"));
+  beforeEach(async () => {
+    directory = await trustedHostDirectory();
   });
 
   afterEach(() => {
@@ -81,7 +112,7 @@ describe("host-update state at startup and relaunch while updates are off", () =
         Effect.runPromise(
           hostAllowsTenantLaunch({ directory, hostUid: UID, platform: "darwin", updatesAvailable: true }),
         ),
-      ).rejects.toBeDefined();
+      ).rejects.toMatchObject({ cause: expect.any(SyntaxError) });
     });
   });
 
