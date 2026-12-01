@@ -61,7 +61,7 @@
     "babel-plugin-annotate-pure-calls": "^0.5.0",
     "dprint": "^0.57.3",
     "fast-check": "^4.9.0",
-    "glob": "^13.0.6",
+    "glob": "^14.0.6",
     "happy-dom": "^21.0.4",
     "jscodeshift": "^17.4.0",
     "lalph": "^0.3.139",
