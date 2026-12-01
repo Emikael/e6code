@@ -378,7 +378,11 @@ describe("the rehearsal option", () => {
   };
   const overrides = { E6_ISOLATION_RUN: "run-1" };
   const instanceId = developmentInstanceIdForWorktree("/work/rehearsal-env");
-  const userDataDir = join(resolveDevelopmentAppDataRoot("darwin"), developmentUserDataName("app", instanceId));
+  // The launcher takes the folder of the system it runs on, from the environment that it gets.
+  const userDataDir = join(
+    resolveDevelopmentAppDataRoot(process.platform, environment),
+    developmentUserDataName("app", instanceId),
+  );
   const files = {
     executable: "/tmp/rehearsal/claude",
     configFolder: "/tmp/rehearsal/config",
@@ -698,7 +702,10 @@ describe("the rehearsal option", () => {
 
 describe("the dev launch's profile folder switch", () => {
   const instanceId = developmentInstanceIdForWorktree("/work/launch-check");
-  const own = join(resolveDevelopmentAppDataRoot("darwin"), developmentUserDataName("app", instanceId));
+  // As above. `launch` gives the launcher no setting that moves the folder. With another system's folder, every
+  // refusal below would pass for that reason alone.
+  const appDataRoot = resolveDevelopmentAppDataRoot(process.platform, {});
+  const own = join(appDataRoot, developmentUserDataName("app", instanceId));
   const today = ["dev", "--watch", "--outDir", "out-dev-app", "--entry", join("out-dev-app", "main", "start.js")];
   const launch = (environment: NodeJS.ProcessEnv, service: "app" | "test-client" = "app") =>
     createDevelopmentServiceSpec(service, { OPENBOT_DEV_INSTANCE_ID: instanceId, ...environment }).args;
@@ -713,13 +720,10 @@ describe("the dev launch's profile folder switch", () => {
   });
 
   it("refuses every other folder, so it can never point the app at other data", () => {
-    const other = join(
-      resolveDevelopmentAppDataRoot("darwin"),
-      developmentUserDataName("app", developmentInstanceIdForWorktree("/work/other")),
-    );
+    const other = join(appDataRoot, developmentUserDataName("app", developmentInstanceIdForWorktree("/work/other")));
     for (const folder of [
-      join(resolveDevelopmentAppDataRoot("darwin"), "E6 Code 2"),
-      resolveDevelopmentAppDataRoot("darwin"),
+      join(appDataRoot, "E6 Code 2"),
+      appDataRoot,
       `${own}/..`,
       `${own}/`,
       developmentUserDataName("app", instanceId),
