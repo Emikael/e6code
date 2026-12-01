@@ -56,6 +56,8 @@ Bots
 mise.local.toml
 keys
 *firebase-adminsdk*.json
+# OpenBot's Firebase Android client file. Do not commit it again.
+apps/mobile/google-services.json
 /TASKS.md
 
 .openbot/
